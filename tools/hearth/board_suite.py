@@ -91,6 +91,10 @@ FORMAT = 1
 LOG_REPLY_BYTES = 4096
 MAX_LOG_PAGES = 64
 
+# The states of GET /status with nothing playing. A board keeps "finished" or "failed" after a play
+# from a URL, also one an interrupted run left behind.
+IDLE_STATES = ("stopped", "finished", "failed")
+
 # The fields of GET /status the suite reads, by name. The network object is never one.
 STATUS_FIELDS = (
     "state",
@@ -115,7 +119,7 @@ CHECKLIST = (
     "  - read every lock file (python tools/hearth/bench.py status)",
     "  - ListAgents: is a peer building or testing near this board?",
     "  - no idf.py, esptool, ota.py or capture of this board is running",
-    "  - the board's /status is stopped (the suite checks that one)",
+    "  - the board's /status shows no play (the suite checks that one)",
 )
 
 # The booking is the bench's (bench.py): the suite and the flash tool take the same lines.
@@ -174,6 +178,10 @@ def resolve_board(args: argparse.Namespace) -> None:
 # --- the board ------------------------------------------------------------------------
 
 
+# How long the suite waits for a layout to apply. A P4 rev 1.3 took up to 0.3 s in 100 changes.
+LAYOUT_WAIT = 5.0
+
+
 class Board:
     """A hearth_sink board's control surface, as far as the suite reads it."""
 
@@ -181,8 +189,24 @@ class Board:
         self.host = host
         self.port = port
         self.timeout = timeout
+        self.closed = 0  # GETs the board closed with no answer, each asked again once
 
     def _request(
+        self, method: str, path: str, body: bytes | None = None
+    ) -> tuple[int, dict[str, str], bytes]:
+        """One request. A GET whose connection the board closes with no answer is asked again once,
+        and said: a GET changes nothing, and one of them must not end a suite of an hour. A second
+        one in a row, and any other request, is an error."""
+        try:
+            return self._request_once(method, path, body)
+        except SuiteError as error:
+            if method != "GET" or not isinstance(error.__cause__, ConnectionResetError):
+                raise
+            self.closed += 1
+            print(f"{error}: asked again (closed connections so far: {self.closed})")
+            return self._request_once(method, path, body)
+
+    def _request_once(
         self, method: str, path: str, body: bytes | None = None
     ) -> tuple[int, dict[str, str], bytes]:
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
@@ -223,16 +247,33 @@ class Board:
             raise SuiteError(f"{self.host}: GET /layout answered {status}")
         return data.decode("utf-8", "replace").strip()
 
-    def set_layout(self, name: str) -> int:
-        """PUT /layout: the status code (200, or 409 for a layout the board cannot carry)."""
-        return self.put_layout(name)[0]
-
     def put_layout(self, name: str) -> tuple[int, str]:
         """PUT /layout: the status code and the board's words. A layout the board cannot carry is a
         409 whose body is the reason (iclforge/layout_options.hpp), the sentence GET /layout-options
         lists for it; one it takes with a limit is a 200 that says the limit after the ok."""
         status, _, data = self._request("PUT", "/layout", name.encode("utf-8"))
         return status, data.decode("utf-8", "replace").strip()
+
+    def wait_layout(self, name: str, wait: float = LAYOUT_WAIT, sleep: float = 0.05) -> str | None:
+        """Waits until GET /layout gives `name`: None, or what is wrong when the wait ends. The
+        board answers PUT /layout before it applies the layout, so a read just after the answer can
+        still give the old one."""
+        deadline = time.monotonic() + wait
+        while (shown := self.layout()) != name:
+            if time.monotonic() >= deadline:
+                return f"GET /layout still gives {shown} {wait:g} s after PUT /layout {name}"
+            time.sleep(sleep)
+        return None
+
+    def restore_layout(self, name: str) -> str | None:
+        """Puts the board's own layout back and waits until the board has it: None, or the finding
+        when it has not. A row that leaves another layout behind changes every row after it."""
+        code, body = self.put_layout(name)
+        if code != 200:
+            wrong = f"PUT /layout {name} answered {code}" + (f": {body}" if body else "")
+        else:
+            wrong = self.wait_layout(name)
+        return f"the board's own layout is not back: {wrong}" if wrong else None
 
     def layout_options(self) -> dict[str, Any] | None:
         """GET /layout-options: what the board can be set to, layout by layout, and why not, as the
@@ -267,6 +308,11 @@ class Board:
         if not server_id or not server_id.strip():
             raise SuiteError("forget needs a server id: a bare forget drops every pairing record")
         return self._request("POST", "/pairing", f"forget {server_id.strip()}".encode())[0]
+
+    def allow_pairing(self) -> int:
+        """POST /pairing `open`: a server can pair by a code for the next five minutes, in which
+        the board plays nothing until one has."""
+        return self._request("POST", "/pairing", b"open")[0]
 
     def restart(self, wait: float = 120.0, sleep: float = 2.0) -> None:
         """POST /restart, then wait for the board to answer again and to be stopped."""
@@ -543,7 +589,9 @@ def layout_outcome(
     code, body = board.put_layout(layout)
     if code == 200:
         # It took a layout it listed as unavailable: the finding below, and the board's own back.
-        board.set_layout(previous)
+        left = board.restore_layout(previous)
+        if left:
+            result.findings.append(left)
     result.state = "refused-layout"
     if code != 409:
         result.findings.append(
@@ -819,10 +867,23 @@ def run_play(
             f"PUT /layout {layout} answered {code}, expected 200" + (f": {body}" if body else "")
         )
         return refused, mark
+    left: str | None = None
     try:
-        played, mark = _play_http(board, row, base_url, counter, mark, suite, pins, timeout, sleep)
+        late = board.wait_layout(layout)
+        if late:
+            played = PlayResult(
+                id=row["id"], stream=row["stream"], expect=row.get("expect", "pass")
+            )
+            played.state = "refused"
+            played.findings.append(late)
+        else:
+            played, mark = _play_http(
+                board, row, base_url, counter, mark, suite, pins, timeout, sleep
+            )
     finally:
-        board.set_layout(previous)
+        left = board.restore_layout(previous)
+    if left:
+        played.findings.append(left)
     # A layout the board carries with a limit on it is played, and the limit is said.
     entry = layout_entry(layouts, layout)
     if entry is not None and entry.get("verdict") == "limits" and entry.get("reason"):
@@ -920,8 +981,8 @@ def _judge(
         result.findings.append(f"the play did not finish: state {result.state}, why {result.why!r}")
         return
     if expected_slots is not None:
-        # The sink opened for this many slots: a TDM frame past two channels, which the board with
-        # no clock for it cannot open (the P4 below v3.0), shows as a play on fewer or none.
+        # The sink opened for this many slots: a sink that could not open the frame
+        # shows as a play on fewer or none.
         played_slots = (status.get("stream") or {}).get("slots")
         if played_slots != expected_slots:
             result.findings.append(
@@ -1235,6 +1296,9 @@ def _print_results(results: list[PlayResult]) -> None:
 
 def cmd_run(args: argparse.Namespace) -> int:
     suite = load_suite()
+    if args.record and args.only:
+        # A baseline is one run of the whole list under one image: these rows would replace it.
+        raise SuiteError("--record writes the whole baseline: run it without --only")
     rows = plan(suite, args.profile, args.only)  # no list is refused before a lock is taken
     resolve_board(args)
     if args.reset_by == "esptool":
@@ -1285,8 +1349,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                     boots.append(boot_budget_wait(board))
         hardware = check_identity(board, args.profile, args.profiles)
         before = board.status()
-        if before.get("state") != "stopped":
-            raise SuiteError(f"the board's /status is {before.get('state')!r}, not 'stopped'")
+        if before.get("state") not in IDLE_STATES:
+            raise SuiteError(f"the board's /status is {before.get('state')!r}: it is not idle")
         # What the board says it can carry: a row on a layout it cannot is its refusal, not a play.
         layouts = board.layout_options() if any(row.get("layout") for row in rows) else None
         if any(row.get("layout") for row in rows):

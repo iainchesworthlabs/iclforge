@@ -39,3 +39,8 @@ CONFIG_ICLFORGE_EXAMPLE_CONTROL_PORT=80
 # 2026-09-10), and the 8 KB this frees is heap the control server needs when
 # there is no PSRAM to give it.
 CONFIG_ICLFORGE_EXAMPLE_DECODE_STACK_BYTES=24576
+
+# QEMU does not finish the calibration of the S3's PLL. With a USB-Serial-JTAG console, ESP-IDF 6.1.1
+# waits for it before app_main, and the image stops there. UART0 is the console here, so the
+# second console on USB is not necessary.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

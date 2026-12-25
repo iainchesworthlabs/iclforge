@@ -96,9 +96,11 @@ jobs:
     # slot into aqualink-automate's 04:00 window. A hosted windows-latest
     # run (the fallback when no Windows runner is online) took 73.7 min on
     # 2026-10-09 and a dispatched one was cancelled at the old 90-minute
-    # bound on 2026-10-10 with a busy queue, so the bound is 150: still a
-    # hang is caught, and an ordinary slow run is not reported as a failure.
-    timeout-minutes: 150
+    # bound on 2026-10-10 with a busy queue. The tree has grown since: the
+    # runs of 2026-12-21 to 23 took 105 to 136 minutes on the fleet, and the
+    # bound of 150 cancelled the ones of 2026-12-20 and 24 inside the
+    # analysis step, each reported as a finding. 210 still catches a hang.
+    timeout-minutes: 210
     permissions:
       actions: read
       contents: read

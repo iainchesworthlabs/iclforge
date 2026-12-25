@@ -192,6 +192,10 @@ public:
     // arithmetic does not need to know the difference.
     [[nodiscard]] virtual std::optional<audio::MonitorPosition> position() const = 0;
 
+    // The last block before the output plays out has been submitted: the group sends the members
+    // the end of it, which can be short of a whole chunk. More can be submitted after it.
+    virtual void finish() {}
+
     // Counts from zero again, matching submitted_since_open_'s own reset at
     // a seek (player.cpp). It cannot recall bytes already sent over the
     // wire, so a seek during network playback is not click-free the way a

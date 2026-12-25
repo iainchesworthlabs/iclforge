@@ -1029,7 +1029,7 @@ TEST_CASE("a TrueHD stream decoded, encoded and decoded again gives the same PCM
     const fs::path dir = scratch_dir();
     for (const auto& item : fixture_list()) {
         if (item["codec"] != "truehd") {
-            continue;  // the encoder writes TrueHD, not MLP
+            continue;  // this case is about TrueHD
         }
         const std::string name = item["name"];
         DYNAMIC_SECTION(name) {
@@ -1167,6 +1167,29 @@ TEST_CASE("truehd-encode options, containers and refusals", "[forge-cli][truehd]
         }
     }
 
+    SECTION("a .mlp name gives an MLP stream that decodes to the same samples") {
+        const fs::path stream = dir / "options.mlp";
+        const fs::path out = dir / "options_mlp.wav";
+        REQUIRE(run_cli("truehd-encode " + in + "\"" + stream.string() + "\" verify", log) == 0);
+        const std::vector<std::byte> bytes = read_bytes(stream);
+        REQUIRE(bytes.size() > 24);
+        CHECK(bytes[7] == std::byte{0xBB});  // 0xF8726FBB after the unit's four byte header
+        CHECK(bytes[8] == std::byte{0x2F});  // 24 bit words, one group
+        REQUIRE(run_cli("decode \"" + stream.string() + "\" \"" + out.string() + "\"", log) == 0);
+        CHECK(digest_of(read_wav(out)) == expected);
+
+        // A 16 bit source is declared as 16 bit words.
+        const fs::path narrow = dir / "options_16.wav";
+        REQUIRE(run_cli("decode \"" + fixture("mlp_quad_s16.mlp").string() + "\" \"" +
+                            narrow.string() + "\"",
+                        log) == 0);
+        REQUIRE(run_cli("truehd-encode \"" + narrow.string() + "\" \"" + stream.string() + "\"",
+                        log) == 0);
+        CHECK(read_bytes(stream)[8] == std::byte{0x0F});
+        REQUIRE(run_cli("decode \"" + stream.string() + "\" \"" + out.string() + "\"", log) == 0);
+        CHECK(digest_of(read_wav(out)) == digest_of(read_wav(narrow)));
+    }
+
     SECTION("the bare stream on stdout is the file") {
         const fs::path stream = dir / "options_file.thd";
         const fs::path piped = dir / "options_stdout.thd";
@@ -1178,9 +1201,15 @@ TEST_CASE("truehd-encode options, containers and refusals", "[forge-cli][truehd]
     }
 
     SECTION("a name, an option or a rate the encoder cannot write is a usage error") {
-        CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.mlp").string() + "\"", log) ==
-              kExitUsage);
-        CHECK(read_text(log).find("TrueHD, not MLP") != std::string::npos);
+        // MLP has no downmix presentation and no channel meaning to write.
+        CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.mlp").string() +
+                          "\" truehd-downmix=standard",
+                      log) == kExitUsage);
+        CHECK(read_text(log).find("without the downmix") != std::string::npos);
+        CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.mlp").string() +
+                          "\" truehd-dialnorm-2ch=31",
+                      log) == kExitUsage);
+        CHECK(read_text(log).find("no channel meaning") != std::string::npos);
         CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.wav").string() + "\"", log) ==
               kExitUsage);
         const std::string out = "\"" + (dir / "refused.thd").string() + "\" ";

@@ -169,6 +169,8 @@ BoardInfo read_board_info() {
         info.server = status->server;
         info.stream = status->stream;
         info.pairing_code = status->pairing_code;
+        info.pairing_window = status->pairing_window;
+        info.pairing_waiting = status->pairing_held;
         info.paired = status->paired;
         info.connections = status->connections;
     }
@@ -697,6 +699,7 @@ void start_capture_server() {
     config.max_uri_handlers = 5;
     config.max_open_sockets = 2;
     config.lru_purge_enable = true;
+    config.open_fn = &httpd_sess_update_lru_counter;  // as control.cpp has it: a new connection is not the one closed
     config.stack_size = 6144;
     config.task_priority = 3;
     if (httpd_start(&g_server, &config) != ESP_OK) {

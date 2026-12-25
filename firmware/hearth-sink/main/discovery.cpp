@@ -37,12 +37,16 @@ bool g_started = false;
 bool g_service_added = false;
 
 // The Sendspin service under `name`: its instance name and its `name` text.
+[[nodiscard]] std::string instance_of(const char* name) {
+    return std::string(iclforge::devname::instance_label(name));
+}
+
 bool add_service(const char* name) {
     const std::array<mdns_txt_item_t, 2> txt{{
         {"path", kPath},
         {"name", name},
     }};
-    g_service_added = mdns_service_add(name, kService, kProtocol, kSendspinPort,
+    g_service_added = mdns_service_add(instance_of(name).c_str(), kService, kProtocol, kSendspinPort,
                                        const_cast<mdns_txt_item_t*>(txt.data()), txt.size()) == ESP_OK;
     return g_service_added;
 }
@@ -66,7 +70,7 @@ void discovery_start() {
     const char* name = settings().name.data();
     const std::string host = hostname_from(name);
     (void)mdns_hostname_set(host.c_str());
-    (void)mdns_instance_name_set(name);
+    (void)mdns_instance_name_set(instance_of(name).c_str());
 
     // A build without the Sendspin player answers to its name and advertises
     // no service it would not answer.
@@ -93,7 +97,7 @@ void discovery_rename() {
     if (mdns_hostname_set(host.c_str()) != ESP_OK) {
         std::printf("warning: mdns would not take the host name %s\n", host.c_str());
     }
-    (void)mdns_instance_name_set(name);
+    (void)mdns_instance_name_set(instance_of(name).c_str());
     // The service is withdrawn and added again under the new name, rather than renamed in place: the same two
     // calls discovery_withdraw() and discovery_start() make, which the image links already, where renaming
     // the instance and its text in place is another 1,250 bytes of the responder.

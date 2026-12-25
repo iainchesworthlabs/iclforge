@@ -34,7 +34,7 @@
   </description>
   <launchable type="desktop-id">com.iainchesworthlabs.crucible.desktop</launchable>
   <url type="homepage">https://github.com/iainchesworthlabs/iclforge</url>
-  <url type="help">https://iainchesworthlabs.github.io/iclforge/crucible/</url>
+  <url type="help">https://iainchesworthlabs.com/forge/docs/crucible/</url>
   <provides>
     <binary>crucible</binary>
     <binary>crucible-run</binary>

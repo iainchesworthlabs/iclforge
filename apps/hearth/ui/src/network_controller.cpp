@@ -451,6 +451,7 @@ struct LayoutFields {
     QVariantMap map;
     map[QStringLiteral("id")] = QString::fromStdString(detail.id);
     map[QStringLiteral("name")] = QString::fromStdString(detail.name);
+    map[QStringLiteral("canRename")] = detail.can_rename;
     map[QStringLiteral("badge")] = QString::fromStdString(detail.badge);
     map[QStringLiteral("kindText")] = QString::fromStdString(detail.kind_text);
     map[QStringLiteral("address")] = QString::fromStdString(detail.address);
@@ -465,6 +466,7 @@ struct LayoutFields {
     map[QStringLiteral("connected")] = detail.connected;
     map[QStringLiteral("pageUrl")] = QString::fromStdString(detail.page_url);
     map[QStringLiteral("pairing")] = QString::fromStdString(detail.pairing);
+    map[QStringLiteral("pairingMessage")] = QString::fromStdString(detail.pairing_message);
     map[QStringLiteral("canPair")] = detail.can_pair;
     map[QStringLiteral("canConnect")] = detail.can_connect;
     map[QStringLiteral("inGroup")] = in_group;
@@ -676,6 +678,13 @@ void NetworkController::connectSink(const QString& id) {
 void NetworkController::forgetSink(const QString& id) {
     if (sinks_engine_) {
         sinks_engine_->forget_pairing(id.toStdString());
+        poll();
+    }
+}
+
+void NetworkController::renameSink(const QString& id, const QString& name) {
+    if (sinks_engine_) {
+        (void)sinks_engine_->rename_sink(id.toStdString(), name.trimmed().toStdString());
         poll();
     }
 }

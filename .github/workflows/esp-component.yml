@@ -25,11 +25,16 @@ on:
     paths:
       - "firmware/esp-idf/**"
       - "libs/ac3/**"
+      - "libs/ac4/**"
       - "libs/base/**"
       - "libs/device/**"
       - "libs/dsp/**"
+      - "libs/lyrics/**"
       - "libs/objects/**"
       - "libs/render/**"
+      - "libs/sendspin/**"
+      - "libs/truehd/**"
+      - "external/time-filter/**"
       - "cmake/**"
       - "CMakeLists.txt"
       - "tools/packaging/pack_esp_component.py"
@@ -55,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     # Espressif's own image, for compote and the Xtensa toolchain - the same
     # reason _build.yml's build-esp32s3 leg uses it.
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,14 +138,15 @@ jobs:
   # changed under us - which is the failure most likely to happen quietly,
   # since that signature is not part of any stability promise.
   #
-  # It does NOT compile the firmware. That would clone iclforge at the
-  # configured ref and build the whole IDF project - several minutes, a network
-  # dependency on this repository's own default branch, and a result that says
-  # nothing a PR can act on, because the ref it fetched is not the code under
-  # review.
+  # The last step compiles one configuration, the README's, with the component and
+  # the library cloned from GitHub at the commit this run is for. `esphome config`
+  # passes on a component whose library cannot reach the build: that was so until
+  # 2026-12, and every documented setup stopped in CMake. The job runs where this
+  # workflow does: on main when the esp lane is lit, and nightly, not on a pull request.
   esphome:
     name: ESPHome external component
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,11 +169,18 @@ jobs:
           pip install --disable-pip-version-check --require-hashes \
             -r requirements/requirements-esphome.txt
 
+      - name: The URIs the media source takes
+        run: g++ -std=c++20 -fsyntax-only firmware/esphome/tests/uri_match_test.cpp
+
       # The test config uses a LOCAL source pointing at the working tree, not
       # the git one the docs show - a git source would validate whatever is on
       # the default branch and pass regardless of what this PR changed.
       - name: Validate the component
-        run: esphome config firmware/esphome/tests/iclforge-test.yaml
+        run: |
+          set -eu
+          for config in firmware/esphome/tests/*-test.yaml; do
+            esphome config "$config"
+          done
 
       # The schema's bounds are only worth having if they reject. A buffer
       # below one syncframe cannot ever assemble an access unit, so the
@@ -183,6 +196,9 @@ jobs:
             exit 1
           fi
           echo "rejected, as it should be"
+
+      - name: Compile the documented setup at this commit
+        run: esphome -s ref "$GITHUB_SHA" compile firmware/esphome/tests/install-from-git.yaml
 
   # DELIBERATELY NOT ARMED, for the same reason npm.yml's publish job is not.
   #
@@ -201,7 +217,7 @@ jobs:
     needs: pack
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     environment: esp-component
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

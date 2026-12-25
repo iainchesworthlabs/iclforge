@@ -29,4 +29,4 @@ print(decoded.channels[0].shape)  # (1536,)
 
 PyPI has wheels for Python 3.10 to 3.14 on Windows x64, macOS (Apple Silicon and Intel) and Linux (x86_64 and aarch64). They include all three modules. On a different platform, install from a checkout.
 
-See the [Python API](https://iainchesworthlabs.github.io/iclforge/library/python-api/) for all the functions, and the [README of the project](https://github.com/iainchesworthlabs/iclforge) for the codecs. The licence is GPL-3.0-or-later ([LICENSE](https://github.com/iainchesworthlabs/iclforge/blob/main/LICENSE)).
+See the [Python API](https://iainchesworthlabs.com/forge/docs/library/python-api/) for all the functions, and the [README of the project](https://github.com/iainchesworthlabs/iclforge) for the codecs. The licence is GPL-3.0-or-later ([LICENSE](https://github.com/iainchesworthlabs/iclforge/blob/main/LICENSE)).

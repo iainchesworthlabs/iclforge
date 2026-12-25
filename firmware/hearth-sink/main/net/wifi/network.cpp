@@ -15,6 +15,10 @@ bool network_ready() {
     return net::station_ready();
 }
 
+bool network_wants_reboot() {
+    return net::station_wants_reboot();
+}
+
 std::string network_address() {
     return net::station_address();
 }

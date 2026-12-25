@@ -400,7 +400,7 @@ jobs:
             code=false
             while IFS= read -r f; do
               [ -z "$f" ] && continue
-              if ! echo "$f" | grep -qE "$docs_re"; then
+              if ! grep -qE "$docs_re" <<< "$f"; then
                 echo "  code: $f"
                 code=true
               fi

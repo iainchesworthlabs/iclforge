@@ -20,6 +20,8 @@ bool network_up() {
 
 bool network_ready() { return false; }
 
+bool network_wants_reboot() { return false; }
+
 std::string network_address() { return {}; }
 
 NetworkLink network_link() { return {}; }

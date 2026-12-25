@@ -29,12 +29,29 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "encoder/oamd/oamd_syntax.hpp"
 #include "iclforge/ac4/core/syntax.hpp"
 
 namespace ac4_decoder_test {
+
+// An alternative presentation (Part 2 clause 6.2.2.3): its targets, each with an
+// alt_data_set_index for every substream of the presentation, unset where the substream is not
+// active for it; and the alternative sets that each object substream's oamd_dyndata_single() sends
+// in each frame.
+struct AlternativeCase {
+    struct Target {
+        int level = 3;
+        int devices = 0b1111;  // target_device_category
+        std::vector<std::optional<int>> sets{};
+    };
+    std::vector<Target> targets{};
+    std::function<iclforge::ac4::detail::AltFields(int frame, int substream)> fields{};
+};
 
 struct ObjectCase {
     std::string name{};
@@ -80,6 +97,9 @@ struct ObjectCase {
     // (Part 2 Table 53's configuration 0), the objects' group its dialogue: a presentation with a
     // bed, which a decoder that places no objects plays alone.
     bool channels = false;
+    // With `channels`: configuration 5 in place of 0, both groups main audio.
+    bool both_main = false;
+    std::optional<AlternativeCase> alternative{};
 };
 
 struct ExpectedObject {

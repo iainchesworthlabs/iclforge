@@ -16,6 +16,13 @@ object Harness {
     external fun playThrough(stream: ByteArray, stateDirectory: String, maxBursts: Int): String
 
     /**
+     * Plays PCM, [ac3] handed to a receiver and [ac3] decoded to the outputs of the app's own sink, over
+     * models of the box's devices, while a pairing window is open, closed and open again
+     * (`pairing_hold_harness.hpp`, which has the line's keys).
+     */
+    external fun playThroughPairing(ac3: ByteArray, stateDirectory: String): String
+
+    /**
      * The lyric frame [document] (an LRC, UTF-8) gives at [positionMs] with the singer's [delayMs]: the
      * JSON `NativeSink.lyricFrame()` would hand the view, made by the same libs/sink code from the
      * document and no server. [streaming] is the frame's flag of a stream being open.

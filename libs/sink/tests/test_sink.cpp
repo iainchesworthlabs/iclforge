@@ -119,6 +119,9 @@ struct Recording {
         std::array<double, 3> levels{};
     };
     std::vector<Karaoke> karaoke;
+    // Each volume and mute given to either output, in order.
+    std::vector<std::pair<std::int32_t, bool>> stream_volumes;
+    std::vector<std::pair<std::int32_t, bool>> burst_volumes;
     // What the burst output answers to start(), and what it says its streams do (D6).
     bool burst_takes = true;
     std::optional<ac::Output> burst_output;
@@ -152,6 +155,10 @@ class FakeStream final : public iclforge::sink::StreamOutput {
         const std::lock_guard lock(recording_->mutex);
         recording_->chunks.emplace_back(frame.begin(), frame.end());
         recording_->chunk_times.push_back(local_time);
+    }
+    void set_volume(std::int32_t volume, bool muted) override {
+        const std::lock_guard lock(recording_->mutex);
+        recording_->stream_volumes.emplace_back(volume, muted);
     }
     [[nodiscard]] iclforge::sink::OutputCounts counts() const override {
         const std::lock_guard lock(recording_->mutex);
@@ -194,6 +201,10 @@ class FakeBursts final : public iclforge::sink::BurstStreamOutput {
                      const std::array<double, 3>& levels_db) override {
         const std::lock_guard lock(recording_->mutex);
         recording_->karaoke.push_back({.reproduction = reproduction, .vocals = vocals, .levels = levels_db});
+    }
+    void set_volume(std::int32_t volume, bool muted) override {
+        const std::lock_guard lock(recording_->mutex);
+        recording_->burst_volumes.emplace_back(volume, muted);
     }
     [[nodiscard]] iclforge::sink::OutputCounts counts() const override {
         const std::lock_guard lock(recording_->mutex);
@@ -242,13 +253,22 @@ class Keys final : public hs::ServerKeyring {
 
 class Events final : public iclforge::sendspin::ServerListener {
    public:
-    void on_hello(const m::ClientHello& /*hello*/) override { update([&] { ++hellos; }); }
+    void on_hello(const m::ClientHello& hello) override {
+        update([&] {
+            ++hellos;
+            last_hello = hello;
+        });
+    }
     void on_state(const m::ClientState& state) override {
         update([&] {
             available = state.available;
+            if (state.client) {
+                client = *state.client;
+            }
             if (state.iclforge) {
                 ++iclforge_states;
                 iclforge_output = state.iclforge->output;
+                iclforge_layout = state.iclforge->layout;
             }
         });
     }
@@ -279,7 +299,10 @@ class Events final : public iclforge::sendspin::ServerListener {
     }
 
     int hellos = 0;
+    m::ClientHello last_hello;
+    std::optional<std::string> iclforge_layout;
     bool available = false;
+    m::ClientObject client;
     bool code_wanted = false;
     bool paired = false;
     int iclforge_states = 0;
@@ -431,6 +454,81 @@ TEST_CASE("sink: a connection asks the program for its outputs and a PCM stream 
     CHECK(std::abs(recording.chunk_times[2] - recording.chunk_times[1] - 10'000) < 1'000);
     CHECK(recording.ended == 1);
     CHECK(recording.burst_started.empty());
+}
+
+TEST_CASE("sink: a volume and a mute reach the output of the role they were set on",
+          "[sink][websocket]") {
+    const fs::path dir = scratch("volume");
+    Recording recording;
+    FakeOutputs outputs(recording);
+    Lines log;
+    auto sink = iclforge::sink::Sink::start(options_in(dir), outputs, log);
+    REQUIRE(sink.has_value());
+    const iclforge::sendspin::noise::KeyPair identity = generated();
+    using Heard = std::vector<std::pair<std::int32_t, bool>>;
+    {
+        Dialled server(**sink, identity);
+        REQUIRE(server.play({"player@v1"}));
+        REQUIRE(server.events.wait([&] { return server.events.available; }, 15s));
+        REQUIRE(server.call([&] {
+            return server.server.command({.command = m::PlayerCommand::kVolume, .volume = 40});
+        }));
+        REQUIRE(server.call([&] {
+            return server.server.command({.command = m::PlayerCommand::kMute, .mute = true});
+        }));
+        CHECK(log.wait("muted"));
+        const std::lock_guard lock(recording.mutex);
+        CHECK(recording.stream_volumes == Heard{{40, false}, {40, true}});
+        CHECK(recording.burst_volumes.empty());
+    }
+    {
+        Dialled server(**sink, identity);
+        REQUIRE(server.play({std::string(ac::kRole)}));
+        REQUIRE(server.events.wait(
+            [&] { return server.events.available && server.events.iclforge_states > 0; }, 15s));
+        ac::CommandMessage command;
+        command.command = ac::Command::kVolume;
+        command.volume = 55;
+        REQUIRE(server.call([&] { return server.server.iclforge_command(command); }));
+        CHECK(log.wait("volume 55"));
+        const std::lock_guard lock(recording.mutex);
+        CHECK(recording.stream_volumes.size() == 2);
+        CHECK(recording.burst_volumes == Heard{{55, false}});
+    }
+}
+
+TEST_CASE("sink: each connection states what the program renders to when it is made",
+          "[sink][websocket]") {
+    const fs::path dir = scratch("rendering");
+    Recording recording;
+    FakeOutputs outputs(recording);
+    Lines log;
+    iclforge::sink::Options options = options_in(dir);
+    options.layout = "7.1.4";  // not used: rendering_now answers instead
+    std::atomic<bool> receiver{false};
+    options.rendering_now = [&receiver]() -> iclforge::sink::Options::Rendering {
+        if (receiver) {
+            return {.layout = "5.1", .output_count = 6, .pcm_channels = {2, 6}};
+        }
+        return {.layout = "2.0", .output_count = 2, .pcm_channels = {2}};
+    };
+    auto sink = iclforge::sink::Sink::start(std::move(options), outputs, log);
+    REQUIRE(sink.has_value());
+    const iclforge::sendspin::noise::KeyPair identity = generated();
+    for (const bool plugged_in : {false, true}) {
+        INFO("receiver plugged in: " << plugged_in);
+        receiver = plugged_in;
+        Dialled server(**sink, identity);
+        REQUIRE(server.play({std::string(ac::kRole)}));
+        REQUIRE(server.events.wait([&] { return server.events.iclforge_states > 0; }, 15s));
+        CHECK(server.events.iclforge_layout == (plugged_in ? "5.1" : "2.0"));
+        const m::ClientHello& hello = server.events.last_hello;
+        REQUIRE(hello.iclforge_support.has_value());
+        CHECK(hello.iclforge_support->outputs.count == (plugged_in ? 6 : 2));
+        REQUIRE(hello.player_support.has_value());
+        const auto wide = [](const m::AudioFormat& format) { return format.channels == 6; };
+        CHECK(std::ranges::any_of(hello.player_support->supported_formats, wide) == plugged_in);
+    }
 }
 
 TEST_CASE("sink: a burst stream and its karaoke settings reach the burst output", "[sink][websocket]") {
@@ -886,12 +984,29 @@ TEST_CASE("sink: the status says who is connected, for what, and the code a serv
 
     const iclforge::sendspin::noise::KeyPair identity = generated();
     Dialled server(**sink, identity);
-    // A server that asks to pair by a code: the sink shows one, and says so in its status.
+    // A server that asks to pair by a code waits for the operator, and the status says so.
     REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
-    REQUIRE(log.wait("PAIRING CODE"));
+    REQUIRE(log.wait("pairing waits for the operator"));
     iclforge::sink::Sink::Status pairing = (*sink)->status();
+    CHECK(pairing.pairing_waiting);
+    CHECK_FALSE(pairing.pairing_window);
+    CHECK_FALSE(pairing.pairing_code.has_value());
+    CHECK_FALSE(outputs.hold().held(server.clock.now_us()));
     REQUIRE(pairing.connections.size() == 1);
     CHECK(pairing.connections[0].server_name == "Test server");
+
+    // The operator opens a window: the code is shown, and the outputs are held with nothing of the
+    // server's own on the screen.
+    (*sink)->open_window();
+    REQUIRE(log.wait("PAIRING CODE"));
+    pairing = (*sink)->status();
+    CHECK_FALSE(pairing.pairing_waiting);
+    CHECK(pairing.pairing_window);
+    CHECK(outputs.hold().held(server.clock.now_us()));
+    CHECK(iclforge::sink::status_json(pairing).find("\"pairing_window\":true,\"pairing_waiting\":false") !=
+          std::string::npos);
+    REQUIRE(pairing.connections.size() == 1);
+    CHECK(pairing.connections[0].server_name.empty());
     CHECK(pairing.connections[0].activity == iclforge::sink::Sink::Status::Activity::kPairing);
     REQUIRE(pairing.pairing_code.has_value());
     CHECK(pairing.pairing_code->size() == 7);  // "123-456"
@@ -907,6 +1022,38 @@ TEST_CASE("sink: the status says who is connected, for what, and the code a serv
     const iclforge::sink::Sink::Status paired = (*sink)->status();
     CHECK_FALSE(paired.pairing_code.has_value());
     CHECK(paired.paired_servers == 1);
+    // Pairing closes the window, and the outputs are the servers' again.
+    CHECK_FALSE(paired.pairing_window);
+    CHECK_FALSE(outputs.hold().held(server.clock.now_us()));
+
+    // So does the operator, with no attempt running.
+    (*sink)->open_window();
+    CHECK((*sink)->status().pairing_window);
+    (*sink)->cancel_pairing();
+    CHECK_FALSE((*sink)->status().pairing_window);
+}
+
+TEST_CASE("sink: a window goes with the connection it was bound to, to the next one waiting",
+          "[sink][websocket]") {
+    const fs::path dir = scratch("freed-window");
+    Recording recording;
+    FakeOutputs outputs(recording);
+    Lines log;
+    iclforge::sink::Options options = options_in(dir);
+    options.code_method = iclforge::sink::CodeMethod::kDynamic;
+    options.unpaired_access = false;
+    auto sink = iclforge::sink::Sink::start(std::move(options), outputs, log);
+    REQUIRE(sink.has_value());
+    (*sink)->open_window();
+    {
+        Dialled first(**sink, generated());
+        REQUIRE(first.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
+        REQUIRE(log.wait("[1] PAIRING CODE"));
+    }
+    REQUIRE(log.wait("[1] closed"));
+    Dialled second(**sink, generated());
+    REQUIRE(second.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
+    CHECK(log.wait("[2] PAIRING CODE"));
 }
 
 // A screen reads the status over and over, whatever comes in meanwhile.
@@ -992,6 +1139,7 @@ TEST_CASE("sink: a server pairs by the dynamic code the sink shows, and is then 
 
     const iclforge::sendspin::noise::KeyPair identity = generated();
     Dialled server(**sink, identity);
+    (*sink)->open_window();
     REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
     REQUIRE(server.events.wait([&] { return server.events.code_wanted; }));
     REQUIRE(log.wait("PAIRING CODE "));
@@ -1004,6 +1152,48 @@ TEST_CASE("sink: a server pairs by the dynamic code the sink shows, and is then 
         [&] { return server.server.enter_code(iclforge::sendspin::pairing_flow::Code{shown}); }));
     CHECK(log.wait("paired with server "));
     CHECK(server.events.wait([&] { return server.events.paired; }));
+}
+
+TEST_CASE("sink: a server renames the sink, which keeps the name between runs", "[sink][websocket]") {
+    const fs::path dir = scratch("renamed");
+    Recording recording;
+    FakeOutputs outputs(recording);
+    Lines log;
+    {
+        auto sink = iclforge::sink::Sink::start(options_in(dir), outputs, log);
+        REQUIRE(sink.has_value());
+        CHECK((*sink)->name() == "Library sink");
+        Dialled server(**sink, generated());
+        Dialled other(**sink, generated());
+        REQUIRE(server.play({"player@v1"}));
+        REQUIRE(server.events.wait([&] { return server.events.client.name == "Library sink"; }));
+        REQUIRE(server.call([&] { return server.server.set_client_name("Kitchen"); }));
+        CHECK(server.events.wait([&] { return server.events.client.name == "Kitchen"; }));
+        CHECK((*sink)->name() == "Kitchen");
+        CHECK(iclforge::sink::status_json((*sink)->status()).starts_with("{\"name\":\"Kitchen\","));
+    }
+    {
+        auto sink = iclforge::sink::Sink::start(options_in(dir), outputs, log);
+        REQUIRE(sink.has_value());
+        CHECK((*sink)->name() == "Kitchen");
+        // No name gives the program's back.
+        Dialled server(**sink, generated());
+        CHECK(server.server.hello()->name == "Kitchen");
+        REQUIRE(server.play({"player@v1"}));
+        REQUIRE(server.events.wait([&] { return server.events.available; }));
+        REQUIRE(server.call([&] { return server.server.set_client_name("Attic"); }));
+        CHECK(server.events.wait([&] { return server.events.client.name == "Attic"; }));
+        REQUIRE(server.call([&] { return server.server.set_client_name(""); }));
+        CHECK(server.events.wait([&] { return server.events.client.name == "Library sink"; }));
+    }
+    auto store = iclforge::sink::Store::open(dir / "state");
+    REQUIRE(store.has_value());
+    CHECK_FALSE((*store)->name("Library sink").has_value());
+    CHECK((*store)->set_name("Library sink", "Kitchen"));
+    CHECK((*store)->name("Library sink") == "Kitchen");
+    // Started with another name, the program was renamed on the device: that stands.
+    CHECK_FALSE((*store)->name("Bedroom").has_value());
+    CHECK_FALSE((*store)->set_name("Library sink", "two\nlines"));
 }
 
 TEST_CASE("sink: the store keeps the identity, the pairing PSK and the records between runs", "[sink][store]") {

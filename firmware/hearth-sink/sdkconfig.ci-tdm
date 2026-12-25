@@ -18,3 +18,8 @@ CONFIG_ICLFORGE_EXAMPLE_TDM_SLOTS=8
 CONFIG_ICLFORGE_EXAMPLE_SOURCE_FATFS=y
 
 CONFIG_ICLFORGE_EXAMPLE_MAX_LAPS=2
+
+# QEMU does not finish the calibration of the S3's PLL. With a USB-Serial-JTAG console, ESP-IDF 6.1.1
+# waits for it before app_main, and the image stops there. UART0 is the console here, so the
+# second console on USB is not necessary.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

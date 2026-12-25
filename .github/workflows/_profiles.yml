@@ -31,7 +31,7 @@ jobs:
   profiles:
     name: ESP32 profiles
     runs-on: ${{ fromJSON(inputs.runner) }}
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     # Seven configures, each about two minutes: the limit is a backstop against a hang.
     timeout-minutes: 45
     steps:

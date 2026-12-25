@@ -646,7 +646,12 @@ Dialog {
                     objectName: "timingFirstName"
                     Layout.fillWidth: true
                     placeholderText: qsTr("Name of V1")
-                    text: KaraokeController.timingFirstName
+                    // Not while it is typed in: the next song, or a line timed, publishes the names again.
+                    Binding on text {
+                        value: KaraokeController.timingFirstName
+                        when: !firstNameField.activeFocus
+                        restoreMode: Binding.RestoreNone
+                    }
                     Accessible.name: qsTr("Name of the first singer, saved in the file")
                     onEditingFinished: KaraokeController.timingFirstName = text
                 }
@@ -655,7 +660,11 @@ Dialog {
                     objectName: "timingSecondName"
                     Layout.fillWidth: true
                     placeholderText: qsTr("Name of V2")
-                    text: KaraokeController.timingSecondName
+                    Binding on text {
+                        value: KaraokeController.timingSecondName
+                        when: !secondNameField.activeFocus
+                        restoreMode: Binding.RestoreNone
+                    }
                     Accessible.name: qsTr("Name of the second singer, saved in the file")
                     onEditingFinished: KaraokeController.timingSecondName = text
                 }

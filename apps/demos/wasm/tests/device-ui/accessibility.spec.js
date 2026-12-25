@@ -42,7 +42,7 @@ test('landmarks, headings and a name for every control', async ({ page }) => {
     await expect(page.getByRole('radiogroup', { name: 'Common layouts' }).getByRole('radio')).toHaveCount(8);
     await expect(page.getByRole('textbox', { name: 'Output layout' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Output layout' })).toHaveAccessibleDescription(
-        /^The speakers this player drives, one per output slot: .+ It takes effect at the next play\. This sink has 2 slots\.$/,
+        /^The speakers this player drives, one per output slot: .+ It applies at once to a stream from a server, and at the next play to a stream that you start here\. This sink has 2 slots\.$/,
     );
     await expect(page.getByRole('button', { name: 'Show' })).toHaveAttribute('aria-controls', 'pass-input');
     await expect(page.locator('summary', { hasText: 'What an output layout does' })).toBeVisible();
@@ -62,7 +62,7 @@ test('every action from the keyboard, in page order', async ({ page, stub }) => 
     await expect(page.getByRole('region', { name: 'Firmware' })).toBeVisible();
     await page.locator('body').click({ position: { x: 1, y: 1 } });
     // A radio group is one stop, at its chosen radio.
-    const order = ['ss-forget', 'wiring', 'slot-width=32', 'layout=2.0', 'layout-input', 'Apply', 'layout-why-sum', 'What an output layout does', 'name-input', 'Save', 'ssid-input', 'pass-input', 'pass-show', 'Save', 'time-sync', 'zone-select', 'zone-city', 'zone-input', 'Save', 'ntp-input', 'Save', 'Recent console output', 'fw-pick', 'fw-restart', 'Counters'];
+    const order = ['ss-allow', 'ss-forget', 'wiring', 'slot-width=32', 'layout=2.0', 'layout-input', 'Apply', 'layout-why-sum', 'What an output layout does', 'name-input', 'Save', 'ssid-input', 'pass-input', 'pass-show', 'Save', 'time-sync', 'zone-select', 'zone-city', 'zone-input', 'Save', 'ntp-input', 'Save', 'Recent console output', 'fw-pick', 'fw-restart', 'Counters'];
     const focused = () =>
         page.evaluate(() => {
             const el = /** @type {HTMLInputElement} */ (document.activeElement);
@@ -127,8 +127,8 @@ test('every action from the keyboard, in page order', async ({ page, stub }) => 
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Forget', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect.poll(() => stub.sent('POST /pairing').map((r) => r.body)).toEqual(['forget']);
-    Object.assign(stub.device.sendspin, { pairing_code: '482913', pairing_held: true });
-    for (const [name, body] of [['Cancel pairing', 'cancel'], ['Allow pairing again', 'reset']]) {
+    Object.assign(stub.device.sendspin, { pairing_code: '482913' });
+    for (const [name, body] of [['Cancel pairing', 'cancel'], ['Allow pairing', 'open']]) {
         const button = page.getByRole('button', { name });
         await expect(button).toBeVisible();
         await button.focus();

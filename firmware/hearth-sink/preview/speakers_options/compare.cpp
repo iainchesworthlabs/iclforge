@@ -169,8 +169,8 @@ std::uint32_t mix_rgb(std::uint32_t a, std::uint32_t b, float t) {
 
 lv_obj_t* plain(lv_obj_t* parent) {
     lv_obj_t* const object = lv_obj_create(parent);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(object, false);
+    lv_obj_set_clickable(object, false);
     lv_obj_set_style_bg_opa(object, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(object, 0, 0);
     lv_obj_set_style_outline_width(object, 0, 0);
@@ -449,7 +449,7 @@ Screen make_screen() {
     lv_obj_t* const root = lv_screen_active();
     lv_obj_set_style_bg_color(root, color(kBg), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(root, false);
     screen.header = text_label(root, "", g_font_header, kText);
     lv_obj_set_pos(screen.header, 32, 16);
     lv_obj_set_size(screen.header, 760, 36);

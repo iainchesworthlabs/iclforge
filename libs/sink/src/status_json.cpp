@@ -38,7 +38,7 @@ namespace {
 }  // namespace
 
 std::string status_json(const Sink::Status& status) {
-    std::string out = "{\"connections\":[";
+    std::string out = "{\"name\":" + json_quote(status.name) + ",\"connections\":[";
     for (std::size_t i = 0; i < status.connections.size(); ++i) {
         const Sink::Status::Peer& peer = status.connections[i];
         if (i != 0) {
@@ -54,6 +54,8 @@ std::string status_json(const Sink::Status& status) {
     }
     out += "],\"pairing_code\":";
     out += status.pairing_code ? json_quote(*status.pairing_code) : "null";
+    out += std::string(",\"pairing_window\":") + (status.pairing_window ? "true" : "false");
+    out += std::string(",\"pairing_waiting\":") + (status.pairing_waiting ? "true" : "false");
     out += ",\"paired_servers\":" + std::to_string(status.paired_servers) + "}";
     return out;
 }

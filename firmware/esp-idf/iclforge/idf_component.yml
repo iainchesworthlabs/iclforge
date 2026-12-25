@@ -65,7 +65,7 @@ targets:
 
 dependencies:
   # 5.3 is the floor the CMake in this directory needs, not the version it is
-  # tested against - CI runs v6.1 (see .github/workflows/_build.yml's
+  # tested against - CI runs v6.1.1 (see .github/workflows/_build.yml's
   # build-esp32s3 leg). The component itself uses no IDF API at all; the floor
   # is for idf_component_register() accepting a registration with no SRCS and
   # for EXTRA_COMPONENT_DIRS resolving a component outside the project tree.

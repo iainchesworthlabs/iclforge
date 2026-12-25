@@ -75,8 +75,8 @@ enum class DrcMode : std::uint8_t {
 [[nodiscard]] ICLFORGE_AC4_EXPORT std::string_view describe(DrcMode mode);
 
 // Part 2 Table 67's target device categories, which an alternative
-// presentation's targets name and clause 4.8.5.4 chooses a loudness correction
-// by.
+// presentation's targets name, and by which the decoder chooses the target and
+// clause 4.8.5.4's loudness correction.
 enum class TargetDevice : std::uint8_t {
     k1D,        // stereo speakers
     k2D,        // 5.1 speakers
@@ -126,10 +126,11 @@ struct OutputConfig {
     double associated_gain_db = 0.0;
     // The category of the device the output plays on (Part 2 Table 67), by
     // which an alternative presentation's target loudness correction is
-    // chosen (clause 4.8.5.4). Unset takes Table 17's by the layout that comes
-    // out: stereo is 1D, 5.X and 7.X 2D, and a layout with height channels 3D.
-    // kPortable is never inferred, and a mono output or any layout Table 17
-    // does not list takes no correction.
+    // chosen (clause 4.8.5.4), and the target whose alternative object
+    // properties and active substreams apply (6.3.3.1.14 and 6.3.3.1.15). Unset takes Table 17's by
+    // the layout that comes out: stereo is 1D, 5.X and 7.X 2D, and a layout with height channels
+    // 3D. kPortable is never inferred, and a mono output or any layout Table 17 does not list takes
+    // no correction and no target. Objects alone, as coded, are 3D.
     std::optional<TargetDevice> target_device{};
 };
 

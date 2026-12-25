@@ -245,6 +245,21 @@ struct PlayerState {
     std::optional<AudioFormat> format;
 };
 
+// What a server may ask of the client itself, apart from its roles.
+enum class ClientLevelCommand : std::uint8_t {
+    kSetName,
+};
+
+// The `client` object: sent by a client that takes one of those commands on some connection.
+struct ClientObject {
+    // What the client takes on this connection; empty for none.
+    std::vector<ClientLevelCommand> supported_commands;
+    // The name the client has now, in place of client/hello's.
+    std::string name;
+
+    friend bool operator==(const ClientObject&, const ClientObject&) = default;
+};
+
 struct ClientState {
     bool available = false;
     std::optional<PlayerState> player;
@@ -252,6 +267,7 @@ struct ClientState {
     std::optional<source::State> source = std::nullopt;
     std::optional<artwork::Channels> artwork = std::nullopt;
     std::optional<visualizer::State> visualizer = std::nullopt;
+    std::optional<ClientObject> client = std::nullopt;
 };
 
 [[nodiscard]] std::string write_client_state(const ClientState& state);
@@ -267,6 +283,12 @@ struct PlayerCommandMessage {
     std::int32_t output_delay_ms = 0;
 };
 
+struct ClientLevelCommandMessage {
+    ClientLevelCommand command = ClientLevelCommand::kSetName;
+    // kSetName: the client's new name.
+    std::string name;
+};
+
 struct ServerCommand {
     std::optional<PlayerCommandMessage> player;
     std::optional<player::CommandMessage> iclforge;
@@ -274,10 +296,11 @@ struct ServerCommand {
     // for the sink's settings_error. The message is not malformed.
     std::optional<player::SettingsError> iclforge_refused;
     std::optional<source::CommandMessage> source = std::nullopt;
+    std::optional<ClientLevelCommandMessage> client = std::nullopt;
 };
 
 [[nodiscard]] std::string write_server_command(const ServerCommand& command);
-// A player or source command the reader does not know is left out: the peer cannot have listed it,
+// A client, player or source command the reader does not know is left out: the peer cannot have listed it,
 // and one that is not listed is ignored.
 [[nodiscard]] std::expected<ServerCommand, MessageError> read_server_command(json::Value payload,
                                                                             const RoleFilter& roles = {});

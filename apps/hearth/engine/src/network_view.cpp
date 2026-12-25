@@ -136,7 +136,9 @@ std::string link_text(const SinkFacts& facts) {
     switch (facts.link) {
         case SinkLink::kConnected:
             if (facts.pairing_active) {
-                return facts.wants_code ? "pairing - waiting for the code" : "pairing";
+                return facts.pairing_waits ? "pairing - waiting for the sink"
+                       : facts.wants_code  ? "pairing - waiting for the code"
+                                           : "pairing";
             }
             return "connected";
         case SinkLink::kConnecting:
@@ -207,6 +209,7 @@ SinkDetail to_detail(const SinkFacts& facts) {
     SinkDetail detail;
     detail.id = facts.id;
     detail.name = facts.name;
+    detail.can_rename = facts.can_rename;
 
     std::string kind_text{describe(facts.kind)};
     if (!facts.hardware.empty()) {
@@ -274,7 +277,10 @@ SinkDetail to_detail(const SinkFacts& facts) {
     }
 
     if (facts.pairing_active) {
-        detail.pairing = facts.wants_code ? "code" : "active";
+        detail.pairing = facts.pairing_waits ? "waiting" : facts.wants_code ? "code" : "active";
+        if (facts.pairing_waits) {
+            detail.pairing_message = facts.pairing_message;
+        }
     } else if (facts.pairing_requested) {
         detail.pairing = "requested";
     } else {

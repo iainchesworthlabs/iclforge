@@ -110,7 +110,6 @@ target_sources(iclforge_ac3_minimal
                                             # from decode_frame_core/apply_output/conceal
         src/decoder/transient_prenoise.cpp  # §3.7 post-IMDCT correction
         # --- what the decoders call into ---------------------------------
-        "${PROJECT_SOURCE_DIR}/libs/dsp/src/qmf.cpp"  # the polyphase QMF bank JOC runs through
         "${PROJECT_SOURCE_DIR}/libs/objects/src/emdf.cpp"  # the TS 102 366 Annex H container
                                    # the objects ride in
         # --- getting a stream IN ------------------------------------------
@@ -129,7 +128,6 @@ target_sources(iclforge_ac3_minimal
         src/io/stream_accumulator.cpp
         src/meta/drc.cpp           # §7.7 dynrng/compr application
         src/meta/mixing.cpp        # §7.8 downmix coefficients - OutputStage::apply's own
-        src/oba/joc.cpp            # §6 object reconstruction from the bed
         "${PROJECT_SOURCE_DIR}/libs/objects/src/oamd.cpp"  # §H.1 object metadata
         # --- and placing them -----------------------------------------------
         # Reconstructed objects are mono signals with a position each; a part
@@ -141,6 +139,18 @@ target_sources(iclforge_ac3_minimal
         # eac3_atmos_render row exercises it onto 7.1.4.
         "${PROJECT_SOURCE_DIR}/libs/render/src/spatial.cpp"
 )
+# §6 object reconstruction from the bed, and the polyphase QMF bank it runs through; or, without
+# ICLFORGE_MINIMAL_OBJECTS, the variant that reads no joc() payload, so that a stream plays as its
+# bed. A file choice, as the reference transform's is above.
+if(ICLFORGE_MINIMAL_OBJECTS)
+    target_sources(iclforge_ac3_minimal
+        PRIVATE
+            src/oba/joc.cpp
+            "${PROJECT_SOURCE_DIR}/libs/dsp/src/qmf.cpp")
+else()
+    target_sources(iclforge_ac3_minimal PRIVATE src/oba/none/joc.cpp)
+    message(STATUS "Minimum-footprint profile: no object reconstruction, a stream plays as its bed")
+endif()
 else()
 target_sources(iclforge_ac3_minimal
     PRIVATE

@@ -83,6 +83,15 @@ struct Options {
     // so what a program could take when the sink started is not what it can when a server dials.
     // An empty answer leaves the extension role unlisted for that connection.
     std::function<std::vector<sendspin::player::DataType>()> data_types_now;
+    // When set, asked for each connection instead of `layout`, `output_count` and `pcm_channels`,
+    // just before the program's Outputs are asked for that connection's: what the device is now,
+    // for a program whose device changes under it (a TV box's HDMI output).
+    struct Rendering {
+        std::string layout;
+        std::int32_t output_count = 2;
+        std::vector<std::int32_t> pcm_channels{2};
+    };
+    std::function<Rendering()> rendering_now;
     // Offer _iclforge_player@v1 before player@v1, as a Hearth sink does.
     bool extension_role = true;
     // Lists the Settings command in the extension role's state and applies
@@ -133,6 +142,9 @@ struct Options {
     CodeMethod code_method = CodeMethod::kDynamic;
     // Eight digits, for CodeMethod::kStatic.
     std::string static_code;
+    // A sentence that tells the server's operator what to do on this device to open a pairing window
+    // (Sink::open_window()), sent while an attempt waits for one: 200 bytes at most, and empty for none.
+    std::string pairing_gesture;
     bool advertise = true;
     // The IPv4 interfaces to advertise on; empty for every one.
     std::vector<std::string> mdns_interfaces;
@@ -217,6 +229,10 @@ class StreamOutput {
     virtual void end() = 0;
     // One chunk to be played from `local_time`, in the sink's steady clock's microseconds.
     virtual void write(std::span<const std::uint8_t> frame, std::int64_t local_time) = 0;
+    // The volume (0 to 100) and the mute a server set on this role, which the output applies to
+    // what it plays: the specification's gain is (volume / 100)^1.5. An output that plays nothing
+    // ignores it.
+    virtual void set_volume(std::int32_t /*volume*/, bool /*muted*/) {}
     [[nodiscard]] virtual OutputCounts counts() const = 0;
     // The file the current or last stream went to, for the log; empty when it went to none.
     [[nodiscard]] virtual const std::filesystem::path& file() const = 0;
@@ -245,6 +261,9 @@ class BurstStreamOutput {
     // Options::karaoke is on. An output that does not reproduce ignores it.
     virtual void set_karaoke(sendspin::player::Karaoke reproduction, sendspin::player::KaraokeVocals vocals,
                              const std::array<double, 3>& levels_db) = 0;
+    // As StreamOutput::set_volume. Coded bits cannot be made quieter, so an output that hands them
+    // on can only mute.
+    virtual void set_volume(std::int32_t /*volume*/, bool /*muted*/) {}
     [[nodiscard]] virtual OutputCounts counts() const = 0;
     [[nodiscard]] virtual const std::filesystem::path& file() const = 0;
     // What the output found in the current stream, once it has: the role's `decoder` state.
@@ -259,6 +278,11 @@ class BurstStreamOutput {
 // What a sink asks of its program for each connection: the two outputs, made when the connection
 // is. `connection` is the sink's own number for it, from 1, which a program may name files by.
 // Called from the sink's thread that accepts a connection, with the session lock held.
+//
+// hold() says when to be silent: a sink that offers a dynamic code plays nothing a server sends
+// while a pairing window is open (sendspin/pairing_flow.hpp, OutputHold). What an output plays then
+// is silence in the time of what it was sent, so that it is in step when the hold ends. An output
+// nobody hears, a test's file, may ignore it.
 class Outputs {
    public:
     Outputs() = default;
@@ -270,6 +294,13 @@ class Outputs {
 
     [[nodiscard]] virtual std::unique_ptr<StreamOutput> stream(std::uint64_t connection) = 0;
     [[nodiscard]] virtual std::unique_ptr<BurstStreamOutput> bursts(std::uint64_t connection) = 0;
+
+    // On the clock of sendspin::SteadyClock. Never held for a sink with no dynamic code.
+    [[nodiscard]] const sendspin::pairing_flow::OutputHold& hold() const { return hold_; }
+
+   private:
+    friend class Sink;
+    sendspin::pairing_flow::OutputHold hold_;
 };
 
 // The request a sink's remote makes when the singer picks a vocals choice.
@@ -296,11 +327,15 @@ class Sink {
     [[nodiscard]] std::string client_id() const;
     [[nodiscard]] std::string pairing_token() const;
 
-    // The operator's actions on the device: a gesture opening the static code's window, a reset
-    // of the round limit, and cancelling the attempt in progress.
+    // The operator's actions on the device: a gesture that opens a pairing window for five minutes,
+    // which every attempt by a code needs, and one that closes it and cancels the attempt in
+    // progress. The program calls open_window() for a person at the device and nothing else.
     void open_window();
-    void reset_rounds();
     void cancel_pairing();
+
+    // What servers call the sink: Options::name, or the name a server gave it since, which the state
+    // directory keeps.
+    [[nodiscard]] std::string name() const;
 
     // Another source holds the device (audio focus was lost to a call, a navigation voice, another
     // app): tells every server so, as the specification's `external_source`, and again when it is
@@ -324,6 +359,8 @@ class Sink {
     // what each is doing here, the code a server asked to pair by that has not yet been typed there,
     // and how many servers this sink holds a pairing record for.
     struct Status {
+        // Sink::name().
+        std::string name;
         enum class Activity : std::uint8_t { kNothing, kPairing, kPlayback };
         struct Peer {
             std::uint64_t id = 0;
@@ -344,8 +381,12 @@ class Sink {
         };
         std::vector<Peer> connections;
         std::optional<std::string> pairing_code;
+        // A pairing window is open, and a server's attempt waits for one to be opened.
+        bool pairing_window = false;
+        bool pairing_waiting = false;
         std::size_t paired_servers = 0;
     };
+    // While Outputs::hold() holds, server_name is left out: a screen shows nothing a server chose.
     [[nodiscard]] Status status() const;
 
     // What the other roles have received, over every connection: the server/state messages and the
@@ -378,7 +419,8 @@ class Sink {
     // What a screen draws of the lyrics now (lyric_frame.hpp): the document the sink holds for the
     // item playing, followed on the sink's own clock by the server's anchors, less `delay_ms`, the
     // singer's nudge (positive shows the lyrics later). A sink that holds none answers
-    // StageMode::kNoLyrics, with `streaming` saying whether a stream is open. Safe to call from a
+    // StageMode::kNoLyrics, with `streaming` saying whether a stream is open, and so does one whose
+    // outputs are held for pairing. Safe to call from a
     // thread of the program's own, as the totals are.
     [[nodiscard]] LyricFrame lyric_frame(std::int64_t delay_ms = 0,
                                          const lyrics::StageOptions& options = {}) const;
@@ -393,6 +435,10 @@ class Sink {
     void run_posted();
     // Tells connection `id` that another server has taken the sink.
     void displace(sendspin::Arbiter::Id id);
+    // A server renamed the sink: keeps the name and tells every server.
+    void rename(const std::string& name);
+    // Tells every session the sink's name, which reports what has changed for its server.
+    void report_name();
     // Forgets connection `id`, whose connection has ended.
     void remove(sendspin::Arbiter::Id id);
     void for_each_connection(const std::function<void(Connection&)>& visit);
@@ -415,6 +461,9 @@ class Sink {
 
     mutable std::mutex roles_mutex_;
     Roles roles_;
+
+    mutable std::mutex name_mutex_;
+    std::string name_;
 
     std::mutex posted_mutex_;
     std::condition_variable posted_changed_;

@@ -5,11 +5,12 @@ The firmware images (firmware/hearth-sink, built in the espressif/idf container)
 and the third-party components it carries, and the managed LVGL. Their licences ask that the
 copyright notice and the licence text travel with a binary, so Hearth's NOTICES.txt
 (notices/fragments/hearth-firmware.txt, which includes this file) carries them. The texts are
-copied from the components' own files, not retyped, so this reads an ESP-IDF checkout and the
-LVGL component:
+copied from the components' own files, not retyped, so this reads an ESP-IDF checkout and an LVGL
+one, at the tag firmware/hearth-sink/main/idf_component.yml takes (the registry's copy of LVGL
+leaves out the font licences since 9.6):
 
     python tools/generators/gen_esp_idf_notices.py --idf D:/esp/esp-idf \\
-        --lvgl firmware/hearth-sink/managed_components/lvgl__lvgl \\
+        --lvgl D:/src/lvgl \\
         --out notices/licences/ESP-IDF-components.txt
 
 Which components are the ones linked comes from `esp-idf-sbom create --rem-unused` of the S3, C6
@@ -135,9 +136,9 @@ def picolibc(path: Path) -> str:
         return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", name)]
 
     out = [
-        "picolibc 1.8.10 (the C library of ESP-IDF v6.1) is a set of files from many sources: the",
-        "copyright holders and licence of each follow, as picolibc's COPYING.picolibc states them,",
-        "without the lists of files. A licence's name is only a label here.",
+        "picolibc 1.8.10 (the C library of ESP-IDF v6.1.1) is a set of files from many sources:",
+        "the copyright holders and licence of each follow, as picolibc's COPYING.picolibc",
+        "states them, without the lists of files. A licence's name is only a label here.",
         "",
     ]
     for name in sorted(texts, key=natural):
@@ -181,7 +182,7 @@ def section(title: str, used_by: str, licence: str, source: str, body: str) -> s
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--idf", required=True, type=Path, help="an ESP-IDF checkout")
-    parser.add_argument("--lvgl", required=True, type=Path, help="the lvgl/lvgl managed component")
+    parser.add_argument("--lvgl", required=True, type=Path, help="an LVGL checkout")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     idf = args.idf
@@ -212,7 +213,7 @@ def main() -> int:
     ))
 
     parts.append(section(
-        "Mbed TLS 4.1.0 and TF-PSA-Crypto 1.1.0",
+        "Mbed TLS 4.1.1 and TF-PSA-Crypto 1.1.1",
         "TLS and the cryptography under Sendspin's encryption and OTA in the sink images",
         "Apache-2.0 OR GPL-2.0-or-later; used under Apache-2.0, whose text is the first section",
         "components/mbedtls/mbedtls/LICENSE, which states the dual licence",
@@ -301,19 +302,19 @@ def main() -> int:
         read(tiny),
     ))
 
-    fonts = args.lvgl / "scripts" / "built_in_font" / "font_license"
+    fonts = args.lvgl / "scripts" / "generators" / "built_in_font" / "font_license"
     parts.append(section(
         "Montserrat, in LVGL's built-in font",
         "the ESP32-P4 sink image: LVGL's default font (lv_font_montserrat_14) is linked in",
         "SIL Open Font License 1.1, Copyright 2011 The Montserrat Project Authors",
-        "lvgl/scripts/built_in_font/font_license/Montserrat/OFL.txt",
+        "lvgl/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt",
         read(fonts / "Montserrat" / "OFL.txt"),
     ))
     parts.append(section(
         "Font Awesome 5 Free, the symbols in LVGL's built-in font",
         "the ESP32-P4 sink image: lv_font_montserrat_14 carries LVGL's symbol glyphs",
         "icons CC BY 4.0, fonts SIL OFL 1.1, code MIT (Fonticons, Inc.)",
-        "lvgl/scripts/built_in_font/font_license/FontAwesome5/LICENSE.txt",
+        "lvgl/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt",
         read(fonts / "FontAwesome5" / "LICENSE.txt"),
     ))
 

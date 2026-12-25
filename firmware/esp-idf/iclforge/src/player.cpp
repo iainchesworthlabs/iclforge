@@ -23,6 +23,7 @@
 
 #include "iclforge/ac3/core/eac3_tables.hpp"
 #include "lane_executor.hpp"
+#include "objects_build.hpp"
 #include "iclforge/ac3/core/tables.hpp"
 #include "iclforge/ac3/decoder/serving.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
@@ -1258,7 +1259,8 @@ bool Player::start() {
     // mono room, the renderer for everything else, with the objects
     // reconstructed when the layout asks for what the bed cannot give.
     const iclforge::ac3::render::Serving serving =
-        iclforge::ac3::render::serve(im.config.layout, im.config.stereo_fold, im.config.objects);
+        iclforge::ac3::render::serve(im.config.layout, im.config.stereo_fold,
+                                     iclforge::buildable_objects(im.config.objects));
     im.fold = serving.fold;
     im.fold_word = im.fold == iclforge::ac3::DownmixTarget::kMono   ? "mono"
                    : im.fold == iclforge::ac3::DownmixTarget::kLtRt ? "ltrt"

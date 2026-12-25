@@ -222,6 +222,32 @@ TEST_CASE("stream roles: source objects and chunks", "[sendspin][roles]") {
     CHECK_FALSE(command.has_value());
     CHECK_FALSE(source::read_command(Parsed(R"({})").root(), command));
 
+    // The input's name, and the command that sets it. Start and stop are not among the commands listed.
+    const source::State named{.signal = source::Signal::kPresent,
+                              .supported_commands = {source::Command::kSetName},
+                              .name = "Record player"};
+    const std::string named_text = written(named, source::write_state);
+    CHECK(named_text == R"({"signal":"present","supported_commands":["set_name"],"name":"Record player"})");
+    CHECK(source::read_state(Parsed(named_text).root()) == named);
+    CHECK(source::read_state(
+              Parsed(R"({"signal":"present","supported_commands":["start","paint","set_name","set_name"]})").root())
+              ->supported_commands == std::vector<source::Command>{source::Command::kSetName});
+    CHECK_FALSE(source::read_state(Parsed(R"({"signal":"present","supported_commands":[1]})").root()));
+    CHECK_FALSE(source::read_state(Parsed(R"({"signal":"present","supported_commands":"set_name"})").root()));
+    CHECK_FALSE(source::read_state(Parsed(R"({"signal":"present","name":7})").root()));
+    CHECK_FALSE(source::read_state(
+        Parsed(R"({"signal":"present","name":")" + std::string(65, 'n') + "\"}").root()));
+    source::CommandMessage rename;
+    rename.command = source::Command::kSetName;
+    rename.name = "Tape";
+    CHECK(written(rename, source::write_command) == R"({"command":"set_name","name":"Tape"})");
+    REQUIRE(source::read_command(Parsed(R"({"command":"set_name","name":"Tape"})").root(), command));
+    CHECK(command == rename);
+    // An empty name removes it; no name at all is malformed.
+    REQUIRE(source::read_command(Parsed(R"({"command":"set_name","name":""})").root(), command));
+    CHECK(command->name.empty());
+    CHECK_FALSE(source::read_command(Parsed(R"({"command":"set_name"})").root(), command));
+
     const std::vector<std::uint8_t> frame{9, 8, 7};
     const std::vector<std::uint8_t> chunk = source::write_chunk(-2, frame);
     CHECK(chunk == std::vector<std::uint8_t>{12, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE, 9, 8, 7});

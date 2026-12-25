@@ -226,10 +226,12 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         switch (command.command) {
             case m::PlayerCommand::kVolume:
                 state_.volume = command.volume;
+                output_->set_volume(state_.volume.value_or(100), state_.muted.value_or(false));
                 log("volume " + std::to_string(command.volume));
                 break;
             case m::PlayerCommand::kMute:
                 state_.muted = command.mute;
+                output_->set_volume(state_.volume.value_or(100), state_.muted.value_or(false));
                 log(command.mute ? "muted" : "unmuted");
                 break;
             case m::PlayerCommand::kSetOutputDelay:
@@ -252,29 +254,42 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         }
     }
 
+    void on_set_name(const std::string& name) override {
+        Sink* sink = sink_;
+        sink_->post([sink, name] { sink->rename(name); });
+    }
+
     void on_unpaired(const Key32& server_key) override {
         sink_->store_->remove_record(server_key);
+        Sink* sink = sink_;
+        sink_->post([sink] { sink->report_name(); });
         log("unpaired by server " + short_key(server_key));
     }
 
     void on_pairing_code(const flow::Code& code) override {
+        pairing_waiting_ = false;
         pairing_code_ = code_text(code);
         log("PAIRING CODE " + *pairing_code_);
     }
 
     void on_pairing_held_back() override {
-        log("pairing waits for the operator: type 'window' to open the static code's window, or 'reset' at the "
-            "round limit");
+        pairing_waiting_ = true;
+        log("pairing waits for the operator to open a pairing window here");
     }
 
     void on_paired(const Key32& server_key, const Key32& long_term_psk) override {
         pairing_code_.reset();
+        pairing_waiting_ = false;
         const bool stored = sink_->store_->add_record(server_key, long_term_psk);
         log("paired with server " + short_key(server_key) + (stored ? "" : " (the record could not be saved)"));
+        // What an unpaired server may change has gone from it.
+        Sink* sink = sink_;
+        sink_->post([sink] { sink->report_name(); });
     }
 
     void on_pairing_ended(std::optional<pm::AbortReason> reason) override {
         pairing_code_.reset();
+        pairing_waiting_ = false;
         log("pairing " + std::string(abort_text(reason)));
     }
 
@@ -290,7 +305,8 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
                                                                                  : "AC-4 ";
         // "to 7.1.4" when the program renders to a layout, and nothing when it does not (it hands the
         // bytes on, as the Android app does).
-        const std::string layout = sink_->options_.layout.empty() ? std::string{} : " to " + sink_->options_.layout;
+        const std::string rendered = iclforge_state_.layout.value_or(std::string{});
+        const std::string layout = rendered.empty() ? std::string{} : " to " + rendered;
         log("burst stream " + std::string(codec) + std::to_string(stream.sample_rate) + " Hz" + layout +
             (writing ? (bursts_->file().empty() ? std::string{} : " in " + bursts_->file().string())
                      : std::string(" (not written)")));
@@ -325,10 +341,14 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         switch (command.command) {
             case ac::Command::kVolume:
                 iclforge_state_.volume = command.volume;
+                bursts_->set_volume(iclforge_state_.volume.value_or(100),
+                                    iclforge_state_.muted.value_or(false));
                 log("volume " + std::to_string(command.volume));
                 break;
             case ac::Command::kMute:
                 iclforge_state_.muted = command.mute;
+                bursts_->set_volume(iclforge_state_.volume.value_or(100),
+                                    iclforge_state_.muted.value_or(false));
                 log(command.mute ? "muted" : "unmuted");
                 break;
             case ac::Command::kSetOutputDelay:
@@ -458,6 +478,11 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         if (state.metadata) {
             text += metadata ? " metadata \"" + metadata->title.value_or("") + "\""
                              : std::string(" metadata cleared");
+            if (metadata && metadata->progress) {
+                text += " at " + std::to_string(metadata->progress->track_progress_ms) + " of " +
+                        std::to_string(metadata->progress->track_duration_ms) + " ms, speed " +
+                        std::to_string(metadata->progress->playback_speed);
+            }
         }
         if (state.controller) {
             text += " controller volume " + std::to_string(state.controller->volume) +
@@ -561,6 +586,9 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
     }
     [[nodiscard]] std::optional<std::string> pairing_code() {
         return driver().inspect([&] { return pairing_code_; });
+    }
+    [[nodiscard]] bool pairing_waiting() {
+        return driver().inspect([&] { return pairing_waiting_; });
     }
 
     // What this connection's server last said is playing (metadata@v1), none once it cleared it.
@@ -677,6 +705,8 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
     // What this connection was admitted for, and the code its server asked to pair by.
     Sink::Status::Activity activity_ = Sink::Status::Activity::kNothing;
     std::optional<std::string> pairing_code_;
+    // The attempt waits for a pairing window.
+    bool pairing_waiting_ = false;
     std::unique_ptr<StreamOutput> output_;
     std::unique_ptr<BurstStreamOutput> bursts_;
     // The decoder report last sent.
@@ -725,7 +755,7 @@ std::expected<std::unique_ptr<Sink>, std::string> Sink::start(Options options, O
             .service = std::string(sendspin::discovery::kPlayerService),
             .instance = sink->options_.name,
             .port = sink->listener_->port(),
-            .txt = {{.key = "path", .value = std::string(websocket::kPath)}, {.key = "name", .value = sink->options_.name}}};
+            .txt = {{.key = "path", .value = std::string(websocket::kPath)}, {.key = "name", .value = sink->name()}}};
         sink->advertiser_ = sendspin::discovery::mdns::advertise(
             std::move(advertisement), {.interfaces = sink->options_.mdns_interfaces, .host = {}});
         if (!sink->advertiser_) {
@@ -741,7 +771,12 @@ Sink::Sink(Options options, Outputs& outputs, Log& log, std::unique_ptr<Store> s
       log_(&log),
       store_(std::move(store)),
       arbiter_(store_->last_playback()),
-      worker_([this] { run_posted(); }) {}
+      name_(store_->name(options_.name).value_or(options_.name)),
+      worker_([this] { run_posted(); }) {
+    if (options_.code_method == CodeMethod::kDynamic) {
+        pairing_state_.hold = &outputs_->hold_;
+    }
+}
 
 Sink::~Sink() {
     advertiser_.reset();
@@ -760,17 +795,25 @@ Sink::~Sink() {
         remaining.swap(connections_);
     }
     remaining.clear();
+    // The outputs outlive the sink, and nothing holds them once it has gone.
+    pairing_state_.close_window();
 }
 
 void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
     sendspin::PlayerConfig config;
     config.identity = store_->identity();
-    config.name = options_.name;
+    config.name = name();
+    config.takes_name = true;
     config.device_info = {.product_name = options_.product_name,
                           .manufacturer = options_.manufacturer,
                           .software_version = {},
                           .mac_address = {}};
     config.supported_roles = {"player@v1"};
+    const Options::Rendering rendering =
+        options_.rendering_now ? options_.rendering_now()
+                               : Options::Rendering{.layout = options_.layout,
+                                                    .output_count = options_.output_count,
+                                                    .pcm_channels = options_.pcm_channels};
     std::vector<m::AudioFormat> formats;
     for (const m::Codec codec : options_.codecs) {
         if (codec == m::Codec::kOpus) {
@@ -778,7 +821,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
                 {.codec = codec, .channels = 2, .sample_rate = 48000, .bit_depth = 16});
             continue;
         }
-        for (const std::int32_t channels : options_.pcm_channels) {
+        for (const std::int32_t channels : rendering.pcm_channels) {
             formats.push_back(
                 {.codec = codec, .channels = channels, .sample_rate = 48000, .bit_depth = 16});
             formats.push_back(
@@ -805,6 +848,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
                                        .formats = {}});
         config.static_code = options_.static_code;
     }
+    config.pairing_gesture = options_.pairing_gesture;
     config.unpaired_access = options_.unpaired_access;
     config.player_state = {.volume = 100,
                            .muted = false,
@@ -820,7 +864,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         ac::Support support;
         support.data_types = data_types;
         support.sample_rates = options_.sample_rates;
-        support.outputs.count = options_.output_count;
+        support.outputs.count = rendering.output_count;
         support.outputs.bit_depth = 32;
         support.outputs.bit_depths = {32};
         support.layout_grammar = 1;
@@ -856,8 +900,8 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         support.requests = options_.requests;
         config.iclforge_support = std::move(support);
         // What the sink's streams are rendered to, as its own page would say.
-        if (!options_.layout.empty()) {
-            config.iclforge_state.layout = options_.layout;
+        if (!rendering.layout.empty()) {
+            config.iclforge_state.layout = rendering.layout;
         }
         config.iclforge_state.volume = 100;
         config.iclforge_state.muted = false;
@@ -933,6 +977,11 @@ void Sink::remove(Arbiter::Id id) {
         ended_totals_.burst_frames += counted.burst_frames;
     }
     log("[" + std::to_string(id) + "] closed");
+    // A window goes with the connection it was bound to: another server's attempt may take it now.
+    ended.reset();
+    for_each_connection([](Connection& connection) {
+        connection.driver().call([&] { return connection.session().resume_pairing(); });
+    });
 }
 
 void Sink::post(std::function<void()> work) {
@@ -997,20 +1046,39 @@ void Sink::open_window() {
     });
 }
 
-void Sink::reset_rounds() {
+void Sink::cancel_pairing() {
     {
         const std::lock_guard lock(*session_lock_);
-        pairing_state_.reset_rounds();
+        pairing_state_.close_window();
     }
-    log("round limit reset");
     for_each_connection([](Connection& connection) {
-        connection.driver().call([&] { return connection.session().resume_pairing(); });
+        connection.driver().call([&] { return connection.session().cancel_pairing(); });
     });
 }
 
-void Sink::cancel_pairing() {
-    for_each_connection([](Connection& connection) {
-        connection.driver().call([&] { return connection.session().cancel_pairing(); });
+std::string Sink::name() const {
+    const std::lock_guard lock(name_mutex_);
+    return name_;
+}
+
+void Sink::rename(const std::string& name) {
+    const std::string next = name.empty() ? options_.name : name;
+    if (!store_->set_name(options_.name, next)) {
+        log("a new name could not be kept");
+        return;
+    }
+    {
+        const std::lock_guard lock(name_mutex_);
+        name_ = next;
+    }
+    log("renamed " + next);
+    report_name();
+}
+
+void Sink::report_name() {
+    const std::string now = name();
+    for_each_connection([&](Connection& connection) {
+        connection.driver().call([&] { return connection.session().set_name(now); });
     });
 }
 
@@ -1082,21 +1150,32 @@ Sink::Status Sink::status() const {
         }
     }
     Status out;
+    out.name = name();
     for (const std::shared_ptr<Connection>& connection : all) {
         out.connections.push_back(connection->peer_status());
         if (!out.pairing_code) {
             out.pairing_code = connection->pairing_code();
         }
+        out.pairing_waiting = out.pairing_waiting || connection->pairing_waiting();
     }
     {
         // The records are added from a session's callback, under the sessions' shared lock.
         const std::lock_guard lock(*session_lock_);
         out.paired_servers = store_->records();
+        out.pairing_window = pairing_state_.window_open(clock_.now_us());
+    }
+    if (outputs_->hold().held(clock_.now_us())) {
+        for (Status::Peer& peer : out.connections) {
+            peer.server_name.clear();
+        }
     }
     return out;
 }
 
 LyricFrame Sink::lyric_frame(std::int64_t delay_ms, const iclforge::lyrics::StageOptions& options) const {
+    if (outputs_->hold().held(clock_.now_us())) {
+        return {};
+    }
     std::vector<std::shared_ptr<Connection>> all;
     {
         const std::lock_guard lock(connections_mutex_);

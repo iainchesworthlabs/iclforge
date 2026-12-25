@@ -46,6 +46,7 @@
 #include "iclforge/render/trim_delay.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
+#include "objects_build.hpp"
 #include "opus_stream.hpp"
 
 #include "iclforge/access_units.hpp"
@@ -217,9 +218,12 @@ struct BurstPlayer::Impl {
     std::atomic<bool> stopping{false};
     std::atomic<bool> held{false};
 
-    // Every float buffer, one allocation: the rendered slots, the outputs,
-    // the playout's staging, the PCM path's channels and the delay lines.
+    // The block buffers, one allocation: the rendered slots, the outputs, the playout's staging and
+    // the PCM path's channels (size_buffers()). The delay lines are the other.
     float* floats = nullptr;
+    std::size_t buffer_slots = 0;
+    std::size_t buffer_outputs = 0;
+    float* delay_floats = nullptr;
     std::array<std::span<float>, kMaxSlots> rendered{};
     std::array<std::span<float>, Playout::kMaxOutputs> outputs{};
     std::array<std::span<const float>, kMaxSlots> rendered_views{};
@@ -423,10 +427,11 @@ struct BurstPlayer::Impl {
 
     // The outputs the sink is opened for: the layout's slots, or as many as
     // the routing reaches, and the identified output.
-    [[nodiscard]] std::size_t outputs_needed() const {
-        std::size_t needed = routing.outputs() > 0 ? 0 : layout.slots();
-        for (std::size_t c = 0; c < routing.channels(); ++c) {
-            const int output = routing.output_of(c);
+    [[nodiscard]] std::size_t outputs_needed() const { return outputs_needed(layout, routing); }
+    [[nodiscard]] std::size_t outputs_needed(const OutputLayout& of_layout, const Routing& of_routing) const {
+        std::size_t needed = of_routing.outputs() > 0 ? 0 : of_layout.slots();
+        for (std::size_t c = 0; c < of_routing.channels(); ++c) {
+            const int output = of_routing.output_of(c);
             if (output != Routing::kUnassigned) {
                 needed = std::max(needed, static_cast<std::size_t>(output) + 1);
             }
@@ -437,10 +442,79 @@ struct BurstPlayer::Impl {
         return std::clamp<std::size_t>(needed, 1, std::min(config.max_outputs, Playout::kMaxOutputs));
     }
 
-    // Everything that follows from the layout and the decoder's settings.
-    void configure(const OutputLayout& new_layout, const iclforge::ac3::DecoderConfig& decoder, iclforge::ac3::DownmixTarget fold,
-                   iclforge::ac3::render::ObjectsPolicy objects, double crossover_hz, const std::optional<Routing>& new_routing,
+    // The block buffers for `slots` slots and `open` outputs. With PSRAM they are made once, for the
+    // most the board can be set to. Without it they come out of the RAM that the decoder and Wi-Fi
+    // use, so they are the size of the layout in force: 8 KB for 2.0, where the most is 34 KB.
+    // False, with the buffers as they were, if there is no memory for a larger set. The new set is
+    // made before the old one goes, so this is called with the decoders dropped.
+    [[nodiscard]] bool size_buffers(std::size_t slots, std::size_t open) {
+        const std::uint32_t caps = bulk_caps();
+        if ((caps & MALLOC_CAP_SPIRAM) != 0) {
+            slots = kMaxSlots;
+            open = config.max_outputs;
+        }
+        if (floats != nullptr && slots == buffer_slots && open == buffer_outputs) {
+            return true;
+        }
+        const std::size_t count = (slots + (2 * open) + pcm_channels.size()) * kBlock;
+        auto* const made = static_cast<float*>(heap_caps_calloc(count, sizeof(float), caps));
+        if (made == nullptr) {
+            return floats != nullptr && slots <= buffer_slots && open <= buffer_outputs;
+        }
+        std::span<float> rest(made, count);
+        const auto take = [&rest](std::size_t blocks) {
+            const std::span<float> taken = rest.first(blocks * kBlock);
+            rest = rest.subspan(blocks * kBlock);
+            return taken;
+        };
+        rendered.fill({});
+        outputs.fill({});
+        for (std::size_t s = 0; s < slots; ++s) {
+            rendered[s] = take(1);
+        }
+        for (std::size_t o = 0; o < open; ++o) {
+            outputs[o] = take(1);
+        }
+        const std::span<float> staging = take(open);
+        for (std::span<float>& channel : pcm_channels) {
+            channel = take(1);
+        }
+        if (playout) {
+            playout->flush(esp_timer_get_time(), timed);
+            playout->set_storage(staging, open);
+            playout->realign();
+        } else {
+            playout.emplace(staging, open, config.tuning);
+        }
+        heap_caps_free(floats);
+        floats = made;
+        buffer_slots = slots;
+        buffer_outputs = open;
+        return true;
+    }
+
+    // Everything that follows from the layout and the decoder's settings. False, with the layout
+    // and the settings as they were, if there is no memory for the layout's buffers.
+    bool configure(const OutputLayout& new_layout, const iclforge::ac3::DecoderConfig& decoder, iclforge::ac3::DownmixTarget fold,
+                   iclforge::ac3::render::ObjectsPolicy wanted_objects, double crossover_hz, const std::optional<Routing>& new_routing,
                    std::optional<std::span<const double>> trims, std::optional<std::span<const double>> delays) {
+        const Routing next_routing =
+            new_routing ? *new_routing
+                        : Routing::identity(new_layout.slots(), new_layout.slots()).value_or(Routing{});
+        // Given back before the buffers are made and the sink is opened: a layout with more outputs
+        // makes both larger (a TDM line's DMA queue holds the outputs it carries), and an AC-4
+        // decoder keeps nearly all of internal RAM between plays. They were made with the settings
+        // that go.
+        drop_decoders();
+        // The outputs open now are written until the sink is open for the new count: open_outputs()
+        // gives back what is over.
+        if (!size_buffers(new_layout.slots(), std::max(outputs_needed(new_layout, next_routing), outputs_open))) {
+            std::printf("burst player: no memory for the buffers of layout %s; layout %s stays\n",
+                        new_layout.text().data(), layout.text().data());
+            reset_decoding();
+            return false;
+        }
+        const iclforge::ac3::render::ObjectsPolicy objects = iclforge::buildable_objects(wanted_objects);
         layout = new_layout;
         serving = iclforge::ac3::render::serve(layout, fold, objects);
         objects_always = objects == iclforge::ac3::render::ObjectsPolicy::kAlways;
@@ -448,20 +522,13 @@ struct BurstPlayer::Impl {
         rebuild_decoder_config();
         renderer = LayoutRenderer{layout, config.sample_rate, crossover_hz};
         renderer_bed.reset();
-        if (new_routing) {
-            routing = *new_routing;
-        } else {
-            routing = Routing::identity(layout.slots(), layout.slots()).value_or(Routing{});
-        }
+        routing = next_routing;
         // A server's trims and delays replace the listener's table whole, each as the server sent it; a key it
         // left out is the table's.
         trim.set_server(trims, delays);
-        // Given back before the sink is opened: a layout with more outputs makes the sink's DMA
-        // queue larger (a TDM line's holds the outputs it carries), and an AC-4 decoder keeps
-        // nearly all of internal RAM between plays.
-        drop_decoders();  // made with the settings these are
         open_outputs(false);
         reset_decoding();
+        return true;
     }
 
     // The configuration the AC-3 and E-AC-3 decoders are made with: the board's and the server's
@@ -510,7 +577,9 @@ struct BurstPlayer::Impl {
             if (playout && needed != outputs_open) {
                 playout->flush(esp_timer_get_time(), timed);
             }
-            if (sink.open(config.sample_rate, needed)) {
+            // An identified output may be past the layout's own.
+            const bool room = needed <= buffer_outputs || size_buffers(std::max(layout.slots(), buffer_slots), needed);
+            if (room && sink.open(config.sample_rate, needed)) {
                 outputs_open = needed;
             } else {
                 std::printf("burst player: the sink cannot open %u outputs\n", static_cast<unsigned>(needed));
@@ -519,18 +588,24 @@ struct BurstPlayer::Impl {
                 playout->set_outputs(outputs_open);
                 playout->realign();
             }
+            if (outputs_open == needed) {
+                // Gives back what the last layout or the tone needed and this one does not. If the
+                // smaller set cannot be made, the larger one stays in use.
+                (void)size_buffers(layout.slots(), outputs_open);
+            }
         }
         trim.configure(layout, routing, outputs_open);
     }
 
-    void configure_defaults(const OutputLayout& new_layout) {
-        configure(new_layout, config.decoder, config.stereo_fold, config.objects, LayoutRenderer::kDefaultCrossoverHz,
-                  std::nullopt, std::nullopt, std::nullopt);
+    bool configure_defaults(const OutputLayout& new_layout) {
+        return configure(new_layout, config.decoder, config.stereo_fold, config.objects,
+                         LayoutRenderer::kDefaultCrossoverHz, std::nullopt, std::nullopt, std::nullopt);
     }
 
     // The server's settings, which replace every earlier one whole: a key
-    // left out takes the board's own value. Checked when they arrived.
-    void apply(const ac::Settings& s) {
+    // left out takes the board's own value. Checked when they arrived. False if there was no memory
+    // for them (configure()).
+    bool apply(const ac::Settings& s) {
         OutputLayout new_layout = config.layout;
         if (s.layout) {
             if (const auto parsed = OutputLayout::parse(*s.layout)) {
@@ -603,12 +678,17 @@ struct BurstPlayer::Impl {
         if (s.routing) {
             new_routing = Routing::parse(*s.routing, std::min(config.max_outputs, Playout::kMaxOutputs));
         }
-        configure(new_layout, decoder, fold, objects, s.crossover_hz.value_or(LayoutRenderer::kDefaultCrossoverHz),
-                  new_routing,
-                  s.trim_db ? std::optional<std::span<const double>>(std::span<const double>(*s.trim_db)) : std::nullopt,
-                  s.delay_ms ? std::optional<std::span<const double>>(std::span<const double>(*s.delay_ms)) : std::nullopt);
+        if (!configure(
+                new_layout, decoder, fold, objects, s.crossover_hz.value_or(LayoutRenderer::kDefaultCrossoverHz),
+                new_routing,
+                s.trim_db ? std::optional<std::span<const double>>(std::span<const double>(*s.trim_db)) : std::nullopt,
+                s.delay_ms ? std::optional<std::span<const double>>(std::span<const double>(*s.delay_ms))
+                           : std::nullopt)) {
+            return false;
+        }
         std::printf("burst player: settings %lld applied: layout %s, %u outputs\n",
                     static_cast<long long>(s.revision), layout.text().data(), static_cast<unsigned>(outputs_open));
+        return true;
     }
 
     // At a burst boundary, or while nothing plays.
@@ -633,11 +713,12 @@ struct BurstPlayer::Impl {
             trim.set_table(*new_trim);
         }
         if (settings) {
-            apply(*settings);
-            const std::lock_guard lock(settings_mutex);
-            settings_revision = settings->revision;
+            if (apply(*settings)) {
+                const std::lock_guard lock(settings_mutex);
+                settings_revision = settings->revision;
+            }
         } else if (own_layout) {
-            configure_defaults(*own_layout);
+            (void)configure_defaults(*own_layout);
         }
         if (identify_update) {
             identifying = identify;
@@ -1032,7 +1113,7 @@ struct BurstPlayer::Impl {
     void emit(std::size_t n, std::uint32_t reached, std::size_t unit = 0) {
         if (unit == 0 || unit >= n || n % unit != 0) {
             emit_range(0, n, reached, 0);
-        } else if (target_gain.load() != gain) {
+        } else if (wanted_gain() != gain) {
             for (std::size_t at = 0; at < n; at += unit) {
                 emit_range(at, unit, reached, 0);
             }
@@ -1122,10 +1203,16 @@ struct BurstPlayer::Impl {
         }
     }
 
+    // The volume's gain, or silence while the outputs are held for pairing: the stream plays on
+    // under it, in step for when the hold ends.
+    [[nodiscard]] float wanted_gain() const {
+        return config.outputs_held && config.outputs_held() ? 0.0F : target_gain.load();
+    }
+
     // True when the block was scaled: a block at unity is left as it is, and costs nothing. Only the
     // outputs in `live` are scaled: the others are silence, which scaling does not change.
     bool apply_gain(std::span<const std::span<float>> out, std::size_t n, std::uint32_t live = ~std::uint32_t{0}) {
-        const float target = target_gain.load();
+        const float target = wanted_gain();
         if (target == 1.0F && gain == 1.0F) {
             return false;
         }
@@ -2065,11 +2152,16 @@ struct BurstPlayer::Impl {
         heap_caps_free(send_buffer);
         heap_caps_free(receive_buffer);
         heap_caps_free(floats);
+        heap_caps_free(delay_floats);
         ring_struct = nullptr;
         ring_storage = nullptr;
         send_buffer = nullptr;
         receive_buffer = nullptr;
         floats = nullptr;
+        delay_floats = nullptr;
+        buffer_slots = 0;
+        buffer_outputs = 0;
+        outputs_open = 0;
         playout.reset();
         if (events != nullptr) {
             vEventGroupDelete(events);
@@ -2097,14 +2189,18 @@ bool BurstPlayer::start() {
     im.receive_buffer = static_cast<std::uint8_t*>(heap_caps_malloc(im.entry_bytes, caps));
     im.max_delay_samples = TrimDelay::samples_for_ms(im.config.max_delay_ms, im.config.sample_rate);
     const std::size_t outputs = im.config.max_outputs;
-    const std::size_t float_count = (kMaxSlots * kBlock) + (outputs * kBlock) + (outputs * kBlock) + (2 * kBlock) +
-                                    TrimDelay::storage_floats(outputs, im.max_delay_samples);
-    im.floats = static_cast<float*>(heap_caps_calloc(float_count, sizeof(float), caps));
+    const std::size_t delay_count = TrimDelay::storage_floats(outputs, im.max_delay_samples);
+    if (delay_count > 0) {
+        im.delay_floats = static_cast<float*>(heap_caps_calloc(delay_count, sizeof(float), caps));
+    }
+    const bool buffers =
+        im.size_buffers(im.config.layout.slots(), std::clamp<std::size_t>(im.config.layout.slots(), 1, outputs));
     im.events = xEventGroupCreate();
     if (im.ring_struct == nullptr || im.ring_storage == nullptr || im.send_buffer == nullptr ||
-        im.receive_buffer == nullptr || im.floats == nullptr || im.events == nullptr) {
-        std::printf("burst player: no memory for its buffers (%u floats, a %u-byte ring)\n",
-                    static_cast<unsigned>(float_count), static_cast<unsigned>(im.config.ring_bytes));
+        im.receive_buffer == nullptr || !buffers || (delay_count > 0 && im.delay_floats == nullptr) ||
+        im.events == nullptr) {
+        std::printf("burst player: no memory for its buffers (%u floats of delay, a %u-byte ring)\n",
+                    static_cast<unsigned>(delay_count), static_cast<unsigned>(im.config.ring_bytes));
         im.release();
         return false;
     }
@@ -2115,25 +2211,11 @@ bool BurstPlayer::start() {
         return false;
     }
     im.ring_free_empty = xMessageBufferSpacesAvailable(im.ring);
-    std::span<float> all(im.floats, float_count);
-    std::size_t at = 0;
-    for (std::size_t s = 0; s < kMaxSlots; ++s, at += kBlock) {
-        im.rendered[s] = all.subspan(at, kBlock);
-    }
-    for (std::size_t o = 0; o < outputs; ++o, at += kBlock) {
-        im.outputs[o] = all.subspan(at, kBlock);
-    }
-    const std::span<float> staging = all.subspan(at, outputs * kBlock);
-    at += outputs * kBlock;
-    for (std::size_t c = 0; c < 2; ++c, at += kBlock) {
-        im.pcm_channels[c] = all.subspan(at, kBlock);
-    }
-    im.delay_storage = all.subspan(at);
-    im.playout.emplace(staging, outputs, im.config.tuning);
+    im.delay_storage = std::span<float>(im.delay_floats, delay_count);
     im.trim.setup(im.delay_storage, outputs, im.max_delay_samples, im.config.sample_rate);
     im.trim.set_table(im.config.speaker_trim);
 
-    im.configure_defaults(im.config.layout);
+    (void)im.configure_defaults(im.config.layout);
     std::printf("burst player: ring %u bytes and buffers in %s, layout %s, %u outputs, delay up to %u samples\n",
                 static_cast<unsigned>(im.config.ring_bytes),
                 (caps & MALLOC_CAP_SPIRAM) != 0 ? "PSRAM" : "internal SRAM", im.layout.text().data(),

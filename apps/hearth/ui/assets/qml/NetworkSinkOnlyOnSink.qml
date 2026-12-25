@@ -5,8 +5,9 @@ import QtQuick.Layouts
 import Hearth
 
 // The right-hand "ONLY ON THE SINK" panel (network-sink-speakers.png):
-// identity the sink itself owns - name, slot width, network and firmware -
-// which this page only shows and links out to, never edits. Structured
+// identity the sink itself owns - its name (unless NetworkSinkName.qml offers
+// to change it), slot width, network and firmware - which this panel only
+// shows and links out to, never edits. Structured
 // like NetworkSinkInfo.qml's own label/value rows, for a different map
 // (NetworkController.sinkOnlyOnSink, network_controller.cpp's own
 // sink_only_on_sink_to_map()).
@@ -22,7 +23,7 @@ ColumnLayout {
         { label: qsTr("Slot width"), value: root.sink.slotsText ?? "" },
         { label: qsTr("Network"), value: root.sink.network ?? "" },
         { label: qsTr("Firmware"), value: root.sink.firmware ?? "" }
-    ]
+    ].filter(row => !((NetworkController.selectedSink.canRename ?? false) && row.label === qsTr("Name")))
 
     // Flat with its ordinal as its own run, like the other two columns: the
     // mockup's right column is a heading and a list on the page background,

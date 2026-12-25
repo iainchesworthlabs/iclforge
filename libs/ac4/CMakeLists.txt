@@ -62,6 +62,7 @@ set(_ac4_decoder_sources
     src/decoder/syntax/presentation.cpp
     src/decoder/syntax/ssf.cpp
     src/decoder/syntax/substream.cpp
+    src/oba/alternative.cpp
     src/oba/isf.cpp
     src/oba/objects.cpp)
 

@@ -209,10 +209,12 @@ jobs:
           slug=$(printf '%s' "$VERSION_TAG" | tr '[:upper:]' '[:lower:]' \
             | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//; s/-+/-/g')
           branch="chore/bump-packaging-manifests-${slug}"
-          if gh pr list --repo "$REPO" --head "$branch" --state open --json number \
-               --jq 'length' | grep -qx 0; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
+          if grep -qx 0 < <(gh pr list --repo "$REPO" --head "$branch" --state open --json number \
+               --jq 'length'); then
+            # The identity that the "Patch attribution" step of _static.yml requires. That check
+            # has no exception for the address of github-actions[bot].
+            git config user.name "Iain Chesworth"
+            git config user.email "7805095+iainchesworth@users.noreply.github.com"
             git checkout -b "$branch"
             git add packaging/
             git commit -m "packaging: bump manifests to ${VERSION_TAG}"
@@ -312,8 +314,8 @@ jobs:
           git push --force origin "$branch"
 
           export GH_TOKEN="$TAP_TOKEN"
-          if gh pr list --repo "$tap" --head "$branch" --state open \
-               --json number -q 'length' | grep -qv '^0$'; then
+          if grep -qv '^0$' < <(gh pr list --repo "$tap" --head "$branch" --state open \
+               --json number -q 'length'); then
             echo "a PR for $branch is already open on $tap - not opening a second one"
             exit 0
           fi

@@ -21,7 +21,8 @@
 // records every place the specification and the streams disagree.
 //
 // What it writes: 1 to 8 channels of 16, 20 or 24 bit PCM at 44.1, 48, 88.2, 96, 176.4 or 192 kHz
-// as a TrueHD stream (0xF8726FBA). A stream is cut into restart intervals (TH spec §7.5), each of
+// as a TrueHD stream (0xF8726FBA), or 1 to 6 channels as an MLP stream (0xF8726FBB, one substream;
+// EncoderConfig::kind). A stream is cut into restart intervals (TH spec §7.5), each of
 // which starts with a major sync and a restart header in every substream and is coded as a
 // whole, so the encoder holds one interval of input (128 access units by default, 107 ms at 48
 // kHz) before it emits it. In each interval the encoder
@@ -40,11 +41,10 @@
 // substreams' matrices undo exactly.
 //
 // What it does not write: noise generation (the generator is not defined, ERRATA.md open
-// question 5), the evolution payload (this class only frames a payload it is handed, see
-// EncoderConfig::extra_data), and MLP (0xF8726FBB). The Atmos substream is written with
-// EncoderConfig::object_channels. The block data CRC
-// is not written either, because the specification does not say what it covers (ERRATA.md entry
-// 21).
+// question 5), and the evolution payload (this class only frames a payload it is handed, see
+// EncoderConfig::extra_data). The Atmos substream is written with EncoderConfig::object_channels.
+// The block data CRC is not written either, because the specification does not say what it covers
+// (ERRATA.md entry 21).
 //
 // Tools no external decoder exercises (FFmpeg's encoder never writes them) are behind
 // ExperimentalTools and off by default.
@@ -148,7 +148,12 @@ struct RateControl {
 };
 
 struct EncoderConfig {
-    StreamKind kind = StreamKind::kTrueHd;  // only kTrueHd is written
+    // kMlp writes an MLP stream, the format of DVD-Audio: one substream of 1 to 6 channels, in the
+    // layouts of TH spec App. D that FFmpeg's MLP encoder writes (ERRATA.md entry 103), with `bits`
+    // as the declared word length. It has no downmix presentation, stereo mode, channel meaning or
+    // object channels; a configuration that sets one is refused. `peak_data_rate_bps` is as for
+    // TrueHD; the MLP streams of FFmpeg declare 9'600'000.
+    StreamKind kind = StreamKind::kTrueHd;
     std::uint32_t sample_rate = 48000;
     int channels = 2;  // 1..8
     // The width of the PCM given to encode(): a sample is a signed integer of this many bits (16,
@@ -326,8 +331,9 @@ class ICLFORGE_TRUEHD_EXPORT Encoder {
     [[nodiscard]] std::expected<std::vector<EncodedAccessUnit>, EncodeError> encode(
         std::span<const std::int32_t> pcm);
 
-    // Codes what is held, padding the last access unit with zero samples (the unit then ends with
-    // the end-of-stream marker of ERRATA.md entry 14). The encoder starts a new stream if it is
+    // Codes what is held, padding the last access unit with zero samples. A TrueHD unit
+    // then ends with the end-of-stream marker of ERRATA.md entry 14, and a decoder removes them; an
+    // MLP stream has no marker, so they stay (entry 103). The encoder starts a new stream if it is
     // given more input afterwards.
     [[nodiscard]] std::expected<std::vector<EncodedAccessUnit>, EncodeError> flush();
 

@@ -165,8 +165,8 @@ bool ensure_fonts() {
 
 lv_obj_t* make_box(lv_obj_t* parent) {
     lv_obj_t* const box = lv_obj_create(parent);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_clickable(box, false);
     lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(box, 0, 0);
     lv_obj_set_style_outline_width(box, 0, 0);
@@ -205,7 +205,7 @@ void on_target(lv_event_t* event);
 void on_close(lv_event_t* /*event*/) {
     g.want_close = true;
     if (g.root != nullptr) {
-        lv_obj_add_flag(g.root, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.root, true);
     }
 }
 
@@ -213,7 +213,7 @@ void on_close(lv_event_t* /*event*/) {
 lv_obj_t* make_button(lv_obj_t* parent, const std::string& text, int width, int height, std::uint32_t bg, std::uint32_t fg,
                       lv_event_cb_t callback, std::uintptr_t user_data, lv_obj_t** label_out) {
     lv_obj_t* const button = make_box(parent);
-    lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(button, true);
     lv_obj_add_flag(button, kTouchTargetFlag);
     lv_obj_set_size(button, width, height);
     lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
@@ -360,9 +360,9 @@ void paint_row(Row& row, const prefs::Entry& entry) {
     if (row.details != nullptr) {
         lv_label_set_text(row.details, details.c_str());
         if (details.empty()) {
-            lv_obj_add_flag(row.details, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(row.details, true);
         } else {
-            lv_obj_remove_flag(row.details, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(row.details, false);
         }
     }
 }
@@ -546,7 +546,7 @@ void build_view() {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(root, color(g.c.bg), 0);
     // A tap on the sheet is the sheet's: it never reaches the screen under it.
-    lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(root, true);
 
     // The bar: the title, what the last change said if it was refused, and Close.
     lv_obj_t* const bar = make_box(root);
@@ -570,7 +570,7 @@ void build_view() {
     lv_obj_set_size(g.status, std::max(status_w, 1), lv_font_get_line_height(g.note.latin));
     lv_obj_set_pos(g.status, status_x, (m.bar - lv_font_get_line_height(g.note.latin)) / 2);
     if (status_w < 80) {
-        lv_obj_add_flag(g.status, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.status, true);
     }
     g.status_shown.clear();
 
@@ -579,8 +579,8 @@ void build_view() {
     g.list = list;
     lv_obj_set_size(list, m.width, m.height - m.bar);
     lv_obj_set_pos(list, 0, m.bar);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(list, true);
+    lv_obj_set_clickable(list, true);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_SCROLLBAR);
@@ -636,7 +636,7 @@ void take_down() {
 // question builds another: an object is not deleted from inside the event of a button it holds.
 void close_confirm() {
     if (g.confirm != nullptr) {
-        lv_obj_add_flag(g.confirm, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.confirm, true);
     }
     g.confirm_word.clear();
 }
@@ -654,7 +654,7 @@ void open_confirm(std::size_t row, const std::string& word, const std::string& l
     g.confirm = cover;
     lv_obj_set_size(cover, m.width, m.height);
     lv_obj_set_pos(cover, 0, 0);
-    lv_obj_add_flag(cover, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(cover, true);
     lv_obj_set_style_bg_opa(cover, LV_OPA_80, 0);
     lv_obj_set_style_bg_color(cover, color(g.c.bg), 0);
 
@@ -695,6 +695,10 @@ void apply_value(std::size_t row, const std::string& word) {
     }
     const prefs::SetResult result = prefs::set_value(preferences_backend(), *g.entries[row].pref, word);
     g.status_text = result.ok ? std::string() : result.message;
+    // The row itself shows no value that changed.
+    if (result.ok && std::string_view(g.entries[row].pref->id) == "allow-pairing") {
+        g.status_text = "A server can pair for the next five minutes.";
+    }
     g.status_ms = now_ms();
     g.dirty = true;
 }

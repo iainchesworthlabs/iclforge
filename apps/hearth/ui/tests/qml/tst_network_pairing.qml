@@ -197,6 +197,43 @@ TestCase {
         }, 10000, message);
     }
 
+    // The page says first to allow pairing on the sink. Asked before that, the sink waits: the
+    // page shows what the sink says of how, as the sink's own words, and no code boxes until
+    // the person at the sink allows it.
+    function test_aSinkWaitsUntilPairingIsAllowedOnIt() {
+        ensureSink();
+        if (sinkRow().badge === "paired") {
+            skip("the sink is already paired in this process");
+        }
+        const page = makePage();
+        TestServices.allowTestSinkPairing(false);
+        clickUntil(function() { return rowItem(page); },
+                   function() { return NetworkController.selectedId === sinkRow().id; }, "the sink row never selected");
+        let instruction = null;
+        tryVerify(function() {
+            instruction = findChild(page, "networkPairingInstruction");
+            return instruction !== null && instruction.visible;
+        }, 10000, "the page does not say what to do on the sink");
+        verify(instruction.text.indexOf("First, allow pairing on the sink") === 0);
+        const start = findChild(page, "networkPairingStart");
+        tryVerify(function() { return start.visible && start.enabled; }, 15000);
+        mouseClick(start);
+        tryVerify(function() { return NetworkController.selectedSink.pairing === "waiting"; }, 15000,
+                  "the sink did not hold the attempt back: " + JSON.stringify(NetworkController.selectedSink));
+        const said = findChild(page, "networkPairingSinkMessage");
+        tryVerify(function() { return said.visible; }, 5000);
+        verify(NetworkController.selectedSink.pairingMessage.length > 0);
+        verify(said.text.indexOf(NetworkController.selectedSink.pairingMessage) > 0);
+        compare(findChild(page, "networkPairingDigit-0").visible, false);
+
+        TestServices.allowTestSinkPairing(true);
+        tryVerify(function() { return findChild(page, "networkPairingDigit-0").visible; }, 15000,
+                  "allowing it on the sink did not bring the code boxes: " + TestServices.testSinkLog().join(" | "));
+        compare(said.visible, false);
+        mouseClick(findChild(page, "networkPairingCancel"));
+        tryVerify(function() { return NetworkController.selectedSink.pairing === "none"; }, 10000);
+    }
+
     function test_cancelEndsThePairingAttempt() {
         ensureSink();
         if (sinkRow().badge === "paired") {
@@ -293,6 +330,14 @@ TestCase {
         typeInto(name, "Living room");
         tryVerify(function() { return NetworkController.selectedGroup.name === "Living room"; }, 10000);
 
+        // A name half typed is not lost when a group is published again.
+        name.forceActiveFocus();
+        name.selectAll();
+        keyClick("K");
+        NetworkController.sinksChanged();
+        compare(name.text, "K");
+        typeInto(name, "Living room");
+
         const add = findChild(page, "networkGroupAddMember");
         tryVerify(function() { return add.enabled; }, 10000, "the connected sink is not offered as a member");
         mouseClick(add);
@@ -303,8 +348,23 @@ TestCase {
 
         // The member's own volume, set from its slider, reaches the sink as
         // a player command.
-        // The member rows are rebuilt on every republish, so the press is
-        // repeated until one lands on a live row (clickUntil()'s comment).
+        // Its keys go on working after the first: the volume that comes back does not take the
+        // slider, and the keyboard with it, away.
+        let slider = null;
+        tryVerify(function() {
+            slider = findChild(page, "networkGroupMemberVolume-" + member.sinkId);
+            return slider !== null && slider.enabled;
+        }, 10000);
+        slider.forceActiveFocus();
+        tryVerify(function() { return slider.activeFocus; }, 5000);
+        for (let press = 0; press < 2; ++press) {
+            const before = NetworkController.selectedGroup.members[0].volume;
+            keyClick(Qt.Key_Left);
+            tryVerify(function() { return NetworkController.selectedGroup.members[0].volume === before - 1; }, 5000,
+                      "press " + (press + 1) + " did not reach the member");
+        }
+        verify(slider === findChild(page, "networkGroupMemberVolume-" + member.sinkId), "the row was made again");
+
         let pressed = false;
         tryVerify(function() {
             const m = NetworkController.selectedGroup.members[0];
@@ -634,6 +694,33 @@ TestCase {
         // No stream is open, so there is no output to say: the key is in the report, empty.
         verify("outputText" in NetworkController.sinkReport, "the report has no output row");
         compare(NetworkController.sinkReport.outputText, "");
+
+        // A click into the layout field leaves its text there to edit.
+        const layout = findChild(page, "networkSinkLayoutText");
+        tryCompare(layout, "text", "7.1", 5000);
+        mouseClick(layout);
+        tryVerify(function() { return layout.activeFocus; }, 5000);
+        compare(layout.text, "7.1");
+    }
+
+    // The sink takes a new name from the page and keeps it, and an empty field changes nothing.
+    function test_pairedSinkIsRenamedFromItsPage() {
+        const page = makePage();
+        ensurePaired(page);
+        let name = null;
+        tryVerify(function() { name = findChild(page, "networkSinkName"); return name !== null && name.visible; }, 10000,
+                  "a sink that takes a name is not offered one");
+        compare(name.text, sinkName);
+        const id = NetworkController.selectedSink.id;
+        typeInto(name, "Larder");
+        tryVerify(function() { return NetworkController.selectedSink.name === "Larder"; }, 10000, "the sink kept its old name");
+        compare(NetworkController.selectedSink.id, id);
+        verify(TestServices.testSinkLog().some(function(line) { return line.indexOf("renamed Larder") >= 0; }));
+        tryVerify(function() { name = findChild(page, "networkSinkName"); return name !== null && name.text === "Larder"; }, 5000);
+        typeInto(name, "");
+        compare(name.text, "Larder");
+        typeInto(name, sinkName);
+        tryVerify(function() { return NetworkController.selectedSink.name === sinkName; }, 10000, "the sink did not take its name back");
     }
 
     // The pairing Hearth made is a record in its settings: the Settings

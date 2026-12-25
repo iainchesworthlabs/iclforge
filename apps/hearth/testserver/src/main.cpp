@@ -73,7 +73,8 @@ _iclforge_player@v1, and writes a report of what each said about it.
                        the options below apply to the last one given
     --label TEXT       what the report calls it (default: the name it gives)
     --token SP:0...    its pairing token, from its console
-    --code-log FILE    pair by the code it shows, read from the first
+    --code-log FILE    pair by the code it shows once a pairing window is
+                       opened on it, read from the first
                        "PAIRING CODE" line written to FILE after asking
     --layout LAYOUT    settings with this speaker layout before the play
     --trim-db LIST     and these trims, one per output in dB, separated by
@@ -128,6 +129,16 @@ _iclforge_player@v1, and writes a report of what each said about it.
                        so a stall shorter than that is absorbed and a longer one
                        makes the first chunk after it late by what is over
   --stall-ms N         how long the stall lasts, in milliseconds (default 2500)
+  --keep-for N         when a player goes away during the play, keep the group for up
+                       to N seconds and dial the player again, after 1, 2, 4, 8 and
+                       15 s and then every 30 s, as Hearth does. The report's
+                       `absences` say when it went, when it was back, and what
+                       it was sent and took from then on (default: a player that goes
+                       away ends the run). For a --pcm player that takes --status.
+                       Lyrics are not sent again
+  --pause-while-away   with --keep-for and one player: send nothing from the time
+                       it goes away until it is back, as around a pause.
+                       Without it the programme is still offered to the group
   --sink DIRECTORY     also play to a test sink in this process, which writes
                        its WAV and play-time log to DIRECTORY/out
   --sink-layout LAYOUT the test sink's speaker layout (default 2.0)
@@ -138,7 +149,8 @@ _iclforge_player@v1, and writes a report of what each said about it.
                        its settings (default 60)
   --report FILE        the report, as JSON (default: standard output)
 
-The exit status is 0 when every player played the whole programme, 1 for a
+The exit status is 0 when every player played the whole programme (with
+--keep-for, when one that went away was back in time and took audio again), 1 for a
 command line or a file that cannot be used, 2 when a player did not connect,
 pair or take its settings, and 3 when a player went away, or reported an
 error, during the play.
@@ -186,8 +198,11 @@ struct PlayerSpec {
 // What one board's GET /status said, sampled once a second.
 struct StatusSample {
     double seconds = 0.0;
+    // It answered: the rest is what it said, and not a gap in the samples.
+    bool answered = false;
     std::optional<std::int64_t> origin_server_us{};
     std::string playing{};
+    std::int64_t bursts = 0;
     std::int64_t underruns = 0;
     std::int64_t late = 0;
     std::int64_t dropped = 0;
@@ -197,6 +212,39 @@ struct StatusSample {
     std::int64_t worst_error_us = 0;
     std::int64_t decode_stack_free = 0;
     std::int64_t server_stack_free = 0;
+};
+
+// A count a player keeps, which starts again from 0 with a new stream: what it has gone up by since
+// the first reading.
+class Gain {
+   public:
+    void read(std::uint64_t count) {
+        if (last_) {
+            total_ += count >= *last_ ? count - *last_ : count;
+        }
+        last_ = count;
+    }
+    // Nothing before the first reading.
+    [[nodiscard]] std::optional<std::uint64_t> total() const {
+        return last_ ? std::optional<std::uint64_t>(total_) : std::nullopt;
+    }
+
+   private:
+    std::optional<std::uint64_t> last_;
+    std::uint64_t total_ = 0;
+};
+
+// A time a player was away during the play (--keep-for), in seconds of the play.
+struct Absence {
+    double lost = 0.0;
+    std::optional<double> back{};
+    // The programme frame the group had reached just before it was back, and the end of what it was sent.
+    std::int64_t from_frame = 0;
+    std::int64_t to_frame = 0;
+    // The chunks it says it played, and those too late or with no room, from then on.
+    Gain played{};
+    Gain late{};
+    Gain dropped{};
 };
 
 // What was played, for the report: a file, or the generated tone.
@@ -222,7 +270,24 @@ struct PlayerRun {
     // The last "sendspin.stream=" line a board's GET /log holds, once the play is over: its own
     // totals for the stream, such as the frames it skipped for being late.
     std::optional<std::string> board_summary{};
+    // --keep-for: the times it was away, the last one still going on while `away`.
+    std::vector<Absence> absences{};
+    bool away = false;
+    SteadyClock::time_point lost_at{};
+    // The dials for it: how many of Events' losses and failed dials are dealt with, whether one is
+    // under way, how many were made in this absence, and when the next is due.
+    std::size_t losses = 0;
+    std::size_t failed_dials = 0;
+    bool dialling = false;
+    std::size_t dials = 0;
+    SteadyClock::time_point next_dial{};
 };
+
+// How long after a loss or a failed dial the next dial is, as Hearth's engine has it.
+[[nodiscard]] std::chrono::seconds redial_after(std::size_t dials) {
+    constexpr std::array<std::chrono::seconds, 6> kAfter{1s, 2s, 4s, 8s, 15s, 30s};
+    return kAfter[std::min(dials, kAfter.size() - 1)];
+}
 
 class Events final : public ss::ServerHostEvents {
    public:
@@ -248,8 +313,21 @@ class Events final : public ss::ServerHostEvents {
         const std::lock_guard lock(mutex_);
         pairing_failed_.push_back(client_id);
     }
+    void on_dial_failed(const std::string& url, bool /*answered*/) override {
+        const std::lock_guard lock(mutex_);
+        failed_dials_.push_back(url);
+    }
     void on_log(std::string_view line) override { note(line); }
 
+    // How many times the client's connection has ended, and how many dials of `url` have failed.
+    [[nodiscard]] std::size_t losses(const std::string& client_id) {
+        const std::lock_guard lock(mutex_);
+        return static_cast<std::size_t>(std::count(gone_.begin(), gone_.end(), client_id));
+    }
+    [[nodiscard]] std::size_t failed_dials(const std::string& url) {
+        const std::lock_guard lock(mutex_);
+        return static_cast<std::size_t>(std::count(failed_dials_.begin(), failed_dials_.end(), url));
+    }
     [[nodiscard]] bool gone(const std::string& client_id) {
         const std::lock_guard lock(mutex_);
         return std::find(gone_.begin(), gone_.end(), client_id) != gone_.end();
@@ -263,6 +341,7 @@ class Events final : public ss::ServerHostEvents {
     std::mutex mutex_;
     std::map<std::string, ss::ClientView> clients_;
     std::vector<std::string> gone_;
+    std::vector<std::string> failed_dials_;
     std::vector<std::string> pairing_failed_;
 };
 
@@ -614,8 +693,10 @@ class Ac4BurstSource {
     }
     StatusSample sample;
     sample.seconds = seconds;
+    sample.answered = true;
     sample.origin_server_us = sendspin["origin_server_us"].as_int();
     sample.playing = sendspin["playing"].as_string().value_or("");
+    sample.bursts = sendspin["bursts"].as_int().value_or(0);
     sample.underruns = sendspin["underruns"].as_int().value_or(0);
     sample.late = sendspin["late"].as_int().value_or(0);
     sample.dropped = sendspin["dropped"].as_int().value_or(0);
@@ -656,6 +737,13 @@ class Ac4BurstSource {
     return last;
 }
 
+// Whether `client`, the player `spec` asks for, is in the role it is to be played in.
+[[nodiscard]] bool in_its_role(const PlayerSpec& spec, const ss::ClientView& client) {
+    const bool state = spec.pcm ? client.player_state.has_value() : client.iclforge_state.has_value();
+    return client.playing && client.bursts != spec.pcm && client.available && state &&
+           client.psk == ss::handshake::PskCategory::kLongTerm;
+}
+
 // Connects, pairs and configures one player; its client_id once it plays the extension role with
 // the settings asked for, or a failure.
 [[nodiscard]] bool bring_up(ss::ServerHost& host, Events& events, PlayerRun& run, SteadyClock::time_point deadline) {
@@ -693,15 +781,6 @@ class Ac4BurstSource {
     // Paired: by its record, by its token (entered before dialling), or by the code it shows. A
     // player asked for PCM (--pcm) is moved to player@v1 once it is paired, and is playing when it
     // has taken that role.
-    const auto playing = [&](const ss::ClientView& client) {
-        if (run.spec.pcm) {
-            return client.playing && !client.bursts && client.available &&
-                   client.psk == ss::handshake::PskCategory::kLongTerm &&
-                   client.player_state.has_value();
-        }
-        return client.playing && client.bursts && client.available &&
-               client.psk == ss::handshake::PskCategory::kLongTerm && client.iclforge_state.has_value();
-    };
     bool asked_for_pcm = false;
     bool stated_noted = false;
     if (view->psk != ss::handshake::PskCategory::kLongTerm && !run.spec.token) {
@@ -715,7 +794,14 @@ class Ac4BurstSource {
         run.paired_by = "code";
         note(run.spec.label + ": asked to show a code; reading " + run.spec.code_log->string());
         std::optional<std::string> code;
+        bool held_noted = false;
         while (!code) {
+            if (const std::optional<ss::ClientView> waiting = host.client(run.client_id);
+                !held_noted && waiting && waiting->pairing_held_back) {
+                held_noted = true;
+                note(run.spec.label + ": waits for a pairing window to be opened on it" +
+                     (waiting->pairing_message ? ". It says: " + *waiting->pairing_message : std::string{}));
+            }
             code = code_in(*run.spec.code_log, from);
             if (!code) {
                 if (SteadyClock::now() >= deadline) {
@@ -764,7 +850,7 @@ class Ac4BurstSource {
             }
             asked_for_pcm = true;
         }
-        if (now && playing(*now)) {
+        if (now && in_its_role(run.spec, *now)) {
             view = now;
             break;
         }
@@ -885,6 +971,26 @@ void write_report(std::ostream& out, const std::string& server_name, const std::
             w.key("settings_error");
             state.settings_error ? w.string(state.settings_error->why) : w.null();
         }
+        if (!run.absences.empty()) {
+            w.key("absences").begin_array();
+            for (const Absence& absence : run.absences) {
+                const auto count = [&](std::string_view key, const Gain& gain) {
+                    w.key(key);
+                    gain.total() ? w.unsigned_integer(*gain.total()) : w.null();
+                };
+                w.begin_object();
+                w.key("lost_s").number(absence.lost, 1);
+                w.key("back_s");
+                absence.back ? w.number(*absence.back, 1) : w.null();
+                w.key("sent_after_s")
+                    .number(static_cast<double>(absence.to_frame - absence.from_frame) / kSampleRate, 1);
+                count("chunks_played_after", absence.played);
+                count("late_after", absence.late);
+                count("dropped_after", absence.dropped);
+                w.end_object();
+            }
+            w.end_array();
+        }
         w.key("decoder");
         if (run.decoder) {
             w.begin_object();
@@ -939,7 +1045,8 @@ void write_report(std::ostream& out, const std::string& server_name, const std::
                 if (sample.server_stack_free > 0) {
                     server_stack = std::min(server_stack.value_or(sample.server_stack_free), sample.server_stack_free);
                 }
-                if (!sample.origin_server_us || !start_server_us) {
+                // The group's timeline can move when a player that was away is back.
+                if (!sample.origin_server_us || !start_server_us || !run.absences.empty()) {
                     continue;
                 }
                 const std::int64_t off = *sample.origin_server_us - *start_server_us;
@@ -1041,6 +1148,8 @@ int main(int argc, char** argv) {
     long timeout_seconds = 60;
     std::optional<long> stall_after;
     long stall_ms = 2500;
+    std::optional<long> keep_for;
+    bool pause_while_away = false;
     std::optional<fs::path> report_path;
 
     const std::vector<std::string_view> arguments(argv + 1, argv + argc);
@@ -1072,6 +1181,10 @@ int main(int argc, char** argv) {
                 return kExitUsage;
             }
             players.back().pcm = true;
+            continue;
+        }
+        if (argument == "--pause-while-away") {
+            pause_while_away = true;
             continue;
         }
         if (argument == "--tone") {
@@ -1189,6 +1302,12 @@ int main(int argc, char** argv) {
                 std::cerr << "--stall-after takes a whole number of seconds\n";
                 return kExitUsage;
             }
+        } else if (argument == "--keep-for") {
+            keep_for = parse_number(value);
+            if (!keep_for || *keep_for == 0) {
+                std::cerr << "--keep-for takes a whole number of seconds\n";
+                return kExitUsage;
+            }
         } else if (argument == "--stall-ms") {
             const std::optional<long> parsed = parse_number(value);
             if (!parsed || *parsed == 0) {
@@ -1221,6 +1340,14 @@ int main(int argc, char** argv) {
     if ((programme.empty() && !tone) || (!programme.empty() && tone) ||
         (players.empty() && !sink_directory)) {
         std::cerr << kUsage;
+        return kExitUsage;
+    }
+    // Others in the group would hear the pause too, and then get late audio.
+    const auto played_players =
+        std::count_if(players.begin(), players.end(), [](const PlayerSpec& spec) { return !spec.hold; }) +
+        (sink_directory ? 1 : 0);
+    if (pause_while_away && (!keep_for || played_players != 1)) {
+        std::cerr << "--pause-while-away takes --keep-for, and one player to play to\n";
         return kExitUsage;
     }
     // A tone is PCM, which only player@v1 takes; and a player asked for PCM has no bursts to play.
@@ -1577,6 +1704,73 @@ int main(int argc, char** argv) {
     std::string failure;
     std::optional<ss::Group::Burst> burst;
     std::string error;
+    const auto play_seconds = [&] {
+        return std::chrono::duration<double>(SteadyClock::now() - play_started).count();
+    };
+    // --keep-for: whether `run` is there. One that has gone is dialled again, until it is back in its
+    // role or has been away too long.
+    const auto follow = [&](PlayerRun& run, const std::optional<ss::ClientView>& view) {
+        const SteadyClock::time_point now = SteadyClock::now();
+        if (const std::size_t losses = events.losses(run.client_id); losses != run.losses) {
+            run.losses = losses;
+            run.dialling = false;
+            if (!run.away) {
+                run.away = true;
+                run.lost_at = now;
+                run.dials = 0;
+                run.absences.push_back({.lost = play_seconds(), .from_frame = end_frame, .to_frame = end_frame});
+                note(run.spec.label + ": went away; the group is kept for " + std::to_string(*keep_for) + " s");
+            }
+            run.next_dial = now + redial_after(run.dials);
+        }
+        if (!run.away) {
+            return true;
+        }
+        if (view && in_its_role(run.spec, *view)) {
+            run.away = false;
+            run.dialling = false;
+            Absence& absence = run.absences.back();
+            absence.back = play_seconds();
+            std::array<char, 96> text{};
+            std::snprintf(text.data(), text.size(), ": back after %.1f s, at %.1f s of the programme",
+                          *absence.back - absence.lost, static_cast<double>(absence.from_frame) / kSampleRate);
+            note(run.spec.label + text.data());
+            return true;
+        }
+        // The last frame known to be before its return: the group starts it by itself.
+        run.absences.back().from_frame = end_frame;
+        if (now - run.lost_at >= std::chrono::seconds(*keep_for)) {
+            failure = run.spec.label + " went away during the play and was not back in " +
+                      std::to_string(*keep_for) + " s";
+            return false;
+        }
+        if (const std::size_t failed = events.failed_dials(run.spec.url); failed != run.failed_dials) {
+            run.failed_dials = failed;
+            run.dialling = false;
+            run.next_dial = now + redial_after(run.dials);
+        }
+        if (!run.dialling && now >= run.next_dial) {
+            run.dialling = true;
+            ++run.dials;
+            (*host)->dial(run.spec.url);
+        }
+        return false;
+    };
+    // What a player that was away took since: from the counters it reports, or for PCM, which has
+    // none, from its board's GET /status.
+    const auto count_after = [&](PlayerRun& run, const std::optional<ss::ClientView>& view) {
+        if (run.absences.empty() || run.away) {
+            return;
+        }
+        Absence& absence = run.absences.back();
+        absence.to_frame = end_frame;
+        if (!run.spec.pcm && view && view->iclforge_state) {
+            const ac::Counters& counters = view->iclforge_state->counters;
+            absence.played.read(counters.bursts_played);
+            absence.late.read(counters.late_chunks);
+            absence.dropped.read(counters.dropped_chunks);
+        }
+    };
     // Each player still there, and what it last said of its decoder and levels.
     const auto check_players = [&] {
         for (PlayerRun& run : runs) {
@@ -1584,7 +1778,12 @@ int main(int argc, char** argv) {
                 continue;
             }
             const std::optional<ss::ClientView> view = (*host)->client(run.client_id);
-            if (events.gone(run.client_id) || !view) {
+            if (keep_for) {
+                if (!follow(run, view) || !view) {
+                    continue;
+                }
+                count_after(run, view);
+            } else if (events.gone(run.client_id) || !view) {
                 failure = run.spec.label + " went away during the play";
                 continue;
             }
@@ -1598,7 +1797,12 @@ int main(int argc, char** argv) {
             }
         }
     };
-    const SteadyClock::time_point play_deadline =
+    const auto any_away = [&] {
+        return std::any_of(runs.begin(), runs.end(), [&](const PlayerRun& run) {
+            return !run.spec.hold && (run.away || events.losses(run.client_id) != run.losses);
+        });
+    };
+    SteadyClock::time_point play_deadline =
         SteadyClock::now() + std::chrono::milliseconds(static_cast<std::int64_t>(programme_seconds * 1500.0)) + 60s;
     SteadyClock::time_point next_check = SteadyClock::now();
     // The tone: 440 Hz left and 660 Hz right at -18 dBFS, in blocks of 20 ms, the first
@@ -1624,7 +1828,9 @@ int main(int argc, char** argv) {
             stall_until = SteadyClock::now() + std::chrono::milliseconds(stall_ms);
             note("stalling for " + std::to_string(stall_ms) + " ms");
         }
-        if (tone) {
+        if (pause_while_away && any_away()) {
+            std::this_thread::sleep_for(5ms);
+        } else if (tone) {
             if (tone_next >= tone_frames) {
                 break;
             }
@@ -1669,9 +1875,15 @@ int main(int argc, char** argv) {
                 std::this_thread::sleep_for(5ms);
             }
         }
-        if (SteadyClock::now() >= next_check) {
+        const bool loss_to_note = keep_for && std::any_of(runs.begin(), runs.end(), [&](const PlayerRun& run) {
+            return !run.spec.hold && events.losses(run.client_id) != run.losses;
+        });
+        if (loss_to_note || SteadyClock::now() >= next_check) {
             next_check = SteadyClock::now() + 250ms;
             check_players();
+            if (keep_for && any_away()) {
+                play_deadline += 250ms;  // time away is not the play's
+            }
             if (sink && lyrics_sent) {
                 const auto frame = sink->lyric_frame();
                 if (frame.mode == iclforge::lyrics::StageMode::kLine) {
@@ -1688,6 +1900,7 @@ int main(int argc, char** argv) {
     if (failure.empty() && !error.empty()) {
         failure = error;
     }
+    group->finish();
     const std::optional<std::int64_t> start_server_us = group->start_time();
     // The group sends ahead of play, and stream/end has a player drop what it has not played yet:
     // the end waits for the last burst to have
@@ -1698,6 +1911,11 @@ int main(int argc, char** argv) {
         while (failure.empty() && server_clock.now_us() < played_out_us) {
             std::this_thread::sleep_for(250ms);
             check_players();
+        }
+    }
+    for (const PlayerRun& run : runs) {
+        if (failure.empty() && run.away) {
+            failure = run.spec.label + " was still away at the end";
         }
     }
     group->stop();
@@ -1752,6 +1970,36 @@ int main(int argc, char** argv) {
             continue;
         }
         const std::optional<ss::ClientView> view = (*host)->client(run.client_id);
+        if (!run.absences.empty()) {
+            // Judged by the audio it took once it was back: the loss itself is a gap in the play.
+            Absence& absence = run.absences.back();
+            count_after(run, view);
+            if (run.spec.pcm && absence.back) {
+                for (const StatusSample& sample : run.samples) {
+                    if (sample.answered && sample.seconds >= *absence.back) {
+                        absence.played.read(static_cast<std::uint64_t>(std::max<std::int64_t>(0, sample.bursts)));
+                        absence.late.read(static_cast<std::uint64_t>(std::max<std::int64_t>(0, sample.late)));
+                        absence.dropped.read(static_cast<std::uint64_t>(std::max<std::int64_t>(0, sample.dropped)));
+                    }
+                }
+            }
+            if (absence.back) {
+                std::array<char, 64> sent_after{};
+                std::snprintf(sent_after.data(), sent_after.size(), ": sent %.1f s of audio after it was back",
+                              static_cast<double>(absence.to_frame - absence.from_frame) / kSampleRate);
+                note(run.spec.label + sent_after.data() +
+                     (absence.played.total()
+                          ? ", of which it played " + std::to_string(*absence.played.total()) + " chunks, " +
+                                std::to_string(*absence.late.total()) + " late, " +
+                                std::to_string(*absence.dropped.total()) + " dropped"
+                          : std::string("; what it played is not known without --status")) +
+                     (run.board_summary ? "; the board: " + *run.board_summary : std::string{}));
+            }
+            if (failure.empty() && absence.played.total() == 0U) {
+                failure = run.spec.label + " took no audio after it was back";
+            }
+            continue;
+        }
         if (run.spec.pcm) {
             // player@v1 reports no counters of its own; a board's GET /status does, when it was
             // given one (--status). Without it the play is judged only by the player staying.
@@ -1814,5 +2062,11 @@ int main(int argc, char** argv) {
     if (!failure.empty()) {
         return finish(kExitPlay, "failed: " + failure, start_server_us, sent, played);
     }
-    return finish(EXIT_SUCCESS, "pass", start_server_us, sent, played);
+    std::string result = "pass";
+    for (const PlayerRun& run : runs) {
+        if (!run.absences.empty() && !run.absences.back().played.total()) {
+            result += ", but what " + run.spec.label + " played once it was back is not known";
+        }
+    }
+    return finish(EXIT_SUCCESS, result, start_server_us, sent, played);
 }

@@ -39,16 +39,6 @@ constexpr std::array<double, 64> kDivergenceCode = {
     0.949656, 0.955112, 0.95998,  0.964322, 0.968195, 0.974729, 0.979923, 0.98405,
     0.98733,  0.989935, 0.992874, 0.994955, 0.996817, 0.99821,  0.998993, 1.0};
 
-// Tables 123 to 125: ext_prec_pos3D_* 0b00 to 0b11 are 1, 2, -1 and -2; 0
-// where the block sends none (6.3.9.12.1).
-[[nodiscard]] int ext_value(const std::optional<int>& code) noexcept {
-    if (!code) {
-        return 0;
-    }
-    constexpr std::array<int, 4> kValues = {1, 2, -1, -2};
-    return kValues[at(*code & 3)];
-}
-
 [[nodiscard]] double clip3(double lo, double hi, double v) noexcept {
     return std::clamp(v, lo, hi);
 }
@@ -72,9 +62,9 @@ void default_render(ObjectProperties& p) {
 // add_per_object_md() sends it.
 void apply_position(const ObjectRenderInfo& r, const std::optional<ExtPrecPos>& ext,
                     ObjectMetadataState& s, ObjectProperties& p) {
-    const int ex = ext ? ext_value(ext->ext_prec_pos3d_x) : 0;
-    const int ey = ext ? ext_value(ext->ext_prec_pos3d_y) : 0;
-    const int ez = ext ? ext_value(ext->ext_prec_pos3d_z) : 0;
+    const int ex = ext ? extended_precision(ext->ext_prec_pos3d_x) : 0;
+    const int ey = ext ? extended_precision(ext->ext_prec_pos3d_y) : 0;
+    const int ez = ext ? extended_precision(ext->ext_prec_pos3d_z) : 0;
     if (r.b_diff_pos_coding) {
         const std::array<int, 3> prev = s.standard;
         p.position[0] = clip3(0.0, 1.0,
@@ -168,6 +158,14 @@ void apply_other(const ObjectRenderInfo& r, ObjectProperties& p) {
 }
 
 }  // namespace
+
+int extended_precision(const std::optional<int>& code) noexcept {
+    if (!code) {
+        return 0;
+    }
+    constexpr std::array<int, 4> kValues = {1, 2, -1, -2};
+    return kValues[at(*code & 3)];
+}
 
 ObjectProperties apply_block(const ObjectInfoBlock& block, bool dynamic,
                              std::optional<double> previous_gain, ObjectMetadataState& state) {

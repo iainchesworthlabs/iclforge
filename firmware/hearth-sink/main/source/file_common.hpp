@@ -46,15 +46,19 @@ inline void set_default_path(const char* path) {
     return true;
 }
 
+inline void close() {
+    if (g_file != nullptr) {
+        std::fclose(g_file);
+        g_file = nullptr;
+    }
+}
+
 // Opens the current path and learns its length. A file has one, unlike a
 // partition - which is what stops the framer reading past the audio into
 // whatever follows. A file already open from a previous run is closed first,
 // so a source can be opened again for each thing it plays.
 [[nodiscard]] inline bool open() {
-    if (g_file != nullptr) {
-        std::fclose(g_file);
-        g_file = nullptr;
-    }
+    close();
     g_length = 0;
     g_file = std::fopen(g_path, "rb");
     if (g_file == nullptr) {

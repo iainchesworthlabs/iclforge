@@ -93,3 +93,13 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_LWIP_DHCP_GET_NTP_SRV=y
 CONFIG_LWIP_DHCP_MAX_NTP_SERVERS=1
 CONFIG_LWIP_SNTP_MAX_SERVERS=2
+
+# TLS as a client only. The sink opens TLS connections (an https:// play, a pull of a release) and
+# accepts none: its control server is plain HTTP and a Sendspin session is Noise over a WebSocket.
+# ESP-IDF builds both ends by default, and mbedTLS's session setup refers to the server's
+# handshake, so the linker keeps it in every image.
+CONFIG_MBEDTLS_TLS_CLIENT_ONLY=y
+
+# No WPA-Enterprise (802.1X). A board is given an SSID and a password (Improv, main/provision.cpp),
+# and nothing in this firmware can take the identity or the certificate an enterprise network asks for.
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n

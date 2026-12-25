@@ -13,7 +13,7 @@ import kotlin.math.max
 /**
  * The app's one screen. It is the lyric view (S2 to S8, which takes
  * the whole surface) while lyrics are held or a stream is playing, and otherwise the status screen:
- * starting (S0: waiting for the network or the receiver), idle (S1: the name, the address, who it is
+ * starting (S0: waiting for the network), idle (S1: the name, the address, who it is
  * paired with or waiting for, the code a server asked to pair by) or attention (S10: the sink did not
  * start, the receiver would not take a stream, the link dropped). It reads the native sink by polling,
  * as Hearth's own live view does: the sink calls no one back.
@@ -117,6 +117,12 @@ class MainActivity : Activity() {
         lyrics.onTextStepChanged = { prefs.edit().putInt(KEY_TEXT_STEP, it).apply() }
         // The remote choosing the vocals asks the server (D8); what it does is the server's.
         lyrics.onVocalsRequested = { if (NativeSink.available) NativeSink.requestVocals(it) }
+        statusView.onAllowPairing = {
+            if (NativeSink.available) {
+                if (statusView.content.status.pairingAllowed) NativeSink.cancelPairing() else NativeSink.allowPairing()
+                updateStatus()
+            }
+        }
         statusView.onQuit = {
             SinkService.quit(this)
             finish()
@@ -179,15 +185,14 @@ class MainActivity : Activity() {
                 running = running,
                 startError = startError,
                 address = network?.address,
-                routeReady = formats.isNotEmpty(),
                 linkNews = LinkHealth.news(SystemClock.uptimeMillis()),
-                streaming = streaming,
+                decoding = status.playingFor?.output == "pcm",
             ),
         )
         val port = if (running) NativeSink.port() else 0
         val where = network?.let { listOfNotNull(it.address, if (port != 0) "port $port" else null, it.kind) }
             ?.joinToString(" · ")
-        val name = SinkService.advertiserState?.registeredName ?: SinkService.displayName ?: getString(R.string.app_name)
+        val name = status.name.ifEmpty { null } ?: SinkService.advertiserState?.registeredName ?: SinkService.displayName ?: getString(R.string.app_name)
         val note = SinkService.advertiserState?.failure
         statusView.content = StatusView.Content(
             choice = choice, name = name, where = where, status = status, formats = formats,

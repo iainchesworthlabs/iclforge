@@ -16,6 +16,8 @@ local `cpack --preset pack-windows-msvc` run just the same:
     python tools/ci/check_hearth_package.py packages/iclforge-hearth-*-Linux-*.tar.gz
     python tools/ci/check_hearth_package.py packages/iclforge-hearth-*-Darwin.zip
 
+An iclforge-hearth-player-* archive is held to rules of its own (check_player()).
+
 The layout it expects is the one qt_generate_deploy_qml_app_script()
 produces - the same mechanism apps/crucible uses and
 tools/ci/check_crucible_package.py already checks: on Windows, the binary in
@@ -57,6 +59,13 @@ import tarfile
 import zipfile
 
 NOTICES_TXT = "NOTICES.txt"
+
+# hearth-player's own package (cmake/Packaging.cmake's hearth_player component,
+# iclforge-hearth-player-<version>-<system>): the program and what it is licensed
+# under, in one layout on every platform. It has no Qt, so neither a file nor its
+# notices may name one, and no firmware.
+PLAYER_DOC = "share/doc/iclforge-hearth-player/"
+PLAYER_PROGRAMS = ("bin/hearth-player", "bin/hearth-player.exe")
 
 # What has to be there for the window to exist and start at all: itself, the
 # qt.conf that makes the layout resolve, and the Windows platform plugin
@@ -191,7 +200,7 @@ NOTICES_QT_REQUIRED = ("GNU LESSER GENERAL PUBLIC LICENSE", "download.qt.io/arch
 QT_VERSION_PATTERN = re.compile(r"Qt 6\.\d+")
 
 
-def check_notices(text: str, qt_bundled: bool) -> list[str]:
+def check_notices(text: str, qt_bundled: bool, firmware: bool = True) -> list[str]:
     """One problem per rule the notices text breaks.
 
     `qt_bundled` is whether this platform's package carries Qt at all
@@ -208,7 +217,7 @@ def check_notices(text: str, qt_bundled: bool) -> list[str]:
         problems.append(f"NOTICES.txt does not mention {TIME_FILTER_MARKER!r}")
     problems += [
         f"NOTICES.txt does not mention {marker!r}, which the ESP32 sink firmware images carry"
-        for marker in FIRMWARE_MARKERS if marker not in text
+        for marker in FIRMWARE_MARKERS if firmware and marker not in text
     ]
     if qt_bundled:
         problems += [
@@ -346,11 +355,59 @@ def check_macos(path: str) -> int:
     return 0
 
 
+def read_archive(path: str) -> dict[str, bytes]:
+    """Every file of a .zip or .tar.gz by its path from the install prefix."""
+    members: dict[str, bytes] = {}
+    if path.endswith(".zip"):
+        with zipfile.ZipFile(path) as archive:
+            members = {
+                name: archive.read(name) for name in archive.namelist() if not name.endswith("/")
+            }
+    else:
+        with tarfile.open(path) as archive:
+            for member in archive.getmembers():
+                stream = archive.extractfile(member) if member.isfile() else None
+                if stream is not None:
+                    members[member.name.removeprefix("./")] = stream.read()
+    return members
+
+
+def check_player(path: str) -> int:
+    members = read_archive(path)
+    linux = not path.endswith(".zip")
+    total_mb = round(sum(map(len, members.values())) / 1048576)
+    print(f"{path}: {len(members)} files, {total_mb} MB unpacked")
+    problems = []
+    if not any(name in members for name in PLAYER_PROGRAMS):
+        problems.append("missing bin/hearth-player")
+    documents = ["NOTICES.txt", "LICENSE.txt"] + (["copyright"] if linux else [])
+    problems += [
+        f"missing {PLAYER_DOC}{name}" for name in documents if PLAYER_DOC + name not in members
+    ]
+    problems += [
+        f"carries Qt ({name}), which hearth-player does not use"
+        for name in members
+        if name.rsplit("/", 1)[-1].lower().startswith(("qt6", "libqt6"))
+    ]
+    notices = members.get(PLAYER_DOC + "NOTICES.txt")
+    if notices is not None:
+        problems += check_notices(notices.decode("utf-8"), qt_bundled=False, firmware=False)
+    for problem in problems:
+        print(f"::error::{path}: {problem}")
+    if problems:
+        return 1
+    print("ok: the package holds hearth-player, the licence and a notices file written for it, "
+          "and no Qt")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print(f"usage: {argv[0]} <archive.zip>", file=sys.stderr)
+        print(f"usage: {argv[0]} <archive>", file=sys.stderr)
         return 2
     path = argv[1]
+    if path.replace("\\", "/").rsplit("/", 1)[-1].startswith("iclforge-hearth-player-"):
+        return check_player(path)
     if path.endswith((".tar.gz", ".tgz", ".tar.xz")):
         return check_linux(path)
     # Windows and macOS are both this shape - cmake/Packaging.cmake names

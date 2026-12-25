@@ -11,6 +11,10 @@
 #include <vector>
 
 #include "ebml_detail.hpp"
+#include "iclforge/containers/matroska/reader.hpp"
+#include "iclforge/containers/timed_text.hpp"
+#include "matroska/content_encoding.hpp"
+#include "matroska/inflate.hpp"
 
 namespace iclforge::containers::matroska {
 
@@ -116,7 +120,10 @@ struct Vint {
 struct Entry {
     TextTrack track;
     std::uint64_t type = 0;
-    bool encoded = false;
+    std::vector<ContentEncoding> encodings;
+    // The blocks and the header made text again; nothing where that cannot be done.
+    std::optional<Unpacker> blocks = Unpacker{};
+    std::optional<Unpacker> header = Unpacker{};
     // LanguageBCP47 was read, which takes the place of Language (RFC 9559 section 5.1.4.1.20).
     bool bcp47 = false;
 };
@@ -157,9 +164,15 @@ class TextWalker {
             }
             at = body + size->value;
         }
+        if (!settled_) {
+            settle_encodings();
+        }
         std::vector<TextTrack> out;
         for (Entry& entry : entries_) {
             if (wanted(entry)) {
+                entry.track.header =
+                    unpacked(entry.header, std::move(entry.track.header), limits_.max_header_bytes)
+                        .value_or(std::vector<std::byte>{});
                 out.push_back(std::move(entry.track));
             }
         }
@@ -169,12 +182,12 @@ class TextWalker {
    private:
     [[nodiscard]] static bool descends(std::uint32_t id) {
         return id == kSegment || id == kInfo || id == kTracks || id == kTrackEntry ||
-               id == kCluster || id == kBlockGroup;
+               id == kCluster || id == kBlockGroup || id == kContentEncodings ||
+               id == kContentEncoding || id == kContentCompression;
     }
 
     [[nodiscard]] static bool wanted(const Entry& entry) {
-        return entry.type == kTrackTypeSubtitle && !entry.encoded &&
-               is_text_codec(entry.track.codec);
+        return entry.type == kTrackTypeSubtitle && entry.blocks && is_text_codec(entry.track.codec);
     }
 
     // The whole of a small element, or nothing where it is larger than `most` or cut short.
@@ -219,6 +232,9 @@ class TextWalker {
                 // Tracks come before the first cluster, so a file without a text track is done.
                 cluster_ = 0;
                 group_ = false;
+                if (!std::exchange(settled_, true)) {
+                    settle_encodings();
+                }
                 return std::ranges::any_of(entries_, wanted);
             case kClusterTimestamp:
                 cluster_ = number(at, size);
@@ -271,13 +287,66 @@ class TextWalker {
                     entry.track.header = std::move(*header);
                 }
                 break;
-            case kContentEncodings:
-                entry.encoded = true;
+            case kContentEncoding:
+                if (entry.encodings.size() >= kMaxEncodings) {
+                    return false;
+                }
+                entry.encodings.emplace_back();
+                break;
+            case kContentEncodingScope:
+            case kContentCompression:
+            case kContentCompAlgo:
+            case kContentCompSettings:
+            case kContentEncryption:
+                if (!entry.encodings.empty()) {
+                    encoding_element(entry.encodings.back(), id, at, size);
+                }
                 break;
             default:
                 break;
         }
         return true;
+    }
+
+    void encoding_element(ContentEncoding& encoding, std::uint32_t id, std::uint64_t at,
+                          std::uint64_t size) {
+        if (id == kContentEncodingScope) {
+            encoding.scope = number(at, size);
+        } else if (id == kContentCompression) {
+            encoding.compresses = true;
+        } else if (id == kContentCompAlgo) {
+            encoding.algo = number(at, size);
+        } else if (id == kContentEncryption) {
+            encoding.encrypts = true;
+        } else {
+            // Longer settings than are read are longer than any that are used.
+            encoding.set_settings(body_of(at, size, kMaxStrippedHeader)
+                                      .value_or(std::vector<std::byte>(kMaxStrippedHeader + 1)));
+        }
+    }
+
+    // Once the Tracks element is read: how to have each track's text back.
+    void settle_encodings() {
+        for (Entry& entry : entries_) {
+            entry.blocks = unpacker_for(entry.encodings, kContentScopeFrames);
+            entry.header = unpacker_for(entry.encodings, kContentScopePrivate);
+            if (std::ranges::any_of(entry.encodings, &ContentEncoding::encrypts)) {
+                entry.blocks.reset();
+            }
+        }
+    }
+
+    // `stored` as it was before it was compressed, or nothing where it is damaged or over `most`.
+    [[nodiscard]] static std::optional<std::vector<std::byte>> unpacked(
+        const std::optional<Unpacker>& unpacker, std::vector<std::byte> stored, std::size_t most) {
+        if (unpacker && unpacker->compression == Compression::kNone) {
+            return stored;
+        }
+        std::vector<std::byte> out;
+        if (!unpacker || unpacker->unpack(stored, most, out) != InflateStatus::kOk) {
+            return std::nullopt;
+        }
+        return out;
     }
 
     // One block: false once the limits are reached.
@@ -300,6 +369,9 @@ class TextWalker {
             (std::to_integer<std::uint16_t>(header[number->width]) << 8U) |
             std::to_integer<std::uint16_t>(header[number->width + 1]));
         auto data = body_of(at + taken, size - taken, limits_.max_cue_bytes);
+        if (data) {
+            data = unpacked(entry->blocks, std::move(*data), limits_.max_cue_bytes);
+        }
         if (!data) {
             return true;
         }
@@ -335,6 +407,8 @@ class TextWalker {
 
     // Tracks of any kind (ReadOptions::max_tracks).
     static constexpr std::size_t kMaxEntries = 128;
+    // ContentEncodings of one track, as the audio reader has it.
+    static constexpr std::size_t kMaxEncodings = 16;
 
     const ReadAt* read_;
     Window window_;
@@ -343,6 +417,7 @@ class TextWalker {
     std::vector<Entry> entries_;
     std::uint64_t scale_ns_ = kTimestampScaleNs;
     std::uint64_t cluster_ = 0;
+    bool settled_ = false;
     bool group_ = false;
     // Into the cues of the group's track, which no other block is added to before the group ends.
     TextCue* group_cue_ = nullptr;

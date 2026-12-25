@@ -66,6 +66,11 @@ class SendspinEvents {
     // applies it and reports the new state with set_player_state().
     virtual void on_player_command(const iclforge::sendspin::messages::PlayerCommandMessage& command) = 0;
 
+    // A server gave the board a new name (messaging.md, server/command), where PlayerConfig::takes_name
+    // lets it. The owner keeps it for every later start and answers with set_player_name(); a name it
+    // cannot keep it leaves, and the servers go on hearing the old one.
+    virtual void on_set_name(std::string_view /*name*/) {}
+
     // _iclforge_player@v1, the same way.
     virtual void on_burst_stream_start(const iclforge::sendspin::player::StreamStart& stream) = 0;
     virtual void on_burst_stream_clear() = 0;
@@ -150,10 +155,11 @@ struct SendspinStatus {
     // server before pairing it again.
     bool server_has_lost_pairing = false;
 
-    // Pairing: the dynamic code while an attempt shows one, whether an
-    // attempt waits for the operator, how many rounds have run since the last
-    // verified server_kc (a code attempt waits at twenty), and how the last
-    // attempt ended.
+    // Pairing: whether a pairing window is open, the dynamic code while an
+    // attempt shows one, whether an attempt waits for a window, how many codes
+    // the last window has shown (it admits twenty), and how the last attempt
+    // ended.
+    bool pairing_window = false;
     std::array<char, 16> pairing_code{};
     bool pairing_held_back = false;
     std::uint32_t pairing_rounds = 0;
@@ -219,9 +225,14 @@ class SendspinHost final {
     // said hello with another is told to go (client/goodbye restart), and its
     // server dials again.
     void set_player_config(const iclforge::sendspin::PlayerConfig& player);
-    // The operator's actions on the device (pairing.md): a reset of the
-    // dynamic code's round limit, and cancelling the attempt in progress.
-    void reset_pairing_rounds();
+    // The board's name alone: a server that has taken a role hears it at once, with whatever plays left
+    // to play; one that has taken none knows only the hello, and is told to go and dial again.
+    void set_player_name(std::string_view name);
+    // The operator's actions on the device (pairing.md, Pairing Window): a
+    // gesture that opens a pairing window for five minutes, which an attempt
+    // by a code needs, and one that closes it and cancels the attempt in
+    // progress.
+    void open_pairing_window();
     void cancel_pairing();
 
     // Every pairing dropped and a new identity: the servers that knew this
@@ -241,6 +252,10 @@ class SendspinHost final {
     [[nodiscard]] SendspinPairings pairings() const;
 
     [[nodiscard]] SendspinStatus status() const;
+    // Whether the board plays and shows nothing a server sends, because a
+    // pairing window is open or an attempt it admitted runs (pairing_flow.hpp,
+    // OutputHold). Safe from any task, and takes no lock.
+    [[nodiscard]] bool outputs_held() const;
     [[nodiscard]] const SendspinStore& store() const;
 
     // The admitted playback connection's clock, from a local time to the

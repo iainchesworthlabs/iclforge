@@ -127,7 +127,7 @@ test('a sink ceiling with no slot width to give shows the plain count', async ({
     await expect(page.locator('#hw-sink')).toHaveText('6 slots');
 });
 
-test('a pre-production P4 below v3.0 shows both the clock notice and the TDM hard limit', async ({ page, stub }) => {
+test('a pre-production P4 below v3.0 shows the limit of its TDM frame', async ({ page, stub }) => {
     stub.device.hardware = {
         target: 'esp32p4',
         chip: 'ESP32-P4',
@@ -136,29 +136,27 @@ test('a pre-production P4 below v3.0 shows both the clock notice and the TDM har
         fpu: true,
         cpu_freq_mhz: 360,
         psram_bytes: 32 * 1024 * 1024,
-        sink_max_slots: 32,
+        sink_max_slots: 16,
         sink_max_slots_bits: 16,
         capabilities: [
             '2 cores, a hardware floating-point unit',
             'Running at 360 MHz',
             '32 MiB of PSRAM',
-            "This sink's bus reaches up to 32 slots at 16-bit",
+            "This sink's bus reaches up to 16 slots at 16-bit",
         ],
         notices: [
-            'The detected chip is v1.3, below v3.0. This chip has no PLL clock source for I2S ' +
-                "(hal/i2s_ll.h), and the APLL fallback's own 125 MHz ceiling falls short of what a " +
-                'full-width TDM frame needs: TDM output cannot open at any channel count above 2 on ' +
-                'this board, regardless of layout - only standard 1-2 channel I2S is reachable.',
+            'The detected chip is v1.3, below v3.0. This chip has no PLL clock source for I2S, ' +
+                'and its audio PLL stops at 125 MHz: the TDM frame is 256 bits and not 512, which is ' +
+                '8 slots at 32-bit or 16 at 16-bit.',
         ],
     };
     await page.goto(stub.url);
     await expect(page.locator('#hw-chip')).toHaveText('ESP32-P4, revision 1.3');
-    await expect(page.locator('#hw-sink')).toHaveText('32 slots at 16-bit');
+    await expect(page.locator('#hw-sink')).toHaveText('16 slots at 16-bit');
     await expect(page.locator('#hw-notices li')).toHaveText([
-        'The detected chip is v1.3, below v3.0. This chip has no PLL clock source for I2S ' +
-            "(hal/i2s_ll.h), and the APLL fallback's own 125 MHz ceiling falls short of what a " +
-            'full-width TDM frame needs: TDM output cannot open at any channel count above 2 on ' +
-            'this board, regardless of layout - only standard 1-2 channel I2S is reachable.',
+        'The detected chip is v1.3, below v3.0. This chip has no PLL clock source for I2S, ' +
+            'and its audio PLL stops at 125 MHz: the TDM frame is 256 bits and not 512, which is ' +
+            '8 slots at 32-bit or 16 at 16-bit.',
     ]);
 });
 

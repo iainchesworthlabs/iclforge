@@ -25,6 +25,7 @@ iclforge_add_test_binary(iclforge-forge-gui-tests PROJECT forge-gui SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/truehd_pcm_source.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../shared/media/src/probe_truehd.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../shared/media/src/truehd_stream.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../shared/media/src/truehd_core.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../shared/media/src/truehd_wrap.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../shared/media/src/truehd_encode_core.cpp"
     # The container readers the player finds a TrueHD track with (container_input.hpp).

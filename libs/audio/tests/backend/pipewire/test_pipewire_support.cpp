@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "iclforge/audio/speakers.hpp"
 #include "pipewire_support.hpp"
 
 // The PipeWire backend's pure half, tested with no PipeWire session running
@@ -220,4 +221,23 @@ TEST_CASE("a client that reaches the daemon through a relay is named by what it 
     CHECK(stream_owner_pid(32005, 0, true) == 32005);
     // Nothing to go on: nothing to tap.
     CHECK(stream_owner_pid(0, 0, true) == 0);
+}
+
+TEST_CASE("a stream's channels are named in the order of its speaker mask") {
+    spa_audio_info_raw info{};
+    info.channels = 6;
+    iclforge::pipewire::name_channels(info, iclforge::audio::kSpeakers5_1);
+    CHECK(info.position[0] == SPA_AUDIO_CHANNEL_FL);
+    CHECK(info.position[1] == SPA_AUDIO_CHANNEL_FR);
+    CHECK(info.position[2] == SPA_AUDIO_CHANNEL_FC);
+    CHECK(info.position[3] == SPA_AUDIO_CHANNEL_LFE);
+    CHECK(info.position[4] == SPA_AUDIO_CHANNEL_RL);
+    CHECK(info.position[5] == SPA_AUDIO_CHANNEL_RR);
+
+    // A mask for another width names nothing: a stream with some channels named and some not would
+    // be mapped wrongly.
+    spa_audio_info_raw other{};
+    other.channels = 8;
+    iclforge::pipewire::name_channels(other, iclforge::audio::kSpeakers5_1);
+    CHECK(other.position[0] == SPA_AUDIO_CHANNEL_UNKNOWN);
 }

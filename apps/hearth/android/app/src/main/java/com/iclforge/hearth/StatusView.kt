@@ -15,13 +15,15 @@ import kotlin.math.max
 
 /**
  * The screens a sink has when there are no words to show: S0 starting
- * ("waiting for the network" or "for the receiver", and what to check), S1 idle (the name large, the
+ * ("waiting for the network", and what to check), S1 idle (the name large, the
  * address and network, who it is paired with or waiting for, the code a server asked to pair by, and the
  * formats the route takes) and S10 attention (one sentence of what happened and what the person can
  * do). Over the lyric view S10 is drawn on a transparent ground, so the last lyric shows dimmed behind it.
  *
- * It draws what it is given ([Content]) and keeps nothing of its own but the Quit control's focus: the
- * D-pad's centre presses it, the ring is the family's (the accent, 2 u wide, 2 u out).
+ * It draws what it is given ([Content]) and keeps nothing of its own but which of its controls has the
+ * focus: Allow pairing (Cancel pairing while it is allowed), on the idle screen alone, and Quit. The D-pad's
+ * left and right move between them and its centre presses one; the ring is the family's (the accent, 2 u
+ * wide, 2 u out).
  */
 class StatusView(context: Context) : View(context) {
     /** Everything a screen is made of, decided by the caller (the activity, or a test). */
@@ -48,7 +50,7 @@ class StatusView(context: Context) : View(context) {
     private val fonts = Fonts(context.assets)
 
     var content: Content = Content(
-        StatusScreens.Choice(StatusScreens.Kind.STARTING, StatusScreens.Waiting.NETWORK),
+        StatusScreens.Choice(StatusScreens.Kind.STARTING),
         name = "", where = null, status = SinkStatus.EMPTY, formats = emptyList(), error = null, note = null,
     )
         set(value) {
@@ -66,25 +68,61 @@ class StatusView(context: Context) : View(context) {
     /** The Quit control was pressed (the D-pad's centre, or a tap on it). */
     var onQuit: (() -> Unit)? = null
 
-    private var quitRect: RectF? = null
+    /** The pairing control was pressed: allow it, or cancel it while it is allowed. */
+    var onAllowPairing: (() -> Unit)? = null
+
+    private enum class Control { PAIRING, QUIT }
+
+    /** The controls of the screen that is up, in order. */
+    private val controls: List<Control>
+        get() = if (content.choice.kind == StatusScreens.Kind.IDLE) listOf(Control.PAIRING, Control.QUIT)
+        else listOf(Control.QUIT)
+
+    /** The control the person moved to; a screen that lacks it has its first. */
+    private var chosen = Control.PAIRING
+    private val current: Control get() = if (chosen in controls) chosen else controls.first()
+
+    private val controlRects = mutableMapOf<Control, RectF>()
 
     init {
         isFocusable = true
     }
 
+    private fun press(control: Control) = when (control) {
+        Control.PAIRING -> onAllowPairing?.invoke()
+        Control.QUIT -> onQuit?.invoke()
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            onQuit?.invoke()
-            return true
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                // A key held down is one press: a repeat would cancel what it allowed.
+                if (event.repeatCount == 0) {
+                    press(current)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val step = if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+                val next = controls.getOrNull(controls.indexOf(current) + step) ?: return super.onKeyDown(keyCode, event)
+                chosen = next
+                invalidate()
+                return true
+            }
         }
         return super.onKeyDown(keyCode, event)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_UP && quitRect?.contains(event.x, event.y) == true) {
-            onQuit?.invoke()
-            performClick()
-            return true
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            val pressed = controls.firstOrNull { controlRects[it]?.contains(event.x, event.y) == true }
+            if (pressed != null) {
+                chosen = pressed
+                invalidate()
+                press(pressed)
+                performClick()
+                return true
+            }
         }
         return event.actionMasked == MotionEvent.ACTION_DOWN
     }
@@ -177,23 +215,16 @@ class StatusView(context: Context) : View(context) {
             }
             StatusScreens.Kind.STARTING -> {
                 put(layoutOf(content.name, 72f, u, widthPx, 600, Tokens.TEXT, 1), 16f)
-                val waiting = content.choice.waiting
                 put(
                     layoutOf(
-                        context.getString(
-                            if (waiting == StatusScreens.Waiting.RECEIVER) R.string.starting_receiver
-                            else R.string.starting_network,
-                        ),
+                        context.getString(R.string.starting_network),
                         48f, u, widthPx, 600, Tokens.ACCENT, 2,
                     ),
                     16f,
                 )
                 put(
                     layoutOf(
-                        context.getString(
-                            if (waiting == StatusScreens.Waiting.RECEIVER) R.string.starting_receiver_hint
-                            else R.string.starting_network_hint,
-                        ),
+                        context.getString(R.string.starting_network_hint),
                         Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 4,
                     ),
                 )
@@ -201,34 +232,45 @@ class StatusView(context: Context) : View(context) {
             StatusScreens.Kind.IDLE -> drawIdle(canvas, u, left, widthPx, y)
         }
 
-        // The footer: the Quit control, always focused (it is the screen's one control), and a note.
+        // The footer: the screen's controls, one of them with the focus, and a note.
         val target = Tokens.MIN_TARGET_U * u * 0.8f
-        val quit = RectF(left, footerTop + (footerBottom - footerTop - target) / 2f, left + 200f * u,
-            footerTop + (footerBottom - footerTop + target) / 2f)
-        quitRect = quit
+        val controlTop = footerTop + (footerBottom - footerTop - target) / 2f
         val paint = Paint()
-        paint.color = Tokens.RULE
-        canvas.drawRect(quit, paint)
-        val label = layoutOf(context.getString(R.string.quit).uppercase(), Tokens.SMALL_U, u, quit.width().toInt(), 600,
-            Tokens.TEXT, 1, tracked = true)
-        canvas.save()
-        canvas.translate(quit.left + (quit.width() - label.getLineWidth(0)) / 2f,
-            quit.top + (quit.height() - label.height) / 2f)
-        label.draw(canvas)
-        canvas.restore()
-        if (hasFocus() || isFocused) {
-            val ring = Tokens.HAIRLINE_U * u
-            val offset = 2 * u
-            paint.color = Tokens.ACCENT
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = ring
-            val outer = RectF(quit)
-            outer.inset(-(offset + ring / 2), -(offset + ring / 2))
-            canvas.drawRect(outer, paint)
-            paint.style = Paint.Style.FILL
+        var controlLeft = left
+        controlRects.clear()
+        for (control in controls) {
+            val text = when (control) {
+                Control.QUIT -> R.string.quit
+                Control.PAIRING ->
+                    if (content.status.pairingAllowed) R.string.cancel_pairing else R.string.allow_pairing
+            }
+            val label = layoutOf(context.getString(text).uppercase(), Tokens.SMALL_U, u, widthPx, 600, Tokens.TEXT, 1,
+                tracked = true)
+            val rect = RectF(controlLeft, controlTop, controlLeft + max(200f * u, label.getLineWidth(0) + 48f * u),
+                controlTop + target)
+            controlRects[control] = rect
+            paint.color = Tokens.RULE
+            canvas.drawRect(rect, paint)
+            canvas.save()
+            canvas.translate(rect.left + (rect.width() - label.getLineWidth(0)) / 2f,
+                rect.top + (rect.height() - label.height) / 2f)
+            label.draw(canvas)
+            canvas.restore()
+            if (control == current && (hasFocus() || isFocused)) {
+                val ring = Tokens.HAIRLINE_U * u
+                val offset = 2 * u
+                paint.color = Tokens.ACCENT
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = ring
+                val outer = RectF(rect)
+                outer.inset(-(offset + ring / 2), -(offset + ring / 2))
+                canvas.drawRect(outer, paint)
+                paint.style = Paint.Style.FILL
+            }
+            controlLeft = rect.right + 24f * u
         }
         content.note?.let { note ->
-            val layout = layoutOf(note, Tokens.SMALL_U * 0.85f, u, (right - quit.right - 24 * u).toInt(), 400,
+            val layout = layoutOf(note, Tokens.SMALL_U * 0.85f, u, (right - controlLeft).toInt(), 400,
                 Tokens.FAINT, 2)
             canvas.save()
             canvas.translate(right - layout.width, footerTop + (footerBottom - footerTop - layout.height) / 2f)
@@ -236,6 +278,11 @@ class StatusView(context: Context) : View(context) {
             canvas.restore()
         }
     }
+
+    /** What becomes of a coded stream here: the formats the receiver is sent as they are, or none of them. */
+    private fun routeLine(): String =
+        if (content.formats.isEmpty()) context.getString(R.string.decodes_here)
+        else context.getString(R.string.passes_through, content.formats.joinToString(" · "))
 
     private fun drawIdle(canvas: Canvas, u: Float, left: Float, fullWidthPx: Int, startY: Float) {
         // A server that asked for the QR form of its code is shown the QR, large, at the right; the
@@ -269,13 +316,18 @@ class StatusView(context: Context) : View(context) {
                 put(layoutOf(context.getString(R.string.enter_code), 40f, u, widthPx, 400, Tokens.TEXT, 2), 16f)
                 put(layoutOf(code, 112f, u, widthPx, 600, Tokens.ACCENT, 1, tracked = true), 16f)
             }
+            content.status.pairingAllowed || content.status.pairingWaiting -> {
+                val allowed = content.status.pairingAllowed
+                put(layoutOf(context.getString(if (allowed) R.string.pairing_allowed else R.string.pairing_asked),
+                    40f, u, widthPx, 400, Tokens.TEXT, 2), 12f)
+                put(layoutOf(context.getString(if (allowed) R.string.pairing_allowed_hint else R.string.pairing_asked_hint),
+                    Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 3), 12f)
+            }
             playing != null -> {
                 val server = playing.serverName.ifEmpty { context.getString(R.string.a_server) }
                 put(layoutOf(context.getString(R.string.paired_with, server), 40f, u, widthPx, 400, Tokens.TEXT, 2), 12f)
-                if (content.formats.isNotEmpty()) {
-                    put(layoutOf(context.getString(R.string.passes_through, content.formats.joinToString(" · ")),
-                        Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
-                }
+                put(layoutOf(routeLine(),
+                    Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
                 if (content.firstRun) {
                     put(layoutOf(context.getString(R.string.group_hint),
                         Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 3), 12f)
@@ -289,10 +341,8 @@ class StatusView(context: Context) : View(context) {
                     ),
                     Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 3,
                 ), 24f)
-                if (content.formats.isNotEmpty()) {
-                    put(layoutOf(context.getString(R.string.passes_through, content.formats.joinToString(" · ")),
-                        Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
-                }
+                put(layoutOf(routeLine(),
+                    Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
             }
         }
     }

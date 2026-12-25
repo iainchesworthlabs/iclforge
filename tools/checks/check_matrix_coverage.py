@@ -227,7 +227,12 @@ def abr_supported(cli: str) -> bool:
     the layout and tool lists are read off their own error messages, so this
     cannot drift out of step with what the binary actually accepts."""
     _, out, _ = run(cli)
-    return re.search(r"^vbr\b.*\bavg:", out, re.MULTILINE) is not None
+    # The syntax is on the line of `vbr` or, in the current usage text, on the line below it.
+    return re.search(r"^vbr\b[^\n]*\n?[^\n]*\bavg:", out, re.MULTILINE) is not None
+
+
+# What forge puts after the list: ". See 'forge help eac3-encode'."
+SEE_HELP = r"(?:\. See '[^']*'\.)?"
 
 
 def layout_names(cli: str, tmp: Path, command: str) -> set[str]:
@@ -239,7 +244,7 @@ def layout_names(cli: str, tmp: Path, command: str) -> set[str]:
     # trailing "(...)" that made the lazy/greedy pair super-linear on
     # adversarial input, without touching the deliberately-greedy-to-the-
     # last-paren group below.
-    m = re.search(r"unknown layout '[^']*' \((.*)\)\s*$", err.strip())
+    m = re.search(r"unknown layout '[^']*' \((.*)\)" + SEE_HELP + r"\s*$", err.strip())
     if not m:
         raise SystemExit(f"could not parse a layout list from `{command}`'s error output:\n{err}")
     return {token.strip() for token in m.group(1).split("|")}
@@ -264,7 +269,7 @@ def tool_names(cli: str, tmp: Path) -> set[str]:
     # See layout_names()'s identical note: '[^']*' instead of '.*?' for the
     # name removes the super-linear ambiguity without touching the
     # greedy-to-the-last-paren capture the comment above documents.
-    m = re.search(r"unknown tool set '[^']*' \((.*)\)\s*$", err.strip())
+    m = re.search(r"unknown tool set '[^']*' \((.*)\)" + SEE_HELP + r"\s*$", err.strip())
     if not m:
         raise SystemExit(f"could not parse a tool list from eac3-encode's error output:\n{err}")
     tokens = set()

@@ -46,7 +46,7 @@ The Segment has an unknown size, and there is no Duration. This is the usual for
 
 `iclforge/containers/matroska/reader.hpp` finds a track and gives each frame as bytes. By default, it selects the first audio track with the `CodecID` `A_EAC3`, `A_AC3` or `A_TRUEHD`. `ReadOptions::track_number` selects a different track, with any `CodecID`.
 
-`iclforge/containers/matroska/text.hpp` reads the text tracks (`S_TEXT/…` and `D_WEBVTT/…`) in the same way as the MP4 function: `read_text_tracks` goes over the audio and the video, and reads the text only. It does not read a track with compressed or encrypted blocks.
+`iclforge/containers/matroska/text.hpp` reads the text tracks (`S_TEXT/…` and `D_WEBVTT/…`) in the same way as the MP4 function: `read_text_tracks` goes over the audio and the video, and reads the text only. It decompresses blocks that use zlib or header stripping. It does not read a track with a different compression, or an encrypted track.
 
 `demux` reads a full file from memory. The frames that it returns point into your buffer:
 
@@ -85,7 +85,12 @@ If a file stops in a cluster, the reader returns all the complete frames. This i
 
 **Encrypted tracks.** If a track has a `ContentEncryption`, the reader does not select it and does not decrypt it. If there is no other track, it returns `kEncryptedTrack`. 
 
-**Compressed tracks.** The reader refuses a track with compressed frames (zlib, or header stripping) in the same way, with `kCompressedTrack`. To read the file, write it again without compression (`mkvmerge --compression -1:none`).
+**Compressed tracks.** Some programs compress the frames of a track with zlib, or remove the bytes that all the frames start with (header stripping). The reader gives you the original frames in the two cases, and `ReadTrack::compression` tells you which one it was. There are these differences for such a track:
+
+- `demux` copies the frames into `Demuxed::storage`, with a limit of `ReadOptions::max_unpacked_bytes` (1 GiB by default).
+- `Reader::push_at` gives the position of the compressed bytes. The frame is not in the file.
+
+The reader does not decompress bzip2, LZO or Zstandard, or a track with two compressions. If there is no other track, it returns `kCompressedTrack`.
 
 **Input that you do not trust.** `ReadOptions` sets the maximum for the size of an element, which is 16 MiB by default. It also limits the frames in a block, the number of tracks, and the depth of the structure. The reader ignores a larger element that it does not need. It does not use recursion, and thus a file cannot fill the stack. `libs/containers/fuzz/fuzz_matroska_demux.cpp` tests the two functions with random bytes under ASan and UBSan.
 
@@ -426,7 +431,7 @@ The TrueHD specification gives no layout for these containers (§21). Thus each 
 | MP4 | `mp4::mux` and `mp4::fragment` with `kCodecTruehd` (`mlpa`). `mp4::build_dmlp_payload` makes the `dmlp` box. Set `sync_samples` for the units with a major sync. | One access unit in each sample. The rate can be 96 or 192 kHz. An `Edit` removes the padding samples at the end. The reader gives the `dmlp` fields in `ReadTrack::codec_config`. |
 | Matroska | `matroska::mux` and `matroska::Writer` with `kCodecTruehd` (`A_TRUEHD`). Set `MuxOptions::key_frames` (or `Writer::push(frame, keyframe)`) for the units with a major sync. | There is no CodecPrivate. `AudioTrack::bit_depth` is optional. |
 | MPEG-TS | `mpegts::mux` and `mpegts::Writer` with `AudioCodec::kTruehd` and `BroadcastProfile::kBluray` | `stream_type` 0x83 with an `HDMV` registration descriptor. The reader accepts 0x83 without it, and packets of 188 and 192 bytes. For an `.m2ts` file, see [Blu-ray files](#blu-ray-files). |
-| MAT | `iec61937::MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream` (`iclforge/containers/iec61937/mat.hpp`) | A burst of 61,440 bytes (IEC 61937 data type 22) lasts 24 access units. The `input_timing` of each unit sets its position, so a unit can start in one burst and end in the next. `push` returns a burst when a later unit gets to its end. `flush` returns the last one with padding, and FFmpeg removes it. `unwrap_mat_stream` starts at the first major sync. |
+| MAT | `iec61937::MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream` (`iclforge/containers/iec61937/mat.hpp`) | A burst of 61,440 bytes (IEC 61937 data type 22) lasts 24 access units. The `input_timing` of each unit sets its position, so a unit can start in one burst and end in the next. `push` returns the bursts that a unit completes: usually none or one, and more after a gap in the timing. `flush` returns the last one with padding, and FFmpeg removes it. `unwrap_mat_stream` starts at the first major sync. |
 
 ### Blu-ray files
 
@@ -482,7 +487,7 @@ Each module also has its own `DemuxError`:
 | Type | Values |
 |---|---|
 | `iclforge::containers::mp4::DemuxError` | `kNotIsobmff`, `kTruncated`, `kMalformed`, `kNoAudioTrack`, `kLimitExceeded`. `kMoovAfterMdat` (only `Reader`). `kProtectedTrack` (Common Encryption). |
-| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header). `kTruncated` (the input stops before the first track). `kMalformed`. `kNoAudioTrack` (no track, or not the one that you selected). `kLimitExceeded`. `kEncryptedTrack`, or `kCompressedTrack` for compressed frames. |
+| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header). `kTruncated` (the input stops before the first track). `kMalformed`. `kNoAudioTrack` (no track, or not the one that you selected). `kLimitExceeded`. `kEncryptedTrack`, or `kCompressedTrack` for a compression that the reader does not support. |
 | `iclforge::containers::mpegts::DemuxError` | `kNotTransportStream` (no packets found in `ReadOptions::max_sync_search_bytes`). `kNoProgramme` (no correct PAT or PMT). `kNoAudioStream` (no known audio stream). `kMalformed`. `kLimitExceeded`. `kScrambled`. |
 
 ## Bitstream sinks (`iclforge::audio`)

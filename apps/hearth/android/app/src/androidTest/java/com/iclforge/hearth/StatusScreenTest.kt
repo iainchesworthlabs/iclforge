@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.widget.FrameLayout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -24,35 +25,30 @@ class StatusScreenTest : RenderTestBase() {
         running: Boolean = true,
         startError: String? = null,
         address: String? = "192.168.1.253",
-        routeReady: Boolean = true,
         linkNews: LinkHealth.Kind? = null,
-        streaming: Boolean = false,
-    ) = StatusScreens.Inputs(running, startError, address, routeReady, linkNews, streaming)
+        decoding: Boolean = false,
+    ) = StatusScreens.Inputs(running, startError, address, linkNews, decoding)
 
     // --- which screen -------------------------------------------------------------------------
 
     @Test
     fun theScreenFollowsWhatThePersonCanDoSomethingAboutFirst() {
-        // Idle: running, an address, a route.
+        // Idle: running, an address.
         assertEquals(StatusScreens.Kind.IDLE, StatusScreens.choose(inputs()).kind)
-        // No network, then no receiver.
-        val noNetwork = StatusScreens.choose(inputs(address = null))
-        assertEquals(StatusScreens.Kind.STARTING, noNetwork.kind)
-        assertEquals(StatusScreens.Waiting.NETWORK, noNetwork.waiting)
-        val noReceiver = StatusScreens.choose(inputs(routeReady = false))
-        assertEquals(StatusScreens.Kind.STARTING, noReceiver.kind)
-        assertEquals(StatusScreens.Waiting.RECEIVER, noReceiver.waiting)
-        // A sink that has not started is waiting for the network's sake until it has.
-        assertEquals(StatusScreens.Waiting.NETWORK, StatusScreens.choose(inputs(running = false)).waiting)
-        // A stream that loses the route is the link's news, not "waiting for the receiver".
-        assertEquals(StatusScreens.Kind.IDLE, StatusScreens.choose(inputs(routeReady = false, streaming = true)).kind)
+        // No network, and a sink that has not started.
+        assertEquals(StatusScreens.Kind.STARTING, StatusScreens.choose(inputs(address = null)).kind)
+        assertEquals(StatusScreens.Kind.STARTING, StatusScreens.choose(inputs(running = false)).kind)
         // Attention outranks them: a start error, then a refusal, then a lost link.
         val notStarted = StatusScreens.choose(inputs(startError = "port in use", address = null))
         assertEquals(StatusScreens.Attention.NOT_STARTED, notStarted.attention)
-        val refused = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.REFUSED, routeReady = false))
+        val refused = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.REFUSED))
         assertEquals(StatusScreens.Attention.REFUSED, refused.attention)
-        val lost = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.LOST, streaming = true))
+        val lost = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.LOST))
         assertEquals(StatusScreens.Attention.LOST, lost.attention)
+        // A stream that is decoded here plays whatever the link has just said.
+        for (news in LinkHealth.Kind.entries) {
+            assertEquals(StatusScreens.Kind.IDLE, StatusScreens.choose(inputs(linkNews = news, decoding = true)).kind)
+        }
     }
 
     @Test
@@ -86,11 +82,13 @@ class StatusScreenTest : RenderTestBase() {
         assertEquals(0, status.pairedServers)
 
         val shown = SinkStatus.parse(
-            """{"connections":[{"id":3,"address":"192.168.1.87:60507","server_name":"Hearth é","activity":"playback","streaming":true,"output":"passthrough"}],"pairing_code":"622-933","paired_servers":2}""".toByteArray(),
+            """{"connections":[{"id":3,"address":"192.168.1.87:60507","server_name":"Hearth é","activity":"playback","streaming":true,"output":"passthrough"}],"pairing_code":"622-933","pairing_window":true,"pairing_waiting":false,"paired_servers":2}""".toByteArray(),
         )
         assertEquals("Hearth é", shown.playingFor?.serverName)
         assertEquals("622-933", shown.pairingCode)
         assertEquals(2, shown.pairedServers)
+        assertTrue(shown.pairingAllowed)
+        assertFalse(shown.pairingWaiting)
         assertTrue(shown.connections.single().streaming)
         // How the stream leaves the sink, which is null when no stream is open or the sink does not say.
         assertEquals("passthrough", shown.playingFor?.output)
@@ -108,6 +106,7 @@ class StatusScreenTest : RenderTestBase() {
             StreamFormat.Report("eac3", 7, lfe = true, objects = 0, objectsPlaced = false),
             found.playingFor?.decoder,
         )
+        assertEquals("Dolby TrueHD", StreamFormat.name(StreamFormat.Report("truehd", 0, lfe = false, objects = 0, objectsPlaced = false)))
         assertEquals("Dolby Digital Plus 5.1", found.playingFor?.decoder?.let(StreamFormat::name))
     }
 
@@ -173,6 +172,20 @@ class StatusScreenTest : RenderTestBase() {
     }
 
     @Test
+    fun theIdleScreenSaysThatAServerAsksToPairAndThatPairingIsAllowed() {
+        val idle = StatusScreens.Choice(StatusScreens.Kind.IDLE)
+        val plain = draw("s1-idle-plain", content(idle))
+        val asked = draw("s1-idle-pairing-asked", content(idle, SinkStatus(emptyList(), null, 0, pairingWaiting = true)))
+        val allowed = draw("s1-idle-pairing-allowed", content(idle, SinkStatus(emptyList(), null, 0, pairingAllowed = true)))
+        assertFalse("nothing says that a server asks", asked.sameAs(plain))
+        assertFalse("nothing says that pairing is allowed", allowed.sameAs(asked))
+        // A code has the screen to itself while the window is open.
+        val code = draw("s1-idle-code-allowed",
+            content(idle, SinkStatus(emptyList(), "622-933", 0, pairingAllowed = true)))
+        assertTrue("no code in the accent", count(code, stage, Tokens.ACCENT, tolerance = 3) > 1500)
+    }
+
+    @Test
     fun aServerThatAskedForTheQrFormIsShownTheQrAtTheRightAndNotACutOffLine() {
         val pairingCode = "SP:1MFRGGZDFMZTWQ9LKNNWG93TPOBYXE43UOV3HJ5S"
         val picture = draw(
@@ -231,10 +244,8 @@ class StatusScreenTest : RenderTestBase() {
 
     @Test
     fun theStartingScreenSaysWhatItWaitsForInTheAccent() {
-        val network = draw("s0-starting-network", content(StatusScreens.Choice(StatusScreens.Kind.STARTING, StatusScreens.Waiting.NETWORK)))
-        val receiver = draw("s0-starting-receiver", content(StatusScreens.Choice(StatusScreens.Kind.STARTING, StatusScreens.Waiting.RECEIVER)))
+        val network = draw("s0-starting-network", content(StatusScreens.Choice(StatusScreens.Kind.STARTING)))
         assertTrue(count(network, stage, Tokens.ACCENT, tolerance = 3) > 600)
-        assertTrue(count(receiver, stage, Tokens.ACCENT, tolerance = 3) > 600)
     }
 
     @Test
@@ -276,19 +287,34 @@ class StatusScreenTest : RenderTestBase() {
     }
 
     @Test
-    fun theQuitControlIsTheScreensOneFocusAndTheCentrePressesIt() {
+    fun anIdleScreenHasAllowPairingAndThenQuitAndTheCentrePressesTheOneWithTheFocus() {
         var quit = 0
+        var pairing = 0
         lateinit var bitmap: Bitmap
         instrumentation.runOnMainSync {
             val view = StatusView(target)
             view.content = content(StatusScreens.Choice(StatusScreens.Kind.IDLE))
             view.onQuit = { quit++ }
+            view.onAllowPairing = { pairing++ }
             view.isFocusableInTouchMode = true
             view.requestFocus()
-            view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+            val centre = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
+            view.dispatchKeyEvent(centre)
+            // A key held down is one press.
+            view.dispatchKeyEvent(KeyEvent.changeTimeRepeat(centre, centre.eventTime + 500, 1))
+            assertEquals(1, pairing)
+            assertEquals(0, quit)
+            // The other screens have Quit alone.
+            view.content = content(StatusScreens.Choice(StatusScreens.Kind.STARTING))
+            view.dispatchKeyEvent(centre)
+            assertEquals(1, quit)
+            view.content = content(StatusScreens.Choice(StatusScreens.Kind.IDLE))
+            view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
+            view.dispatchKeyEvent(centre)
             bitmap = drawView(view, "s1-idle-quit-focus")
         }
-        assertEquals(1, quit)
+        assertEquals(1, pairing)
+        assertEquals(2, quit)
         // The focus ring is the accent along the foot of the screen, left.
         val foot = android.graphics.Rect(0, (height * 0.88f).toInt(), width / 2, height)
         assertTrue("no focus ring on Quit: ${longestRun(bitmap, foot, Tokens.ACCENT)}", longestRun(bitmap, foot, Tokens.ACCENT) > 100)

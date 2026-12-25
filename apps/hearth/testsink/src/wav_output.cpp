@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
@@ -21,8 +20,7 @@ namespace iclforge::hearth::testsink {
 WavOutput::WavOutput(std::filesystem::path directory, std::string prefix)
     : directory_(std::move(directory)), prefix_(std::move(prefix)) {}
 
-// writer_'s own destructor finalizes and closes the WAV file as end() does, and log_'s closes the
-// log, so there is nothing left for this one to do - and nothing that can throw runs in it.
+// files_'s own destructor finishes and closes both files as end() does.
 WavOutput::~WavOutput() = default;
 
 bool WavOutput::start(const sendspin::messages::PlayerStream& stream) {
@@ -40,35 +38,22 @@ bool WavOutput::start(const sendspin::messages::PlayerStream& stream) {
         return true;
     }
     file_ = directory_ / (prefix_ + "-" + std::to_string(streams_) + ".wav");
-    if (!writer_.open(file_.string(), static_cast<std::uint32_t>(stream.format.sample_rate),
-                      static_cast<std::uint16_t>(stream.format.channels))) {
-        decoder_.reset();
-        format_.reset();
-        return false;
-    }
-    log_.open(std::filesystem::path(file_).replace_extension(".times.csv"), std::ios::trunc);
-    log_ << "local_time_us,first_frame,frames\n";
+    files_.open(file_, static_cast<std::uint32_t>(stream.format.sample_rate),
+                static_cast<std::uint16_t>(stream.format.channels));
     return true;
 }
 
 void WavOutput::clear() {
-    if (log_.is_open()) {
-        log_ << "clear," << stream_frames_ << "\n";
-    }
+    files_.log("clear," + std::to_string(stream_frames_));
 }
 
 // The file is written as the audio comes, so what the clear drops is in it: the log says from when.
 void WavOutput::clear_from(std::int64_t local_time) {
-    if (log_.is_open()) {
-        log_ << "clear_from," << stream_frames_ << "," << local_time << "\n";
-    }
+    files_.log("clear_from," + std::to_string(stream_frames_) + "," + std::to_string(local_time));
 }
 
 void WavOutput::end() {
-    writer_.close();
-    if (log_.is_open()) {
-        log_.close();
-    }
+    files_.close();
 }
 
 void WavOutput::write(std::span<const std::uint8_t> frame, std::int64_t local_time) {
@@ -84,19 +69,17 @@ void WavOutput::write(std::span<const std::uint8_t> frame, std::int64_t local_ti
     const auto channels = static_cast<std::size_t>(format_->channels);
     const std::size_t frame_count = decoded->size() / channels;
     frames_ += frame_count;
-    if (log_.is_open()) {
-        log_ << local_time << "," << stream_frames_ << "," << frame_count << "\n";
-    }
+    files_.log(std::to_string(local_time) + "," + std::to_string(stream_frames_) + "," + std::to_string(frame_count));
     stream_frames_ += frame_count;
-    if (!writer_.is_open()) {
+    if (!files_.is_open()) {
         return;
     }
     const double scale = std::ldexp(1.0, decoder_->bit_depth() - 1);
-    samples_.resize(frame_count * channels);
-    for (std::size_t i = 0; i < samples_.size(); ++i) {
-        samples_[i] = static_cast<float>(static_cast<double>((*decoded)[i]) / scale);
+    std::vector<float> samples(frame_count * channels);
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        samples[i] = static_cast<float>(static_cast<double>((*decoded)[i]) / scale);
     }
-    (void)writer_.write(samples_);
+    files_.write(std::move(samples));
 }
 
 }  // namespace iclforge::hearth::testsink

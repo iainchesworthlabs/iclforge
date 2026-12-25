@@ -29,3 +29,8 @@ CONFIG_SPIRAM_MODE_QUAD=y
 # does not model, so the console would be silent and a panic or a reset unseen.
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 # CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+
+# QEMU does not finish the calibration of the S3's PLL. With a USB-Serial-JTAG console, ESP-IDF 6.1.1
+# waits for it before app_main, and the image stops there. UART0 is the console here, so the
+# second console on USB is not necessary.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

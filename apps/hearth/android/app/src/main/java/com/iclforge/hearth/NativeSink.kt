@@ -49,6 +49,12 @@ object NativeSink {
     /** Another source holds the device (audio focus was lost), or has given it back. */
     external fun setExternalSource(external: Boolean)
 
+    /**
+     * The channels of PCM the HDMI route takes now (2, 6 or 8, [PassthroughBridge.pcmChannels]): what a
+     * stream decoded here is rendered to for the servers that connect from now on.
+     */
+    external fun setPcmChannels(channels: Int)
+
     /** Whether a stream is open on the device. */
     external fun streaming(): Boolean
 
@@ -77,16 +83,24 @@ object NativeSink {
 
     /**
      * Asks the server to play the vocals the remote chose: 0 none, 1 vocal 1, 2 vocal 2, 3 both (the
-     * request path, D8). Advice, and it has no answer: this sink hands the
-     * receiver the coded bits, so it plays every vocal whatever the server decides, and what the server
-     * does shows in what its decoding members play.
+     * request path, D8). Advice, and it has no answer: the server decides, and tells its sinks. This one
+     * then decodes the stream here to leave a vocal out, since a receiver plays every vocal.
      */
     external fun requestVocals(vocals: Int)
 
     /**
+     * Allows a server to pair by a code for five minutes, for a person who pressed the control on the
+     * screen and for nothing else. The sink plays and shows nothing a server sends meanwhile.
+     */
+    external fun allowPairing()
+
+    /** Takes [allowPairing] back, and ends an attempt in progress. */
+    external fun cancelPairing()
+
+    /**
      * What the idle, starting and attention screens say of the sink: one JSON object as UTF-8 bytes
-     * (`connections`, each with `address`, `server_name`, `activity` and `streaming`; `pairing_code`;
-     * `paired_servers`). Read with [SinkStatus.parse].
+     * (`connections`, each with `address`, `server_name`, `activity` and `streaming`; `pairing_code`,
+     * `pairing_window`, `pairing_waiting`; `paired_servers`). Read with [SinkStatus.parse].
      */
     external fun statusJson(): ByteArray
 }

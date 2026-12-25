@@ -43,7 +43,7 @@ const REPLIES = {
         'POST /stop',
         'POST /volume        body: 0.0 to 1.0',
         'GET  /layout        the output layout',
-        'PUT  /layout        body: a name (5.1.4) or a speaker list; next play',
+        'PUT  /layout        body: a name (5.1.4) or a speaker list; now, or next POST /play',
         'GET  /layout-options  the layouts to choose from, each supported, with limits or unavailable on this board and why, as JSON',
         "GET  /name          this board's name; PUT one to change it",
         'GET  /slot-width    16 or 32; PUT one to change it at the next play',
@@ -70,7 +70,7 @@ const REPLIES = {
         'POST /identify      body: off, all, a speaker such as Ls or LFE, or a speaker and loop',
         'GET  /panel-stats   what the panel and the Meters view cost, as JSON, on a board with a screen',
         'GET  /pairing       the servers this board is paired with, as JSON',
-        'POST /pairing       body: reset, cancel, forget, or forget and a server_id (Sendspin pairing)',
+        'POST /pairing       body: open, cancel, forget, or forget and a server_id (Sendspin pairing)',
         'GET  /firmware      both app slots, a trial, an upload and the last update, as JSON',
         'PUT  /firmware      body: an app image; flash mode, then a restart into it',
         'PUT  /firmware/mode body: flash, or normal (a restart)',
@@ -99,12 +99,12 @@ const REPLIES = {
     layoutFixed: "this player's layout is fixed\n",
     layoutRefused:
         'not a layout this player can play: check the name or the list, and that it has no more slots than the sink\n',
-    layoutOk: 'ok; takes effect at the next play\n',
-    layoutNote: 'ok; takes effect at the next play. Note: ',
+    layoutOk: 'ok; a server\'s stream takes it now, POST /play at the next play\n',
+    layoutNote: 'ok; a server\'s stream takes it now, POST /play at the next play. Note: ',
     layoutOptionsNone: 'this player has no layout to choose\n',
     nameEmpty: 'PUT /name wants a name\n',
     nameRefused:
-        'not a name this player can hold: 1 to 32 bytes of text, with no control character in it and no space at either end, or it could not be stored\n',
+        'not a name this player can hold: 1 to 64 bytes of text, with no control character in it and no space at either end, or it could not be stored\n',
     slotWidthBad: 'PUT /slot-width wants a number of bits\n',
     slotWidthRefused:
         "not a slot width this player's sink has: 16 or 32 on an I2S bus, and a sink with no hardware behind it keeps the one it was built for\n",
@@ -163,7 +163,7 @@ const REPLIES = {
     noTone: 'this board has no player to play a test tone through\n',
     nextPlay: 'ok; takes effect at the next play\n',
     nextBoot: 'ok; takes effect at the next boot\n',
-    pairingBad: 'POST /pairing wants reset, cancel, forget, or forget and a server_id\n',
+    pairingBad: 'POST /pairing wants open, cancel, forget, or forget and a server_id\n',
     pairingUnknown: 'this board has no pairing with that server\n',
     pairingRefused: 'this board is not a Sendspin player\n',
     resetPreferencesNone: 'this board keeps no preferences to reset\n',
@@ -456,6 +456,7 @@ function idleSendspin() {
         connections: 0,
         client_id: 'gS3cmMlDUaQGhxYd0PF0x0jWR2OGdhxwUwBBwyD3O1c',
         paired: 0,
+        pairing_window: false,
         pairing_code: '',
         pairing_held: false,
         pairing_rounds: 0,
@@ -1470,11 +1471,11 @@ function statusJson(d) {
     return '{' + fields.map(([k, v]) => JSON.stringify(k) + ':' + v).join(',') + '}\n';
 }
 
-// Whether a string is a name the firmware takes: libs/device's device_name.hpp check_name, rule for rule. 1 to 32
+// Whether a string is a name the firmware takes: libs/device's device_name.hpp check_name, rule for rule. 1 to 64
 // bytes of well-formed text (the stand-in sees U+FFFD where the bytes were not), with no control character, line
 // separator, bidirectional control, zero-width mark or byte order mark in it, and no space at either end.
 function validName(text) {
-    if (text.length === 0 || Buffer.byteLength(text, 'utf8') > 32) {
+    if (text.length === 0 || Buffer.byteLength(text, 'utf8') > 64) {
         return false;
     }
     if (text.startsWith(' ') || text.endsWith(' ')) {
@@ -2141,7 +2142,7 @@ async function startStub() {
                 // server. read_body has trimmed the body, so "forget " alone
                 // is "forget", every server, on the board as here.
                 const one = body.startsWith('forget ') ? body.slice('forget '.length) : '';
-                if (!one && body !== 'reset' && body !== 'cancel' && body !== 'forget') {
+                if (!one && body !== 'open' && body !== 'reset' && body !== 'cancel' && body !== 'forget') {
                     return send(res, 400, REPLIES.pairingBad);
                 }
                 const p = device.sendspin;
@@ -2161,9 +2162,10 @@ async function startStub() {
                     }
                     return send(res, 200, REPLIES.ok);
                 }
-                if (body === 'reset') {
-                    Object.assign(p, { pairing_held: false, pairing_rounds: 0 });
+                if (body === 'open' || body === 'reset') {
+                    Object.assign(p, { pairing_window: true, pairing_held: false, pairing_rounds: 0 });
                 } else if (body === 'cancel') {
+                    p.pairing_window = false;
                     if (p.pairing_code) {
                         Object.assign(p, { pairing_code: '', pairing_outcome: 'cancelled' });
                     }

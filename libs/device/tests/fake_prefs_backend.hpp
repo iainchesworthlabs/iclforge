@@ -211,6 +211,11 @@ class FakeBackend final : public Backend {
         }
         return false;
     }
+    [[nodiscard]] bool allow_pairing() override {
+        ++pairings_allowed;
+        return true;
+    }
+    int pairings_allowed = 0;
 
    private:
     bool take_refusal() {

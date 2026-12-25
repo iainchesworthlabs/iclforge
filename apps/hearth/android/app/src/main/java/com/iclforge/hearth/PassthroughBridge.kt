@@ -60,6 +60,30 @@ class PassthroughBridge {
     }
 
     /**
+     * The channels of PCM the route takes now: 8 (7.1), 6 (5.1), or 2, which every route plays. It is what
+     * a stream decoded here is rendered to. 16 bits is asked for, which is what the audio backend opens a
+     * wide stream at (libs/audio's Android monitor).
+     */
+    fun pcmChannels(): Int {
+        if (Build.VERSION.SDK_INT < 29) return 2
+        val takes = { mask: Int ->
+            AudioTrack.isDirectPlaybackSupported(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(48000)
+                    .setChannelMask(mask)
+                    .build(),
+                ATTRIBUTES,
+            )
+        }
+        return when {
+            takes(AudioFormat.CHANNEL_OUT_7POINT1_SURROUND) -> 8
+            takes(AudioFormat.CHANNEL_OUT_5POINT1) -> 6
+            else -> 2
+        }
+    }
+
+    /**
      * Whether the route takes an `ENCODING_IEC61937` track of [channels] channels at [carrierRateHz]: TrueHD in its MAT
      * frame is eight channels at 192 kHz, or 176.4 kHz for the 44.1 kHz family. Asked once per route by the native side
      * (`isLinkSupported` in passthrough.cpp's contract); the eight-channel mask is `CHANNEL_OUT_7POINT1_SURROUND`.
@@ -133,17 +157,6 @@ class PassthroughBridge {
         }
     }
 
-    /**
-     * Whether the route takes either burst form now, without logging: what the starting screen asks
-     * twice a second, to say "waiting for the receiver" while a display's sleep or a receiver's
-     * standby has taken the HDMI route.
-     */
-    fun routeAvailable(): Boolean {
-        if (Build.VERSION.SDK_INT < 29) return false
-        return AudioTrack.isDirectPlaybackSupported(iec61937Format(48000), ATTRIBUTES) ||
-            AudioTrack.isDirectPlaybackSupported(iec61937Format(192000), ATTRIBUTES)
-    }
-
     /** The burst forms the route takes now, as the names a person knows them by, none when it takes none. */
     fun formatNames(): List<String> {
         if (Build.VERSION.SDK_INT < 29) return emptyList()
@@ -153,6 +166,9 @@ class PassthroughBridge {
         }
         if (AudioTrack.isDirectPlaybackSupported(iec61937Format(192000), ATTRIBUTES)) {
             names += "Dolby Digital Plus"
+        }
+        if (AudioTrack.isDirectPlaybackSupported(iec61937Format(192000, MAT_CHANNELS), ATTRIBUTES)) {
+            names += "Dolby TrueHD"
         }
         return names
     }

@@ -346,9 +346,10 @@ run decode eac3_51.ec3 dc2_eac3_repeat.wav conceal=repeat
 # changes the forward transform's rounding, nodither only pins §7.3.4's
 # dithflag at 0 instead of deciding it from content - so their streams differ
 # from "none"'s at the coefficient/dither level, not the syntax level.
+# "nodelta" only leaves out the delta bit allocation, which "none" can use.
 # Anything that actually sets coupling/spx/aht does not round-trip like
 # "none", per the note above.
-for tools in none "atten:2" noatten nofastmdct nodither; do
+for tools in none "atten:2" noatten nofastmdct nodither nodelta; do
     safe=$(echo "$tools" | tr ':+' '__')
     run eac3-encode bootstrap_51.wav "eac3enc_${safe}.ec3" 192 "$tools" 51
     run decode "eac3enc_${safe}.ec3" "eac3enc_${safe}.wav"
@@ -776,7 +777,7 @@ run_ffmpeg_check atmos_path.ec3
 # executable target - forge, iclforge-tests, and every examples/ program alike - lands in that same
 # flat bin/ directory regardless of which source subdirectory built it.
 ADM_FIXTURE_TOOL="$(dirname "$CLI")/encode_adm"
-if "$CLI" 2>&1 | grep -E '^  forge atmos-adm[[:space:]]' | grep -q 'UNAVAILABLE HERE'; then
+if grep -q 'UNAVAILABLE HERE' < <("$CLI" 2>&1 | grep -E '^  forge atmos-adm[[:space:]]'); then
     echo "    [skip] atmos-adm: this forge build has no -DICLFORGE_BUILD_ADM=ON (apps/forge/cli/src/adm/atmos_adm.hpp) - covered instead by the adm-validate CI job and apps/forge/cli/tests/test_cli_atmos_adm.cpp, which do build with it"
 elif [[ ! -x "$ADM_FIXTURE_TOOL" ]]; then
     echo "    [skip] atmos-adm: examples/encode_adm was not built alongside this forge (ICLFORGE_BUILD_EXAMPLES=OFF?), so its --write-fixture mode is unavailable to generate a real ADM file"
@@ -805,7 +806,7 @@ fi
 # real file the same way every other command in this matrix is. Same flat bin/ directory as $CLI
 # itself - see ADM_FIXTURE_TOOL's own comment above for why.
 IAB_FIXTURE_TOOL="$(dirname "$CLI")/encode_iab"
-if "$CLI" 2>&1 | grep -E '^  forge atmos-iab[[:space:]]' | grep -q 'UNAVAILABLE HERE'; then
+if grep -q 'UNAVAILABLE HERE' < <("$CLI" 2>&1 | grep -E '^  forge atmos-iab[[:space:]]'); then
     echo "    [skip] atmos-iab: this forge build has no -DICLFORGE_BUILD_ADM=ON (apps/forge/cli/src/adm/atmos_iab.hpp) - covered instead by apps/forge/cli/tests/test_cli_atmos_iab.cpp, which does build with it"
 elif [[ ! -x "$IAB_FIXTURE_TOOL" ]]; then
     echo "    [skip] atmos-iab: examples/encode_iab was not built alongside this forge (ICLFORGE_BUILD_EXAMPLES=OFF?), so its --write-fixture mode is unavailable to generate a real IAB file"
@@ -1076,7 +1077,7 @@ count=$((count + 1))
 echo "[$count] ffprobe no longer reports an object layer on the stripped stream"
 probe_profile="$(ffprobe -v error -show_entries stream=profile \
     -of default=noprint_wrappers=1:nokey=1 -f eac3 atmos_4_bed51.ec3 2>/dev/null || true)"
-if printf '%s' "$probe_profile" | grep -qi atmos; then
+if grep -qi atmos <<< "$probe_profile"; then
     echo "    FAIL: atmos_4_bed51.ec3 still probes as Dolby Atmos"
     exit 1
 fi
@@ -1614,6 +1615,13 @@ for fixture in truehd_st48_s24.thd truehd_st96_s24.thd truehd_st192_s24.thd true
     run_truehd_container_check "th_$name.ts" "$src" truehd
     run probe "th_$name.ts"
     run_truehd_probe_json_check "th_$name.ts"
+    # Blu-ray's own file, with an AC-3 core beside the TrueHD at the rates that a core can have.
+    if [[ "$name" != *st44* ]]; then
+        run ts "$src" "th_$name.m2ts" truehd-core=448
+        run_truehd_container_check "th_$name.m2ts" "$src" truehd
+        run probe "th_$name.m2ts"
+        run_truehd_probe_json_check "th_$name.m2ts"
+    fi
     # Remuxing one container into another goes through the same readers and writers. A transport
     # stream without a profile is Blu-ray's for TrueHD (remux once passed dvb, which ts refuses).
     run mkv "th_$name.mp4" "th_${name}_remux.mkv"
@@ -1992,11 +2000,31 @@ cmp -s te_st48_s24.thd te_stdout.thd || {
     exit 1
 }
 
+# A .mlp name gives an MLP stream. FFmpeg's strict decode and forge's decode must both give the source
+# samples. The sources are whole access units long, so the last unit has no fill samples after them.
+for name in te_st48_s24 te_st48_s16 te_m51_48_s24; do
+    run truehd-encode "$name.wav" "$name.mlp" verify
+    run probe "$name.mlp"
+    count=$((count + 1))
+    echo "[$count] mlp encode $name: ffmpeg's strict decode and forge's decode equal the source"
+    truehd_ffmpeg_pcm "$name.mlp" -f mlp >"$name.mlp.ffmpeg.s32"
+    cmp -s "$name.src.s32" "$name.mlp.ffmpeg.s32" || {
+        echo "ffmpeg's strict decode of $name.mlp differs from the source samples" >&2
+        exit 1
+    }
+    run decode "$name.mlp" "$name.mlp.wav"
+    ffmpeg -v error -y -i "$name.mlp.wav" -f s32le "$name.mlp.dec.s32"
+    cmp -s "$name.mlp.dec.s32" "$name.mlp.ffmpeg.s32" || {
+        echo "forge's decode of $name.mlp differs from ffmpeg's strict decode" >&2
+        exit 1
+    }
+done
+
 # What the encoder does not write, and an output it has no name for, are usage errors (exit 1).
 count=$((count + 1))
-echo "[$count] truehd-encode refuses an MLP name, an unknown output, an unsupported rate and options it does not apply"
+echo "[$count] truehd-encode refuses MLP with a downmix, an unknown output, an unsupported rate and options it does not apply"
 ffmpeg -v error -y -f lavfi -i "sine=frequency=440:sample_rate=32000:duration=1" -c:a pcm_s24le te_32k.wav
-for refused in "truehd-encode te_st48_s24.wav te_refused.mlp" "truehd-encode te_st48_s24.wav te_refused.wav" \
+for refused in "truehd-encode te_st48_s24.wav te_refused.mlp truehd-downmix=standard" "truehd-encode te_st48_s24.wav te_refused.wav" \
     "truehd-encode te_32k.wav te_refused.thd" \
     "truehd-encode te_st48_s24.wav te_refused.thd src=te_st48_s24.wav" \
     "truehd-encode te_st48_s24.wav te_refused.thd dialnorm=27" "truehd-encode te_st48_s24.wav te_refused.thd map=0:0"; do

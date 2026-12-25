@@ -80,6 +80,11 @@ class StandIn:
         self.status_extra: dict = {}
         self.layout = "2.0"
         self.layout_puts: list[str] = []  # every PUT /layout, in order
+        # how many times GET /layout still gives the old layout after each PUT, in turn: the board
+        # answers the PUT before it applies the layout. None is a layout that never applies.
+        self.layout_late: list[int | None] = []
+        self.late_reads: int | None = 0
+        self.next_layout: str | None = None
         self.refused_layouts: set[str] = set()  # the layouts PUT /layout answers 409 to
         # the board's words for each: iclforge/layout_options.hpp's sentence, which is also GET
         # /layout-options's reason for it
@@ -89,6 +94,7 @@ class StandIn:
         # what PUT /layout says after the ok for a layout it takes with a limit on it
         self.layout_notes: dict[str, str] = {}
         self.restarts = 0
+        self.close_gets = 0  # the next GETs whose connection is closed with no answer
         self.log = bytearray(
             b"boot line\n"
             b"budget: when=boot net=1 internal_free=86231 largest=31744 ask_ring=0 "
@@ -114,6 +120,10 @@ class StandIn:
 
             def do_GET(self) -> None:
                 path, _, query = self.path.partition("?")
+                if stand_in.close_gets > 0:
+                    stand_in.close_gets -= 1
+                    self.close_connection = True
+                    return
                 if path == "/hardware":
                     self._send(200, json.dumps(stand_in.hardware).encode())
                 elif path == "/status":
@@ -140,6 +150,7 @@ class StandIn:
                     self._send(200, data, {"X-Log-Next": str(nxt)})
                 elif path == "/layout":
                     self._send(200, stand_in.layout.encode())
+                    stand_in.layout_was_read()
                 elif path == "/layout-options" and stand_in.layout_options is not None:
                     self._send(200, json.dumps(stand_in.layout_options).encode())
                 else:
@@ -156,9 +167,11 @@ class StandIn:
                     reason = stand_in.refusal_reasons.get(body, "more slots than this sink has")
                     self._send(409, (reason + "\n").encode())
                     return
-                stand_in.layout = body
+                stand_in.take_layout(body)
                 note = stand_in.layout_notes.get(body)
-                said = "ok; takes effect at the next play" + (f". Note: {note}" if note else "")
+                said = "ok; a server's stream takes it now, POST /play at the next play"
+                if note:
+                    said += f". Note: {note}"
                 self._send(200, (said + "\n").encode())
 
             def do_POST(self) -> None:
@@ -182,7 +195,26 @@ class StandIn:
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
+    def take_layout(self, name: str) -> None:
+        self.apply_layout()  # the board's command queue keeps the order of the changes
+        self.next_layout = name
+        self.late_reads = self.layout_late.pop(0) if self.layout_late else 0
+        if self.late_reads == 0:
+            self.apply_layout()
+
+    def layout_was_read(self) -> None:
+        if self.next_layout is not None and self.late_reads is not None:
+            self.late_reads -= 1
+            if self.late_reads == 0:
+                self.apply_layout()
+
+    def apply_layout(self) -> None:
+        if self.next_layout is not None and self.late_reads is not None:
+            self.layout = self.next_layout
+        self.next_layout = None
+
     def play(self, url: str) -> None:
+        self.apply_layout()
         self.plays.append(url)
         name = url.split("?", maxsplit=1)[0].rsplit("/", 1)[-1]
         behaviour = self.behaviours[name]
@@ -347,7 +379,10 @@ class Suite(unittest.TestCase):
             self.assertEqual(path.stem, profile, path.name)
             self.assertIn(profile, self.suite["profiles"], path.name)
             rows = {row["id"]: row for row in self.suite["profiles"][profile]["plays"]}
-            self.assertEqual(set(record["plays"]), set(rows), path.name)
+            # A row marked `unrecorded` was added since the last recording: the next recording
+            # takes it in, and the mark goes.
+            recorded = {row_id for row_id, row in rows.items() if not row.get("unrecorded")}
+            self.assertEqual(set(record["plays"]), recorded, path.name)
             self.assertEqual(record["findings"], {}, path.name)
             self.assertRegex(record["profile_hash"], r"^[0-9a-f]{12}$", path.name)
             self.assertTrue(record["version"], path.name)
@@ -581,6 +616,42 @@ class Run(unittest.TestCase):
         self.assertEqual(stand_in.layout_puts, ["9.1.6", "2.0"])
         self.assertEqual(stand_in.layout, "2.0")
 
+    def test_a_board_that_applies_a_layout_late_still_gets_its_own_back(self) -> None:
+        # With --repeat, a read of the old layout just after the restore made 9.1.6 the layout the
+        # next play put "back", and every row after it was played on 9.1.6.
+        stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
+        stand_in.layout_late = [2] * 6
+        results = self.run_rows(stand_in, "p4-rev3", only=["ac3-5.1-tdm16"], repeat=3)
+        self.assertEqual(results[0].findings, [])
+        self.assertEqual(stand_in.layout_puts, ["9.1.6", "2.0"] * 3)
+        self.assertEqual(stand_in.layout, "2.0")
+        self.assertEqual(len(stand_in.plays), 3)
+
+    def test_a_layout_that_never_applies_fails_the_row_and_nothing_is_played(self) -> None:
+        stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
+        stand_in.layout_late = [None, 0]
+        with mock.patch.object(bs.Board.wait_layout, "__defaults__", (0.2, 0.01)):
+            results = self.run_rows(stand_in, "p4-rev3", only=["ac3-5.1-tdm16"], repeat=3)
+        self.assertEqual(
+            results[0].findings, ["GET /layout still gives 2.0 0.2 s after PUT /layout 9.1.6"]
+        )
+        self.assertEqual(stand_in.plays, [])
+        self.assertEqual(stand_in.layout_puts, ["9.1.6", "2.0"], "put back, and not tried again")
+
+    def test_a_layout_that_does_not_come_back_fails_the_row(self) -> None:
+        stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
+        stand_in.layout_late = [0, None]
+        with mock.patch.object(bs.Board.wait_layout, "__defaults__", (0.2, 0.01)):
+            results = self.run_rows(stand_in, "p4-rev3", only=["ac3-5.1-tdm16"])
+        self.assertEqual(results[0].state, "finished")
+        self.assertEqual(
+            results[0].findings,
+            [
+                "the board's own layout is not back: GET /layout still gives 9.1.6 0.2 s after "
+                "PUT /layout 2.0"
+            ],
+        )
+
     def test_a_board_that_opens_for_fewer_slots_than_the_row_says_is_a_finding(self) -> None:
         stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79, slots=2)})
         results = self.run_rows(stand_in, "p4-rev3", only=["ac3-5.1-tdm16"])
@@ -695,6 +766,16 @@ class Run(unittest.TestCase):
         self.assertTrue(any(self.CHIP in n for n in results[0].notes))
         self.assertEqual(stand_in.layout_puts, [], "a skipped row does not touch the board")
         self.assertEqual(stand_in.plays, [])
+
+    def test_a_get_the_board_closes_is_asked_again_once(self) -> None:
+        stand_in = self.board("p4-rev3", {})
+        board = bs.Board("127.0.0.1", stand_in.port, 5.0)
+        stand_in.close_gets = 1
+        self.assertEqual(board.status()["state"], "stopped")
+        self.assertEqual(board.closed, 1)
+        stand_in.close_gets = 2
+        with self.assertRaises(bs.SuiteError):
+            board.status()
 
     def test_a_layout_carried_with_a_limit_is_played_and_the_limit_is_noted(self) -> None:
         stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
@@ -1538,6 +1619,13 @@ class CommandLine(unittest.TestCase):
         self.lock = self.root / "board.lock"
         self.out = self.root / "run.json"
         self.stand_in = StandIn("s3-n16r8", standard())
+        # The /play rows alone: the Sendspin rows need the test server, which these do not have.
+        suite = bs.load_suite()
+        spec = suite["profiles"]["s3-n16r8"]
+        spec["plays"] = [row for row in spec["plays"] if row["id"] in ("ac3-2.0", "eac3-2.0")]
+        patched = mock.patch.object(bs, "load_suite", return_value=suite)
+        patched.start()
+        self.addCleanup(patched.stop)
         self.saved = bs.BASELINES
         bs.BASELINES = self.root / "baselines"
 
@@ -1567,13 +1655,19 @@ class CommandLine(unittest.TestCase):
             str(self.out),
             "--play-timeout",
             "10",
-            # the /play rows: the Sendspin rows need the test server, which these do not have
-            "--only",
-            "ac3-2.0",
-            "--only",
-            "eac3-2.0",
             *extra,
         ]
+
+    def test_a_baseline_is_not_recorded_from_chosen_rows(self) -> None:
+        """The record would hold those rows alone, in the place of the whole baseline."""
+        error = io.StringIO()
+        command = ["run", "--profile", "c6-16mb", "--session", "t", "--record"]
+        with (
+            mock.patch.object(bs, "resolve_board", side_effect=AssertionError("went on")),
+            contextlib.redirect_stderr(error),
+        ):
+            self.assertEqual(bs.main([*command, "--only", "ac3-2.0-sendspin"]), 2)
+        self.assertIn("without --only", error.getvalue())
 
     def test_a_run_books_plays_writes_the_run_and_releases(self) -> None:
         code, out, err = self.run_cli(
@@ -1638,13 +1732,21 @@ class CommandLine(unittest.TestCase):
         self.assertIn("8996e5", self.lock.read_text("utf-8"))
         self.assertEqual(self.stand_in.plays, [])
 
-    def test_a_board_that_is_not_stopped_is_refused_and_the_lock_is_released(self) -> None:
+    def test_a_board_that_plays_is_refused_and_the_lock_is_released(self) -> None:
         self.stand_in.state = "playing"
         code, _, err = self.run_cli(*self.run_args("--lock", str(self.lock), "--session", "16d036"))
         self.assertEqual(code, 2)
-        self.assertIn("not 'stopped'", err)
+        self.assertIn("it is not idle", err)
         self.assertFalse(self.lock.exists())
         self.assertEqual(self.stand_in.plays, [])
+
+    def test_a_board_whose_last_play_ended_is_run(self) -> None:
+        for state in ("finished", "failed"):
+            self.stand_in.state = state
+            code, out, err = self.run_cli(
+                *self.run_args("--lock", str(self.lock), "--session", "16d036")
+            )
+            self.assertEqual((code, err), (0, ""), out)
 
     def test_a_board_of_another_profile_is_refused(self) -> None:
         other = StandIn("p4-rev1", standard())

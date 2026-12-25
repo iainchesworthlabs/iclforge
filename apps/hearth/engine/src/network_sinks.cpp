@@ -165,8 +165,43 @@ bool NetworkSinks::forget_if_unlisted_locked(std::map<std::string, Entry>::itera
             instance_by_client_id_.erase(mapped);
         }
     }
+    std::erase_if(row_by_new_instance_, [&](const auto& renamed) { return renamed.second == it->first; });
     sinks_.erase(it);
     return true;
+}
+
+std::map<std::string, NetworkSinks::Entry>::iterator NetworkSinks::row_of_instance_locked(const std::string& instance) {
+    const auto renamed = row_by_new_instance_.find(instance);
+    const auto row = sinks_.find(renamed != row_by_new_instance_.end() ? renamed->second : instance);
+    return row != sinks_.end() && row->second.service.instance == instance ? row : sinks_.end();
+}
+
+std::string NetworkSinks::row_for_locked(const ss::discovery::Service& service) {
+    if (const auto row = row_of_instance_locked(service.instance); row != sinks_.end()) {
+        return row->first;
+    }
+    // Two sinks cannot answer at one address, so while the connection to it lives this is the sink
+    // that has that row, renamed.
+    if (const std::optional<std::string> url = service.url()) {
+        if (const auto mapped = instance_by_url_.find(*url); mapped != instance_by_url_.end()) {
+            if (const auto row = sinks_.find(mapped->second); row != sinks_.end() && row->second.client.has_value()) {
+                std::erase_if(row_by_new_instance_, [&](const auto& renamed) { return renamed.second == row->first; });
+                if (row->first != service.instance) {
+                    row_by_new_instance_[service.instance] = row->first;
+                }
+                return row->first;
+            }
+        }
+    }
+    // A name a renamed sink gave up is free for another, though its row still has it as an id.
+    std::string id = service.instance;
+    for (int next = 2; sinks_.contains(id); ++next) {
+        id = fmt::format("{} ({})", service.instance, next);
+    }
+    if (id != service.instance) {
+        row_by_new_instance_[service.instance] = id;
+    }
+    return id;
 }
 
 void NetworkSinks::dial(const std::vector<Dial>& dials) {
@@ -466,6 +501,19 @@ bool NetworkSinks::set_sink_opus_fallback(const std::string& id, bool opus) {
     return true;
 }
 
+bool NetworkSinks::rename_sink(const std::string& id, const std::string& name) {
+    std::string client_id;
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = sinks_.find(id);
+        if (it == sinks_.end() || !it->second.client.has_value() || !it->second.client->takes_name) {
+            return false;
+        }
+        client_id = it->second.client_id;
+    }
+    return !name.empty() && host_ && host_->rename(client_id, name);
+}
+
 bool NetworkSinks::push_sink_identify(const std::string& id, std::optional<ss::player::Identify> identify) {
     std::string client_id;
     {
@@ -750,6 +798,7 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
     if (entry.client.has_value()) {
         const ss::ClientView& client = *entry.client;
         facts.iclforge_state = client.iclforge_state;
+        facts.can_rename = client.takes_name;
         if (client.iclforge_state.has_value()) {
             facts.required_lead_time_ms = static_cast<std::uint32_t>(client.iclforge_state->required_lead_time_ms);
         } else if (client.player_state.has_value()) {
@@ -761,6 +810,8 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
         facts.clock_converged = client.available;
         facts.pairing_active = client.pairing && client.pairing_attempt;
         facts.wants_code = client.wants_code;
+        facts.pairing_waits = client.pairing_held_back;
+        facts.pairing_message = client.pairing_message.value_or(std::string());
     }
 
     if (entry.held_elsewhere) {
@@ -1185,19 +1236,20 @@ void NetworkSinks::on_found(const ss::discovery::Service& service) {
     std::vector<Dial> dials;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        Entry& entry = sinks_[service.instance];
+        const std::string id = row_for_locked(service);
+        Entry& entry = sinks_[id];
         const std::optional<std::string> old_url = entry.service.url();
         entry.service = service;
         entry.listed = true;
         const std::optional<std::string> url = service.url();
         if (old_url && old_url != url) {
             if (const auto mapped = instance_by_url_.find(*old_url);
-                mapped != instance_by_url_.end() && mapped->second == service.instance) {
+                mapped != instance_by_url_.end() && mapped->second == id) {
                 instance_by_url_.erase(mapped);
             }
         }
         if (url) {
-            instance_by_url_[*url] = service.instance;
+            instance_by_url_[*url] = id;
         }
         // Every sink found is dialled (this file's header comment says what it
         // then gets), bar one another server holds; a sink waiting out its
@@ -1217,7 +1269,7 @@ void NetworkSinks::on_lost(const std::string& instance) {
     std::lock_guard<std::mutex> lock(mutex_);
     // An mDNS record expiring a few seconds late is common, so a row whose
     // connection is still live stays until that ends too.
-    auto it = sinks_.find(instance);
+    auto it = row_of_instance_locked(instance);
     if (it == sinks_.end()) {
         return;
     }

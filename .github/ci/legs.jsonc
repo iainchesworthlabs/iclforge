@@ -69,7 +69,9 @@
       // building beside it. On the 2026-11-09 dry run of v0.11.0-beta.1 the leg finished all
       // 5,501 float32 tests at 85 minutes and was cancelled at 90 in the next gate; the tag run
       // before it had taken 55 minutes to reach the same place.
-      "timeout_minutes": 150,
+      // 180 since v0.12.0-beta.1: its release run took 115 minutes, with about 6,000 tests in
+      // each pass, and a slower runner needs a fifth more.
+      "timeout_minutes": 180,
       "deep_only": ["alsa_fallback", "scalar_variants"]
     },
     {
@@ -101,7 +103,10 @@
       // 120 was not enough for a release either: the v0.11.0-beta.1 tag run was cancelled at
       // 120 minutes with 4,797 of its 5,421 shared-libs tests done, and the dry run after it
       // ran past 1h50.
-      "timeout_minutes": 150,
+      // 150 was not enough for v0.12.0-beta.1: the dry run took 127 minutes, and the release run,
+      // on a slower runner, was cancelled with 5,026 of its 5,636 shared-libs tests done and
+      // none failed.
+      "timeout_minutes": 240,
       "deep_only": ["shared_libs"]
     },
     {
@@ -126,6 +131,8 @@
       "release_package": true,
       "alsa_fallback": true,
       "gold_reference": true,
+      // 120, not 90: the release run of v0.12.0-beta.1 took 69 minutes.
+      "timeout_minutes": 120,
       // Nightly only, as on linux-gcc.
       "deep_only": ["alsa_fallback"]
     },

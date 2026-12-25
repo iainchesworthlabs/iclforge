@@ -84,12 +84,12 @@ add_library(iclforge_hearth_jni SHARED
     jni_entry.cpp
     native_sink.cpp)
 
-# The loopback harness the instrumented tests call (harness_jni.cpp): the debug build only, so that the
+# The harnesses the instrumented tests call (harness_jni.cpp): the debug build only, so that the
 # shipped library carries no test hook and no server half it does not otherwise use.
-option(HEARTH_ANDROID_HARNESS "Compile the loopback harness's JNI entry into iclforge_hearth_jni" OFF)
+option(HEARTH_ANDROID_HARNESS "Compile the test harnesses' JNI entries into iclforge_hearth_jni" OFF)
 if(HEARTH_ANDROID_HARNESS)
-    target_sources(iclforge_hearth_jni PRIVATE harness_jni.cpp)
-    target_link_libraries(iclforge_hearth_jni PRIVATE iclforge::sink_harness)
+    target_sources(iclforge_hearth_jni PRIVATE harness_jni.cpp pairing_hold_harness.cpp)
+    target_link_libraries(iclforge_hearth_jni PRIVATE iclforge::sink_harness iclforge::fmt)
 endif()
 target_compile_features(iclforge_hearth_jni PRIVATE cxx_std_23)
 # The audio backend's registration (android/passthrough_bridge.hpp) is the one header of
@@ -98,5 +98,18 @@ target_include_directories(iclforge_hearth_jni PRIVATE
     "${ICLFORGE_REPO_ROOT}/libs/audio/src/backend")
 # log: android/log.h, which native_sink.cpp writes the sink's log through.
 target_link_libraries(iclforge_hearth_jni PRIVATE
-    iclforge::sink iclforge::sink_passthrough iclforge::audio iclforge::sendspin iclforge::lyrics
+    iclforge::sink iclforge::sink_passthrough iclforge::sink_play iclforge::render iclforge::audio iclforge::sendspin iclforge::lyrics
     iclforge::warnings log)
+
+# --- the notices the APK carries -------------------------------------------------------------------
+# assets/NOTICES.txt: build.gradle.kts names the directory, which it adds to the APK's assets. The
+# versions of the pinned packages are the repository root's variables, one directory scope away.
+set(HEARTH_ANDROID_NOTICES_DIR "" CACHE PATH "Where NOTICES.txt goes; empty writes none")
+if(HEARTH_ANDROID_NOTICES_DIR)
+    foreach(variable fmt_VERSION ICLFORGE_FMT_VERSION nlohmann_json_VERSION ICLFORGE_NLOHMANN_JSON_VERSION
+                     FastFloat_VERSION ICLFORGE_FAST_FLOAT_VERSION PROJECT_VERSION_FULL)
+        get_directory_property(${variable} DIRECTORY "${ICLFORGE_REPO_ROOT}" DEFINITION ${variable})
+    endforeach()
+    include("${ICLFORGE_REPO_ROOT}/notices/hearth/sink.cmake")
+    iclforge_hearth_sink_notices("${HEARTH_ANDROID_NOTICES_DIR}/NOTICES.txt" VERSION "${PROJECT_VERSION_FULL}" FONTS)
+endif()

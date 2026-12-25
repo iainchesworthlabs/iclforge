@@ -1,23 +1,17 @@
 """iclforge as an ESPHome external component.
 
-What this does and does not do, because the difference matters to anyone reading
-the YAML.
+Two things. The `iclforge` media source (media_source.py) plays AC-3 and E-AC-3 URLs through
+ESPHome's `speaker_source` media player. The `iclforge:` component below is for other components: a
+C++ object that owns a decoder and the streaming framer, to be fed bytes and give back PCM.
 
-DOES: pull the iclforge ESP-IDF component into the build, and expose a small C++
-object that owns a decoder and the streaming framer, so another component can
-feed it bytes and get PCM back.
+The library comes from the checkout this file is in. ESPHome clones the whole repository for
+`external_components`, whatever `path:` says, so firmware/esp-idf/iclforge and the libs/ it is
+built from are already on the disk, at the same ref. The build uses that directory in place.
 
-DOES NOT: implement a media_player or a speaker source. ESPHome's `speaker`
-platform is ESP-IDF-only, so the frameworks are compatible and that is the
-obvious next step - but it is a component in its own right, and shipping the
-plumbing first is what lets it be built against something that already works.
-
-The library is fetched as a GIT dependency rather than from the ESP Component
-Registry, because iclforge is not published there yet (see
-.github/workflows/esp-component.yml for why that is deliberately not armed).
-ESPHome's add_idf_component writes `git:`, `version:` and `path:` straight into
-the generated idf_component.yml, which is exactly the form the IDF component
-manager wants for a component living in a subdirectory of a repository.
+It is not a git dependency of the IDF component manager (`git:` and `path:` in
+idf_component.yml): the manager copies only the directory `path:` names into the build, and the
+component's CMake then finds no libs/ above it. iclforge is not in the ESP Component Registry
+either (.github/workflows/esp-component.yml).
 
     external_components:
       - source:
@@ -28,13 +22,15 @@ manager wants for a component living in a subdirectory of a repository.
         components: [iclforge]
 
     iclforge:
-      version: main   # a ref that has firmware/esp-idf/iclforge
 """
+
+from pathlib import Path
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import esp32
 from esphome.const import CONF_ID
+from esphome.core import EsphomeError
 
 CODEOWNERS = ["@iainchesworth"]
 # esp32 for add_idf_component, and because this is an ESP-IDF-only library:
@@ -44,14 +40,20 @@ DEPENDENCIES = ["esp32"]
 CONF_VERSION = "version"
 CONF_BUFFER_SIZE = "buffer_size"
 
-iclforge_ns = cg.esphome_ns.namespace("iclforge")
+# Not cg.esphome_ns, which the generated code leaves out: "iclforge" alone there is also the
+# library's namespace.
+iclforge_ns = cg.global_ns.namespace("esphome").namespace("iclforge")
 IclForgeComponent = iclforge_ns.class_("IclForgeComponent", cg.Component)
 
-# The repository the IDF component manager clones, and where the component sits
-# inside it. Both are here rather than in the schema because a user overriding
-# them is forking, not configuring - and a fork edits this file.
-REPO = "https://github.com/iainchesworthlabs/iclforge"
-COMPONENT_PATH = "firmware/esp-idf/iclforge"
+# The ESP-IDF component in this checkout. parents[4] is the root of the repository.
+LIBRARY_COMPONENT = Path(__file__).resolve().parents[4] / "firmware" / "esp-idf" / "iclforge"
+
+# `version` chose the library's ref while it was a git dependency. `ref` of external_components is
+# now the one version, and a configuration that still has the option is told so.
+NO_VERSION = cv.invalid(
+    "'version' is not an option any more: the library has the version that 'ref' of "
+    "'external_components' selects. Remove 'version'."
+)
 
 # Bounds rather than a free integer. The floor is one syncframe plus the header
 # of the next, which is what deciding where an access unit ends requires; below
@@ -65,9 +67,7 @@ MAX_BUFFER = 65536
 CONFIG_SCHEMA = cv.Schema(
     {
         cv.GenerateID(): cv.declare_id(IclForgeComponent),
-        # A git ref: a tag for anything you intend to keep working, a branch if
-        # you want to track development and are prepared for it to move.
-        cv.Optional(CONF_VERSION, default="main"): cv.string_strict,
+        cv.Optional(CONF_VERSION): NO_VERSION,
         cv.Optional(CONF_BUFFER_SIZE, default=16384): cv.All(
             cv.int_range(min=MIN_BUFFER, max=MAX_BUFFER),
         ),
@@ -75,13 +75,21 @@ CONFIG_SCHEMA = cv.Schema(
 ).extend(cv.COMPONENT_SCHEMA)
 
 
+def add_library():
+    """Add the ESP-IDF component of this checkout to the build."""
+    if not (LIBRARY_COMPONENT / "CMakeLists.txt").is_file():
+        raise EsphomeError(
+            f"iclforge: no ESP-IDF component at {LIBRARY_COMPONENT}. The ESPHome component "
+            "is built from the whole repository: use the git source in "
+            "firmware/esphome/README.md, or a local source inside a clone."
+        )
+    # ESPHome compiles as C++20 and the library's headers need C++23 (std::expected).
+    cg.set_cpp_standard("gnu++23")
+    esp32.add_idf_component(name="iclforge", path=str(LIBRARY_COMPONENT))
+
+
 async def to_code(config):
-    esp32.add_idf_component(
-        name="iclforge",
-        repo=REPO,
-        ref=config[CONF_VERSION],
-        path=COMPONENT_PATH,
-    )
+    add_library()
 
     var = cg.new_Pvariable(config[CONF_ID], config[CONF_BUFFER_SIZE])
     await cg.register_component(var, config)

@@ -107,8 +107,8 @@ lv_color_t color(std::uint32_t rgb) { return lv_color_hex(rgb); }
 
 lv_obj_t* make_box(lv_obj_t* parent) {
     lv_obj_t* const box = lv_obj_create(parent);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_clickable(box, false);
     lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(box, 0, 0);
     lv_obj_set_style_outline_width(box, 0, 0);
@@ -134,7 +134,7 @@ void on_press(lv_event_t* event);
 lv_obj_t* make_button(lv_obj_t* parent, const std::string& text, int width, int height, std::uint32_t bg, std::uint32_t fg,
                       std::uintptr_t user_data, bool holds) {
     lv_obj_t* const button = make_box(parent);
-    lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(button, true);
     lv_obj_add_flag(button, kTouchTargetFlag);
     lv_obj_set_size(button, width, height);
     lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
@@ -358,14 +358,14 @@ void build_list() {
         for (std::size_t i = 0; i < wc::region_count(); ++i) {
             add_item(Act::kRegion, i, std::string(wc::region_at(i).name), std::string(), true);
         }
-        lv_obj_add_flag(g.regions_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.regions_button, true);
     } else {
         const wc::ZoneRegion region = wc::region_at(g.region);
         for (std::size_t i = 0; i < region.count; ++i) {
             const wc::NamedZone zone = wc::time_zone_at(region.first + i);
             add_item(Act::kZone, region.first + i, wc::zone_label(zone.name), std::string(zone.name), false);
         }
-        lv_obj_remove_flag(g.regions_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.regions_button, false);
     }
     lv_label_set_text(g.title, zone_title().c_str());
     lv_obj_set_width(g.title, std::max(g.region == kNoRegion ? g.title_room : g.title_room_with_back, 1));
@@ -394,8 +394,8 @@ void build_zone() {
     g.list = make_box(g.root);
     lv_obj_set_size(g.list, m.width, m.height - list_y);
     lv_obj_set_pos(g.list, 0, list_y);
-    lv_obj_add_flag(g.list, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(g.list, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(g.list, true);
+    lv_obj_set_clickable(g.list, true);
     lv_obj_set_scroll_dir(g.list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g.list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_opa(g.list, LV_OPA_COVER, LV_PART_SCROLLBAR);
@@ -425,7 +425,7 @@ void build_frame() {
     lv_obj_set_style_bg_opa(g.root, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(g.root, color(g.kit.c.bg), 0);
     // A tap on the editor is the editor's: it never reaches the sheet under it.
-    lv_obj_add_flag(g.root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(g.root, true);
 
     lv_obj_t* const bar = make_box(g.root);
     lv_obj_set_size(bar, m.width, m.bar);
@@ -447,7 +447,7 @@ void build_frame() {
         g.regions_button = make_button(bar, text, w, m.bar_button, g.kit.c.surface_up, g.kit.c.text, pack(Act::kRegions, 0),
                                        false);
         lv_obj_set_pos(g.regions_button, done_x - m.gap - w, (m.bar - m.bar_button) / 2);
-        lv_obj_add_flag(g.regions_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.regions_button, true);
         g.title_room_with_back = g.title_room - m.gap - w;
     }
     g.title = make_label(bar, g.kind == prefs::Editor::kTimes ? "Night times" : g.pref->label, g.kit.title, g.kit.c.text);
@@ -497,7 +497,7 @@ void on_press(lv_event_t* event) {
     switch (act) {
         case Act::kDone:
             g.want_close = true;
-            lv_obj_add_flag(g.root, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(g.root, true);
             break;
         case Act::kRegion:
             g.region = arg;

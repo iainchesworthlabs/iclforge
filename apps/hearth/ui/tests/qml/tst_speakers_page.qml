@@ -189,6 +189,15 @@ TestCase {
         clickUntil(function() { return H.segment(page, "Size for L", "large"); },
                    function() { return HearthController.speakerSmall[0] === false; }, "L never became large again");
 
+        // Half typed, and the settings are published again: what is typed stays.
+        const trim = findChild(page, "speakersTrim-1");
+        mouseClick(trim);
+        tryVerify(function() { return trim.activeFocus; }, 5000);
+        trim.selectAll();
+        keyClick("-");
+        keyClick("3");
+        HearthController.speakerSetupChanged();
+        compare(trim.text, "-3");
         typeInto(findChild(page, "speakersTrim-1"), "-3.5");
         tryVerify(function() { return HearthController.trimDb[1] === -3.5; }, 10000,
                   "the trim field never reached the engine: " + HearthController.trimDb[1]);

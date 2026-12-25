@@ -95,7 +95,7 @@ class TheGateConfiguresTheEsp32Profiles(unittest.TestCase):
     ):
         body = text("_profiles.yml")
         self.assertRegex(body, r"(?m)^on:\n  workflow_call:")
-        self.assertIn("container: espressif/idf:v6.1", body)
+        self.assertIn("container: espressif/idf:v6.1.1", body)
         # every profile of the file, not a list typed here, and the same guard the builds run
         self.assertIn('done < <(python3 "$profile" list)', body)
         self.assertIn('python3 "$profile" verify "$id"', body)

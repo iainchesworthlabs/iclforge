@@ -15,8 +15,9 @@
 namespace iclforge::containers::matroska {
 
 // The file's text tracks, each with the cues found, and none for a file that is not Matroska or has
-// no text track. A damaged or cut file gives what comes before the damage. A track whose blocks are
-// compressed or encrypted (ContentEncodings) is left out, since its bytes are not text.
+// no text track. A damaged or cut file gives what comes before the damage. Blocks that are
+// compressed with zlib or by header stripping (ContentCompression) are unpacked. A track that is
+// encrypted, or compressed in another way, is left out, since its bytes are not text.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::vector<TextTrack> read_text_tracks(
     const ReadAt& read, std::uint64_t file_size, const TextReadLimits& limits = {});
 

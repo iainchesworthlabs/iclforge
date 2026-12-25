@@ -75,7 +75,7 @@ The library does not read or write the object metadata, because it links only `i
 | `iclforge-truehd-tests`, `testdata/truehd/` | The SHA-256 of streams from FFmpeg (`tools/generators/gen_truehd_ffmpeg.py`), compared with the strict decode of FFmpeg |
 | `testdata/truehd/handbuilt/` (`tools/references/truehd_writer.py`) | 33 streams with functions that FFmpeg does not write, compared with their source signal. Our decoder and `tools/references/truehd_syntax.py` read them. |
 | `tools/checks/verify_truehd_interop.py --handbuilt` | FFmpeg returns the source signal of 19 of these streams, and the bed of four more. The manifest tells you what it does with the other ten. |
-| `tools/checks/verify_truehd_encode_interop.py --encoder <iclforge-truehd-encode-tool>` | It encodes 43 cases. The strict decode of FFmpeg must agree with the source. |
+| `tools/checks/verify_truehd_encode_interop.py --encoder <iclforge-truehd-encode-tool>` | It encodes 54 cases. The strict decode of FFmpeg must agree with the source. |
 | `tools/ci/fuzz_truehd_encoder_space.py` | The same, for random configurations and difficult PCM. `--replay <seed>` runs a case again. |
 
 The hand-built streams have these functions:

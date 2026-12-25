@@ -388,6 +388,7 @@ void end_play() {
     xSemaphoreGive(g_player_mutex);
     if (finished) {
         finished->stop();
+        player::source_close();
         // The sink is the Sendspin player's again (sendspin.hpp).
         player::sendspin_set_external(false);
     }
@@ -442,6 +443,7 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
             g_last_stats.failure = "memory";
             g_last_stats.error = static_cast<int>(room);
             xSemaphoreGive(g_player_mutex);
+            player::source_close();
             g_state.store("failed");
             return false;
         }
@@ -476,6 +478,7 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     const int needed_slots = static_cast<int>(config.layout.slots());
     if (needed_slots != g_sink_channels_open) {
         if (!player::sink_open(kSampleRate, needed_slots)) {
+            player::source_close();
             g_state.store("failed");
             player::sendspin_set_external(false);
             return false;
@@ -542,6 +545,7 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     if (!player->start()) {
         g_state.store("failed");
         player.reset();
+        player::source_close();
         player::sendspin_set_external(false);
         return false;
     }
@@ -552,8 +556,8 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     return true;
 }
 
-// A layout for the next play, from the control surface: parsed here, on the
-// server's task, so a refusal is answered at once; applied by app_main.
+// A layout from the control surface: parsed here, on the server's task, so a refusal is answered at
+// once. The Sendspin player takes it at its next chunk, and app_main keeps it for the next POST /play.
 // The verdict is the one GET /layout-options and the Preferences list give (iclforge/layout_options.hpp, over
 // board_caps()): a layout they call available is one this takes, and one they refuse is refused here with the
 // same sentence. A layout with a limit on it is taken with the limit as the note. A refusal with no message is
@@ -1471,7 +1475,7 @@ extern "C" void app_main() {
                         xSemaphoreTake(g_player_mutex, portMAX_DELAY);
                         g_layout = *next;
                         xSemaphoreGive(g_player_mutex);
-                        std::printf("control: layout %s for the next play\n",
+                        std::printf("control: layout %s, for a server's stream now and for the next POST /play\n",
                                     g_layout.text().data());
                     }
                     break;
@@ -1505,6 +1509,13 @@ extern "C" void app_main() {
         iclforge::Player* const current = g_player.get();
         xSemaphoreGive(g_player_mutex);
         if (current == nullptr) {
+            // Nothing plays: a Sendspin stream needs the network that is gone.
+            if (player::network_wants_reboot()) {
+                const auto activity = g_firmware.activity();
+                if (!activity.on_trial && !activity.busy && !activity.flash_mode) {
+                    g_firmware.restart("because the network did not come back");
+                }
+            }
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }

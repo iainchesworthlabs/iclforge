@@ -23,6 +23,9 @@ RowLayout {
     readonly property bool isOutput: (root.group.id ?? "") !== "" && HearthController.outputGroupName === root.group.id
     readonly property bool playingHere: root.isOutput && (HearthController.outputFormat.mode ?? "") === "networkGroup"
                                         && HearthController.playing
+    // What a row shows between its member leaving and the row going.
+    readonly property var noMember: ({ sinkId: "", name: "", connected: false, getsText: "", volume: 0,
+                                       volumeSupported: false, muted: false, muteSupported: false })
     readonly property bool anyConnected: root.members.some((m) => m.connected)
 
     // Paired sinks not already in this group - "Add to the group"'s own model.
@@ -58,7 +61,12 @@ RowLayout {
                     id: nameField
                     objectName: "networkGroupName"
                     Layout.fillWidth: true
-                    text: root.group.name ?? ""
+                    // Not while it is typed in: any change to a group publishes this one again.
+                    Binding on text {
+                        value: root.group.name ?? ""
+                        when: !nameField.activeFocus
+                        restoreMode: Binding.RestoreNone
+                    }
                     onEditingFinished: NetworkController.renameGroup(root.group.id, text)
                 }
                 AppButton {
@@ -127,11 +135,14 @@ RowLayout {
 
             Repeater {
                 objectName: "networkGroupMemberRows"
-                model: root.members
+                // The rows are counted, not made from the members themselves: each change of a volume
+                // publishes the members again, and new rows would drop the slider being moved.
+                model: root.members.length
 
                 delegate: ColumnLayout {
                     id: memberItem
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: root.members[memberItem.index] ?? root.noMember
                     Layout.fillWidth: true
                     spacing: 0
 
@@ -175,12 +186,15 @@ RowLayout {
                             elide: Text.ElideRight
                         }
                         AppSlider {
+                            id: memberVolume
                             objectName: "networkGroupMemberVolume-" + memberRow.modelData.sinkId
                             Layout.fillWidth: true
                             from: 0; to: 100
                             stepSize: 1
                             enabled: memberRow.modelData.connected && memberRow.modelData.volumeSupported
-                            value: memberRow.modelData.volume
+                            readonly property real published: memberRow.modelData.volume
+                            onPublishedChanged: if (!memberVolume.pressed) { memberVolume.value = published; }
+                            Component.onCompleted: memberVolume.value = published
                             onMoved: NetworkController.setMemberVolume(root.group.id, memberRow.modelData.sinkId, Math.round(value))
                         }
                         Text {
@@ -255,12 +269,15 @@ RowLayout {
                     font.pixelSize: Theme.fontSmall
                 }
                 AppSlider {
+                    id: groupVolume
                     objectName: "networkGroupVolume"
                     Layout.fillWidth: true
                     from: 0; to: 100
                     stepSize: 1
                     enabled: root.members.length > 0
-                    value: root.group.groupVolume ?? 100
+                    readonly property real published: root.group.groupVolume ?? 100
+                    onPublishedChanged: if (!groupVolume.pressed) { groupVolume.value = published; }
+                    Component.onCompleted: groupVolume.value = published
                     onMoved: NetworkController.setGroupVolume(root.group.id, Math.round(value))
                 }
                 Text {

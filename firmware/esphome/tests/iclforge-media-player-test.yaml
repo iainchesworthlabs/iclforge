@@ -1,0 +1,50 @@
+# The media source under a speaker_source media player - validated as iclforge-test.yaml is.
+esphome:
+  name: iclforge-player-test
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [iclforge]
+
+logger:
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+wifi:
+  ssid: test
+  password: test-only
+
+i2s_audio:
+  i2s_lrclk_pin: GPIO6
+  i2s_bclk_pin: GPIO5
+
+speaker:
+  - platform: i2s_audio
+    id: dac
+    dac_type: external
+    i2s_dout_pin: GPIO7
+    sample_rate: 48000
+    bits_per_sample: 16bit
+    channel: stereo
+
+media_source:
+  - platform: iclforge
+    id: dolby
+    task_stack_in_psram: true
+
+media_player:
+  - platform: speaker_source
+    name: Player
+    media_pipeline:
+      speaker: dac
+      sources: [dolby]
+      format: NONE

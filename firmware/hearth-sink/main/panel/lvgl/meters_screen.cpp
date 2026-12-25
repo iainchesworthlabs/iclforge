@@ -120,8 +120,8 @@ const lv_font_t* face(int px) {
 
 lv_obj_t* plain(lv_obj_t* parent) {
     lv_obj_t* const object = lv_obj_create(parent);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(object, false);
+    lv_obj_set_clickable(object, false);
     lv_obj_set_style_bg_opa(object, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(object, 0, 0);
     lv_obj_set_style_outline_width(object, 0, 0);
@@ -192,9 +192,10 @@ bool make_chart(Chart& c, lv_obj_t* parent, int x, int y, int w, int h) {
         return false;
     }
     c.object = lv_canvas_create(parent);
+    lv_obj_null_on_delete(&c.object);  // the stage's clearing deletes the object before drop_chart() runs; every Chart is a member of g, which does not move
     lv_canvas_set_draw_buf(c.object, c.buffer);
-    lv_obj_remove_flag(c.object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(c.object, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(c.object, false);
+    lv_obj_set_clickable(c.object, false);
     lv_obj_set_pos(c.object, x, y);
     lv_obj_update_layout(c.object);  // so that its coordinates on the display are known when the first rows are shown
     c.px = static_cast<std::uint16_t*>(static_cast<void*>(c.buffer->data));
@@ -241,7 +242,7 @@ void draw_cells(const Chart& chart, const dr::VChart& geometry, std::span<const 
 
 // Gives a chart's buffer back. The object is LVGL's: the stage's clearing has deleted it, and one that is still there goes now.
 void drop_chart(Chart& c) {
-    if (c.object != nullptr && lv_obj_is_valid(c.object)) {
+    if (c.object != nullptr) {
         lv_obj_delete(c.object);
     }
     if (c.buffer != nullptr) {

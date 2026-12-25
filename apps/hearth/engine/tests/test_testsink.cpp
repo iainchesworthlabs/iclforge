@@ -31,6 +31,7 @@
 #include "iclforge/sendspin/server_session.hpp"
 #include "iclforge/sendspin/session_driver.hpp"
 #include "iclforge/sendspin/websocket.hpp"
+#include "file_writer.hpp"
 #include "sink.hpp"
 
 // hearth-testsink in process, over a loopback WebSocket with mDNS off: a server session pairs
@@ -236,6 +237,7 @@ TEST_CASE("test sink: paired by its token over loopback, it writes what it plays
         REQUIRE(decoded.has_value());
         expected.insert(expected.end(), decoded->begin(), decoded->end());
     }
+    REQUIRE(testsink::FileWriter::settle());
     const auto wav =
         iclforge::ac3::io::read_wav((options.output_directory / "stream-1-1.wav").string());
     REQUIRE(wav.has_value());

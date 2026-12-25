@@ -108,13 +108,15 @@ struct Duo {
 
     Duo(hs::PskCategory matched, std::vector<m::PairMethodDescriptor> offered,
         std::string code = "12345678") {
+        state.open_window(0);
         client = std::make_unique<flow::ClientPairing>(
             flow::ClientPairingConfig{.suite = iclforge::sendspin::noise::Suite::kAesGcmSha256,
                                       .handshake_hash = hash_of(3),
                                       .matched = matched,
                                       .offered = std::move(offered),
                                       .static_code = std::move(code),
-                                      .connection = 1},
+                                      .connection = 1,
+                                      .gesture = {}},
             state, events);
         server = std::make_unique<flow::ServerPairing>(flow::ServerPairingConfig{
             .suite = iclforge::sendspin::noise::Suite::kAesGcmSha256, .handshake_hash = hash_of(3),
@@ -247,7 +249,7 @@ TEST_CASE("pairing flow errors: the client refuses a message its stage does not 
     }
     SECTION("held back by the round limit") {
         Duo duo(hs::PskCategory::kSentinel, {kDigitsOnly});
-        duo.state.rounds_since_verified = flow::ClientPairingState::kRoundLimit;
+        duo.state.window_rounds = flow::ClientPairingState::kRoundLimit;
         duo.start(dynamic_digits());
         REQUIRE(duo.client->held_back());
         // A tick does nothing to an attempt that has not begun, nor does a resume the limit still holds.
@@ -367,7 +369,6 @@ TEST_CASE("pairing flow errors: the server refuses a message its stage does not 
 
 TEST_CASE("pairing flow errors: a static code's retry request is a protocol error", "[sendspin][pairing_flow]") {
     Duo duo(hs::PskCategory::kSentinel, {kStatic});
-    duo.state.open_window(0);
     duo.start(static_code());
     duo.deliver_to_server();  // client/pair-init: the server now wants the code
     REQUIRE(duo.server->wants_code());

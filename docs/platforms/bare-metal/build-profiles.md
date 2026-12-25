@@ -22,7 +22,7 @@ All profiles are in `firmware/hearth-sink/profiles.json`. Only `tools/hearth/sin
 | `note` | A description of the file |
 | `watch` | 25 name patterns. If a key of a build agrees with a pattern, a profile must lock it, or it must be free ([below](#watch-and-free)) |
 | `free` | Five patterns for keys that agree with `watch` but that a build can set. Each has a reason |
-| `overlays` | Five named additions to a profile, with the keys that each can change ([below](#overlays-and-other-fragment-lists)) |
+| `overlays` | Four named additions to a profile, with the keys that each can change ([below](#overlays-and-other-fragment-lists)) |
 | `other_stacks` | Nine other fragment lists in the repository that are not the image of a board, with a description |
 | `profiles` | The five profiles |
 
@@ -87,11 +87,11 @@ Each profile starts with `sdkconfig.defaults`, and then adds its `fragments`:
 
 | Profile | Fragments after `sdkconfig.defaults`, in sequence |
 |---|---|
-| `s3-n16r8` | `hw`, `psram`, `psram-4k`, `sendspin`, `ac4`, `s3-fast`, `s3-dcache` |
+| `s3-n16r8` | `hw`, `psram`, `psram-4k`, `sendspin`, `ac4`, `truehd`, `s3-fast`, `s3-dcache` |
 | `c6-16mb` | `hw`, `sendspin`, `c6`, `sendspin-c6`, `flash16mb` |
 | `c6-4mb` | `hw`, `sendspin`, `c6`, `sendspin-c6` |
-| `p4-rev1` | `hw`, `p4`, `sendspin`, `ac4` |
-| `p4-rev3` | `hw`, `p4`, `p4-rev3`, `sendspin`, `ac4`, `panel`, `panel-dsi` |
+| `p4-rev1` | `hw`, `p4`, `sendspin`, `ac4`, `truehd` |
+| `p4-rev3` | `hw`, `p4`, `p4-rev3`, `sendspin`, `ac4`, `truehd`, `panel`, `panel-dsi` |
 
 ESP-IDF reads the files from left to right. The value in a later file replaces the value in an earlier file. For example:
 
@@ -103,7 +103,7 @@ The guard compares the sequence also. A build with the correct files in a differ
 
 | Fragment | Used in | Sets |
 |---|---|---|
-| `sdkconfig.defaults` | All profiles | Optimisation for size, a main task stack of 8,192 bytes, 16 MB of flash, the `partitions.csv` table, bootloader rollback, 240 MHz |
+| `sdkconfig.defaults` | All profiles | Optimisation for size, a main task stack of 8,192 bytes, 16 MB of flash, the `partitions.csv` table, bootloader rollback, 240 MHz. TLS as a client only, and no WPA-Enterprise on a chip with its own radio |
 | `sdkconfig.hw` | All profiles | The console on the USB-Serial-JTAG port of the chip |
 | `sdkconfig.psram` | S3 | Octal PSRAM at 80 MHz for `malloc`, and the I2S DMA queue. A 32 KB instruction cache. The decode stack of an HTTP play in PSRAM. No core dump |
 | `sdkconfig.psram-4k` | S3 | PSRAM first for allocations of 4 KB or more. In `sdkconfig.psram`, the limit is 16 KB |
@@ -111,8 +111,9 @@ The guard compares the sequence also. A build with the correct files in a differ
 | `sdkconfig.s3-fast` | S3 | QIO flash, 64-byte lines in the data cache, and code and constants in PSRAM |
 | `sdkconfig.s3-dcache` | S3 | A 64 KB data cache |
 | `sdkconfig.ac4` | S3 and P4 | The AC-4 decoder, the two decode stacks at 40,960 bytes, and the channel stages of a frame on the two cores |
+| `sdkconfig.truehd` | S3 and P4 | The TrueHD decoder, a Sendspin decode stack of 73,728 bytes, and a Sendspin ring of 1,048,576 bytes |
 | `sdkconfig.c6` | C6 | The target, 160 MHz, QIO flash, 4 MB of flash with `partitions_c6.csv`, and no fixed core |
-| `sdkconfig.sendspin-c6` | C6 | A player for a part with no PSRAM: a 49,152-byte Sendspin ring, 4,096-byte chunks and a 24,576-byte Sendspin decode stack. It has a maximum of two coded channels, and 16-bit I2S slots. It has no lyrics and no delay lines. It also sets the floor for an HTTP play, Opus, and the Wi-Fi code out of IRAM |
+| `sdkconfig.sendspin-c6` | C6 | A player for a part with no PSRAM: a 65,536-byte Sendspin ring, 4,864-byte chunks and a 24,576-byte Sendspin decode stack. It has a maximum of two coded channels, and 16-bit I2S slots. It has no lyrics and no delay lines. It also sets the floor for an HTTP play, Opus, and the Wi-Fi code out of IRAM. It has no object reconstruction, so an Atmos stream plays as its bed |
 | `sdkconfig.flash16mb` | `c6-16mb` | 16 MB of flash with `partitions.csv` |
 | `sdkconfig.p4` | P4 | The target, chip revisions v1.x, 360 MHz, QIO flash, the wide I2S sink and its pins. It also puts code and the Wi-Fi buffers in PSRAM, and keeps the low-power SRAM out of the heap |
 | `sdkconfig.p4-rev3` | `p4-rev3` | Chip revisions v3.01 to v3.99, 400 MHz, and the Warn log level of the bootloader, so that the bootloader fits |
@@ -151,9 +152,9 @@ These are the most important memory keys (names after `ICLFORGE_EXAMPLE_`):
 |---|---|---|---|---|
 | `DECODE_STACK_BYTES` | 40960 | 32768 | 40960 | 40960 |
 | `DECODE_STACK_IN_PSRAM` | 1 | 0 | 0 | 1 |
-| `SENDSPIN_DECODE_STACK_BYTES` | 40960 | 24576 | 40960 | 40960 |
-| `SENDSPIN_DECODE_STACK_IN_PSRAM` | 1 | 0 | 0 | 0 |
-| `SENDSPIN_RING_BYTES` | 262144 | 49152 | 262144 | 262144 |
+| `SENDSPIN_DECODE_STACK_BYTES` | 73728 | 24576 | 73728 | 73728 |
+| `SENDSPIN_DECODE_STACK_IN_PSRAM` | 1 | 0 | 0 | 1 |
+| `SENDSPIN_RING_BYTES` | 1048576 | 65536 | 1048576 | 1048576 |
 | `PLAY_MIN_FREE_BYTES` | 0 | 160796 | 0 | 0 |
 
 Two values have a special meaning:
@@ -193,7 +194,7 @@ Some keys of a build agree with a pattern, and are on or have a value. The profi
 |---|---|
 | `ICLFORGE_EXAMPLE_WIFI_*` | Each board has its own network, in NVS. A published image has none |
 | `ICLFORGE_EXAMPLE_HTTP_URL` | The stream that a build plays at boot. It is empty on a board, and has the address of a test server in CI |
-| `ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD*` | What the board reports about TrueHD. No profile has the TrueHD decoder. Only the `truehd` overlay changes these keys |
+| `ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD*` | What the board reports about TrueHD. The C6 profiles do not have the TrueHD decoder, so the keys have no effect there. The other profiles lock them |
 | `ICLFORGE_EXAMPLE_PANEL_STACK_BYTES` | The stack of the screen task. It has no effect in a profile without a screen. `p4-rev3` locks it |
 | `LV_SPAN_SNIPPET_STACK_SIZE` | A count of text parts in LVGL, not a task stack |
 
@@ -206,7 +207,6 @@ An **overlay** is an addition to the build of a profile. It lists the key patter
 | Overlay | Fragment | Function |
 |---|---|---|
 | `wifi-credentials` | A file with the network of the board, at the end (`defaults --wifi FILE`) | A build for a test board. The packager refuses to publish an image with a network in it |
-| `truehd` | `sdkconfig.truehd` | Adds the TrueHD decoder and a larger decode stack (72 KiB), for a test board. No release profile has it |
 | `measure` | `sdkconfig.measure` | An AC-4 play prints the hash of its PCM, for a comparison with the host |
 | `panel-capture` | `sdkconfig.panel-capture` | The P4 profile with the screen, and its capture and touch server on port 8081 (no authentication), for a test board. The packager refuses a release image with this server on |
 | `qemu-net` | `sdkconfig.qemu-net` | The S3 release profile under QEMU: Ethernet, not Wi-Fi; the capture sink, not I2S; quad PSRAM, not octal; and the console on UART0 |
@@ -252,7 +252,7 @@ The budgets need a compiled build. For a configured build, the guard checks all 
 | Where | When | What it checks |
 |---|---|---|
 | PR Gate, static checks (`_static.yml`) | Each pull request and merge-queue entry | `check-docs`, the tests of the tools, and `check-change` for new Kconfig keys ([below](#a-new-kconfig-key)). The tests compare `profiles.json` with the workflow, the release rules in `tools/ci/check_firmware_package.py` and the baselines |
-| PR Gate, `ESP32 profiles` (`_profiles.yml`) | A pull request that changes `firmware/hearth-sink/`, `firmware/esp-idf/` or the two profile tools; each merge-queue entry and push to `main` | Configures each profile with `idf.py reconfigure` in the `espressif/idf:v6.1` container, and runs `verify`. It does not compile, so it does not check the budgets |
+| PR Gate, `ESP32 profiles` (`_profiles.yml`) | A pull request that changes `firmware/hearth-sink/`, `firmware/esp-idf/` or the two profile tools; each merge-queue entry and push to `main` | Configures each profile with `idf.py reconfigure` in the `espressif/idf:v6.1.1` container, and runs `verify`. It does not compile, so it does not check the budgets |
 | PR Gate, image size (`_esp_size.yml`) | A change to a file that the image uses | Builds `c6-4mb`, and compares it with its application slot. A minimum of 10,240 bytes must stay free |
 | The build jobs of `_build.yml`, from `ci.yml` | After a merge that changes the ESP code, each night, and in a manual run | Builds and measures each profile, runs `verify` with the budgets, and packages the release images |
 
@@ -345,7 +345,7 @@ Two other sources can help:
 
 ## Building a board from its profile
 
-These are the commands of CI. You must have ESP-IDF v6.1 and a checkout of the repository.
+These are the commands of CI. You must have ESP-IDF v6.1.1 and a checkout of the repository.
 
 - Use a separate build directory and a separate `sdkconfig` for each profile, as below. If not, the second profile gets the configuration of the first.
 - Build one profile at a time in a checkout, because the component manager downloads into the project directory.

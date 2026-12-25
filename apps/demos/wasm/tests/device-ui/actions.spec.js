@@ -46,7 +46,7 @@ test.describe('with the clock running', () => {
         await page.getByLabel('Name').fill('Kitchen');
         await page.locator('#name-form').getByRole('button', { name: 'Save' }).click();
         await expect(page.getByRole('status')).toHaveText(
-            'Name Kitchen refused (409): not a name this player can hold: 1 to 32 bytes of text, with no control character in it and no space at either end, or it could not be stored',
+            'Name Kitchen refused (409): not a name this player can hold: 1 to 64 bytes of text, with no control character in it and no space at either end, or it could not be stored',
         );
         await expect(page.getByRole('status')).toHaveClass(/error/);
     });
@@ -160,7 +160,7 @@ test.describe('with the clock running', () => {
         await layout.fill('1.0');
         await page.getByRole('button', { name: 'Apply' }).click();
         await expect.poll(() => stub.sent('PUT /layout').map((r) => r.body)).toEqual(['1.0']);
-        await expect(page.getByRole('status')).toHaveText('Output layout 1.0 from the next play.');
+        await expect(page.getByRole('status')).toHaveText('Output layout 1.0 set.');
         await expect(page.locator('#next')).toHaveText('1.0');
     });
 
@@ -183,14 +183,14 @@ test.describe('with the clock running', () => {
         await page.waitForTimeout(300);
         release();
         await expect(page.locator('#state')).toHaveText('Finished (end of stream)');
-        await expect(page.getByRole('status')).toHaveText('Output layout 1.0 from the next play.');
+        await expect(page.getByRole('status')).toHaveText('Output layout 1.0 set.');
     });
 
     test('a speaker list is a layout too', async ({ page, stub }) => {
         await page.getByLabel('Output layout').fill('L,R');
         await page.getByLabel('Output layout').press('Enter');
         await expect.poll(() => stub.sent('PUT /layout').map((r) => r.body)).toEqual(['L,R']);
-        await expect(page.getByRole('status')).toHaveText('Output layout L,R from the next play.');
+        await expect(page.getByRole('status')).toHaveText('Output layout L,R set.');
     });
 
     test('a layout the sink cannot carry is refused, and the page says why', async ({ page, stub }) => {
@@ -214,7 +214,7 @@ test.describe('with the clock running', () => {
         await expect(page.getByRole('radio', { name: '2.0', exact: true })).toBeChecked();
         await page.getByRole('radio', { name: '1.0', exact: true }).check();
         await expect.poll(() => stub.sent('PUT /layout').map((r) => r.body)).toEqual(['1.0']);
-        await expect(page.getByRole('status')).toHaveText('Output layout 1.0 from the next play.');
+        await expect(page.getByRole('status')).toHaveText('Output layout 1.0 set.');
         await expect(page.getByLabel('Output layout')).toHaveValue('1.0');
         await expect(page.locator('#next')).toHaveText('1.0');
         await expect(page.getByRole('radio', { name: '1.0', exact: true })).toBeChecked();
@@ -337,7 +337,7 @@ test.describe('with the clock running', () => {
         // A new layout is the next play's; this play keeps its own.
         await page.getByLabel('Output layout').fill('5.1');
         await page.getByRole('button', { name: 'Apply' }).click();
-        await expect(page.getByRole('status')).toHaveText('Output layout 5.1 from the next play.');
+        await expect(page.getByRole('status')).toHaveText('Output layout 5.1 set.');
         await expect(page.locator('#next')).toHaveText('5.1');
         await expect(page.locator('#output')).toHaveText(/^7\.1\.4, 12 slots/);
         // The 7.1.4 walk at 5.1: its rears and heights are spread over the room.

@@ -15,7 +15,7 @@
 <context>
     <name>Media</name>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="403"/>
+        <location filename="../qml/Media.qml" line="398"/>
         <source>%n entries</source>
         <extracomment>How many edits an MP4 track&apos;s edit list holds, beside the label &apos;Edit list&apos;.</extracomment>
         <translation>
@@ -24,7 +24,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="416"/>
+        <location filename="../qml/Media.qml" line="411"/>
         <source>data rate %1 kbit/s · %n independent substreams, %2 dependent · bsid %3 · %4%5</source>
         <extracomment>The dec3 box of an MP4 track. %n counts the independent substreams; %2 is the number of dependent ones.</extracomment>
         <translation>
@@ -33,7 +33,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="623"/>
+        <location filename="../qml/Media.qml" line="618"/>
         <source>%n substream(s), %1 channels</source>
         <translation>
             <numerusform>%n substream, %1 channels</numerusform>
@@ -41,7 +41,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="679"/>
+        <location filename="../qml/Media.qml" line="674"/>
         <source>%n byte(s) did not read as access units</source>
         <translation>
             <numerusform>%n byte did not read as an access unit</numerusform>

@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <initializer_list>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -51,6 +52,7 @@
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "burst_output.hpp"
+#include "file_writer.hpp"
 #include "sink.hpp"
 
 // A ServerHost and two test sinks in process over loopback WebSockets, with mDNS off: the host
@@ -275,6 +277,29 @@ bool eventually(Predicate&& predicate, std::chrono::milliseconds timeout) {
     return true;
 }
 
+// Waits for `arrived`, which reads what `sinks` have taken, and gives up after 1,500 looks: 30 s or
+// more. It counts looks and not time, so that a look a busy computer held up ends no wait. Nothing
+// more comes to a sink whose connection has ended, so that fails the test at once.
+template <class Predicate>
+void taken_by_sink(Predicate&& arrived, std::initializer_list<const testsink::Sink*> sinks) {
+    for (int look = 0; look < 1500; ++look) {
+        // Read first: what came before the end is then in what `arrived` reads.
+        const testsink::Sink* ended = nullptr;
+        for (const testsink::Sink* sink : sinks) {
+            ended = sink->totals().connections == 0 ? sink : ended;
+        }
+        if (arrived()) {
+            return;
+        }
+        if (ended != nullptr) {
+            const testsink::Sink::Totals totals = ended->totals();
+            FAIL("the connection of the sink at port " << ended->port() << " has ended, after " << totals.frames
+                 << " frames and " << totals.bursts << " bursts");
+        }
+        std::this_thread::sleep_for(20ms);
+    }
+}
+
 std::unique_ptr<testsink::Sink> start_sink(const fs::path& directory, std::string name,
                                           m::Codec codec, testsink::SinkLog& log,
                                           bool unpaired_access = true) {
@@ -287,6 +312,7 @@ std::unique_ptr<testsink::Sink> start_sink(const fs::path& directory, std::strin
     options.advertise = false;
     options.unpaired_access = unpaired_access;
     options.codecs = {codec};
+    options.pairing_gesture = "Press W.";
     auto sink = testsink::Sink::start(options, log);
     REQUIRE(sink.has_value());
     return std::move(*sink);
@@ -294,6 +320,7 @@ std::unique_ptr<testsink::Sink> start_sink(const fs::path& directory, std::strin
 
 // The local time each logged chunk puts the stream's first frame at.
 std::vector<double> first_frame_times(const fs::path& log) {
+    REQUIRE(testsink::FileWriter::settle());
     std::vector<double> times;
     std::ifstream in(log);
     std::string line;
@@ -312,6 +339,7 @@ std::vector<double> first_frame_times(const fs::path& log) {
 
 // The only file in `directory` whose name starts with `prefix` and ends with `extension`.
 fs::path only_file(const fs::path& directory, std::string_view prefix, std::string_view extension) {
+    REQUIRE(testsink::FileWriter::settle());
     std::vector<fs::path> found;
     for (const fs::directory_entry& entry : fs::directory_iterator(directory)) {
         const std::string name = entry.path().filename().string();
@@ -524,11 +552,10 @@ void play_joc_programme(const fs::path& scratch, const std::string& layout_text,
 
     // Both sinks have every burst.
     const auto received = [](const testsink::Sink& sink) { return sink.totals().bursts; };
-    const auto until = std::chrono::steady_clock::now() + 30s;
-    while ((received(*kitchen) < bursts.size() || received(*lounge) < bursts.size()) &&
-           std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] {
+        return received(*kitchen) >= bursts.size() &&
+               received(*lounge) >= bursts.size();
+    }, {kitchen.get(), lounge.get()});
     REQUIRE(received(*kitchen) == bursts.size());
     REQUIRE(received(*lounge) == bursts.size());
     // A group must not outlive its host.
@@ -648,10 +675,7 @@ TEST_CASE("group: two test sinks play one programme in step, in PCM and FLAC", "
 
     // Both sinks have played it all.
     const auto played = [](const testsink::Sink& sink) { return sink.totals().frames; };
-    const auto until = std::chrono::steady_clock::now() + 10s;
-    while ((played(*kitchen) < 96000 || played(*lounge) < 96000) && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return played(*kitchen) >= 96000 && played(*lounge) >= 96000; }, {kitchen.get(), lounge.get()});
     REQUIRE(played(*kitchen) == 96000);
     REQUIRE(played(*lounge) == 96000);
     // A group must not outlive its host.
@@ -659,6 +683,7 @@ TEST_CASE("group: two test sinks play one programme in step, in PCM and FLAC", "
     host->reset();
 
     // Each WAV is the programme, sample for sample.
+    REQUIRE(testsink::FileWriter::settle());
     for (const fs::path& directory : {scratch / "kitchen", scratch / "lounge"}) {
         const auto wav =
             iclforge::ac3::io::read_wav((directory / "out" / "stream-1-1.wav").string());
@@ -724,6 +749,15 @@ TEST_CASE("group: a host pairs one test sink by its token and another by a dynam
     REQUIRE(waiting.has_value());
     CHECK_FALSE(waiting->playing);
     REQUIRE((*host)->pair(by_code->client_id(), m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
+    // Which the sink holds back until a person there opens a pairing window, and the host says so.
+    REQUIRE(events.wait(
+        [&](const auto& clients) {
+            const auto found = clients.find(by_code->client_id());
+            return found != clients.end() && found->second.pairing_held_back;
+        },
+        15s));
+    CHECK((*host)->client(by_code->client_id())->pairing_message == std::optional<std::string>("Press W."));
+    by_code->open_window();
     const auto shown = std::chrono::steady_clock::now() + 15s;
     while (!code_log.code() && std::chrono::steady_clock::now() < shown) {
         std::this_thread::sleep_for(20ms);
@@ -1186,11 +1220,10 @@ TEST_CASE("group: a mixed group delivers PCM and bursts to their own members at 
 
     // Both sinks have everything - kitchen its bursts, lounge its frames -
     // neither starved by the other sharing the same group.
-    const auto until = std::chrono::steady_clock::now() + 15s;
-    while ((kitchen->totals().bursts < bursts.size() || lounge->totals().frames < 96000) &&
-           std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] {
+        return kitchen->totals().bursts >= bursts.size() &&
+               lounge->totals().frames >= 96000;
+    }, {kitchen.get(), lounge.get()});
     REQUIRE(kitchen->totals().bursts == bursts.size());
     REQUIRE(lounge->totals().frames == 96000);
     group.reset();
@@ -1313,10 +1346,7 @@ TEST_CASE(
     CHECK(group->members_playing() == 1);
     group->stop();
 
-    const auto until = std::chrono::steady_clock::now() + 15s;
-    while (board->totals().frames < 96000 && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return board->totals().frames >= 96000; }, {board.get()});
     CHECK(board->totals().frames == 96000);
     CHECK(board->totals().bursts == 0);
     // Whole chunks of at most the limit, so at least 384 of them for two seconds.
@@ -1429,10 +1459,7 @@ TEST_CASE("group: a sink that states its chunk limit and layout is played PCM in
     REQUIRE(offset == programme.size());
     group->stop();
 
-    const auto until = std::chrono::steady_clock::now() + 15s;
-    while (board->totals().frames < 48000 && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return board->totals().frames >= 48000; }, {board.get()});
     CHECK(board->totals().frames == 48000);
     // 250 frames at most a chunk, so 192 of them or more for one second.
     CHECK(board->totals().chunks >= 48000 / 250);
@@ -1553,10 +1580,7 @@ TEST_CASE("group: a PCM sink with a small buffer is fed before play and not afte
     CHECK(leads_us[leads_us.size() / 10] > 20'000);
     group->stop();
 
-    const auto until = std::chrono::steady_clock::now() + 15s;
-    while (sink->totals().frames < kFrames && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return sink->totals().frames >= kFrames; }, {sink.get()});
     CHECK(sink->totals().frames == kFrames);
     // A buffer under a second is sent units of at most 10 ms (480 frames), one over it 20 ms.
     const std::size_t largest =
@@ -1651,10 +1675,7 @@ TEST_CASE("group: a sink that lists PCM and Opus is played Opus when asked for i
     REQUIRE(offset == programme.size());
     group->stop();
 
-    const auto until = std::chrono::steady_clock::now() + 15s;
-    while (sink->totals().frames < kFrames - 4800 && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return sink->totals().frames >= kFrames - 4800; }, {sink.get()});
     CHECK(log.saw(ask_opus ? "stream Opus 48000 Hz" : "stream PCM 48000 Hz"));
     CHECK_FALSE(log.saw(ask_opus ? "stream PCM" : "stream Opus"));
     // Every packet decoded: all of it but the last 100 ms, which a stop may cut.
@@ -1798,14 +1819,11 @@ TEST_CASE("group: one programme at two widths goes to each sink at the width ask
     CHECK(group->members_playing() == 3);
     group->stop();
 
-    const auto until = std::chrono::steady_clock::now() + 15s;
     const auto all_played = [&] {
         return stereo->totals().frames >= kFrames && wide->totals().frames >= kFrames &&
                narrowed->totals().frames >= kFrames;
     };
-    while (!all_played() && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink(all_played, {stereo.get(), wide.get(), narrowed.get()});
     CHECK(stereo->totals().frames == kFrames);
     CHECK(wide->totals().frames == kFrames);
     CHECK(narrowed->totals().frames == kFrames);
@@ -1939,10 +1957,7 @@ TEST_CASE("group: a sink held for PCM is not started on bursts while its role mo
     CHECK(group->members_playing() == 1);
     group->stop();
 
-    const auto until = std::chrono::steady_clock::now() + 15s;
-    while (board->totals().frames < kFrames && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return board->totals().frames >= kFrames; }, {board.get()});
     // It played the PCM, as asked, and was never sent a burst stream.
     CHECK(board->totals().frames > 0);
     CHECK(board->totals().burst_streams == 0);
@@ -2030,10 +2045,7 @@ TEST_CASE("group: a held member is sent nothing and plays once it is let go",
     play();
     CHECK(group->members_playing() == 1);
     group->stop();
-    const auto until = std::chrono::steady_clock::now() + 15s;
-    while (other->totals().frames < kFrames && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return other->totals().frames >= kFrames; }, {other.get()});
     CHECK(other->totals().frames == kFrames);
     CHECK(paired->totals().frames == 0);
     CHECK(paired->totals().bursts == 0);
@@ -2053,11 +2065,10 @@ TEST_CASE("group: a held member is sent nothing and plays once it is let go",
     play();
     CHECK(group->members_playing() == 3);
     group->stop();
-    const auto again = std::chrono::steady_clock::now() + 15s;
-    while ((paired->totals().frames < kFrames || plain->totals().frames < kFrames) &&
-           std::chrono::steady_clock::now() < again) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] {
+        return paired->totals().frames >= kFrames &&
+               plain->totals().frames >= kFrames;
+    }, {paired.get(), plain.get()});
     CHECK(paired->totals().frames == kFrames);
     CHECK(plain->totals().frames == kFrames);
     group.reset();
@@ -2128,12 +2139,8 @@ TEST_CASE("group: a programme waits for a sink the host has just moved to PCM",
     constexpr std::size_t kFrames = 14400;
     const std::vector<std::int32_t> programme(kFrames * 2, 3000);
     // The frames a sink holds, once it has them all or nothing more comes.
-    const auto frames_of = [](const testsink::Sink& sink, std::uint64_t wanted,
-                              std::chrono::seconds wait) {
-        const auto until = std::chrono::steady_clock::now() + wait;
-        while (sink.totals().frames < wanted && std::chrono::steady_clock::now() < until) {
-            std::this_thread::sleep_for(20ms);
-        }
+    const auto frames_of = [](const testsink::Sink& sink, std::uint64_t wanted) {
+        taken_by_sink([&] { return sink.totals().frames >= wanted; }, {&sink});
         return sink.totals().frames;
     };
 
@@ -2160,8 +2167,8 @@ TEST_CASE("group: a programme waits for a sink the host has just moved to PCM",
         // timeline for every member.
         // The same bound for both: the moved sink is sent the same units at the same time, and a
         // slower leg (ASan, a runner with the whole suite going) gives it no less than the other.
-        CHECK(frames_of(*ready, attempt * kFrames, 15s) == attempt * kFrames);
-        CHECK(frames_of(*moved, attempt * kFrames, 15s) == attempt * kFrames);
+        CHECK(frames_of(*ready, attempt * kFrames) == attempt * kFrames);
+        CHECK(frames_of(*moved, attempt * kFrames) == attempt * kFrames);
         CHECK(moved->totals().bursts == 0);
 
         // And back to the extension role, for the next time.
@@ -2278,16 +2285,12 @@ TEST_CASE("group: a moved sink whose state arrives as the timeline would begin i
     group->stop();
 
     // Both play the programme from its first frame.
-    const auto frames_of = [](const testsink::Sink& sink, std::uint64_t wanted,
-                              std::chrono::seconds wait) {
-        const auto until = std::chrono::steady_clock::now() + wait;
-        while (sink.totals().frames < wanted && std::chrono::steady_clock::now() < until) {
-            std::this_thread::sleep_for(20ms);
-        }
+    const auto frames_of = [](const testsink::Sink& sink, std::uint64_t wanted) {
+        taken_by_sink([&] { return sink.totals().frames >= wanted; }, {&sink});
         return sink.totals().frames;
     };
-    CHECK(frames_of(*ready, kFrames, 15s) == kFrames);
-    CHECK(frames_of(*moved, kFrames, 3s) == kFrames);
+    CHECK(frames_of(*ready, kFrames) == kFrames);
+    CHECK(frames_of(*moved, kFrames) == kFrames);
     CHECK(moved->totals().bursts == 0);
     group.reset();
     host->reset();
@@ -2435,10 +2438,7 @@ TEST_CASE("group: a paired test sink decodes AC-4 sent over the extension role",
         10s);
     CHECK(reported);
     group->stop();
-    const auto until = std::chrono::steady_clock::now() + 30s;
-    while (sink->totals().bursts < bursts.size() && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(20ms);
-    }
+    taken_by_sink([&] { return sink->totals().bursts >= bursts.size(); }, {sink.get()});
     REQUIRE(sink->totals().bursts == bursts.size());
     // A group must not outlive its host.
     group.reset();

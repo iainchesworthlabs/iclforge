@@ -22,9 +22,15 @@
 #include "esp_eth_phy_802_3.h"
 #include "esp_event.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "lwip/netif.h"
+#include "lwip/pbuf.h"
+#include "net/frame_copy.hpp"
 #include "net/stack.hpp"
+#include "soc/emac_dma_struct.h"
 
 namespace player::net {
 namespace {
@@ -37,6 +43,8 @@ constexpr int kRoutePriority = 200;
 // How often the driver asks the PHY whether a partner answers: the time a pulled cable takes to be
 // noticed, and so the time before the board falls back to WiFi.
 constexpr std::uint32_t kLinkCheckMs = 1000;
+// How often the MAC's counts of lost frames are read.
+constexpr std::uint64_t kLossCheckUs = 5'000'000;
 
 enum class Driver { not_made, made, unavailable };
 
@@ -92,10 +100,62 @@ void on_link_event(void*, esp_event_base_t, std::int32_t id, void*) {
     }
 }
 
+// lwIP's own entry for the cable's frames, which on_frame hands on to.
+netif_input_fn g_input = nullptr;
+
+err_t on_frame(pbuf* frame, netif* interface) {
+    pbuf* const handed_on = frame_in_psram(frame);
+    const err_t result = g_input(handed_on, interface);
+    if (result != ERR_OK && handed_on != frame) {
+        // The caller frees its own frame when this fails, and that one is gone.
+        pbuf_free(handed_on);
+        return ERR_OK;
+    }
+    return result;
+}
+
+// On lwIP's task, by esp_netif_tcpip_exec. ESP-IDF adds the interface to lwIP again at each start
+// of the driver, with lwIP's own entry.
+esp_err_t take_frames(void*) {
+    auto* const interface = static_cast<netif*>(esp_netif_get_netif_impl(g_netif));
+    if (interface != nullptr && interface->input != nullptr && interface->input != &on_frame) {
+        g_input = interface->input;
+        interface->input = &on_frame;
+    }
+    return ESP_OK;
+}
+
+// Puts the cable first in lwIP's list of interfaces, on lwIP's task. For an address on the local
+// network lwIP takes the first interface in the list that is up and on that network, whatever the
+// route priority says, and ESP-IDF puts an interface at the head each time it starts: the station
+// joins behind the cable, so all that the board itself connected to there went over WiFi. A cable
+// that is out is passed over, and the station is next.
+esp_err_t lead_the_list(void*) {
+    auto* const cable = static_cast<netif*>(esp_netif_get_netif_impl(g_netif));
+    if (cable == nullptr) {
+        return ESP_OK;
+    }
+    for (netif** link = &netif_list; *link != nullptr; link = &(*link)->next) {
+        if (*link == cable) {
+            *link = cable->next;
+            cable->next = netif_list;
+            netif_list = cable;
+            break;
+        }
+    }
+    return ESP_OK;
+}
+
+void on_station_address(void*, esp_event_base_t, std::int32_t, void*) {
+    (void)esp_netif_tcpip_exec(&lead_the_list, nullptr);
+}
+
 void on_ip_event(void*, esp_event_base_t, std::int32_t id, void* data) {
     if (id == IP_EVENT_ETH_GOT_IP) {
         const auto* event = static_cast<const ip_event_got_ip_t*>(data);
         g_address = true;
+        (void)esp_netif_tcpip_exec(&take_frames, nullptr);
+        (void)esp_netif_tcpip_exec(&lead_the_list, nullptr);
         std::printf("network: ethernet address " IPSTR " via " IPSTR "\n",
                     IP2STR(&event->ip_info.ip), IP2STR(&event->ip_info.gw));
         xEventGroupSetBits(g_events, kAddressBit);
@@ -104,6 +164,27 @@ void on_ip_event(void*, esp_event_base_t, std::int32_t id, void* data) {
         std::printf("network: ethernet lost its address\n");
         xEventGroupClearBits(g_events, kAddressBit);
     }
+}
+
+// Says how many received frames the MAC has dropped since the last look, when it has dropped any: a
+// stream then waits for TCP to send them again. Reading the register clears both counts. `no buffer` is
+// a frame that found every receive descriptor full, `fifo full` one that the DMA was too slow to move.
+void report_lost_frames(void*) {
+    if (!g_running) {
+        return;
+    }
+    static std::uint32_t total = 0;
+    emac_dma_dev_t counts;
+    counts.dmamissedfr.val = EMAC_DMA.dmamissedfr.val;
+    const std::uint32_t no_buffer = counts.dmamissedfr.missed_fc;
+    const std::uint32_t fifo_full = counts.dmamissedfr.overflow_fc;
+    if (no_buffer == 0 && fifo_full == 0) {
+        return;
+    }
+    total += no_buffer + fifo_full;
+    std::printf("network: ethernet lost frames: no buffer %lu, fifo full %lu, total %lu\n",
+                static_cast<unsigned long>(no_buffer), static_cast<unsigned long>(fifo_full),
+                static_cast<unsigned long>(total));
 }
 
 // Makes everything once. False, with the reason said, when the PHY does not answer.
@@ -199,6 +280,15 @@ bool make_driver() {
         esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, &on_ip_event, nullptr));
     ESP_ERROR_CHECK(
         esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_LOST_IP, &on_ip_event, nullptr));
+    ESP_ERROR_CHECK(
+        esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &on_station_address, nullptr));
+    esp_timer_create_args_t loss_check{};
+    loss_check.callback = &report_lost_frames;
+    loss_check.name = "eth_loss";
+    esp_timer_handle_t timer = nullptr;
+    if (esp_timer_create(&loss_check, &timer) == ESP_OK) {
+        (void)esp_timer_start_periodic(timer, kLossCheckUs);
+    }
     return true;
 }
 

@@ -7,7 +7,7 @@ The path from a decoder to the loudspeakers. It has the layouts and their text f
 A library.
 
 - **Uses:** `base`, `objects`
-- **Used by:** `ac3`, `ac4`, `app-media`, `audio`, `baremetal`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `hearth-sink`, `sink`
+- **Used by:** `ac3`, `ac4`, `app-media`, `audio`, `baremetal`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `hearth-android`, `hearth-sink`, `sink`
 - **CI lanes:** core
 - **CMake target:** `iclforge::render`
 

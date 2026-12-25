@@ -45,7 +45,6 @@ iclforge_add_test_binary(iclforge-app-media-tests PROJECT app-media SOURCES
     test_source_frame.cpp
     test_stream_playback.cpp
     test_truehd_play_route.cpp
-    test_truehd_wav_layout.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/fmp4_folder_writer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/recording_sink.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/container_input.cpp"
@@ -66,5 +65,9 @@ target_link_libraries(iclforge-app-media-tests
         iclforge::audio
         iclforge::containers
         iclforge::ac4
-        iclforge::truehd
         iclforge::json)
+# The channel order needs the TrueHD library, which config-linux-gcc-no-truehd leaves out.
+if(ICLFORGE_BUILD_TRUEHD)
+    target_sources(iclforge-app-media-tests PRIVATE test_truehd_wav_layout.cpp)
+    target_link_libraries(iclforge-app-media-tests PRIVATE iclforge::truehd)
+endif()

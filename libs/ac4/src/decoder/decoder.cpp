@@ -26,6 +26,7 @@
 #include "pcm/drc.hpp"
 #include "pcm/renderer.hpp"
 #include "oba/isf.hpp"
+#include "oba/alternative.hpp"
 #include "oba/objects.hpp"
 #include "pcm/routing.hpp"
 #include "pcm/substream_pcm.hpp"
@@ -1279,6 +1280,8 @@ struct Decoder::Impl {
         std::optional<detail::OamdTimingData> umx;
     };
     std::map<int, AjocTimings> ajoc_timings;
+    // An alternative presentation's sets of each object substream.
+    std::map<int, detail::AlternativeSets> alternative_sets;
     std::vector<int> last_objects;
     std::int64_t output_samples = 0;
     // An object substream's objects, kept from frame to frame, and the
@@ -1324,9 +1327,15 @@ struct Decoder::Impl {
     // The objects of one object audio member of the presentation, decoded,
     // their metadata applied, into `frame`. With `drain`, a frame of silence
     // in place of the member's own content, and no metadata of the frame's.
+    // `use` is what the target of an alternative presentation says of it.
     [[nodiscard]] ICLFORGE_AC4_NO_EXPORT detail::ParseResult decode_objects(
-        const CapturedAudio& member, const detail::FrameInputs& base, DecodedFrame& frame,
-        bool drain = false);
+        const CapturedAudio& member, const detail::FrameInputs& base, const detail::TargetUse& use,
+        DecodedFrame& frame, bool drain = false);
+
+    // The target of the captured frame's presentation, an alternative one,
+    // for the device the output plays on; null for any other presentation.
+    [[nodiscard]] ICLFORGE_AC4_NO_EXPORT const detail::PresentationTarget* active_target(
+        const detail::PresentationPlan& plan, std::optional<std::size_t> anchor) const;
 
     // A change of source (Part 1 clause 4.3.3.2.2): what was read from the
     // stream goes, the mixing values and what metadata() holds with it, and
@@ -1340,6 +1349,7 @@ struct Decoder::Impl {
         associated_mix.clear();
         dialogue_mix.clear();
         ajoc_timings.clear();
+        alternative_sets.clear();
         for (auto& [key, track] : object_tracks) {
             track.state = {};
         }
@@ -1589,7 +1599,7 @@ bool Decoder::Impl::drain_into(DecodedFrame& frame) {
         if (std::ranges::find(last_objects, member.state_key) == last_objects.end()) {
             continue;
         }
-        if (!decode_objects(member, inputs, frame, /*drain=*/true)) {
+        if (!decode_objects(member, inputs, {}, frame, /*drain=*/true)) {
             return false;
         }
     }
@@ -1700,9 +1710,32 @@ std::size_t Decoder::Impl::drain(const BlockSink& sink) {
     return samples;
 }
 
+const detail::PresentationTarget* Decoder::Impl::active_target(
+    const detail::PresentationPlan& plan, std::optional<std::size_t> anchor) const {
+    if (!frame_capture.presentation_read || frame_capture.presentation.targets.empty()) {
+        return nullptr;
+    }
+    std::optional<TargetDevice> device = config.output.target_device;
+    if (!device) {
+        std::optional<int> mode;
+        if (anchor) {
+            const detail::Member& channels = plan.members[*anchor];
+            mode = channels.ch_mode;
+            // An immersive element whose source had no top channels comes out without them.
+            if (channels.tops == 0 && channels.ch_mode >= detail::ch_mode::k7_0_4 &&
+                channels.ch_mode <= detail::ch_mode::k9_1_4) {
+                mode = detail::ch_mode::k7_0_340;
+            }
+        }
+        device = detail::device_of_layout(config.output.downmix, mode);
+    }
+    return detail::target_for(frame_capture.presentation.targets, device, config.level);
+}
+
 detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
                                                   const detail::FrameInputs& base,
-                                                  DecodedFrame& frame, bool drain) {
+                                                  const detail::TargetUse& use, DecodedFrame& frame,
+                                                  bool drain) {
     // The objects' PCM: the substream's element, then A-JOC in full
     // decoding, with the output level gain alone (SubstreamPcm).
     detail::FrameInputs inputs = base;
@@ -1814,6 +1847,15 @@ detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
         timing = group_timing;
     }
 
+    // An alternative presentation's gains and positions, which take the place
+    // of the objects' own in every block (6.3.9.4.7 and 6.3.9.4.9). The
+    // objects' own stay in the track, for the blocks that refer to them.
+    detail::AlternativeSets* alternative = nullptr;
+    if (!drain && dyn != nullptr && dyn->alternative) {
+        alternative = &alternative_sets[member.state_key];
+        alternative->update(dyn->alt_sets);
+    }
+
     // Each block's update, at its sample in the output: the codec frame's
     // first sample comes out the decoder's delay after this frame's first
     // output sample (clause 5.9.2).
@@ -1828,13 +1870,26 @@ detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
                 const ObjectEntry& e = essences[static_cast<std::size_t>(k)];
                 const bool dynamic = e.kind == ObjectKind::kDyn && !e.lfe;
                 ObjectTrack& track = object_tracks[{member.state_key, k}];
-                const ObjectProperties p = detail::apply_block(dyn->block(offset + k, b), dynamic,
-                                                               previous_gain, track.state);
+                ObjectProperties p = detail::apply_block(dyn->block(offset + k, b), dynamic,
+                                                         previous_gain, track.state);
                 previous_gain = p.gain_db;
+                if (!use.active) {
+                    p = detail::silent_object();
+                } else if (alternative != nullptr) {
+                    p = alternative->apply(use.data_set, static_cast<std::size_t>(k), dynamic, p);
+                }
                 track.pending.emplace_back(
                     origin + when.sample,
                     ObjectUpdate{.sample = 0, .ramp_samples = when.ramp, .properties = p});
             }
+        }
+    }
+
+    // The objects of a static downmix, core decoding's, have no metadata.
+    if (!drain && !full && member.context.b_static_dmx) {
+        for (int k = 0; k < n; ++k) {
+            object_tracks[{member.state_key, k}].current =
+                use.active ? ObjectProperties{} : detail::silent_object();
         }
     }
 
@@ -2054,7 +2109,14 @@ detail::MixValues Decoder::Impl::mix_values(const detail::PresentationPlan& plan
     detail::MixValues mix;
     // Part 2 clause 4.8.4, Table 70: each group's gain, which a version 1
     // presentation of several groups may send, 0 dB where it sends none.
-    const auto group = [&](const detail::Member& member) {
+    // A substream that an alternative presentation's target leaves out is
+    // silent (6.3.3.1.14).
+    const detail::PresentationTarget* const target = active_target(plan, anchor);
+    const auto group = [&](std::size_t m) {
+        const detail::Member& member = plan.members[m];
+        if (!detail::use_of(target, m).active) {
+            return 0.0;
+        }
         if (!plan.v1 || !member.gain_slot || !frame_capture.presentation_read ||
             !frame_capture.presentation.b_substream_group_gains_present ||
             *member.gain_slot >= frame_capture.presentation.sg_gain.size()) {
@@ -2096,7 +2158,7 @@ detail::MixValues Decoder::Impl::mix_values(const detail::PresentationPlan& plan
         }
         break;
     }
-    mix.main_gain = group(plan.members[anchor]);
+    mix.main_gain = group(anchor);
     if (associated != nullptr) {
         mix.scale_all = scale_gain(associated->scale_main);
         mix.scale_front = scale_gain(associated->scale_main_front);
@@ -2110,7 +2172,7 @@ detail::MixValues Decoder::Impl::mix_values(const detail::PresentationPlan& plan
         const CapturedAudio& captured = frame_capture.audio[m];
         detail::MixMember out;
         out.key = captured.state_key;
-        out.gain = group(member);
+        out.gain = group(m);
         if (member.role == Role::kDialogue) {
             // Part 1 clause 4.3.12.4.11: g_dialog_max, which an I-frame that
             // does not send it sets to 0 dB; and the pans (6.2.16.1).
@@ -2161,7 +2223,7 @@ detail::MixValues Decoder::Impl::mix_values(const detail::PresentationPlan& plan
         }
         mix.members[mix.count++] = out;
     }
-    mix.active = mix.count > 0;
+    mix.active = mix.count > 0 || !detail::use_of(target, anchor).active;
     return mix;
 }
 
@@ -2669,6 +2731,7 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
     }
     inputs.drc = detail::drc_frame_values(d.config.output, dialnorm, drc_state, drc_frame);
     // The presentation's object audio substreams, each decoded apart.
+    const detail::PresentationTarget* const target = d.active_target(plan, channel_anchor);
     frame.object_common.reset();
     d.last_objects.clear();
     d.isf_used = 0;
@@ -2688,7 +2751,8 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
                 continue;
             }
         }
-        if (const detail::ParseResult decoded = d.decode_objects(capture.audio[m], inputs, frame);
+        if (const detail::ParseResult decoded =
+                d.decode_objects(capture.audio[m], inputs, detail::use_of(target, m), frame);
             !decoded) {
             d.refusal = decoded.error().reason;
             return d.conceal_or(decoded.error().error, frame);

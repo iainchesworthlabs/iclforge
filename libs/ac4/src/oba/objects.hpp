@@ -33,6 +33,10 @@ struct ObjectMetadataState {
                                            std::optional<double> previous_gain,
                                            ObjectMetadataState& state);
 
+// Tables 123 to 125: ext_prec_pos3D_* 0b00 to 0b11 as fifths of a step of the standard precision
+// position, 1, 2, -1 and -2; 0 where none is sent (6.3.9.12.1).
+[[nodiscard]] int extended_precision(const std::optional<int>& code) noexcept;
+
 // Clause 5.9.2: update_sample = sample_offset + 32 x block_offset_factor, from
 // the codec frame's first output sample, and the block's ramp_duration.
 struct BlockTiming {

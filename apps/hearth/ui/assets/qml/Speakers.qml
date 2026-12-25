@@ -251,7 +251,6 @@ ScrollView {
                     id: layoutTextField
                     objectName: "speakersLayoutText"
                     Layout.fillWidth: true
-                    text: HearthController.layoutText
                     Accessible.name: qsTr("Layout, as text")
                     // Unparseable text is simply dropped, the same as an
                     // out-of-range trim or delay elsewhere on this page -
@@ -260,14 +259,13 @@ ScrollView {
                     // the field falls back to showing the layout still in
                     // effect.
                     onEditingFinished: HearthController.setLayoutText(text)
-                    // Typing destroys the binding above for good, so the
-                    // field is re-read whenever it is not the one being
-                    // edited - otherwise picking a preset moved the engine
-                    // and left this showing the old text.
+                    // Re-read whenever it is not the one being edited, so
+                    // that picking a preset shows here. RestoreNone: any
+                    // other mode changes the text as the editing begins.
                     Binding on text {
                         value: HearthController.layoutText
                         when: !layoutTextField.activeFocus
-                        restoreMode: Binding.RestoreBindingOrValue
+                        restoreMode: Binding.RestoreNone
                     }
                 }
             }
@@ -907,7 +905,6 @@ ScrollView {
                                 // right-aligned, rather than after it.
                                 unit: qsTr("dB")
                                 validator: DoubleValidator { bottom: -24; top: 12; decimals: 1 }
-                                text: Number(HearthController.trimDb[row.index] ?? 0).toFixed(1)
                                 Accessible.name: qsTr("Trim for %1, dB").arg(row.modelData)
                                 onEditingFinished: {
                                     const value = parseFloat(text);
@@ -924,7 +921,7 @@ ScrollView {
                                 Binding on text {
                                     value: Number(HearthController.trimDb[row.index] ?? 0).toFixed(1)
                                     when: !trimField.activeFocus
-                                    restoreMode: Binding.RestoreBindingOrValue
+                                    restoreMode: Binding.RestoreNone
                                 }
                             }
                             AppTextField {
@@ -933,7 +930,6 @@ ScrollView {
                                 width: levels.fieldWidth + levels.unitWidth
                                 unit: qsTr("ms")
                                 validator: DoubleValidator { bottom: 0; top: 40; decimals: 1 }
-                                text: Number(HearthController.delayMs[row.index] ?? 0).toFixed(1)
                                 Accessible.name: qsTr("Delay for %1, milliseconds").arg(row.modelData)
                                 onEditingFinished: {
                                     const value = parseFloat(text);
@@ -945,7 +941,7 @@ ScrollView {
                                 Binding on text {
                                     value: Number(HearthController.delayMs[row.index] ?? 0).toFixed(1)
                                     when: !delayField.activeFocus
-                                    restoreMode: Binding.RestoreBindingOrValue
+                                    restoreMode: Binding.RestoreNone
                                 }
                             }
 
@@ -1068,7 +1064,6 @@ ScrollView {
                             Layout.preferredWidth: Math.round(88 * Theme.fontScale)
                             unit: qsTr("Hz")
                             validator: DoubleValidator { bottom: 40; top: 250; decimals: 0 }
-                            text: Number(HearthController.crossoverHz).toFixed(0)
                             Accessible.name: qsTr("Crossover, Hz")
                             onEditingFinished: {
                                 const value = parseFloat(text);
@@ -1081,7 +1076,7 @@ ScrollView {
                             Binding on text {
                                 value: Number(HearthController.crossoverHz).toFixed(0)
                                 when: !crossoverField.activeFocus
-                                restoreMode: Binding.RestoreBindingOrValue
+                                restoreMode: Binding.RestoreNone
                             }
                         }
                         Item { Layout.fillWidth: true }

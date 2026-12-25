@@ -17,14 +17,14 @@ The [Cortex-M3 leg on QEMU](cortex-m3.md) is the reference target without an FPU
 | Atmos objects | Correct. The board reconstructs the [objects](#objects) and can [place them on loudspeakers](#placed-on-loudspeakers). |
 | Encode | AC-3 and E-AC-3, in six rows, with one substream. [Encoding](#encoding) gives the shapes that do not fit. |
 | AC-4 decode | Correct on the board and on QEMU, with its state in PSRAM. 2.0 is in real time, and 5.1 in SIMPLE mode is almost at the limit. See [Playback speed](#playback-speed). |
-| TrueHD decode | Correct in a probe. No release image has it. See [TrueHD](#truehd). |
+| TrueHD decode | Correct in a probe. The Hearth sink has it, for 2.0. See [TrueHD](#truehd). |
 | Memory of the probe | It fits in internal SRAM. The largest heap is 195,025 bytes, and 304,680 bytes are free (QEMU, 2026-09-29). |
 | Memory kept after the decoder closes | 12 bytes. While enhanced coupling is in use, 23,552 bytes. |
 | Audio output | Two examples use the I2S peripheral. See [Examples](#examples). |
 | Sendspin sink | The Hearth sink is a Sendspin player on Wi-Fi. See [As a Sendspin sink](#as-a-sendspin-sink) and [the sink guide](../../hearth/sink-esp32-s3.md). |
 | Real time, decode | Yes, for all fourteen AC-3 and E-AC-3 fixtures of the probe. See [Timing](#timing). |
 | Real time, encode | Yes for 2/0 in AC-3 (0.35) and in E-AC-3 (0.73). See [Encoding](#encoding). |
-| ESPHome | An external component that decodes and frames AC-3. It is not a `speaker` source. See [ESPHome](esphome.md). |
+| ESPHome | An external component that plays AC-3 and E-AC-3 through the media player of ESPHome. See [ESPHome](esphome.md). |
 | CI | `build-esp32s3` and `hearth-esp32s3`, on QEMU. A gate for a pull request does not run them. |
 
 The CI jobs are in the `esp` lane of `ci.yml`. They run each night, and after a merge to `main` that changes the ESP32 code. The [lane table](../../ci-lanes.md#lane-table) gives the paths, and [CI for many agents](../../ci-agentic.md#the-tiers) gives the tiers.
@@ -782,7 +782,7 @@ The plays that kept chunks had 0 to 3 underruns. The plays that dropped them had
 
 ## TrueHD
 
-The TrueHD decoder of `libs/truehd` is behind `CONFIG_ICLFORGE_TRUEHD`. No release image has it. `firmware/truehd-probe` decodes eight fixtures on a board and compares each with the PCM hash of the strict decode of FFmpeg. All the fixtures agreed.
+The TrueHD decoder of `libs/truehd` is behind `CONFIG_ICLFORGE_TRUEHD`. The S3 image of the Hearth sink has it, for 2.0. `firmware/truehd-probe` decodes eight fixtures on a board and compares each with the PCM hash of the strict decode of FFmpeg. All the fixtures agreed.
 
 The results are from one run of each configuration on one board, in DIO flash mode, without Wi-Fi and I2S. The decoder had the change of draft PR #1815. The time is the decode time as a fraction of the length of the sound.
 
@@ -801,7 +801,7 @@ The results are from one run of each configuration on one board, in DIO flash mo
 | 5.1, 16 bit | 20.1 ms | 1.01 |
 | 2.0 | 11.0 ms | 0.55 |
 
-The sink lists `truehd` on an S3 only when `CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD` is 1. The default is 0. The sink then gives a limit of two coded channels (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD_MAX_CODED_CHANNELS`). The server sends the 2.0 presentation or PCM.
+The S3 image lists `truehd`, and gives a limit of two coded channels (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD_MAX_CODED_CHANNELS`). The server sends the 2.0 presentation or PCM.
 
 These facts limit the results of the probe:
 

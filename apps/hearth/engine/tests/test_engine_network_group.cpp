@@ -51,6 +51,7 @@
 #include "network_sinks.hpp"
 #include "pairing_store.hpp"
 #include "settings_model.hpp"
+#include "file_writer.hpp"
 #include "sink.hpp"
 #include "stream_decoder.hpp"
 #include "truehd_test_support.hpp"
@@ -105,7 +106,10 @@ class HostEvents final : public iclforge::sendspin::ServerHostEvents {
     void on_paired(const std::string& /*client_id*/) override {}
     void on_pairing_ended(const std::string& /*client_id*/,
                           std::optional<iclforge::sendspin::pairing_messages::AbortReason> /*reason*/) override {}
-    void on_log(std::string_view /*line*/) override {}
+    void on_log(std::string_view line) override {
+        const std::lock_guard lock(mutex_);
+        said_ += std::string(line) + " | ";
+    }
 
     template <class Predicate>
     bool wait(Predicate&& predicate, std::chrono::milliseconds timeout) {
@@ -113,7 +117,14 @@ class HostEvents final : public iclforge::sendspin::ServerHostEvents {
         return changed_.wait_for(lock, timeout, [&] { return predicate(clients_); });
     }
 
+    // Everything the host has said, for a failure's message: a member that fell behind, say.
+    std::string said() {
+        const std::lock_guard lock(mutex_);
+        return said_;
+    }
+
    private:
+    std::string said_;
     std::mutex mutex_;
     std::condition_variable changed_;
     std::map<std::string, iclforge::sendspin::ClientView> clients_;
@@ -319,6 +330,7 @@ std::vector<std::byte> ac4_frames(const fs::path& path, std::size_t count) {
 
 // The only file in `directory` whose name starts with `prefix` and ends with `extension`.
 fs::path only_file(const fs::path& directory, std::string_view prefix, std::string_view extension) {
+    REQUIRE(testsink::FileWriter::settle());
     std::vector<fs::path> found;
     for (const fs::directory_entry& entry : fs::directory_iterator(directory)) {
         const std::string name = entry.path().filename().string();
@@ -526,7 +538,10 @@ TEST_CASE("engine: from the app, a group of two test sinks plays one programme",
     const auto played_pcm = [&] { return pcm_sink->totals().frames; };
     const auto played_bursts = [&] { return burst_sink->totals().bursts; };
     const std::uint64_t expected_frames = static_cast<std::uint64_t>(kFrameCount) * 1536;
-    REQUIRE(eventually([&] { return played_pcm() >= expected_frames && played_bursts() >= 1; }));
+    INFO("host: " << events.said());
+    REQUIRE(eventually([&] {
+        return played_pcm() >= expected_frames && played_bursts() >= static_cast<std::uint64_t>(kFrameCount);
+    }));
 
     CHECK(played_pcm() == expected_frames);
     CHECK(played_bursts() == static_cast<std::uint64_t>(kFrameCount));
@@ -573,6 +588,8 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        // Its operator has opened a pairing window.
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> decodes = make_sink("decodes", true, false, {2});
@@ -752,6 +769,7 @@ TEST_CASE("engine: NetworkSinks plans a group of paired sinks and each is sent w
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> decodes = make_sink("decodes", "5.1", 0, decodes_log);
@@ -903,6 +921,7 @@ TEST_CASE(
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> places =
@@ -1056,6 +1075,7 @@ TEST_CASE("engine: a sink that decodes fewer frames a second than the stream has
         options.pcm_channels = {6};
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> slow = make_sink("slow", 25, slow_log);
@@ -1201,6 +1221,7 @@ TEST_CASE("engine: a sink set to Opus is sent the decoded programme as Opus",
     options.max_coded_channels = 2;
     auto started = testsink::Sink::start(options, log);
     REQUIRE(started.has_value());
+    (*started)->open_window();
     const std::unique_ptr<testsink::Sink> sink = std::move(*started);
 
     iclforge::hearth::MemorySettingsStore settings;
@@ -1332,8 +1353,11 @@ TEST_CASE(
     const std::optional<iclforge::render::OutputLayout> layout =
         iclforge::render::OutputLayout::parse(testsink::SinkOptions{}.layout);
     REQUIRE(layout.has_value());
+    const std::string file = only_file(scratch / "burst" / "out", "bursts-", ".wav").string();
+    // The sink counts the last burst before it finishes the file at the stream's end.
+    REQUIRE(read_wav_holding(file, expected).has_value());
     iclforge::ac3::io::WavStreamReader wav;
-    REQUIRE(wav.open(only_file(scratch / "burst" / "out", "bursts-", ".wav").string()).has_value());
+    REQUIRE(wav.open(file).has_value());
     REQUIRE(static_cast<std::size_t>(wav.channels()) == layout->slots());
     std::vector<std::vector<float>> heard(layout->slots(),
                                           std::vector<float>(iclforge::ac3::kSamplesPerBlock));
@@ -1603,6 +1627,7 @@ struct KaraokeGroup {
             options.pcm_channels = std::move(widths);
             auto started = testsink::Sink::start(options, log);
             REQUIRE(started.has_value());
+            (*started)->open_window();
             return std::move(*started);
         };
         decodes = make_sink("decodes", true, decodes_log, {2, 6}, decodes_takes_levels,
@@ -2326,25 +2351,10 @@ TEST_CASE("engine: a member that shows what is playing is told the item and wher
     KaraokeGroup group("now_playing_group", kFrameCount, wanted, true, 0, {"metadata@v1"});
     group.engine->play();
     const auto shown = [&] { return group.decodes->roles().metadata; };
-    // The state while the sound moves, kept from the one read that found it. Before the output has
-    // played anything the position is held (speed 0), and it is held again at the item's end; on a
-    // slow output (the macOS runners) the held state is the first one a reader sees.
-    auto playing = shown();
-    group.await([&] {
-        playing = shown();
-        return playing && playing->title == "Karaoke programme" && playing->progress &&
-               playing->progress->playback_speed == 1000;
-    });
-    REQUIRE(playing.has_value());
-    CHECK_FALSE(playing->artist.has_value());
-    CHECK_FALSE(playing->album.has_value());
-    REQUIRE(playing->progress.has_value());
-    CHECK(playing->progress->playback_speed == 1000);
-    // The item is about two seconds long, and the position is somewhere in it.
-    CHECK(playing->progress->track_duration_ms > 1000);
-    CHECK(playing->progress->track_duration_ms < 4000);
-    CHECK(playing->progress->track_progress_ms >= 0);
-    CHECK(playing->progress->track_progress_ms <= playing->progress->track_duration_ms);
+    group.await([&] { return shown().has_value(); });
+    CHECK(shown()->title == "Karaoke programme");
+    CHECK_FALSE(shown()->artist.has_value());
+    CHECK_FALSE(shown()->album.has_value());
     // The board that lists no metadata role is told nothing.
     CHECK_FALSE(group.legacy->roles().metadata.has_value());
 
@@ -2354,6 +2364,33 @@ TEST_CASE("engine: a member that shows what is playing is told the item and wher
         return status.state == TransportState::kStopped && !status.history.empty();
     }));
     group.await([&] { return !shown().has_value(); });
+
+    // What the board was told while the item played, in order, from its log: the item is about two
+    // seconds long, and a read of the newest state can come after it on a loaded computer. Before
+    // the output has played anything the position is held (speed 0), and then the sound moves.
+    std::vector<iclforge::sendspin::metadata::Progress> told;
+    for (const std::string& line : group.decodes_log.lines()) {
+        constexpr std::string_view kTitle = "metadata \"Karaoke programme\" at ";
+        const std::size_t at = line.find(kTitle);
+        if (at == std::string::npos) {
+            continue;
+        }
+        std::istringstream fields(line.substr(at + kTitle.size()));
+        iclforge::sendspin::metadata::Progress progress;
+        std::string word;
+        fields >> progress.track_progress_ms >> word >> progress.track_duration_ms >> word >> word >>
+            progress.playback_speed;
+        REQUIRE(fields);
+        told.push_back(progress);
+    }
+    INFO(group.account());
+    const auto playing = std::ranges::find_if(
+        told, [](const auto& one) { return one.playback_speed == 1000 && one.track_progress_ms > 0; });
+    REQUIRE(playing != told.end());
+    // The item is about two seconds long, and the position is somewhere in it.
+    CHECK(playing->track_duration_ms > 1000);
+    CHECK(playing->track_duration_ms < 4000);
+    CHECK(playing->track_progress_ms <= playing->track_duration_ms);
 }
 
 TEST_CASE("engine: a board that lists lyrics is told an item has none, so it drops the last item's",
@@ -2600,6 +2637,7 @@ TEST_CASE("engine: a 96 kHz item reaches a group of 48 kHz sinks converted, as P
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> first =
@@ -2771,6 +2809,7 @@ std::unique_ptr<TruehdGroup> make_truehd_group(
         configure(options);
         auto started = testsink::Sink::start(options, *out->logs[name]);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         out->sinks_by_name[name] = std::move(*started);
     }
     out->settings = std::make_unique<iclforge::hearth::MemorySettingsStore>();

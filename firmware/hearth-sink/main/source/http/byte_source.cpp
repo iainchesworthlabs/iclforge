@@ -52,10 +52,7 @@ bool source_open() {
         }
         g_network = true;
     }
-    if (g_client != nullptr) {
-        esp_http_client_cleanup(g_client);
-        g_client = nullptr;
-    }
+    source_close();
     default_url();
     g_length = 0;
 
@@ -71,12 +68,14 @@ bool source_open() {
     }
     if (esp_http_client_open(g_client, 0) != ESP_OK) {
         std::printf("error: could not open %s\n", g_url);
+        source_close();
         return false;
     }
     const auto length = esp_http_client_fetch_headers(g_client);
     const auto status = esp_http_client_get_status_code(g_client);
     if (status != 200) {
         std::printf("error: %s returned %d\n", g_url, status);
+        source_close();
         return false;
     }
     // Negative means chunked, i.e. no Content-Length. 0 is this seam's own
@@ -85,6 +84,13 @@ bool source_open() {
     g_length = length > 0 ? static_cast<std::size_t>(length) : 0;
     std::printf("source: http %s, %lu bytes\n", g_url, static_cast<unsigned long>(g_length));
     return true;
+}
+
+void source_close() {
+    if (g_client != nullptr) {
+        esp_http_client_cleanup(g_client);
+        g_client = nullptr;
+    }
 }
 
 bool source_set_location(const char* location) {

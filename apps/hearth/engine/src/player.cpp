@@ -507,12 +507,14 @@ void Player::send_unit_as_mat(std::span<const std::byte> unit, std::uint32_t sam
                                     describe(packed.error())));
         return;
     }
-    if (packed->has_value()) {
+    for (std::vector<std::byte>& burst : *packed) {
         // The unit that completes a burst is the one that starts after it, or crosses its end. A
         // burst lasts 24 units on the link, whatever number of units its bytes belong to, so it is
-        // counted as the first 24 units' worth of what was packed before this one.
+        // counted as the first 24 units' worth of what was packed before this one. A unit after a
+        // long gap completes more than one, and the units that came early before the gap are the
+        // samples of the bursts in it.
         const std::uint64_t burst_frames = containers::iec61937::kMatAccessUnitsPerFrame * samples;
-        queue_burst(std::move(**packed), record, std::min(packed_frames_, burst_frames));
+        queue_burst(std::move(burst), record, std::min(packed_frames_, burst_frames));
     }
     note_packed_unit(samples, record);
 }
@@ -2235,6 +2237,9 @@ bool Player::played_out() {
         // (ac3/audio/playback_counter.hpp).
         drain_target_ =
             position->frames_played + position->frames_queued + position->latency_frames;
+        if (mode_ == OutputMode::kNetworkGroup) {
+            group_->finish();
+        }
     }
     return position->frames_played >= *drain_target_;
 }

@@ -20,8 +20,6 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
-#include <memory>
-#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -42,10 +40,7 @@
 #include "iclforge/ac3/decoder/decoder.hpp"
 #include "iclforge/ac3/decoder/output.hpp"
 #include "iclforge/ac3/encoder/assignment.hpp"
-#include "iclforge/ac3/encoder/eac3_frame.hpp"
-#include "iclforge/ac3/encoder/encoder.hpp"
 #include "iclforge/ac3/encoder/plan.hpp"
-#include "iclforge/ac3/encoder/silent_frame.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/io/object_strip.hpp"
 #include "iclforge/ac3/io/wav.hpp"
@@ -56,28 +51,24 @@
 #include "iclforge/ac3/meta/qc.hpp"
 #include "iclforge/ac3/quality/distortion.hpp"
 #include "iclforge/ac3/signing/emdf_atmos_signer.hpp"
-#include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/config.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "iclforge/ac4/decoder/frame.hpp"
 #include "iclforge/ac4/decoder/presentation.hpp"
 #include "iclforge/ac4/encoder/config.hpp"
-#include "iclforge/ac4/encoder/encoder.hpp"
-#include "iclforge/ac4/io/carriage.hpp"
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/base/crypto/content_signature.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
 #include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/base/karaoke.hpp"
-#include "iclforge/containers/iec61937/iec61937.hpp"
-#include "iclforge/containers/mp4/dash.hpp"
-#include "iclforge/containers/mp4/mp4.hpp"
 #include "iclforge/objects/joc_domain.hpp"
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/truehd/io/metadata_edit.hpp"
 #include "platform/stdio_binary.hpp"
 #include "recording_sink.hpp"
 #include "stream_playback.hpp"
+#include "take_encoder.hpp"
+#include "truehd_core.hpp"
 #include "truehd_encode_core.hpp"
 #include "usage.hpp"
 
@@ -4981,7 +4972,7 @@ std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool rea
         result.container.kind == iclforge::apps::ContainerKind::kUnknown &&
         commands::starts_with_ac3_core_then_truehd(result.bytes);
     if (transport_truehd || bare_with_core) {
-        if (auto stripped = commands::strip_ac3_core(result.bytes)) {
+        if (auto stripped = iclforge::apps::strip_ac3_core(result.bytes)) {
             fmt::println(stderr,
                          "note: {}: set aside {} AC-3 frame(s) ({} bytes) between the TrueHD "
                          "access units{}",

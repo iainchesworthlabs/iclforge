@@ -7,7 +7,7 @@ These bindings use the C API, `iclforge_c/iclforge.h`. There are two crates:
 | **`iclforge-sys`** | The declarations of the C functions. `build.rs` makes them from the header with `bindgen` in each build, so they always agree with the library. |
 | **`iclforge`** | A safe Rust interface: `Result` and `Option`, automatic release of memory, and slices |
 
-For the functions with examples, see the [Rust API](https://iainchesworthlabs.github.io/iclforge/library/rust-api/).
+For the functions with examples, see the [Rust API](https://iainchesworthlabs.com/forge/docs/library/rust-api/).
 
 ## Why this lives in-tree
 
@@ -70,7 +70,7 @@ To make a configuration, start with `Default::default()`, and then change the fi
 - The AC-4 module is always there. If the library does not have AC-4 (`ICLFORGE_BUILD_AC4`), its functions return `ICLFORGE_ERROR_UNSUPPORTED`.
 - The `truehd::Encoder` gets interleaved integers. `flush` ends the stream. An error is `Error::TruehdEncode(truehd::EncodeErrorKind)`.
 
-The bindings also do not have the `_into` forms of the decoder, the level meter (`iclforge_level_meter_t`) and the QC checks. [What is not wrapped](https://iainchesworthlabs.github.io/iclforge/library/rust-api/#what-is-not-wrapped) has the full list.
+The bindings also do not have the `_into` forms of the decoder, the level meter (`iclforge_level_meter_t`) and the QC checks. [What is not wrapped](https://iainchesworthlabs.com/forge/docs/library/rust-api/#what-is-not-wrapped) has the full list.
 
 ## Header defects found while building this
 

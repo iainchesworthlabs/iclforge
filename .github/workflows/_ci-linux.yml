@@ -1022,7 +1022,7 @@ jobs:
             ls -1 build/crucible/packages || true
             exit 1
           fi
-          dpkg-deb -I "${debs[0]}" | grep -q '^ Architecture: arm64$' || {
+          grep -q '^ Architecture: arm64$' < <(dpkg-deb -I "${debs[0]}") || {
             echo "::error::the Crucible .deb is named for arm64 but does not declare Architecture: arm64"
             exit 1
           }
@@ -1239,7 +1239,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          tars=(packages/iclforge-hearth-*.tar.gz)
+          tars=(packages/iclforge-hearth-[0-9]*.tar.gz)
           if [ ${#tars[@]} -eq 0 ]; then
             echo "::error::cpack produced no iclforge-hearth-*.tar.gz - the hearth component did not reach CPACK_COMPONENTS_ALL on Linux (cmake/Packaging.cmake) or its install rules produced nothing (apps/hearth/ui/CMakeLists.txt)."
             ls -1 packages/ || true
@@ -1247,6 +1247,13 @@ jobs:
           fi
           printf 'packaged: %s\n' "${tars[@]}"
           python3 tools/ci/check_hearth_package.py "${tars[0]}"
+          # hearth-player's own archive (apps/hearth/player/CMakeLists.txt), from the same cpack pass.
+          player=(packages/iclforge-hearth-player-*.tar.gz)
+          if [ ${#player[@]} -eq 0 ]; then
+            echo "::error::cpack produced no iclforge-hearth-player-*.tar.gz - the hearth_player component did not reach CPACK_COMPONENTS_ALL (cmake/Packaging.cmake) or its install rules produced nothing (apps/hearth/player/CMakeLists.txt)."
+            exit 1
+          fi
+          python3 tools/ci/check_hearth_package.py "${player[0]}"
 
       - name: Upload package artifacts
         if: >-

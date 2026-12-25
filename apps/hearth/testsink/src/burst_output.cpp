@@ -6,13 +6,14 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace iclforge::hearth::testsink {
 
 WavPcmSink::WavPcmSink(std::filesystem::path directory, std::string prefix)
     : directory_(std::move(directory)), prefix_(std::move(prefix)) {}
 
-// writer_'s and log_'s own destructors close both files as close() does.
+// files_'s own destructor finishes and closes both files as close() does.
 WavPcmSink::~WavPcmSink() = default;
 
 bool WavPcmSink::open(std::uint32_t sample_rate, std::uint16_t channels) {
@@ -22,37 +23,24 @@ bool WavPcmSink::open(std::uint32_t sample_rate, std::uint16_t channels) {
         return true;
     }
     file_ = directory_ / (prefix_ + "-" + std::to_string(streams_) + ".wav");
-    if (!writer_.open(file_.string(), sample_rate, channels)) {
-        return false;
-    }
-    log_.open(std::filesystem::path(file_).replace_extension(".times.csv"), std::ios::trunc);
-    log_ << "local_time_us,first_frame,frames\n";
+    files_.open(file_, sample_rate, channels);
     return true;
 }
 
 void WavPcmSink::burst(std::int64_t local_time_us, std::uint64_t first_frame, std::uint64_t frames) {
-    if (log_.is_open()) {
-        log_ << local_time_us << "," << first_frame << "," << frames << "\n";
-    }
+    files_.log(std::to_string(local_time_us) + "," + std::to_string(first_frame) + "," + std::to_string(frames));
 }
 
 void WavPcmSink::write(std::span<const float> interleaved) {
-    if (writer_.is_open()) {
-        (void)writer_.write(interleaved);
-    }
+    files_.write({interleaved.begin(), interleaved.end()});
 }
 
 void WavPcmSink::clear(std::uint64_t frames) {
-    if (log_.is_open()) {
-        log_ << "clear," << frames << "\n";
-    }
+    files_.log("clear," + std::to_string(frames));
 }
 
 void WavPcmSink::close() {
-    writer_.close();
-    if (log_.is_open()) {
-        log_.close();
-    }
+    files_.close();
 }
 
 BurstOutput::BurstOutput(std::filesystem::path directory, std::string prefix, const render::OutputLayout& layout)

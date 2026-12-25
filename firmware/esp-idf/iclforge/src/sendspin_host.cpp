@@ -169,6 +169,7 @@ struct SendspinHost::Impl {
     SendspinStore store;
     EspClock clock;
     ss::pairing_flow::ClientPairingState pairing;
+    ss::pairing_flow::OutputHold hold;
     std::optional<Arbiter> arbiter;
     httpd_handle_t server = nullptr;
     esp_timer_handle_t timer = nullptr;
@@ -196,7 +197,11 @@ struct SendspinHost::Impl {
     std::optional<ac::State> pending_iclforge_state;
     std::optional<bool> pending_external;
     bool pending_config = false;
-    bool pending_reset_rounds = false;
+    // The name is to be told again: it changed, or what a server may do with it did.
+    bool pending_name = false;
+    bool pending_rename = false;
+    bool pending_open_window = false;
+    bool pending_resume = false;
     bool pending_cancel = false;
     bool pending_goodbye = false;
     bool pending_queued = false;
@@ -222,6 +227,8 @@ struct SendspinHost::Impl {
     std::size_t clock_updates = 0;
     Arbiter::Id clock_connection = 0;
     std::array<char, 48> client_id{};
+    // When the pairing window opened, while one is open.
+    std::optional<std::int64_t> window_opened_at;
     // The servers whose records the open connections authenticated, for
     // pairings() to mark connected.
     std::array<ss::crypto::Key32, kMaxConnections> open_keys{};
@@ -250,6 +257,8 @@ struct SendspinHost::Impl {
     [[nodiscard]] std::int64_t arrival_of(int fd) const;
     void displace(Arbiter::Id id);
     void queue_pending();
+    // Every session reports the board's name again, where what it said has changed.
+    void tell_name();
 
     static esp_err_t on_open(httpd_handle_t server, int fd);
     static esp_err_t on_upgrade(httpd_req_t* req);
@@ -272,8 +281,13 @@ class HostConnection final : public ss::PlayerListener {
     ~HostConnection() override {
         end_streams();
         // The session's destructor tells the shared pairing state its
-        // connection has gone, which closes a pairing window bound to it.
+        // connection has gone, which frees a pairing window bound to it.
         session_.reset();
+        if (pairing_shown_) {
+            const std::lock_guard lock(host_->status_mutex);
+            host_->status.pairing_code[0] = '\0';
+            host_->status.pairing_held_back = false;
+        }
         host_->arbiter->ended(id_);
     }
 
@@ -362,13 +376,16 @@ class HostConnection final : public ss::PlayerListener {
     }
     void on_command(const m::PlayerCommandMessage& command) override { host_->events->on_player_command(command); }
     void on_group(const m::GroupUpdate& /*update*/) override {}
+    void on_set_name(const std::string& name) override { host_->events->on_set_name(name); }
 
     void on_unpaired(const ss::crypto::Key32& server_key) override {
         host_->store.remove_record(server_key);
+        host_->tell_name();
         std::printf("sendspin: [%u] the server unpaired this board\n", static_cast<unsigned>(id_));
     }
 
     void on_pairing_code(const ss::pairing_flow::Code& code) override {
+        pairing_shown_ = true;
         const auto* digits = std::get_if<std::string>(&code);
         if (digits == nullptr) {
             return;  // the QR form, which this board does not offer
@@ -377,7 +394,7 @@ class HostConnection final : public ss::PlayerListener {
             const std::lock_guard lock(host_->status_mutex);
             copy_text(host_->status.pairing_code, *digits);
             host_->status.pairing_held_back = false;
-            host_->status.pairing_rounds = host_->pairing.rounds_since_verified;
+            host_->status.pairing_rounds = host_->pairing.window_rounds;
         }
         // Grouped as a person reads it, 3-3 or 4-4.
         const std::size_t half = digits->size() / 2;
@@ -387,13 +404,14 @@ class HostConnection final : public ss::PlayerListener {
     }
 
     void on_pairing_held_back() override {
+        pairing_shown_ = true;
         {
             const std::lock_guard lock(host_->status_mutex);
             host_->status.pairing_held_back = true;
             host_->status.pairing_code[0] = '\0';
         }
-        std::printf("sendspin: pairing waits for the operator: twenty codes since the last one that "
-                    "matched; reset the round limit on the page or with 'pair reset'\n");
+        std::printf("sendspin: pairing waits for a pairing window: choose Allow pairing on the board's page or "
+                    "screen, or type 'pair open'\n");
         host_->events->on_pairing_held_back();
     }
 
@@ -412,6 +430,7 @@ class HostConnection final : public ss::PlayerListener {
         }
         const bool stored = host_->store.add_record(server_key, long_term_psk, std::span(in_use).first(n));
         host_->store.set_name(server_key, session_->server_name());
+        host_->tell_name();
         std::printf("sendspin: [%u] paired with server %s%s\n", static_cast<unsigned>(id_),
                     ss::base64url::encode(server_key).substr(0, 8).c_str(),
                     stored ? "" : " (the record could not be written to NVS)");
@@ -420,7 +439,8 @@ class HostConnection final : public ss::PlayerListener {
             host_->status.pairing_code[0] = '\0';
             host_->status.pairing_held_back = false;
             copy_text(host_->status.pairing_outcome, "paired");
-            host_->status.pairing_rounds = host_->pairing.rounds_since_verified;
+            pairing_shown_ = false;
+            host_->status.pairing_rounds = host_->pairing.window_rounds;
         }
         host_->events->on_pairing_ended("paired");
     }
@@ -430,8 +450,10 @@ class HostConnection final : public ss::PlayerListener {
         {
             const std::lock_guard lock(host_->status_mutex);
             host_->status.pairing_code[0] = '\0';
+            host_->status.pairing_held_back = false;
             copy_text(host_->status.pairing_outcome, outcome);
-            host_->status.pairing_rounds = host_->pairing.rounds_since_verified;
+            pairing_shown_ = false;
+            host_->status.pairing_rounds = host_->pairing.window_rounds;
         }
         std::printf("sendspin: [%u] pairing %.*s\n", static_cast<unsigned>(id_), static_cast<int>(outcome.size()),
                     outcome.data());
@@ -478,6 +500,8 @@ class HostConnection final : public ss::PlayerListener {
     std::uint32_t generation_;
     ss::transport::Frame incoming_;
     bool assembling_ = false;
+    // This connection's pairing is what the status's code or its waiting is about.
+    bool pairing_shown_ = false;
     bool closing_ = false;
     bool pcm_stream_ = false;
     bool burst_stream_ = false;
@@ -602,7 +626,8 @@ void SendspinHost::Impl::refresh_status() {
     SendspinStatus& s = status;
     s.connections = static_cast<std::uint8_t>(open_connections());
     s.paired_servers = static_cast<std::uint8_t>(store.records());
-    s.pairing_rounds = pairing.rounds_since_verified;
+    s.pairing_rounds = pairing.window_rounds;
+    window_opened_at = pairing.window_opened_at;
     s.connected = held != nullptr;
     if (held == nullptr) {
         s.server_name[0] = '\0';
@@ -801,6 +826,14 @@ void SendspinHost::Impl::free_connection(void* ctx) {
     delete connection;
     std::printf("sendspin: [%u] closed\n", static_cast<unsigned>(id));
     host.after_call();
+    if (host.pairing.window_open(esp_timer_get_time())) {
+        // The window it was bound to may admit another server's attempt that waits.
+        {
+            const std::lock_guard lock(host.pending_mutex);
+            host.pending_resume = true;
+        }
+        host.queue_pending();
+    }
 }
 
 // The esp_timer task, every kTimerPeriodUs: the sessions' timers run on the
@@ -846,7 +879,10 @@ void SendspinHost::Impl::pending_work(void* arg) {
     std::optional<ac::State> iclforge_state;
     std::optional<bool> external;
     bool config = false;
-    bool reset_rounds = false;
+    bool rename = false;
+    std::optional<std::string> name;
+    bool open_window = false;
+    bool resume = false;
     bool cancel = false;
     bool goodbye = false;
     std::uint32_t generation = 0;
@@ -857,7 +893,13 @@ void SendspinHost::Impl::pending_work(void* arg) {
         iclforge_state.swap(host->pending_iclforge_state);
         external.swap(host->pending_external);
         config = std::exchange(host->pending_config, false);
-        reset_rounds = std::exchange(host->pending_reset_rounds, false);
+        rename = std::exchange(host->pending_rename, false);
+        // The records decide who may rename the board, so forgetting one tells the name again too.
+        if (std::exchange(host->pending_name, false) || host->pending_prune) {
+            name = host->player.name;
+        }
+        open_window = std::exchange(host->pending_open_window, false);
+        resume = std::exchange(host->pending_resume, false) || open_window;
         cancel = std::exchange(host->pending_cancel, false);
         goodbye = std::exchange(host->pending_goodbye, false);
         prune = std::exchange(host->pending_prune, false);
@@ -893,9 +935,12 @@ void SendspinHost::Impl::pending_work(void* arg) {
     if (external) {
         host->external = *external;
     }
-    if (reset_rounds) {
-        host->pairing.reset_rounds();
-        std::printf("sendspin: pairing round limit reset\n");
+    if (open_window) {
+        host->pairing.open_window(esp_timer_get_time());
+        std::printf("sendspin: pairing window open for five minutes\n");
+    }
+    if (cancel) {
+        host->pairing.close_window();
     }
     for (HostConnection* connection : host->connections) {
         if (connection == nullptr || connection->closing()) {
@@ -916,6 +961,14 @@ void SendspinHost::Impl::pending_work(void* arg) {
             host->deliver(*connection, session.goodbye(m::GoodbyeReason::kRestart));
             continue;
         }
+        if (rename && session.active_roles().empty() && !session.pairing() &&
+            session.phase() != ss::PlayerSession::Phase::kHandshake) {
+            host->deliver(*connection, session.goodbye(m::GoodbyeReason::kRestart));
+            continue;
+        }
+        if (name) {
+            host->deliver(*connection, session.set_name(*name));
+        }
         if (player_state) {
             host->deliver(*connection, session.set_state(host->player_state));
         }
@@ -925,7 +978,7 @@ void SendspinHost::Impl::pending_work(void* arg) {
         if (external) {
             host->deliver(*connection, session.set_external_source(host->external));
         }
-        if (reset_rounds) {
+        if (resume) {
             host->deliver(*connection, session.resume_pairing());
         }
         if (cancel) {
@@ -937,7 +990,7 @@ void SendspinHost::Impl::pending_work(void* arg) {
 
 // --- SendspinHost ---------------------------------------------------------------
 
-SendspinHost::SendspinHost() : impl_(std::make_unique<Impl>()) {}
+SendspinHost::SendspinHost() : impl_(std::make_unique<Impl>()) { impl_->pairing.hold = &impl_->hold; }
 
 SendspinHost::~SendspinHost() {
     stop();
@@ -1109,10 +1162,31 @@ void SendspinHost::set_player_config(const ss::PlayerConfig& player) {
     impl_->queue_pending();
 }
 
-void SendspinHost::reset_pairing_rounds() {
+void SendspinHost::set_player_name(std::string_view name) {
     {
         const std::lock_guard lock(impl_->pending_mutex);
-        impl_->pending_reset_rounds = true;
+        if (impl_->player.name == name) {
+            return;
+        }
+        impl_->player.name = name;
+        impl_->pending_name = true;
+        impl_->pending_rename = true;
+    }
+    impl_->queue_pending();
+}
+
+void SendspinHost::Impl::tell_name() {
+    {
+        const std::lock_guard lock(pending_mutex);
+        pending_name = true;
+    }
+    queue_pending();
+}
+
+void SendspinHost::open_pairing_window() {
+    {
+        const std::lock_guard lock(impl_->pending_mutex);
+        impl_->pending_open_window = true;
     }
     impl_->queue_pending();
 }
@@ -1132,6 +1206,7 @@ bool SendspinHost::forget_pairings() {
     SendspinEvents* events = im.events;
     // The server goes first, so no session is using a key while it changes.
     stop();
+    im.pairing.close_window();
     const bool forgotten = im.store.forget();
     {
         const std::lock_guard lock(im.pending_mutex);
@@ -1195,9 +1270,16 @@ SendspinPairings SendspinHost::pairings() const {
 }
 
 SendspinStatus SendspinHost::status() const {
+    const std::int64_t now = esp_timer_get_time();
     const std::lock_guard lock(impl_->status_mutex);
-    return impl_->status;
+    SendspinStatus status = impl_->status;
+    status.pairing_window =
+        impl_->window_opened_at &&
+        now - *impl_->window_opened_at < ss::pairing_flow::ClientPairingState::kWindowLifetime;
+    return status;
 }
+
+bool SendspinHost::outputs_held() const { return impl_->hold.held(esp_timer_get_time()); }
 
 const SendspinStore& SendspinHost::store() const { return impl_->store; }
 

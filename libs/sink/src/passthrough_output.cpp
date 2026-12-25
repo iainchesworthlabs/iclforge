@@ -196,6 +196,11 @@ void PassthroughOutput::end() {
     ended_at_us_ = now_us_();
 }
 
+void PassthroughOutput::set_volume(std::int32_t /*volume*/, bool muted) {
+    const std::lock_guard lock(mutex_);
+    muted_ = muted;
+}
+
 void PassthroughOutput::set_paused(bool paused) {
     const std::lock_guard lock(mutex_);
     if (paused_ == paused) {
@@ -295,8 +300,9 @@ void PassthroughOutput::write_truehd_locked(const sendspin::BurstChunk& chunk) {
             reset_mat_locked();
             return;
         }
-        if (packed->has_value()) {
-            pending_.push_back({.burst = std::move(**packed), .due_us = mat_burst_us_ + offset_us_.value_or(0)});
+        for (std::vector<std::byte>& burst : *packed) {
+            pending_.push_back(
+                {.burst = std::move(burst), .due_us = mat_burst_us_ + offset_us_.value_or(0)});
             mat_burst_us_ += period_us;
         }
         at += words * 2;
@@ -396,7 +402,8 @@ void PassthroughOutput::fill_slots_locked(std::int64_t now_us) {
         }
         const bool due = placing && !pending_.empty() && pending_.front().due_us <= slot_us + period_us / 2;
         if (due) {
-            if (!link_->submit(pending_.front().burst)) {
+            const bool held = options_.hold != nullptr && options_.hold->held(now_us);
+            if (!link_->submit(held || muted_ ? null_burst_ : pending_.front().burst)) {
                 break;
             }
             if (!first_placed_) {

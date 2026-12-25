@@ -181,14 +181,17 @@ The Network page lists the Sendspin players that Hearth finds on the network. A 
 To play to a sink:
 
 1. Find the sink in the list. If it is not there, click **Look again**.
-2. Select the sink and click **Pair with this computer**. The sink shows a code of six digits on its web page and on its serial console. The code is new each time.
-3. Type the code. Hearth and the sink keep a key, and thus you do this one time only.
-4. Click **New group…**, or **Create a group** immediately after you pair. A group can have only one sink.
-5. Select the group in the [output picker](#where-it-plays).
+2. On the sink, select <!-- ste-off -->**Allow pairing**<!-- ste-on -->: on its screen, its web page or its console.
+3. In Hearth, select the sink and click **Pair with this computer**. The sink shows a code of six digits. The code is new each time.
+4. Type the code. Do not use a code that shows when you did not permit pairing on the sink. Hearth and the sink keep a key, and thus you do this one time only.
+5. Click **New group…**, or **Create a group** immediately after you pair. A group can have only one sink.
+6. Select the group in the [output picker](#where-it-plays).
 
 A sink can be an ESP32 board with `hearth_sink`, an Android TV box with [Hearth for Android](android.md), or a different Sendspin player.
 
 The group editor shows what each member gets, and why: the coded stream, PCM at its own layout, or Opus. It also has the volume and the mute control of the group.
+
+To rename a paired sink, use the **Name** field on its page. The sink keeps the name, and each server shows it. The field shows only if the sink permits a new name, and all Hearth sinks permit it.
 
 The settings view of a paired Hearth sink has three tabs:
 

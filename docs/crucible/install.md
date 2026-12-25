@@ -199,7 +199,7 @@ Before you start, read these two notes:
 
 ## macOS
 
-The releases until v0.11.0-beta.1 have no macOS package. The next release has
+Each release from v0.12.0-beta.1 has
 `iclforge-crucible-<version>-Darwin.zip`, for Apple Silicon and Intel. There is no recorded run on a real Mac. The Core Audio
 process tap, the device watcher and the macOS parts of Crucible are in the source, and they build. The two
 macOS CI jobs build them and run the tests, and `tools/ci/check_crucible_package.py` checks the package.

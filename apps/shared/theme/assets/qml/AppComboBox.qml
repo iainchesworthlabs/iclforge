@@ -16,6 +16,40 @@ import ForgeGui
 QQC.ComboBox {
     id: control
 
+    // For a box that shows a setting: the row in force. It is put back whenever it or the list
+    // changes and whenever the popup closes. A plain binding on currentIndex does not do this: a new
+    // list (a file read again, a sink found, another language) sets the box to its first row.
+    property int chosenIndex: -2
+    function showChosen() {
+        if (control.chosenIndex >= -1 && !control.popup.visible) {
+            control.currentIndex = control.chosenIndex;
+        }
+    }
+    onChosenIndexChanged: control.showChosen()
+    Connections {
+        target: control.popup
+        function onVisibleChanged() { control.showChosen(); }
+    }
+
+    // For a box whose own row is the choice, one with a valueRole: a new list keeps the value that
+    // was shown, wherever it is now, and not the row it was in.
+    property var shownValue: undefined
+    onActivated: control.shownValue = control.currentValue
+    onModelChanged: {
+        control.showChosen();
+        if (control.valueRole.length > 0) {
+            const row = control.shownValue === undefined ? -1 : control.indexOfValue(control.shownValue);
+            if (row >= 0) {
+                control.currentIndex = row;
+            }
+            control.shownValue = control.currentValue;
+        }
+    }
+    Component.onCompleted: {
+        control.showChosen();
+        control.shownValue = control.currentValue;
+    }
+
     implicitHeight: Math.max(30, contentText.implicitHeight + 10)
     font.pixelSize: Theme.fontBody
 

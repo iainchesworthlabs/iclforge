@@ -54,7 +54,7 @@ python -m unittest discover --start-directory tools/hearth --pattern 'test_*.py'
 
 ### QEMU: the S3 and the C3
 
-The `esp` lane runs two parts under QEMU, in the `espressif/idf:v6.1` image from Espressif.
+The `esp` lane runs two parts under QEMU, in the `espressif/idf:v6.1.1` image from Espressif.
 
 **ESP32-S3** (`build-esp32s3`, `qemu-system-xtensa`):
 
@@ -209,7 +209,7 @@ An AC-4 file has three or four frames, which is too short for a stream. If a str
 
 ## Baselines
 
-`firmware/hearth-sink/baselines/` has one file for each profile. `board_suite.py run --record` writes it from a run with no error.
+`firmware/hearth-sink/baselines/` has one file for each profile. `board_suite.py run --record` writes it from a run with no error. It refuses `--only`, because the baseline is one run of all the rows.
 
 | Field | Contents |
 |---|---|

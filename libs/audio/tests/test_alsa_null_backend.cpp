@@ -20,6 +20,7 @@
 #include "iclforge/audio/pcm_output.hpp"
 #include "iclforge/audio/sink_capabilities.hpp"
 #include "iclforge/audio/spatial.hpp"
+#include "iclforge/audio/speakers.hpp"
 #include "iclforge/containers/iec61937/iec61937.hpp"
 #include "iclforge/render/layout.hpp"
 #include "alsa_null_device.hpp"
@@ -35,6 +36,16 @@
 // cases for real hardware. This file is only built in the ALSA configuration
 // (libs/audio/tests/CMakeLists.txt), and every case starts the backend's own threads, so
 // every case carries [concurrency].
+
+// The close function of ALSA's own null device does not free the channel map that its
+// configuration names, so each close leaves 48 bytes. Seen with alsa-lib 1.2.11 and the 1.2.15 of
+// Ubuntu 26.04, also in a program that only opens and closes the device. LeakSanitizer calls this
+// function, if the build has it. The name covers that library function only, so a leak of the
+// backend is still an error.
+extern "C" const char* __lsan_default_suppressions();   // NOLINT(bugprone-reserved-identifier)
+extern "C" const char* __lsan_default_suppressions() {  // NOLINT(bugprone-reserved-identifier)
+    return "leak:_snd_pcm_null_open\n";
+}
 
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
@@ -347,6 +358,45 @@ TEST_CASE("alsa monitor: frames submitted to a software device are rendered and 
     sink.stop();
     CHECK_FALSE(sink.running());
     CHECK_FALSE(sink.position().has_value());
+}
+
+TEST_CASE("alsa monitor: channels are written in the order of the device's channel map",
+          "[audio][alsa-null][concurrency]") {
+    const fs::path dir = alsa_null::scratch_dir("alsa_null_chmap");
+    const fs::path recorded = dir / "record.raw";
+    fs::remove(recorded);
+    const alsa_null::AlsaConfigScope scope{
+        alsa_null::write_config(dir / "asound.conf",
+                                "pcm.surround { type file slave.pcm { type null chmap [ "
+                                "\"FL,FR,RL,RR,FC,LFE\" ] } file \"" +
+                                    recorded.string() + "\" format raw }\n")};
+    // One value for each channel, in the mask's order: FL FR FC LFE RL RR.
+    std::vector<float> chunk;
+    for (int i = 0; i < 480; ++i) {
+        chunk.insert(chunk.end(), {0.125F, 0.25F, 0.375F, 0.5F, 0.625F, 0.75F});
+    }
+    {
+        iclforge::audio::MonitorSink sink;
+        REQUIRE(sink.start("surround", 48000, 6, iclforge::audio::kSpeakers5_1).has_value());
+        REQUIRE(sink.submit(chunk));
+        REQUIRE(eventually([&] { return sink.stats().frames_rendered >= 480; }));
+        sink.stop();
+    }
+    std::ifstream in{recorded, std::ios::binary};
+    REQUIRE(in.is_open());
+    const std::vector<char> bytes((std::istreambuf_iterator<char>(in)),
+                                  std::istreambuf_iterator<char>());
+    std::vector<float> written(bytes.size() / sizeof(float));
+    std::memcpy(written.data(), bytes.data(), written.size() * sizeof(float));
+    // The first frame that is not the silence of an idle device.
+    std::size_t at = 0;
+    while (at + 6 <= written.size() && written[at] == 0.0F) {
+        at += 6;
+    }
+    REQUIRE(at + 6 <= written.size());
+    CHECK(std::vector<float>(written.begin() + static_cast<std::ptrdiff_t>(at),
+                             written.begin() + static_cast<std::ptrdiff_t>(at + 6)) ==
+          std::vector<float>{0.125F, 0.25F, 0.625F, 0.75F, 0.375F, 0.5F});
 }
 
 TEST_CASE("alsa monitor: a pause before the device starts, a flush and a resume all take effect",

@@ -30,7 +30,7 @@ The P4 has two silicon generations. **You cannot use the firmware image of one o
 | Image | `hearth-sink-esp32p4-rev1` | `hearth-sink-esp32p4-rev3` |
 | Example board | DFRobot FireBeetle 2 (v1.3) | ESP32-P4X-Function-EV-Board, 7-inch panel |
 | CPU | 360 MHz (at 400 MHz, its boot stops with an assert) | 400 MHz |
-| I2S clock source | APLL, 125 MHz maximum: **no TDM above two channels** | The 160 MHz PLL: TDM at the full 16 × 32 bits |
+| I2S clock source | APLL, 125 MHz maximum: TDM at 8 × 32 or 16 × 16 bits | The 160 MHz PLL: TDM at the full 16 × 32 bits |
 | Screen | None | The 7-inch panel of 1024 by 600, with touch |
 | Tests | On a board | On a v3.2 kit, 2026-10-20: the screen, the touch, TDM with 16 slots in real time, a karaoke play with lyrics, and AC-4 5.1. **There is no measurement of the clocks on the TDM pins.** |
 
@@ -38,19 +38,19 @@ The P4 has two silicon generations. **You cannot use the firmware image of one o
 
 ## Build and flash
 
-Use an ESP-IDF v6.1 terminal in `firmware/hearth-sink`. For a P4, `set-target` with the usual defaults is not sufficient. Give the target and the overlays.
+Use an ESP-IDF v6.1.1 terminal in `firmware/hearth-sink`. For a P4, `set-target` with the usual defaults is not sufficient. Give the target and the overlays.
 
-**Chip revision v1.x** (the FireBeetle 2, stereo, no screen):
+**Chip revision v1.x** (the FireBeetle 2, no screen):
 
 ```bash
-idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4" build
+idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd" build
 idf.py -p PORT flash monitor
 ```
 
 **Chip revision v3.x with the 7-inch panel** (the image that CI publishes as `hearth-sink-esp32p4-rev3`):
 
 ```bash
-idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.p4-rev3;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.panel;sdkconfig.panel-dsi" build
+idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.p4-rev3;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd;sdkconfig.panel;sdkconfig.panel-dsi" build
 ```
 
 **A board with no panel, to see the screen** (all P4 boards). You read the picture through HTTP ([below](#developing-the-screen-without-a-panel)):
@@ -67,17 +67,17 @@ idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.h
 | `sdkconfig.panel` | The LVGL heap in PSRAM, TrueType fonts and right-to-left text |
 | `sdkconfig.panel-null` / `sdkconfig.panel-dsi` | The frame buffer with no panel, or the 7-inch MIPI DSI panel |
 
-The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3` since 2026-10-29). In the v3.x image, the stack of the decode task for an HTTP play is in PSRAM. The screen leaves only 74 KB of internal RAM at the start of a play. An AC-4 5.1 play then leaves a minimum of 8 to 10 KB ([ESP32-P4 platform page](../platforms/bare-metal/esp32-p4.md#ac-4)).
+The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3` since 2026-10-29). In the v3.x image, the stacks of the two decode tasks (an HTTP play and a Sendspin stream) are in PSRAM. The screen leaves only 74 KB of internal RAM at the start of a play. An AC-4 5.1 play then leaves a minimum of 8 to 10 KB ([ESP32-P4 platform page](../platforms/bare-metal/esp32-p4.md#ac-4)).
 
 ## On the v1.x board
 
 This board plays AC-3 and E-AC-3 at 2.0 in a paired Sendspin session. It decodes AC-4 to 5.1 in real time ([ESP32-P4](../platforms/bare-metal/esp32-p4.md)).
 
-**TDM does not open above two channels on this silicon.** Before v3, the controller has no PLL clock source and uses the audio PLL. The audio PLL has a maximum of 125 MHz, but a 512-bit frame needs about 147 MHz at 48 kHz. This is a limit of the chip, and `GET /hardware` tells you so.
+Its TDM frame has 256 bits: eight 32-bit slots or sixteen 16-bit slots (`PUT /slot-width`). Before v3, the controller has no PLL clock source and uses the audio PLL. The audio PLL has a maximum of 125 MHz, but the 512-bit frame of a v3.x chip needs about 147 MHz at 48 kHz. `GET /hardware` tells you so. Set a TDM DAC on this board for the 256-bit frame. On a v1.3 board (2026-12-24), AC-3 5.1 and E-AC-3 2.0 played at 5.1 and 7.1 with 32-bit slots, and at 7.1.4 and 9.1.6 with 16-bit slots. Each played three times without an underrun. There is no measurement of the clocks on the pins.
 
 ### Karaoke on the v1.x board
 
-The board reproduces AC-3 and E-AC-3 karaoke at 2.0, which is the only layout that it can open.
+The board reproduces AC-3 and E-AC-3 karaoke at 2.0, which is the only layout with a recorded test.
 
 The live karaoke tests of Hearth ran on a v1.3 board on 2026-10-13, with `ICLFORGE_HEARTH_LIVE_KARAOKE_LAYOUT=2.0`. The output levels were within 0.2 dB of the decode on the host for AC-3, and within 0.7 dB for E-AC-3. The tests included as coded, aware, and capable with a vocal, with none, and with changed levels. They also sent the layout, routing, trim, delay and crossover settings.
 
@@ -231,6 +231,7 @@ A tap on a grey control has no effect, and `prefs::set_value()` refuses the chan
 | Wired or Wi-Fi: automatic, wired, Wi-Fi | `network-preference` | `/network-preference` | The board has a wired network and Wi-Fi |
 | Name of this player | `name` | `/name` | Always |
 | About | `about` | `/hardware` | Always |
+| <!-- ste-off -->Allow pairing: for five<!-- ste-on --> minutes, a server can pair with the code that the board shows | `allow-pairing` | `/pairing` | The board has the Sendspin player |
 | Paired servers | `paired-servers` | `/pairing` | The board has the Sendspin player |
 | Restart | `restart` | `/restart` | There is no update in progress, and no new image on trial |
 | Reset preferences | `reset-preferences` | `/reset-preferences` | There is no update in progress |
@@ -726,13 +727,14 @@ The routes to name, restart and reset a board are the same on each Hearth board.
 
 The **Network** and **System** groups of the **Preferences** sheet use the same routes. Each entry is in the registry (`libs/device/include/iclforge/preferences.hpp`), and thus a board with no screen has the same choices through REST. If the board cannot use a choice, it is grey, with the reason. For example, a board with Wi-Fi only shows "This board has Wi-Fi only, so there is nothing to choose between."
 
-![The System group of the Preferences sheet: About, Paired servers, Restart, Reset preferences and Factory reset, each with the button that opens or runs it](screenshots/p4-panel-prefs-system.png)
+![The end of the System group of the Preferences sheet: Paired servers, Restart, Reset preferences and Factory reset, each with the button that opens or runs it, under Allow pairing](screenshots/p4-panel-prefs-system.png)
 
 | Entry | What a tap does |
 |---|---|
 | **Wired or Wi-Fi** | Selects Automatic, Wired or Wi-Fi, on a board that has the two networks. It asks you first. |
 | **Name of this player** | Opens the keyboard |
 | **About** | Opens the version, the slot, the name, the chip, the layout and the number of paired servers. Also the address and MAC of each interface, and the address of the page. |
+| <!-- ste-off -->**Allow pairing**<!-- ste-on --> | Permits a server to pair with a code for five minutes ([Pair a server](sink-esp32-s3.md#pair-a-server)). The player does not play during that time. |
 | **Paired servers** | Opens the list of servers, each with a Forget button |
 | **Restart** | Asks you, and restarts as `POST /restart` does |
 | **Reset preferences** | Asks you, with a list of the changes, and sets those choices to their defaults |
@@ -742,9 +744,9 @@ The **Network** and **System** groups of the **Preferences** sheet use the same 
 
 ![Use Wi-Fi only? Wired is switched off. The board is on wired now: this page's address changes to 192.168.1.251. Cancel, Switch](screenshots/p4-panel-prefs-network.png)
 
-**The name** has its own keyboard: small letters, a shift for one capital, digits, the characters `- _ . , ' & ( ) # + !`, and two pages of letters with accents. It has only the characters that a name can contain and that the fonts can show. The name has a maximum of 32 bytes, and an accented letter is two bytes. Save is available only for a valid name, and the screen tells you what is incorrect. A new name applies immediately.
+**The name** has its own keyboard: small letters, a shift for one capital, digits, the characters `- _ . , ' & ( ) # + !`, and two pages of letters with accents. It has only the characters that a name can contain and that the fonts can show. The name has a maximum of 64 bytes, and an accented letter is two bytes. Save is available only for a valid name, and the screen tells you what is incorrect. A new name applies immediately.
 
-![The keyboard with "Study" typed: 5 of 32 bytes used, the lower-case page, a page tab for digits, accents and the Latin Extended-A letters, a shift, and Space](screenshots/p4-panel-prefs-name.png)
+![The keyboard with "Study" typed: 5 of 64 bytes used, the lower-case page, a page tab for digits, accents and the Latin Extended-A letters, a shift, and Space](screenshots/p4-panel-prefs-name.png)
 
 This is the same keyboard on a 480 by 320 panel, where the keys scroll below the name:
 
@@ -833,7 +835,7 @@ These measurements do not include the reads of PSRAM by the DSI engine (74 MB/s 
 
 The scan-out adds 2.4 ms to a burst at 60 Hz, which is 0.04 ms for each hertz. No AXI priority setting changes this. The minimum free internal heap is 11 to 15 KB (27.7 KB on the v1.3 board). Before PR #1607, the TDM DMA queue used 124 KB more at 5.1.
 
-**The TDM DMA queue contains only the channels of the layout.** The sink always clocks sixteen slots. Before PR #1607, its queue of 64 ms had all of them. It used 196,608 bytes of internal RAM for each layout of three channels or more (24,576 at 2.0). Now it uses 4 bytes a frame for each channel, which is 73,728 bytes at 5.1. The minimum internal heap in a 5.1 karaoke play was 46,139 bytes, and is now 171,151 bytes.
+**The TDM DMA queue contains only the channels of the layout.** The sink always clocks sixteen slots. Before PR #1607, its queue of 64 ms had all of them. It used 196,608 bytes of internal RAM for each layout of three channels or more (24,576 at 2.0). Now it uses 4 bytes a frame for each channel, which is 73,728 bytes at 5.1. The minimum internal heap in a 5.1 karaoke play was 46,139 bytes, and is now 171,151 bytes. At 9.1.6 with 32-bit slots on the kit, an E-AC-3 2.0 play from a server had 20 to 23 KB free, and 8.9 KB for a moment in its first four seconds (2026-12-24). With 16-bit slots, the queue is half as large.
 
 ## Developing the screen without a panel
 

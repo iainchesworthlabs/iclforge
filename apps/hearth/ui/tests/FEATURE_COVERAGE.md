@@ -156,14 +156,16 @@ Status:
 | 122 | Media | Audio track of a file with more than one | none | UI | MediaPage::test_trackPickerChoosesTheTrackThatPlays |
 | 123 | Karaoke, Play | The words of a text track in the item. A lyrics file adjacent to the item goes first. | none | UI | KaraokeLyrics::test_the_words_inside_the_item_are_shown_and_a_file_beside_it_goes_first |
 | 124 | Karaoke | Save a take as a karaoke stream: the reason if it cannot, the progress, Cancel, Play it | none | UI | MicrophoneCard::test_a_take_is_saved_as_a_karaoke_stream_in_one_press |
+| 125 | Network | Pairing waits, with the sink's own words, until a person allows it on the sink | none | UI | NetworkPairing::test_aSinkWaitsUntilPairingIsAllowedOnIt |
+| 126 | Network | Paired sink's Name field: a new name reaches the sink and comes back; an empty field changes nothing | none | UI | NetworkPairing::test_pairedSinkIsRenamedFromItsPage |
 
 ### Totals
 
 | | Before (4 suites, 18 cases) | After (23 suites, 238 cases) |
 |---|---|---|
-| UI | 5 | 125 |
+| UI | 5 | 127 |
 | logic only | 16 | 1 (row 93: nothing to select) |
-| none | 108 | 3 (rows 105 to 107) |
+| none | 110 | 3 (rows 105 to 107) |
 
 ### Cases without a feature row of their own
 

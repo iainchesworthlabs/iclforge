@@ -1239,10 +1239,10 @@ test('the stand-in lists the preferences, greyed with the reason where the board
 
 // Names the firmware takes and refuses: the same lists as libs/device/tests/test_device_name.cpp, which holds
 // the rule itself (check_name), so that the stand-in's copy of it cannot drift from the board's.
-const NAMES_TAKEN = ['hearth-a1b2c3', 'Sitting room', "Dad's study (TV) #2", 'K\u00fcche', 'a', 'x'.repeat(32), '\u00e9'.repeat(16)];
+const NAMES_TAKEN = ['hearth-a1b2c3', 'Sitting room', "Dad's study (TV) #2", 'K\u00fcche', 'a', 'x'.repeat(64), '\u00e9'.repeat(32)];
 const NAMES_REFUSED = [
-    'x'.repeat(33),
-    '\u00e9'.repeat(17),
+    'x'.repeat(65),
+    '\u00e9'.repeat(33),
     ' Attic',
     'At\ttic',
     'At\ntic',

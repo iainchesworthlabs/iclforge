@@ -1,5 +1,8 @@
 name: Docs
 
+# The documentation at https://iainchesworthlabs.com/forge/docs/. A pull request builds it. A push to main that changes it,
+# a release (release.yml starts this workflow) and a manual run on main publish it.
+
 on:
   pull_request:
     branches: [ main ]
@@ -15,7 +18,7 @@ on:
       # rebuild the site or the published copy goes stale.
       - "CONTRIBUTING.md"
       - "ROADMAP.md"
-      # The WASM decode demo the deploy job below rebuilds fresh and embeds
+      # The WASM decode demo the site job below rebuilds fresh and embeds
       # at docs/wasm-demo.md - without these, an apps/demos/wasm/ change on
       # main would never trigger a redeploy at all, and the published demo
       # would silently drift from source. libs/ac3/ is deliberately NOT
@@ -37,7 +40,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "tools/docs/**"
-      # What the deploy job runs to fill the sink installer.
+      # What the site job runs to fill the sink installer.
       - "tools/hearth/installer_site.py"
       - "tools/hearth/ota.py"
       - "requirements/requirements-docs.in"
@@ -59,10 +62,11 @@ on:
 # osv-scanner.yml's identical block for why. Pushes to main share one group
 # without cancel-in-progress, so a deploy that has started always finishes and
 # only the newest main commit's run waits for a runner (docs/ci-lanes.md, "Only
-# the newest main commit runs the hosted jobs"). A dispatch gets a group of its
-# own run.
+# the newest main commit runs the hosted jobs"). A dispatch on main is in the
+# same group, because two runs that publish at the same time can each delete a
+# version that the other one added. The run that stays builds what is missing.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.head_ref) || (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'main-push' || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.head_ref) || github.ref == 'refs/heads/main' && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -84,7 +88,7 @@ jobs:
       - run: pip install --require-hashes -r requirements/requirements-docs.txt
 
       # docs/assets/wasm-decode-demo/ and docs/assets/wasm-encode-demo/ are committed fallbacks for
-      # a local `mkdocs build` (and this job's own strict build below) - see the deploy job's
+      # a local `mkdocs build` (and this job's own strict build below) - see the site job's
       # "Rebuild WASM demos" step for why the *published* site never depends on either staying in
       # sync. But each demo's page files have no reason to differ from apps/demos/wasm/'s own source at
       # all - they are plain copies (see apps/demos/wasm/CMakeLists.txt's two POST_BUILD steps), not
@@ -132,7 +136,7 @@ jobs:
             sleep 30
           done
 
-      # `mkdocs build --strict` and the API reference. No older version: the deploy job adds those.
+      # `mkdocs build --strict` and the API reference. No older version: the site job adds those.
       - name: Build the site
         run: python3 tools/docs/build_site.py --out site
 
@@ -141,25 +145,21 @@ jobs:
       # see requirements/requirements-docs.in's comment above the zensical pin. This step builds
       # this same site tree with it on every docs-touching PR so a real migration decision has
       # real, current evidence behind it, without depending on an immature (pre-1.0) tool for a
-      # required check or changing what the deploy job below actually publishes.
+      # required check or changing what the publish job below actually publishes.
       - name: Build with Zensical (canary, non-blocking)
         continue-on-error: true
         run: zensical build --strict
 
-  deploy:
-    name: Publish to GitHub Pages
+  site:
+    name: Build the site to publish
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      kept: ${{ steps.build.outputs.kept }}
     steps:
-      # persist-credentials: false - ghp-import below pushes to the
-      # gh-pages branch through its own explicitly-scoped remote instead (see
-      # "Configure git for the deployment"), mirroring _build.yml's quality-trend
-      # job. Leaving actions/checkout's token persisted in this working
-      # tree's git config for the whole job would just be an unused,
-      # avoidable credential sitting around.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -220,12 +220,12 @@ jobs:
           cmake --build build/config-wasm-emscripten
           for demo in decode ac4 truehd; do
             mkdir -p "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package"
-            cp -r bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
+            cp -R bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
           done
           for demo in decode encode ac4 truehd; do
             rm -rf "docs/assets/wasm-${demo}-demo"
             mkdir -p "docs/assets/wasm-${demo}-demo"
-            cp -r "build/config-wasm-emscripten/bin/wasm_${demo}_demo/." "docs/assets/wasm-${demo}-demo/"
+            cp -R "build/config-wasm-emscripten/bin/wasm_${demo}_demo/." "docs/assets/wasm-${demo}-demo/"
           done
 
       # The Hearth sink installer (docs/hearth/sink-installer.md) flashes a board from
@@ -249,8 +249,9 @@ jobs:
           fi
           tar -xzf "$tarball" -C "$work" package/dist/web package/LICENSE
           mkdir -p docs/assets/sink-installer/esp-web-tools
-          cp -r "$work/package/dist/web/." docs/assets/sink-installer/esp-web-tools/
-          cp "$work/package/LICENSE" docs/assets/sink-installer/esp-web-tools/LICENSE
+          cp -R "$work/package/dist/web/." docs/assets/sink-installer/esp-web-tools/
+          # With an extension: the website takes a path without one for a directory.
+          cp "$work/package/LICENSE" docs/assets/sink-installer/esp-web-tools/LICENSE.txt
 
       # And the newest release's sink firmware beside it: a page cannot fetch
       # GitHub release assets, which carry no CORS headers.
@@ -264,38 +265,56 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/hearth/installer_site.py --release latest --out docs/assets/sink-installer
 
-      - name: Configure git for the deployment
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-
-      # The deployment replaces the whole branch, so the versions that are on it are taken along. The
-      # newest release is built from its tag when it is not among them. release.yml dispatches this
-      # workflow once a release is up, which is when that happens.
+      # A release that the published site does not have is built from its tag. The others stay in the
+      # bucket: build_site.py names them in kept.txt, and the publish job leaves those directories as
+      # they are. A site without a list (404) has no versions, so all of them are built.
       - name: Build the site with its versions
+        id: build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/previous"
-          git fetch --depth 1 origin gh-pages
-          if git cat-file -e FETCH_HEAD:versions 2>/dev/null; then
-            git archive FETCH_HEAD versions | tar -x -C "$RUNNER_TEMP/previous"
-          fi
-          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
-            --jq '[.[] | select(.draft | not)][0].tag_name // empty')"
-          release=()
-          if [ -n "$tag" ]; then
-            git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
-            release=(--release "$tag")
-          fi
-          python3 tools/docs/build_site.py --out site --previous "$RUNNER_TEMP/previous/versions" "${release[@]}"
+          published="$RUNNER_TEMP/versions.json"
+          status="$(curl --silent --show-error --retry 3 --output "$published" --write-out '%{http_code}' \
+            https://iainchesworthlabs.com/forge/docs/versions/versions.json)"
+          case "$status" in
+            200) ;;
+            404) echo '[]' > "$published" ;;
+            *) echo "::error::the published list of versions answered $status"; exit 1 ;;
+          esac
+          list="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft | not) | .tag_name')"
+          mapfile -t releases <<< "$list"
+          git fetch --depth 1 origin 'refs/tags/v*:refs/tags/v*'
+          python3 tools/docs/build_site.py --out site --published "$published" \
+            --releases "${releases[@]}" --kept "$RUNNER_TEMP/kept.txt"
+          echo "kept=$(cat "$RUNNER_TEMP/kept.txt")" >> "$GITHUB_OUTPUT"
 
-      # What `mkdocs gh-deploy --force` does after its own build, which has no place for the API
-      # reference and the versions. ghp-import comes with mkdocs.
-      - name: Publish to the gh-pages branch
-        run: ghp-import --no-jekyll --force --push --remote origin --branch gh-pages --message "Deploy $GITHUB_SHA" site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: site
+          if-no-files-found: error
+          retention-days: 7
+
+  # The product pages at /forge/ come from product-pages.yml, which leaves /forge/docs/ as it is. The role accepts a push to
+  # main and a manual run there (the forge entry of infra/lib/apps.ts in icl-site), and nothing else.
+  publish:
+    name: Publish to iainchesworthlabs.com
+    needs: site
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@aa409d212deed668ee68fe93da55428b30180730 # after v0.1.49
+    with:
+      prefix: forge/docs
+      keep: ${{ needs.site.outputs.kept }}
+      cache-control: public, max-age=600
+      production-ref: refs/heads/main
+    secrets:
+      DOCS_ROLE_ARN: ${{ secrets.DOCS_ROLE_ARN }}
+      DOCS_PREVIEW_ROLE_ARN: ${{ secrets.DOCS_PREVIEW_ROLE_ARN }}
+      DOCS_BUCKET: ${{ secrets.DOCS_BUCKET }}
+      DOCS_DISTRIBUTION_ID: ${{ secrets.DOCS_DISTRIBUTION_ID }}

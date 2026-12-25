@@ -17,7 +17,7 @@ This page describes how to build, test and package the project. [Verified config
 | Python 3 and numpy | 3.10 or later | Only for the scripts in `tools/` |
 | FFmpeg | 8.x | Only for the validation scripts |
 
-For the other targets, see [WebAssembly](platforms/wasm.md) (Emscripten), [Bare metal](platforms/bare-metal/index.md) (ESP-IDF v6.1, or `arm-none-eabi` GCC with QEMU) and [Android](platforms/android.md) (the NDK).
+For the other targets, see [WebAssembly](platforms/wasm.md) (Emscripten), [Bare metal](platforms/bare-metal/index.md) (ESP-IDF v6.1.1, or `arm-none-eabi` GCC with QEMU) and [Android](platforms/android.md) (the NDK).
 
 ## The short version
 

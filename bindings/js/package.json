@@ -19,7 +19,7 @@
     "audioworklet",
     "hls.js"
   ],
-  "homepage": "https://iainchesworthlabs.github.io/iclforge/platforms/wasm/",
+  "homepage": "https://iainchesworthlabs.com/forge/docs/platforms/wasm/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/iainchesworthlabs/iclforge.git",

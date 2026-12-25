@@ -15,7 +15,7 @@ This guide tells you how to build, flash, connect, pair and group a board. The e
 
 - **An ESP32-S3 board with 8 MB of octal PSRAM.** We built and measured this firmware on the ESP32-S3-DevKitC-1-N16R8. The network build needs PSRAM, because Wi-Fi and the E-AC-3 decoder together need more than the internal RAM ([Memory](#memory)). For quad PSRAM, set `CONFIG_SPIRAM_MODE_QUAD` in place of the octal mode in `sdkconfig.psram`. There is no recorded test of such a board.
 - **A USB cable** to the USB connector of the S3 (the one with the label USB on a DevKitC-1). The flash, the console and the network setup use it.
-- **ESP-IDF v6.1** ([installation guide](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/get-started/index.html)) and a checkout of this repository, if you build the firmware.
+- **ESP-IDF v6.1.1** ([installation guide](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/get-started/index.html)) and a checkout of this repository, if you build the firmware.
 - **A 2.4 GHz Wi-Fi network** that passes mDNS between the board and the server. The S3 has no 5 GHz radio.
 - **For sound, a DAC** on the I2S pins ([Wiring](#wiring)). A board without a DAC also plays, and shows its levels.
 
@@ -23,10 +23,10 @@ This guide tells you how to build, flash, connect, pair and group a board. The e
 
 **To use a release image,** write `hearth-sink-esp32s3` with [the browser installer](sink-installer.md), which also gives the board its network. [Sink firmware](sink-firmware.md) tells you how to do this with `esptool`, and how to update the board through its network. Then continue at [The page](#the-page).
 
-**To build the firmware,** use an ESP-IDF v6.1 terminal in `firmware/hearth-sink`:
+**To build the firmware,** use an ESP-IDF v6.1.1 terminal in `firmware/hearth-sink`:
 
 ```bash
-export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.s3-fast;sdkconfig.s3-dcache"
+export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd;sdkconfig.s3-fast;sdkconfig.s3-dcache"
 idf.py set-target esp32s3
 idf.py build
 idf.py -p PORT flash monitor
@@ -46,7 +46,7 @@ In PowerShell, write the first line as `$env:SDKCONFIG_DEFAULTS = "..."`. `PORT`
 
 The published image has all of these files since 2026-10-29. The bootloader sets the QIO mode. Thus a board gets it from a USB flash that includes the bootloader (`idf.py flash` does), but not from a network update. If the bootloader cannot set the quad-enable bit of the flash chip, the mode stays DIO.
 
-**Memory with all the files.** The board starts with 75 KB of free internal RAM (110 KB without the 64 KB data cache). At the end of a test, an E-AC-3 stream left 44 KB. An E-AC-3 JOC play at 7.1.4, 9.1.6 or 5.1.4 left 60 KB.
+**Memory with all the files.** The board starts with 75 KB of free internal RAM (110 KB without the 64 KB data cache). At the end of a test, an E-AC-3 stream left 44 KB. An E-AC-3 JOC play at 7.1.4, 9.1.6 or 5.1.4 left 60 KB. An E-AC-3 2.0 play from a server at 5.1.2 with 16-bit slots left 16.5 KB (2026-12-24), because the DMA queue is 49,152 bytes there and 24,576 at 2.0.
 
 **Decode time with all the files,** as a part of the duration of a frame (less than 1.00 is real time):
 
@@ -109,12 +109,16 @@ The page and the routes have no password ([Security](#security)).
 
 ## Name, restart and reset
 
-**The name.** To change it, use the *Name* field of the page or `PUT /name`. A name has 1 to 32 bytes of text, and a letter with an accent is two bytes. It cannot have a control character, or a space at the start or the end. For an incorrect name, the board answers `409` and keeps the old one. **A new name applies immediately, without a restart:**
+**The name.** To change it, use the *Name* field of the page or `PUT /name`. A name has 1 to 64 bytes of text, and a letter with an accent is two bytes. It cannot have a control character, or a space at the start or the end. For an incorrect name, the board answers `409` and keeps the old one.
+
+A paired Sendspin server can also rename the board. In Hearth, use the page of the sink.
+
+**A new name applies immediately, without a restart:**
 
 | What | What a new name does |
 |---|---|
 | mDNS | The host name, the instance name and the `_sendspin._tcp` record change. The host name is `<name>.local` in lower case, with a hyphen between words and without accents. Thus "Café" is `cafe`. |
-| The servers | The name in the hello of the player changes. An idle board tells its servers to connect again, and they show the new name. A board that plays waits for the end of the stream. |
+| The servers | They get the new name immediately, and the sound continues. |
 | The page, the footer of the screen, Improv | They show it at the next update |
 | The pairings | **Nothing.** A pairing uses the keys and not the name. |
 | The client list of the router | The name for DHCP changes at the next boot |
@@ -152,7 +156,9 @@ sendspin: pairing token SP:0AO4BQKDC3YEKAULMZ4UMZFDRQGZSLVY9...
 
 A server with the token pairs immediately. Each person who has the token can pair, and thus only the console shows it.
 
-**With a code.** The board shows six digits during the pairing, on the console (`sendspin: PAIRING CODE 482-913`) and at the top of the Sendspin section of the page. Type them on the server. After twenty incorrect codes, the board refuses to pair. To permit it again, type `pair reset`, or select <!-- ste-off -->*Allow pairing again*<!-- ste-on --> on the page.
+**With a code.** Select <!-- ste-off -->*Allow pairing*<!-- ste-on --> in the Sendspin section of the page, or type `pair open`. Then start the pairing on the server. The board shows six digits during the pairing, on the console (`sendspin: PAIRING CODE 482-913`) and at the top of the Sendspin section of the page. Type them on the server. Do not use a code that shows when you did not select <!-- ste-off -->*Allow pairing*<!-- ste-on -->.
+
+The board accepts a code for five minutes, for one pairing and for a maximum of twenty tries. It does not play during that time. If a server asks at a different time, it waits until you select <!-- ste-off -->*Allow pairing*<!-- ste-on -->.
 
 The board keeps eight pairings, each with the name of the server. The page and `pair list` show them, with the most recent first. A ninth pairing replaces the oldest one that is not connected. A pairing from an old build shows no name until its server uses the board again.
 
@@ -162,8 +168,8 @@ Type these commands on the console:
 |---|---|
 | `pair list` | Shows the pairings: the ID of each server (the first eight characters), its name, and whether it is connected |
 | `pair token` | Shows the pairing token |
-| `pair reset` | Permits pairing again after twenty incorrect codes |
-| `pair cancel` | Stops the current pairing |
+| `pair open` | Permits pairing with a code for five minutes |
+| `pair cancel` | Stops the current pairing, and does not permit a new one |
 | `pair forget ID` | Removes the pairing of one server, and closes its connection. The other pairings and the identity stay. *Forget* adjacent to a server on the page does the same. |
 | `pair forget` | Removes all the pairings, and gives the board a new identity and token. *Forget every server* on the page does the same. |
 | `sendspin` | Shows the state of the player: the server, the role, the clock and the counters of the stream |
@@ -300,7 +306,7 @@ For more data, see [the threat model](../threat-model.md#sendspin-hearths-server
 |---|---|
 | The server does not list the board | Read the `mdns:` line on the console, which shows whether the board advertised itself. Make sure that mDNS passes between the two networks. Client isolation on an access point, or a second VLAN, stops it. `http://<address>/status` shows whether the board operates. |
 | Improv tells you that the board could not connect | Examine the name and the passphrase of the network, and make sure that it is a 2.4 GHz network. Then send them again. The board continues to listen. |
-| Pairing fails | Type `sendspin` on the console to see the state of the player. After twenty incorrect codes, type `pair reset`. After `pair forget`, a server must pair again. |
+| Pairing fails | Type `sendspin` on the console to see the state of the player. If it says that pairing waits, type `pair open`. After `pair forget`, a server must pair again. |
 | Underruns | The Sendspin section of the page counts them. The last console line of each stream shows them with `burst_us`, the average time to decode and render a chunk. A chunk is 32 ms of audio. If `burst_us` is near 32,000, the board is too slow for the programme on its layout. If it is not, examine the Wi-Fi between the board and the server. |
 | The board refuses a layout | The layout has too many channels for the slot width and the wiring ([Slot widths](#slot-widths)) |
 | The console shows `boot:0x0 (DOWNLOAD)` after a flash | Press RESET |

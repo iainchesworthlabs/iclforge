@@ -8,12 +8,15 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <thread>
 #include <vector>
 
-#include "frame_device.hpp"
+#include "iclforge/render/layout.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sink/decoding_output.hpp"
+#include "iclforge/sink/frame_device.hpp"
 
 // The PcmSink that plays (docs/hearth/player.md): decoded frames, each burst with the time on the
 // sink's steady clock it is due, to a FrameDevice, so that every frame is heard when the server
@@ -23,10 +26,15 @@
 // (it is late) or playing silence first (it is early). The device is opened at the first frame of
 // a stream, so what it counts as an underrun is a gap in a stream and not the wait for one.
 //
+// The volume a server sets is applied here, where the samples leave for the device, so it is heard
+// within the horizon, and each change is a ramp and not a step. A device that goes away under a
+// stream (a cable pulled, a display that sleeps) is opened again when it will open, and the stream
+// takes up where it then is.
+//
 // pump() does the work; a thread calls it every few milliseconds, or a test calls it with a clock
 // of its own.
 
-namespace iclforge::hearth::player {
+namespace iclforge::sink {
 
 struct PlayStats {
     // The newest and the largest difference between when a burst would be heard and when it was
@@ -48,7 +56,7 @@ struct PlayStats {
     std::uint64_t pending_frames = 0;
 };
 
-class ScheduledPcmSink final : public sink::PcmSink {
+class ScheduledPcmSink final : public PcmSink {
    public:
     struct Options {
         std::int64_t horizon_us = 150'000;
@@ -65,6 +73,15 @@ class ScheduledPcmSink final : public sink::PcmSink {
         // Linear gain on every sample played (--gain-db).
         float gain = 1.0F;
         std::int64_t pump_interval_us = 4'000;
+        // The sink's Outputs::hold(): while it holds, silence is played in place of every frame.
+        // What the device already has queued (horizon_us) still plays.
+        const sendspin::pairing_flow::OutputHold* hold = nullptr;
+        // How long a change of volume from silence to full takes; a smaller change takes its share.
+        std::int64_t volume_ramp_us = 20'000;
+        // How often a device that went away, or did not open, is tried again.
+        std::int64_t reopen_period_us = 1'000'000;
+        // The speakers the frames given to open(rate, channels) are for, in slot order.
+        render::OutputLayout layout = render::OutputLayout::stereo();
     };
 
     using Clock = std::function<std::int64_t()>;
@@ -73,7 +90,16 @@ class ScheduledPcmSink final : public sink::PcmSink {
     ScheduledPcmSink(std::unique_ptr<FrameDevice> device, Clock now_us, Options options);
     ~ScheduledPcmSink() override;
 
+    // A stream of Options::layout's slots; false for another count of channels.
     bool open(std::uint32_t sample_rate, std::uint16_t channels) override;
+    // A stream of `layout`'s slots.
+    bool open(std::uint32_t sample_rate, const render::OutputLayout& layout);
+    // The volume of the specification, 0 to 100, as the gain it says: (volume / 100)^1.5, and none
+    // when muted. From any thread; heard from the next frames handed to the device.
+    void set_volume(std::int32_t volume, bool muted);
+    // Another source holds the device: it is let go, and what comes due is dropped. Given back, the
+    // stream plays on from what is due. From any thread.
+    void set_paused(bool paused);
     [[nodiscard]] bool taking() const override { return true; }
     void burst(std::int64_t local_time_us, std::uint64_t first_frame, std::uint64_t frames) override;
     void write(std::span<const float> interleaved) override;
@@ -98,6 +124,11 @@ class ScheduledPcmSink final : public sink::PcmSink {
 
     bool pump_locked();
     [[nodiscard]] std::uint64_t counted_underruns() const;
+    // Opens the device if it is not, no more often than Options::reopen_period_us.
+    bool open_device_locked();
+    void close_device_locked();
+    // Drops the frames waiting that came due before the next burst that has not.
+    void drop_due_locked();
     bool submit_locked(std::span<const float> frames);
 
     std::unique_ptr<FrameDevice> device_;
@@ -107,7 +138,15 @@ class ScheduledPcmSink final : public sink::PcmSink {
 
     mutable std::mutex mutex_;
     std::uint32_t rate_ = 0;
-    std::uint16_t channels_ = 0;
+    std::size_t channels_ = 0;
+    render::OutputLayout layout_ = render::OutputLayout::stereo();
+    // The volume's gain wanted, and the one the last frame handed over had.
+    float volume_target_ = 1.0F;
+    float volume_now_ = 1.0F;
+    std::vector<float> scaled_;
+    bool paused_ = false;
+    // The device refused to open, or went away, at this time.
+    std::optional<std::int64_t> failed_at_us_;
     // The decoded samples not yet handed to the device, from pending_offset_; the stream's frame
     // number of the first of them; the frames written so far; and the bursts' anchors not yet
     // reached.
@@ -143,4 +182,4 @@ class ScheduledPcmSink final : public sink::PcmSink {
     std::thread thread_;
 };
 
-}  // namespace iclforge::hearth::player
+}  // namespace iclforge::sink

@@ -116,6 +116,8 @@ bool network_up() {
 
 bool network_ready() { return g_up; }
 
+bool network_wants_reboot() { return false; }
+
 std::string network_address() {
     if (!g_up || g_netif == nullptr) {
         return {};

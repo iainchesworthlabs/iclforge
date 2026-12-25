@@ -31,6 +31,7 @@
 #include "iclforge/render/trim_delay.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/base64url.hpp"
+#include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/noise.hpp"
 #include "iclforge/sendspin/pairing.hpp"
@@ -43,6 +44,7 @@
 #include "iclforge/title_card.hpp"
 
 #include "audio_sink.hpp"
+#include "discovery.hpp"
 #include "network.hpp"
 #include "psram_scope.hpp"
 #include "settings.hpp"
@@ -187,6 +189,12 @@ iclforge::BlockTap* g_block_tap = nullptr;
 // The host whose clock the player reads, from when start_player() has made it.
 std::atomic<const iclforge::SendspinHost*> g_clock{nullptr};
 
+// Whether the board plays and shows nothing a server sends, for a pairing (SendspinHost::outputs_held()).
+[[nodiscard]] bool outputs_held() {
+    const iclforge::SendspinHost* const host = g_clock.load();
+    return host != nullptr && host->outputs_held();
+}
+
 std::atomic<bool> g_external{false};
 std::mutex g_mutex;  // guards what follows
 Reported g_player_reported;
@@ -211,8 +219,6 @@ std::unique_ptr<iclforge::nowview::TitleStore> g_title;
 // show.
 std::unique_ptr<iclforge::render::OutputLayout> g_pending_layout;
 bool g_board_changed = false;
-// A rename that waits for the stream that is playing to end (sendspin_name_changed()).
-std::atomic<bool> g_name_pending{false};
 
 // The player and its host, or nothing until both have started.
 [[nodiscard]] const Running* running() { return g_running.load(); }
@@ -226,6 +232,14 @@ std::atomic<bool> g_name_pending{false};
                           .supported_commands = {m::PlayerCommand::kVolume, m::PlayerCommand::kMute,
                                                  m::PlayerCommand::kSetOutputDelay},
                           .format = std::nullopt};
+}
+
+// Whether a chunk of `bit_depth`-bit stereo PCM from a server that does not know this board's limit
+// fits it. The specification has no field for the limit (`max_chunk_bytes` is the _iclforge role's),
+// and aiosendspin cuts PCM into 25 ms chunks.
+[[nodiscard]] constexpr bool pcm_chunk_fits(std::size_t bit_depth) {
+    constexpr std::size_t kFrames = kSampleRate / 40;
+    return ss::kAudioChunkHeaderBytes + (kFrames * 2 * (bit_depth / 8)) <= kMaxChunkBytes;
 }
 
 [[nodiscard]] ac::Support support(const iclforge::BurstPlayer& player) {
@@ -344,6 +358,7 @@ std::atomic<bool> g_name_pending{false};
     ss::PlayerConfig config;
     config.suite = kSuite == 1 ? ss::noise::Suite::kAesGcmSha256 : ss::noise::Suite::kChaChaPolySha256;
     config.name = settings().name.data();
+    config.takes_name = true;
     const esp_app_desc_t* app = esp_app_get_description();
     config.device_info = m::DeviceInfo{.product_name = "Hearth sink",
                                        .manufacturer = "ICL Forge",
@@ -368,9 +383,11 @@ std::atomic<bool> g_name_pending{false};
         .codec = m::Codec::kPcm, .channels = 2, .sample_rate = 48000, .bit_depth = 24};
     const m::AudioFormat pcm16{
         .codec = m::Codec::kPcm, .channels = 2, .sample_rate = 48000, .bit_depth = 16};
-    std::vector<m::AudioFormat> formats = sink_slot_bits() <= 16
-                                              ? std::vector<m::AudioFormat>{pcm16, pcm24}
-                                              : std::vector<m::AudioFormat>{pcm24, pcm16};
+    // 24-bit PCM only where its chunks fit: a listed format is one a server may choose.
+    std::vector<m::AudioFormat> formats{pcm16};
+    if constexpr (pcm_chunk_fits(24)) {
+        formats.insert(sink_slot_bits() <= 16 ? formats.end() : formats.begin(), pcm24);
+    }
     if (iclforge::BurstPlayer::decodes_opus()) {
         formats.push_back(
             {.codec = m::Codec::kOpus, .channels = 2, .sample_rate = 48000, .bit_depth = 16});
@@ -389,6 +406,7 @@ std::atomic<bool> g_name_pending{false};
          .out_channels = {m::OutChannel::kDisplay},
          .formats = {m::CodeFormat::kDigits}},
     };
+    config.pairing_gesture = "On the sink's page or screen, choose Allow pairing.";
     config.unpaired_access = kUnpairedAccess;
     {
         const std::lock_guard lock(g_mutex);
@@ -490,6 +508,14 @@ class Events final : public iclforge::SendspinEvents {
     void on_stream_end() override { player->end(); }
     void on_audio(std::span<const std::uint8_t> frame, std::int64_t server_time, std::int64_t local_time) override {
         player->pcm(frame, server_time, local_time);
+    }
+    // On the server's task, whose stack is in internal RAM, as a write to NVS needs.
+    void on_set_name(std::string_view name) override {
+        if (settings_set_name(name)) {
+            std::printf("sendspin: a server renamed the board '%s'\n", settings().name.data());
+            discovery_rename();
+            sendspin_name_changed();
+        }
     }
     void on_player_command(const m::PlayerCommandMessage& command) override {
         m::PlayerState state;
@@ -844,6 +870,7 @@ void start_player(const iclforge::render::OutputLayout& layout) {
         const iclforge::SendspinHost* const clock = g_clock.load();
         return clock != nullptr ? clock->local_time(server_us) : std::nullopt;
     };
+    config.outputs_held = &outputs_held;
     config.layout = layout;
     {
         // A layout the control surface set after the caller read its own:
@@ -1075,12 +1102,17 @@ IdentifyStatus sendspin_identify_status() {
 }
 
 void sendspin_name_changed() {
-    if (sendspin_playing()) {
-        g_name_pending.store(true);
-        std::printf("sendspin: renamed; the servers hear the new name when the stream that plays has ended\n");
-        return;
+    const Running* r = nullptr;
+    {
+        const std::lock_guard lock(g_mutex);
+        r = running();
+        if (r == nullptr) {
+            // For a player that has yet to start, or is starting.
+            g_board_changed = true;
+            return;
+        }
     }
-    sendspin_board_changed();
+    r->host->set_player_name(settings().name.data());
 }
 
 std::optional<iclforge::ControlSendspin> sendspin_status() {
@@ -1091,7 +1123,8 @@ std::optional<iclforge::ControlSendspin> sendspin_status() {
     const iclforge::SendspinStatus host = r->host->status();
     const iclforge::BurstPlayerStatus play = r->player->status();
     iclforge::ControlSendspin s;
-    s.server = host.server_name.data();
+    // Held for pairing, the board shows nothing a server chose.
+    s.server = outputs_held() ? "" : host.server_name.data();
     s.server_id = host.server_id.data();
     s.psk = host.psk;
     s.activity = host.activity;
@@ -1103,6 +1136,7 @@ std::optional<iclforge::ControlSendspin> sendspin_status() {
     s.connections = host.connections;
     s.client_id = host.client_id.data();
     s.paired = host.paired_servers;
+    s.pairing_window = host.pairing_window;
     s.pairing_code = host.pairing_code.data();
     s.pairing_held = host.pairing_held_back;
     s.pairing_rounds = host.pairing_rounds;
@@ -1168,7 +1202,7 @@ SendspinPlaying sendspin_now_playing() {
     }
     const iclforge::BurstPlayerStatus play = r->player->status();
     const std::string_view stream = play.stream != nullptr ? std::string_view(play.stream) : std::string_view();
-    out.active = !stream.empty() && stream != "idle";
+    out.active = !stream.empty() && stream != "idle" && !outputs_held();
     if (!out.active) {
         return out;
     }
@@ -1219,13 +1253,13 @@ bool sendspin_read_lyrics(LyricsReader& reader, std::int64_t delay_ms,
     const std::optional<std::int64_t> server =
         clock != nullptr ? clock->server_time(esp_timer_get_time()) : std::nullopt;
     const std::lock_guard lock(g_mutex);
-    const iclforge::lyrics::Lyrics* const lyrics = g_lyrics ? g_lyrics->lyrics() : nullptr;
+    const iclforge::lyrics::Lyrics* const lyrics = g_lyrics && !outputs_held() ? g_lyrics->lyrics() : nullptr;
     std::optional<std::int64_t> position;
-    if (g_lyrics && server) {
+    if (lyrics != nullptr && server) {
         position = g_lyrics->position_ms(*server);
     }
     const iclforge::lyrics::Stage stage = iclforge::lyrics::make_stage(lyrics, position, delay_ms, options);
-    const std::int64_t item = (g_lyrics && g_lyrics->item()) ? *g_lyrics->item() : -1;
+    const std::int64_t item = (g_lyrics && !outputs_held() && g_lyrics->item()) ? *g_lyrics->item() : -1;
     reader.on_lyrics(item, lyrics, stage);
     return true;
 }
@@ -1237,7 +1271,7 @@ bool sendspin_read_title(TitleReader& reader) {
     const std::optional<std::int64_t> server =
         clock != nullptr ? clock->server_time(esp_timer_get_time()) : std::nullopt;
     const std::lock_guard lock(g_mutex);
-    if (!g_title || !g_title->known()) {
+    if (!g_title || !g_title->known() || outputs_held()) {
         reader.on_title(nullptr, std::nullopt);
         return true;
     }
@@ -1250,8 +1284,9 @@ bool sendspin_pairing(std::string_view action) {
     if (r == nullptr) {
         return false;
     }
-    if (action == "reset") {
-        r->host->reset_pairing_rounds();
+    // "reset" is what a page from before the windows sends.
+    if (action == "open" || action == "reset") {
+        r->host->open_pairing_window();
         return true;
     }
     if (action == "cancel") {
@@ -1348,8 +1383,8 @@ bool sendspin_console(std::string_view line) {
     if (r == nullptr) {
         return false;
     }
-    if (line == "pair reset") {
-        return sendspin_pairing("reset");
+    if (line == "pair open" || line == "pair reset") {
+        return sendspin_pairing("open");
     }
     if (line == "pair cancel") {
         return sendspin_pairing("cancel");
@@ -1401,10 +1436,6 @@ void sendspin_poll() {
     }
     const iclforge::BurstPlayerStatus status = r->player->status();
     const bool playing = status.stream != std::string_view("idle");
-    // A rename waited for the stream to end: it has.
-    if (!playing && g_name_pending.exchange(false)) {
-        sendspin_board_changed();
-    }
     const std::int64_t now = esp_timer_get_time();
     ac::State state = role_state(status, playing);
     bool send = false;

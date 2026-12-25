@@ -1,0 +1,19 @@
+{
+  "_comment": "A stream with a gap in the timing of its access units that is longer than half a MAT burst, for the MAT packer (libs/containers/ERRATA.md, M3). Made by 'forge truehd-encode' at truehd-peak-rate=1500 from 160 samples of full-scale noise in silence. pcm_sha256 is the SHA-256 of FFmpeg's decode as 32-bit little-endian samples, ffmpeg_mat_sha256 that of the whole bursts the spdif muxer of FFmpeg 9.1 writes. FFmpeg 6.1.1 closes the gap, so tools/checks/verify_truehd_containers.py does not run over this directory.",
+  "fixtures": [
+    {
+      "name": "truehd_m51_s24_192k_gap",
+      "file": "truehd_m51_s24_192k_gap.thd",
+      "codec": "truehd",
+      "sample_rate": 192000,
+      "channels": 6,
+      "access_units": 150,
+      "pcm_samples": 24000,
+      "longest_input_timing_step_samples": 2974,
+      "stream_sha256": "6b9d8953a54eed27d28501e02f69a1022d8dbdcbeab34d2992c6a7b49802c945",
+      "pcm_sha256": "03ae34b023b139cf364c02e38a1012a25ca1c24308f27b2c165c4c07353b6fa0",
+      "ffmpeg_mat_bursts": 6,
+      "ffmpeg_mat_sha256": "1fd4e0b31531b69281256ebc56a72c81a9dea65d9a27f4edae54e45253ab62b7"
+    }
+  ]
+}

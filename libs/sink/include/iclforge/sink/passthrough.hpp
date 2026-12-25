@@ -20,6 +20,7 @@
 #include "iclforge/containers/iec61937/mat.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sink/sink.hpp"
 
 // A sink output that hands the coded stream to a receiver as it is: each Sendspin burst chunk is
@@ -122,6 +123,9 @@ struct PassthroughOptions {
     // How often a link that went away while a stream is open is opened again: a TV box loses its HDMI
     // route when the display sleeps, and has it again when it wakes.
     std::int64_t reopen_period_us = 1'000'000;
+    // The sink's Outputs::hold(): while it holds, each burst that comes due is replaced with a null
+    // burst, so the receiver keeps its lock and plays nothing. `now_us` must be the sink's clock.
+    const sendspin::pairing_flow::OutputHold* hold = nullptr;
     // Told what the output did that a person tuning it would want to know: how long the link took to
     // open, when the first burst was placed against when it was due, and each burst dropped for being
     // late and by how much. Called with the output's lock held, so it must not call back into it.
@@ -147,6 +151,9 @@ class PassthroughOutput : public BurstStreamOutput {
     void write(const sendspin::BurstChunk& chunk, std::int64_t local_time) override;
     void set_karaoke(sendspin::player::Karaoke, sendspin::player::KaraokeVocals,
                      const std::array<double, 3>&) override {}
+    // Coded bits have no volume to change, but a muted stream is null bursts in its bursts' places:
+    // the link keeps its time and its lock, and the receiver plays nothing.
+    void set_volume(std::int32_t volume, bool muted) override;
     [[nodiscard]] OutputCounts counts() const override;
     [[nodiscard]] const std::filesystem::path& file() const override { return no_file_; }
     [[nodiscard]] const std::optional<sendspin::player::DecoderReport>& decoder() const override {
@@ -200,6 +207,7 @@ class PassthroughOutput : public BurstStreamOutput {
     std::optional<LinkFormat> format_;
     bool streaming_ = false;
     bool paused_ = false;
+    bool muted_ = false;
     std::int64_t ended_at_us_ = 0;
     std::vector<std::byte> null_burst_;
     std::deque<Pending> pending_;

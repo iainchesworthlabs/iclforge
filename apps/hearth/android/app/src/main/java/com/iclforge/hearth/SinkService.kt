@@ -27,8 +27,9 @@ import java.io.File
  *
  * It also holds what the stream needs of the platform: the [PassthroughBridge] the audio backend
  * writes through, and audio focus, taken when a stream starts and given back when it ends. A bitstream
- * cannot be made quieter, so losing focus, to a call or another app, pauses it and tells the
- * server the device is held elsewhere (`external_source`); getting it back resumes.
+ * cannot be made quieter, so losing focus, to a call or another app, pauses it (and a stream decoded here,
+ * which follows the same rule) and tells the server the device is held elsewhere (`external_source`);
+ * getting it back resumes.
  *
  * Not here yet, and each a later phase's: the MediaSession the remote's play and pause keys come
  * through, and the Wi-Fi lock that streaming holds.
@@ -63,6 +64,7 @@ class SinkService : Service() {
             bridge = created
             route = created
             NativeSink.registerPassthroughBridge(created)
+            NativeSink.setPcmChannels(created.pcmChannels())
         }
     }
 
@@ -99,6 +101,11 @@ class SinkService : Service() {
             takeFocus()
         } else if (!streaming && focus != null) {
             releaseFocus()
+        }
+        if (!streaming) {
+            // A receiver switched on or off changes it. While a stream plays, the answer could be about the
+            // device the stream itself holds.
+            bridge?.let { NativeSink.setPcmChannels(it.pcmChannels()) }
         }
     }
 
@@ -182,7 +189,10 @@ class SinkService : Service() {
         }
         lastError = null
         val created = SinkAdvertiser(this)
-        created.register(name, NativeSink.port())
+        // A server may have renamed the sink on an earlier run.
+        val kept = SinkStatus.parse(NativeSink.statusJson()).name.ifEmpty { name }
+        displayName = kept
+        created.register(kept, NativeSink.port())
         advertiser = created
         advertiserState = created
     }

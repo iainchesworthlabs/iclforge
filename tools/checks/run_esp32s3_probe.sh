@@ -273,7 +273,7 @@ idf.py "${IDF_ARGS[@]}" size
 # tr strips the box-drawing characters and the percentage's decimal point,
 # leaving fields awk can take. If that row ever moves or vanishes this yields
 # empty, and the note below fires instead of a bogus pass.
-DIRAM=$(idf.py "${IDF_ARGS[@]}" size 2>/dev/null | grep -m1 'DIRAM' | tr -cd '0-9 \n' | awk '{print $1}' || true)
+DIRAM=$(grep -m1 'DIRAM' < <(idf.py "${IDF_ARGS[@]}" size 2>/dev/null) | tr -cd '0-9 \n' | awk '{print $1}' || true)
 DIRAM="${DIRAM:-0}"
 if [[ "$DIRAM" == "0" ]]; then
     echo "note: could not find a DIRAM row in idf.py size's output;" \

@@ -52,6 +52,9 @@ bool source_open() {
     return true;
 }
 
+// Nothing is held open: a read names the partition and an offset.
+void source_close() {}
+
 // A partition has one thing in it, flashed with the application. There is
 // nowhere else to point it.
 bool source_set_location(const char*) { return false; }
