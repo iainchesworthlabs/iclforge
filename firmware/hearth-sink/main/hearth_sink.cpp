@@ -388,6 +388,7 @@ void end_play() {
     xSemaphoreGive(g_player_mutex);
     if (finished) {
         finished->stop();
+        player::source_close();
         // The sink is the Sendspin player's again (sendspin.hpp).
         player::sendspin_set_external(false);
     }
@@ -442,6 +443,7 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
             g_last_stats.failure = "memory";
             g_last_stats.error = static_cast<int>(room);
             xSemaphoreGive(g_player_mutex);
+            player::source_close();
             g_state.store("failed");
             return false;
         }
@@ -476,6 +478,7 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     const int needed_slots = static_cast<int>(config.layout.slots());
     if (needed_slots != g_sink_channels_open) {
         if (!player::sink_open(kSampleRate, needed_slots)) {
+            player::source_close();
             g_state.store("failed");
             player::sendspin_set_external(false);
             return false;
@@ -542,6 +545,7 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     if (!player->start()) {
         g_state.store("failed");
         player.reset();
+        player::source_close();
         player::sendspin_set_external(false);
         return false;
     }
@@ -1505,6 +1509,13 @@ extern "C" void app_main() {
         iclforge::Player* const current = g_player.get();
         xSemaphoreGive(g_player_mutex);
         if (current == nullptr) {
+            // Nothing plays: a Sendspin stream needs the network that is gone.
+            if (player::network_wants_reboot()) {
+                const auto activity = g_firmware.activity();
+                if (!activity.on_trial && !activity.busy && !activity.flash_mode) {
+                    g_firmware.restart("because the network did not come back");
+                }
+            }
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }

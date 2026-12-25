@@ -1,0 +1,1 @@
+**An ESP32 sink does not go deaf when a sender waits on a connection that the board does not read.** The small packets of such a sender could use all the Wi-Fi receive buffers of the board, and the board then got nothing until a restart. The board now releases these buffers at once. If a Wi-Fi link stops without a report from the radio, the board connects again by itself.

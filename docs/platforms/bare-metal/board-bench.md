@@ -209,7 +209,7 @@ An AC-4 file has three or four frames, which is too short for a stream. If a str
 
 ## Baselines
 
-`firmware/hearth-sink/baselines/` has one file for each profile. `board_suite.py run --record` writes it from a run with no error.
+`firmware/hearth-sink/baselines/` has one file for each profile. `board_suite.py run --record` writes it from a run with no error. It refuses `--only`, because the baseline is one run of all the rows.
 
 | Field | Contents |
 |---|---|

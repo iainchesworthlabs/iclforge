@@ -44,6 +44,16 @@ CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 # Wi-Fi when the cable is out. Only this profile has it: the FireBeetle boards have no PHY.
 CONFIG_ICLFORGE_EXAMPLE_NETWORK_ETHERNET=y
 
+# The MAC's receive buffers. A server may send the whole TCP window at once (23,040 bytes, 16 full frames, sdkconfig.p4),
+# and ESP-IDF's 20 buffers of 512 bytes hold 6 such frames. One of 1,536 bytes holds a full frame, so 20 of them hold
+# the window and the small packets between. On 2026-12-24 a TrueHD 5.1 play lost 151 frames ("no buffer" on the console)
+# and played 6 chunks of 980. Six buffers for sending in the place of 10, which are of the same size: a sink sends
+# little. Together 24,576 bytes more of internal RAM; ethernet.cpp keeps the
+# frames that wait for a reader in PSRAM, which gives about as much back during a play.
+CONFIG_ETH_DMA_BUFFER_SIZE=1536
+CONFIG_ETH_DMA_RX_BUFFER_NUM=20
+CONFIG_ETH_DMA_TX_BUFFER_NUM=6
+
 # The decode task's stack of an HTTP play (POST /play) in PSRAM, as the S3's is. The kit's internal RAM is what the
 # screen, the 16-slot TDM queue and both networks leave it: 74 KB at the start of a play, and an AC-4 5.1 play leaves
 # 8 to 10 KB of it at its tightest. With the stack's place left to the largest internal block (the player's fallback)

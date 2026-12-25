@@ -20,10 +20,16 @@
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "nvs.h"
+#include "esp_netif_net_stack.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "iclforge/link_watch.hpp"
+#include "lwip/etharp.h"
+#include "lwip/netif.h"
+#include "lwip/pbuf.h"
 #include "discovery.hpp"
 #include "settings.hpp"
+#include "net/frame_copy.hpp"
 #include "net/stack.hpp"
 
 namespace player::net {
@@ -67,6 +73,8 @@ constexpr std::array<std::uint32_t, 5> kRetryWaitSeconds{1, 2, 4, 8, 15};
 // the event loop's task like everything else here.
 const esp_event_base_t kRetryEvent = "HEARTH_WIFI_RETRY";
 constexpr std::int32_t kRetryDue = 0;
+// What the link check's timer posts, for the same reason.
+constexpr std::int32_t kLinkCheckDue = 1;
 // How soon the timer posts again if the event loop's queue was full.
 constexpr std::uint64_t kRepostMicros = 100U * 1000U;
 
@@ -107,6 +115,16 @@ bool g_held = false;
 // reported as, and since when.
 bool g_dropped = false;
 std::int64_t g_dropped_us = 0;
+// The check for a link that is dead without a word from the driver
+// (link_watch.hpp), and a restart of the station that it asked for and that
+// has not been done.
+iclforge::LinkWatch g_watch;
+bool g_restart_due = false;
+// The STA_STOP to come is that restart's, not somebody switching the station off.
+bool g_restarting = false;
+// The last thing the check asks for, a restart of the board: read by app_main's
+// loop (station_wants_reboot).
+std::atomic<bool> g_reboot_wanted{false};
 // The network the station last associated with, for the console.
 std::array<char, 33> g_ssid{};
 // Why the driver refused a connect on the spot, after which no disconnect
@@ -124,6 +142,159 @@ std::atomic<bool> g_joined{false};
 // The station is associated with its access point, address or not: what GET /status calls the
 // link. Set and cleared by the event loop's task.
 std::atomic<bool> g_associated{false};
+
+// What the station has heard since the last link check (LinkWatch::Heard). Set
+// by on_frame, on the driver's task.
+std::atomic<bool> g_heard_any{false};
+std::atomic<bool> g_heard{false};
+std::atomic<bool> g_gateway_answered{false};
+// The gateway, in network order. Zero when the network has none, and then the
+// link is not judged.
+std::atomic<std::uint32_t> g_gateway{0};
+// lwIP's own entry for the station's frames, which on_frame hands on to.
+netif_input_fn g_input = nullptr;
+
+// A part with PSRAM whose WiFi and lwIP still take internal RAM, the ESP32-P4, keeps every waiting
+// frame in PSRAM (frame_copy.hpp). The ESP32-S3's have PSRAM from ESP-IDF
+// (CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP), and the ESP32-C6 has none.
+#if CONFIG_SPIRAM && !CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
+constexpr bool kFramesInPsram = true;
+#else
+constexpr bool kFramesInPsram = false;
+#endif
+
+// Frames up to this many bytes go to lwIP as a copy of their own size.
+constexpr std::size_t kCopyUpTo = 1024;
+
+// lwIP keeps a frame until a program reads it, and with it one of the driver's
+// receive buffers: 1,848 bytes, of which the driver has 32 for all it receives.
+// A sender whose peer has stopped reading asks again and again with a one-byte
+// packet, and each of those kept a buffer until the board could receive nothing.
+// The copy gives the buffer back at once. What stays a whole buffer is a frame
+// near full size, and the TCP window bounds how many of those can wait.
+pbuf* smaller(pbuf* frame) {
+    if (frame->next != nullptr || frame->len > kCopyUpTo) {
+        return frame;
+    }
+    pbuf* const copy = pbuf_alloc(PBUF_RAW, frame->len, PBUF_RAM);
+    if (copy == nullptr) {
+        return frame;
+    }
+    std::memcpy(copy->payload, frame->payload, frame->len);
+    pbuf_free(frame);
+    return copy;
+}
+
+// Notes what arrives on the way into lwIP.
+err_t on_frame(pbuf* frame, netif* interface) {
+    constexpr std::size_t kEthernetHeader = 14;
+    constexpr std::size_t kArpFrame = kEthernetHeader + 28;
+    const auto* const bytes = static_cast<const std::uint8_t*>(frame->payload);
+    g_heard_any = true;
+    if (frame->len >= kEthernetHeader && std::memcmp(bytes, interface->hwaddr, 6) == 0) {
+        g_heard = true;
+        // EtherType ARP, operation "reply", and the sender's address.
+        if (frame->len >= kArpFrame && bytes[12] == 0x08 && bytes[13] == 0x06 && bytes[20] == 0 &&
+            bytes[21] == 2) {
+            std::uint32_t sender = 0;
+            std::memcpy(&sender, bytes + kEthernetHeader + 14, sizeof(sender));
+            if (sender == g_gateway) {
+                g_gateway_answered = true;
+            }
+        }
+    }
+    pbuf* const handed_on = kFramesInPsram ? frame_in_psram(frame) : smaller(frame);
+    const err_t result = g_input(handed_on, interface);
+    if (result != ERR_OK && handed_on != frame) {
+        // The caller frees its own frame when this fails, and that one is gone.
+        pbuf_free(handed_on);
+        return ERR_OK;
+    }
+    return result;
+}
+
+// On lwIP's task, by esp_netif_tcpip_exec. ESP-IDF adds the interface to lwIP
+// again at each start of the station, with lwIP's own entry.
+esp_err_t watch_frames(void*) {
+    auto* const interface = static_cast<netif*>(esp_netif_get_netif_impl(g_netif));
+    if (interface != nullptr && interface->input != nullptr && interface->input != &on_frame) {
+        g_input = interface->input;
+        interface->input = &on_frame;
+    }
+    return ESP_OK;
+}
+
+// The same. Every IPv4 host answers ARP, which a gateway may not do for a ping.
+esp_err_t probe_gateway(void*) {
+    auto* const interface = static_cast<netif*>(esp_netif_get_netif_impl(g_netif));
+    ip4_addr_t gateway{};
+    gateway.addr = g_gateway;
+    if (interface != nullptr && gateway.addr != 0) {
+        (void)etharp_request(interface, &gateway);
+    }
+    return ESP_OK;
+}
+
+void on_link_timer(void*) {
+    // Let go when the queue is full: the next one is seconds away.
+    (void)esp_event_post(kRetryEvent, kLinkCheckDue, nullptr, 0, 0);
+}
+
+// Stops the station and starts it on the network it has, for a driver that a
+// reconnect did not bring back. STA_START then connects as at any start.
+void restart_station() {
+    // Not waited for: the holder may be waiting for this task to handle an
+    // event. The next check tries again.
+    const std::unique_lock lock(g_mutex, std::try_to_lock);
+    if (!lock.owns_lock()) {
+        return;
+    }
+    if (!g_started) {
+        // Switched off since the check asked for this.
+        g_restart_due = false;
+        return;
+    }
+    std::printf("network: restarting the wifi station\n");
+    g_restarting = esp_wifi_stop() == ESP_OK;
+    if (const esp_err_t err = esp_wifi_start(); err != ESP_OK) {
+        std::printf("error: could not start the wifi station (%s); trying again\n",
+                    esp_err_to_name(err));
+        return;
+    }
+    g_restart_due = false;
+    // As after every start: see join().
+    (void)esp_wifi_set_ps(WIFI_PS_NONE);
+}
+
+void check_link() {
+    using Action = iclforge::LinkWatch::Action;
+    const iclforge::LinkWatch::Heard heard{.any = g_heard_any.exchange(false),
+                                           .board = g_heard.exchange(false),
+                                           .gateway = g_gateway_answered.exchange(false)};
+    switch (g_watch.tick(heard)) {
+        case Action::kNone:
+            break;
+        case Action::kProbe:
+            (void)esp_netif_tcpip_exec(&probe_gateway, nullptr);
+            break;
+        case Action::kReconnect:
+            std::printf("network: nothing came from '%s' for %u s and the gateway does not answer; "
+                        "connecting again\n",
+                        g_ssid.data(), g_watch.quiet_seconds());
+            // The disconnect this brings is handled as any other, and rejoins.
+            (void)esp_wifi_disconnect();
+            break;
+        case Action::kRestart:
+            g_restart_due = true;
+            break;
+        case Action::kReboot:
+            g_reboot_wanted = true;
+            break;
+    }
+    if (g_restart_due) {
+        restart_station();
+    }
+}
 
 void on_retry_timer(void*) {
     // Posted rather than done here, so that only the event loop's task ever
@@ -183,6 +354,10 @@ void on_failure() {
 }
 
 void on_event(void*, esp_event_base_t base, std::int32_t id, void* data) {
+    if (base == kRetryEvent && id == kLinkCheckDue) {
+        check_link();
+        return;
+    }
     if (base == kRetryEvent) {
         if (g_retry_due && g_trying) {
             g_retry_due = false;
@@ -205,6 +380,13 @@ void on_event(void*, esp_event_base_t base, std::int32_t id, void* data) {
         g_trying = false;
         g_retry_due = false;
         (void)esp_timer_stop(g_retry_timer);
+        if (g_restarting) {
+            g_restarting = false;
+            g_watch.dropped();
+        } else {
+            g_watch.stopped();
+            g_reboot_wanted = false;
+        }
         g_joined = false;
         g_associated = false;
         xEventGroupSetBits(g_events, kStoppedBit);
@@ -229,6 +411,7 @@ void on_event(void*, esp_event_base_t base, std::int32_t id, void* data) {
             return;
         }
         g_joined = false;
+        g_watch.dropped();
         if (g_held && !g_dropped) {
             const auto* event = static_cast<const wifi_event_sta_disconnected_t*>(data);
             g_dropped = true;
@@ -244,6 +427,7 @@ void on_event(void*, esp_event_base_t base, std::int32_t id, void* data) {
         // could not be renewed. DHCP goes on asking, and GOT_IP says when it
         // has one again.
         g_joined = false;
+        g_watch.dropped();
         return;
     }
     if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
@@ -252,6 +436,10 @@ void on_event(void*, esp_event_base_t base, std::int32_t id, void* data) {
         g_retry_due = false;
         g_held = true;
         g_joined = true;
+        g_gateway = event->ip_info.gw.addr;
+        (void)esp_netif_tcpip_exec(&watch_frames, nullptr);
+        g_watch.joined();
+        g_reboot_wanted = false;
         // station_up() says where the board is when it is waiting; this says
         // so for an address that came without it.
         if (g_dropped) {
@@ -299,7 +487,15 @@ void start_driver() {
         esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &on_event, nullptr));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &on_event, nullptr));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, &on_event, nullptr));
-    ESP_ERROR_CHECK(esp_event_handler_register(kRetryEvent, kRetryDue, &on_event, nullptr));
+    ESP_ERROR_CHECK(esp_event_handler_register(kRetryEvent, ESP_EVENT_ANY_ID, &on_event, nullptr));
+    esp_timer_create_args_t check{};
+    check.callback = &on_link_timer;
+    check.name = "wifi_check";
+    check.skip_unhandled_events = true;
+    esp_timer_handle_t check_timer = nullptr;
+    ESP_ERROR_CHECK(esp_timer_create(&check, &check_timer));
+    ESP_ERROR_CHECK(esp_timer_start_periodic(
+        check_timer, std::uint64_t{iclforge::LinkWatch::kTickSeconds} * 1000000U));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     g_driver = true;
 }
@@ -478,6 +674,8 @@ void station_stop() {
 }
 
 bool station_ready() { return g_joined; }
+
+bool station_wants_reboot() { return g_reboot_wanted; }
 
 std::string station_address() {
     if (!g_joined || g_netif == nullptr) {
