@@ -21,5 +21,4 @@ external_components:
 logger:
 
 iclforge:
-  version: main
   buffer_size: 16384

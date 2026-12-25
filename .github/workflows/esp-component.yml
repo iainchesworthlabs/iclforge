@@ -138,14 +138,15 @@ jobs:
   # changed under us - which is the failure most likely to happen quietly,
   # since that signature is not part of any stability promise.
   #
-  # It does NOT compile the firmware. That would clone iclforge at the
-  # configured ref and build the whole IDF project - several minutes, a network
-  # dependency on this repository's own default branch, and a result that says
-  # nothing a PR can act on, because the ref it fetched is not the code under
-  # review.
+  # The last step compiles one configuration, the README's, with the component and
+  # the library cloned from GitHub at the commit this run is for. `esphome config`
+  # passes on a component whose library cannot reach the build: that was so until
+  # 2026-12, and every documented setup stopped in CMake. The job runs where this
+  # workflow does: on main when the esp lane is lit, and nightly, not on a pull request.
   esphome:
     name: ESPHome external component
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,6 +196,9 @@ jobs:
             exit 1
           fi
           echo "rejected, as it should be"
+
+      - name: Compile the documented setup at this commit
+        run: esphome -s ref "$GITHUB_SHA" compile firmware/esphome/tests/install-from-git.yaml
 
   # DELIBERATELY NOT ARMED, for the same reason npm.yml's publish job is not.
   #

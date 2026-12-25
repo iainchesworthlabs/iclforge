@@ -23,7 +23,7 @@ from esphome.const import (
     CONF_TASK_STACK_IN_PSRAM,
 )
 
-from . import CONF_VERSION, add_library, iclforge_ns
+from . import CONF_VERSION, NO_VERSION, add_library, iclforge_ns
 
 DEPENDENCIES = ["esp32", "network"]
 
@@ -35,7 +35,7 @@ CONFIG_SCHEMA = cv.All(
     media_source.media_source_schema(IclForgeMediaSource)
     .extend(
         {
-            cv.Optional(CONF_VERSION, default="main"): cv.string_strict,
+            cv.Optional(CONF_VERSION): NO_VERSION,
             # Bitstream held between the network and the decoder: 32 KB is 0.57 s at 448 kbit/s.
             cv.Optional(CONF_BUFFER_SIZE, default=32768): cv.int_range(min=8192, max=1048576),
             cv.Optional(CONF_NUM_CHANNELS, default=2): cv.int_range(min=1, max=2),
@@ -48,7 +48,7 @@ CONFIG_SCHEMA = cv.All(
 
 
 async def to_code(config):
-    add_library(config[CONF_VERSION])
+    add_library()
     esp32.request_http_client()
     esp32.require_certificate_bundle()
 
