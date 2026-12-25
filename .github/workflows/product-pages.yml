@@ -76,7 +76,7 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@2a2533fcb30b08c935712c77edb35eb0f01ad07e # after v0.1.49
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@aa409d212deed668ee68fe93da55428b30180730 # after v0.1.49
     with:
       prefix: forge
       # The documentation (docs.yml). Without this, the deploy deletes it.
@@ -99,7 +99,7 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@2a2533fcb30b08c935712c77edb35eb0f01ad07e # after v0.1.49
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@aa409d212deed668ee68fe93da55428b30180730 # after v0.1.49
     with:
       prefix: forge
       preview: true
@@ -120,7 +120,7 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@2a2533fcb30b08c935712c77edb35eb0f01ad07e # after v0.1.49
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@aa409d212deed668ee68fe93da55428b30180730 # after v0.1.49
     with:
       mode: remove-preview
       prefix: forge
