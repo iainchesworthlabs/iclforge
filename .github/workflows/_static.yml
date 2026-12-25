@@ -417,7 +417,8 @@ jobs:
       # own (see the script's header), proved by
       # RangeModeChecks.test_merge_commits_are_excluded in
       # test_check_patch_attribution.py.
-      # New commits have the noreply address. The other one is only for commits that exist already.
+      # New commits have one of the two noreply addresses, which GitHub gives to one account. The last
+      # address is only for commits that exist already. tools/ci/precheck.py has the same list.
       - name: Patch attribution
         if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'dependabot/') }}
         shell: bash
@@ -426,6 +427,7 @@ jobs:
         run: |
           python3 tools/checks/check_patch_attribution.py --range "$BASE_SHA..HEAD" \
             --expect-name "Iain Chesworth" \
+            --expect-email "iainchesworth@users.noreply.github.com" \
             --expect-email "7805095+iainchesworth@users.noreply.github.com" \
             --expect-email "iain.chesworth@gmail.com"
 
