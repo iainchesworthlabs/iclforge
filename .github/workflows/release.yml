@@ -276,8 +276,8 @@ jobs:
     steps:
       # persist-credentials: false - "Push release tag" below pushes through
       # its own explicitly-scoped remote instead (mirroring _build.yml's
-      # quality-trend job and docs.yml's gh-deploy job), so actions/checkout's
-      # token never sits in this working tree's git config for the rest of
+      # quality-trend job), so actions/checkout's token
+      # never sits in this working tree's git config for the rest of
       # the job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

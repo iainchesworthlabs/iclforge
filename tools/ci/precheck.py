@@ -36,7 +36,11 @@ import plan_gate  # noqa: E402
 BRANCH_RE = re.compile(r"^(feature|bugfix|hotfix|docs|chore)/[a-z0-9]+(-[a-z0-9]+)*$")
 # The identity ci's patch-attribution step expects, as in _static.yml.
 EXPECT_NAME = "Iain Chesworth"
-EXPECT_EMAIL = "iain.chesworth@gmail.com"
+# New commits have the noreply address. The other one is only for commits that exist already.
+EXPECT_EMAILS = (
+    "7805095+iainchesworth@users.noreply.github.com",
+    "iain.chesworth@gmail.com",
+)
 
 
 @dataclass(frozen=True)
@@ -164,7 +168,9 @@ def main(argv: list[str]) -> int:
         results.append(Result("patch attribution", "skip", "no commits ahead of the base"))
     else:
         attribution = [py, "tools/checks/check_patch_attribution.py", "--range", f"{base}..HEAD"]
-        attribution += ["--expect-name", EXPECT_NAME, "--expect-email", EXPECT_EMAIL]
+        attribution += ["--expect-name", EXPECT_NAME]
+        for email in EXPECT_EMAILS:
+            attribution += ["--expect-email", email]
         results.append(run(attribution, name="patch attribution"))
 
     pwsh = shutil.which("pwsh")

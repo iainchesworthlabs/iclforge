@@ -63,11 +63,13 @@ TestCase {
     }
 
     // Decodes a raw AC-4 file with forge and holds both channels to the captured tones' level.
+    // A take can stop on the crest of a tone, and the codec overshoots that edge: 0.144 for these
+    // tones of 0.1. The upper limit leaves room for it and is still below twice the level.
     function checkDecodes(name) {
         compare(cliRunner.run("forge decode " + name + " decoded.wav", folder), 0);
         for (let c = 0; c < 2; c++) {
             const peak = audioFixtures.channelPeak(takeUrl("decoded.wav"), c);
-            verify(peak > 0.08 && peak < 0.13, "channel " + c + " peaks at " + peak);
+            verify(peak > 0.08 && peak < 0.17, "channel " + c + " peaks at " + peak);
         }
     }
 

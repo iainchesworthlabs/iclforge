@@ -35,7 +35,8 @@ call this project already makes everywhere else.
 Each commit's author (`--range`: and committer) name and email is checked
 against `--expect-name`/`--expect-email`, which default to this repository's
 own `git config user.name`/`user.email` - the identity every real commit in
-`git log` already carries. A patch whose author is correct but whose email
+`git log` already carries. `--expect-email` can be given more than once, and any
+of the addresses is then right. A patch whose author is correct but whose email
 has drifted (or vice versa) fails just as loudly as an AI-attributed one.
 
 Deliberately not checked here:
@@ -171,26 +172,28 @@ def commits_from_range(root: Path, rev_range: str) -> list[Commit]:
     return commits
 
 
-def check_commit(commit: Commit, expect_name: str, expect_email: str) -> list[str]:
+def check_commit(commit: Commit, expect_name: str, expect_emails: list[str]) -> list[str]:
     violations = []
+    accepted = {email.lower() for email in expect_emails}
+    expected = " or ".join(f"{expect_name} <{email}>" for email in expect_emails)
     for pattern, description in ATTRIBUTION_PATTERNS:
         if pattern.search(commit.text):
             violations.append(f"::error::{commit.label}: {description} in the commit message")
 
     def identity_ok(name: str, email: str) -> bool:
-        return name == expect_name and email.lower() == expect_email.lower()
+        return name == expect_name and email.lower() in accepted
 
     if not identity_ok(commit.author_name, commit.author_email):
         violations.append(
             f"::error::{commit.label}: author is {commit.author_name} <{commit.author_email}>, "
-            f"expected {expect_name} <{expect_email}>"
+            f"expected {expected}"
         )
     committer_email = commit.committer_email or ""
     committer_ok = identity_ok(commit.committer_name or "", committer_email)
     if commit.committer_name is not None and not committer_ok:
         violations.append(
             f"::error::{commit.label}: committer is {commit.committer_name} <{committer_email}>, "
-            f"expected {expect_name} <{expect_email}>"
+            f"expected {expected}"
         )
     return violations
 
@@ -205,7 +208,11 @@ def main() -> int:
     )
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--expect-name", help="default: this repo's git config user.name")
-    parser.add_argument("--expect-email", help="default: this repo's git config user.email")
+    parser.add_argument(
+        "--expect-email",
+        action="append",
+        help="default: this repo's git config user.email; repeat it to accept more than one",
+    )
     args = parser.parse_args()
 
     if bool(args.patch) == bool(args.rev_range):
@@ -213,8 +220,8 @@ def main() -> int:
 
     root: Path = args.root.resolve()
     expect_name = args.expect_name or git_config(root, "user.name")
-    expect_email = args.expect_email or git_config(root, "user.email")
-    if not expect_name or not expect_email:
+    expect_emails = args.expect_email or [git_config(root, "user.email")]
+    if not expect_name or not all(expect_emails):
         print(
             "::error::no --expect-name/--expect-email given, and "
             "git config user.name/user.email is unset"
@@ -232,7 +239,7 @@ def main() -> int:
 
     violations: list[str] = []
     for commit in commits:
-        violations.extend(check_commit(commit, expect_name, expect_email))
+        violations.extend(check_commit(commit, expect_name, expect_emails))
 
     for violation in violations:
         print(violation)

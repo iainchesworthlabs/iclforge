@@ -20,15 +20,15 @@
      commit of main the other four are from and the day it was made, since a
      figure on a badge carries no date and each series is written by its own job.
      All five link to the page explaining what the numbers mean. -->
-[![Speed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/speed.json)](https://iainchesworthlabs.github.io/iclforge/performance-quality/)
-[![Decode accuracy](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/accuracy.json)](https://iainchesworthlabs.github.io/iclforge/performance-quality/)
-[![Allocation per frame](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/memory.json)](https://iainchesworthlabs.github.io/iclforge/performance-quality/)
-[![Live growth](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/growth.json)](https://iainchesworthlabs.github.io/iclforge/performance-quality/)
-[![Figures measured on](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/measured.json)](https://iainchesworthlabs.github.io/iclforge/performance-quality/)
+[![Speed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/speed.json)](https://iainchesworthlabs.com/forge/docs/performance-quality/)
+[![Decode accuracy](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/accuracy.json)](https://iainchesworthlabs.com/forge/docs/performance-quality/)
+[![Allocation per frame](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/memory.json)](https://iainchesworthlabs.com/forge/docs/performance-quality/)
+[![Live growth](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/growth.json)](https://iainchesworthlabs.com/forge/docs/performance-quality/)
+[![Figures measured on](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/iainchesworthlabs/iclforge/quality-history/badges/measured.json)](https://iainchesworthlabs.com/forge/docs/performance-quality/)
 <!-- Supply chain & project meta -->
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/iainchesworthlabs/iclforge/badge)](https://scorecard.dev/viewer/?uri=github.com/iainchesworthlabs/iclforge)
 [![Latest release](https://img.shields.io/github/v/release/iainchesworthlabs/iclforge?include_prereleases&sort=semver)](https://github.com/iainchesworthlabs/iclforge/releases/latest)
-[![Docs](https://img.shields.io/badge/docs-published-2f7d7b)](https://iainchesworthlabs.github.io/iclforge/)
+[![Docs](https://img.shields.io/badge/docs-published-2f7d7b)](https://iainchesworthlabs.com/forge/docs/)
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-blue)](docs/building.md)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
@@ -423,7 +423,7 @@ must run the table generators in `tools/` again, see
 ## Documentation
 
 The published site is
-[iainchesworthlabs.github.io/iclforge](https://iainchesworthlabs.github.io/iclforge/). MkDocs builds it
+[iainchesworthlabs.com/forge/docs](https://iainchesworthlabs.com/forge/docs/). MkDocs builds it
 from `docs/`.
 
 - [Quick start](docs/quickstart.md): install Forge, build from source, or install a Hearth sink.

@@ -2,15 +2,16 @@
 """Build the documentation site: the pages, the API reference and the versions of older releases.
 
     python3 tools/docs/build_site.py --out site
-    python3 tools/docs/build_site.py --out site --previous old/versions --release v0.12.0-beta.1
+    python3 tools/docs/build_site.py --out site --published versions.json \\
+        --releases v0.12.0-beta.1 v0.11.0-beta.1 --kept kept.txt
 
-The root of the site is the documentation of `main`, at the addresses it has always had. Each
-release is below versions/<tag>/ with its own API reference, and versions/latest/ goes to the
-newest one.
+The root of the site is the documentation of `main`. Each release is below versions/<tag>/ with its
+own API reference, and versions/latest/ goes to the newest one. Only the newest KEEP releases stay.
 
-docs.yml replaces the whole gh-pages branch on each deployment, so it passes the versions that are
-published already as --previous. A release that is not among them is built from its tag. Each is
-about 75 MB, and GitHub Pages permits 1 GB, so only the newest KEEP stay.
+The documentation of a release does not change, so docs.yml does not build it or upload it again.
+It passes the published list of versions as --published. A release that is not in that list is built
+from its tag, and the others go to the file --kept, as the directories that the deployment must
+leave as they are. A version that is in neither is deleted by the deployment.
 """
 
 from __future__ import annotations
@@ -18,15 +19,16 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SITE_URL = "https://iainchesworthlabs.github.io/iclforge/"
+SITE_URL = "https://iainchesworthlabs.com/forge/docs/"
 KEEP = 8
+# The first release with the present names. The tools here cannot build an older one.
+FIRST = "v0.11.0-beta.1"
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$")
 
 
@@ -119,16 +121,16 @@ def build_release(tag: str, out: Path) -> None:
         page.write_text(mark_as_old(text, tag, to_root), encoding="utf-8")
 
 
-def write_index(versions: Path) -> list[str]:
-    """Drop the oldest versions, and write the list and the `latest` address. Returns what stays."""
-    tags = sorted(
-        (path.name for path in versions.iterdir() if path.is_dir() and TAG.match(path.name)),
-        key=order,
-        reverse=True,
-    )
-    for tag in tags[KEEP:]:
-        shutil.rmtree(versions / tag)
-    tags = tags[:KEEP]
+def choose_versions(published: list[str], releases: list[str]) -> tuple[list[str], list[str]]:
+    """The versions that the site has, newest first, and those of them that must be built."""
+    known = {tag for tag in published if TAG.match(tag)}
+    wanted = {tag for tag in releases if TAG.match(tag) and order(tag) >= order(FIRST)}
+    tags = sorted(known | wanted, key=order, reverse=True)[:KEEP]
+    return tags, [tag for tag in tags if tag not in known]
+
+
+def write_index(versions: Path, tags: list[str]) -> None:
+    """Write the list of the versions and the `latest` address."""
     (versions / "versions.json").write_text(json.dumps(tags) + "\n", encoding="utf-8")
     if tags:
         latest = versions / "latest"
@@ -139,29 +141,31 @@ def write_index(versions: Path) -> list[str]:
             f'<a href="../{tags[0]}/">{tags[0]}</a>\n',
             encoding="utf-8",
         )
-    return tags
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the documentation site.")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--previous", type=Path, help="the published versions/ directory")
-    parser.add_argument("--release", help="the tag of the newest release")
+    parser.add_argument("--published", type=Path, help="the versions.json of the published site")
+    parser.add_argument("--releases", nargs="*", default=[], help="the tags of the releases")
+    parser.add_argument("--kept", type=Path, help="the file for the directories to leave")
     options = parser.parse_args(argv)
-    if options.release:
-        order(options.release)
+    published = (
+        json.loads(options.published.read_text(encoding="utf-8")) if options.published else []
+    )
+    tags, missing = choose_versions(published, options.releases)
 
     build_pages(ROOT, "mkdocs.yml", options.out, strict=True)
     build_reference(ROOT, "development", options.out / "api")
 
     versions = options.out / "versions"  # docs/versions.md made it
-    if options.previous and options.previous.is_dir():
-        for path in options.previous.iterdir():
-            if path.is_dir() and TAG.match(path.name):
-                shutil.copytree(path, versions / path.name)
-    if options.release and not (versions / options.release).exists():
-        build_release(options.release, versions / options.release)
-    print(f"versions: {', '.join(write_index(versions)) or 'none'}")
+    for tag in missing:
+        build_release(tag, versions / tag)
+    write_index(versions, tags)
+    if options.kept:
+        kept = " ".join(f"versions/{tag}" for tag in tags if tag not in missing)
+        options.kept.write_text(kept + "\n", encoding="utf-8")
+    print(f"versions: {', '.join(tags) or 'none'} (built: {', '.join(missing) or 'none'})")
     return 0
 
 

@@ -102,19 +102,31 @@ class VersionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_site.order("../v1.0.0")
 
-    def test_the_index_keeps_the_newest_and_names_the_latest(self) -> None:
+    def test_a_release_that_is_not_published_is_built_and_the_others_stay(self) -> None:
+        tags, missing = build_site.choose_versions(
+            ["v0.12.0-beta.1", "v0.11.0-beta.1"],
+            ["v0.13.0-beta.1", "v0.12.0-beta.1", "v0.10.0-beta.1", "nightly"],
+        )
+        self.assertEqual(tags, ["v0.13.0-beta.1", "v0.12.0-beta.1", "v0.11.0-beta.1"])
+        self.assertEqual(missing, ["v0.13.0-beta.1"])
+
+    def test_only_the_newest_versions_stay(self) -> None:
+        published = [f"v1.{minor}.0" for minor in range(build_site.KEEP)]
+        tags, missing = build_site.choose_versions(published, ["v2.0.0", "v0.12.0"])
+        self.assertEqual(len(tags), build_site.KEEP)
+        self.assertEqual(missing, ["v2.0.0"])
+        self.assertNotIn("v1.0.0", tags)
+
+    def test_the_index_lists_the_versions_and_names_the_latest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             versions = Path(directory)
-            for minor in range(build_site.KEEP + 2):
-                (versions / f"v0.{minor}.0").mkdir()
-            tags = build_site.write_index(versions)
-            self.assertEqual(len(tags), build_site.KEEP)
-            self.assertFalse((versions / "v0.1.0").exists())
+            build_site.write_index(versions, ["v0.2.0", "v0.1.0"])
             self.assertEqual(
-                json.loads((versions / "versions.json").read_text(encoding="utf-8")), tags
+                json.loads((versions / "versions.json").read_text(encoding="utf-8")),
+                ["v0.2.0", "v0.1.0"],
             )
             self.assertIn(
-                f"url=../{tags[0]}/", (versions / "latest/index.html").read_text(encoding="utf-8")
+                "url=../v0.2.0/", (versions / "latest/index.html").read_text(encoding="utf-8")
             )
 
     def test_an_old_page_says_so_and_is_not_indexed(self) -> None:
