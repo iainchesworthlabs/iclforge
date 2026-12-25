@@ -575,7 +575,11 @@ TEST_CASE("MPEG-TS describe() names every demux error", "[mpegts][reader]") {
                              iclforge::containers::mpegts::DemuxError::kNoAudioStream,
                              iclforge::containers::mpegts::DemuxError::kMalformed,
                              iclforge::containers::mpegts::DemuxError::kLimitExceeded,
-                             iclforge::containers::mpegts::DemuxError::kScrambled}) {
+                             iclforge::containers::mpegts::DemuxError::kScrambled,
+                             iclforge::containers::mpegts::DemuxError::kSampleAes,
+                             iclforge::containers::mpegts::DemuxError::kMissingKey,
+                             iclforge::containers::mpegts::DemuxError::kWrongKey,
+                             iclforge::containers::mpegts::DemuxError::kUnsupportedScrambling}) {
         CHECK_FALSE(iclforge::containers::mpegts::describe(error).empty());
         CHECK(iclforge::containers::mpegts::describe(error) != "unknown error");
     }
@@ -1608,7 +1612,26 @@ TEST_CASE("MPEG-TS refuses an audio PID whose packets are scrambled",
             const auto file = scrambled(clear, 0x0100, static_cast<std::uint8_t>(control));
             const auto out = iclforge::containers::mpegts::demux(file);
             REQUIRE_FALSE(out.has_value());
-            CHECK(out.error() == DemuxError::kScrambled);
+            // 1 is reserved (ETSI TS 100 289 Table 1): no control word can be right for it.
+            CHECK(out.error() == (control == 1 ? DemuxError::kUnsupportedScrambling
+                                               : DemuxError::kScrambled));
+        }
+    }
+
+    SECTION("a scrambling_descriptor that names another algorithm is a refusal, with any key") {
+        // EN 300 468 section 6.2.32: 0x01 and 0x02 are DVB-CSA, 0x10 is DVB-CISSA version 1.
+        for (const int mode : {0x01, 0x02, 0x10}) {
+            CAPTURE(mode);
+            const Bytes descriptor{std::byte{0x65}, std::byte{1}, static_cast<std::byte>(mode)};
+            std::uint8_t cc = 0;
+            auto file = clear;
+            const auto pmt = psi_packet(0x1000, cc, pmt_section(1, streams, descriptor));
+            std::ranges::copy(pmt, file.begin() + 188);
+            file = scrambled(file, 0x0100, 2);
+            const auto out = iclforge::containers::mpegts::demux(file);
+            REQUIRE_FALSE(out.has_value());
+            CHECK(out.error() == (mode == 0x10 ? DemuxError::kScrambled
+                                               : DemuxError::kUnsupportedScrambling));
         }
     }
 

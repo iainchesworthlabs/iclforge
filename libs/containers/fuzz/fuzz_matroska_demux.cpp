@@ -6,6 +6,7 @@
 
 #include "iclforge/containers/matroska/reader.hpp"
 #include "iclforge/containers/matroska/text.hpp"
+#include "protected_keys.hpp"
 
 // iclforge::containers::matroska::demux and iclforge::containers::matroska::Reader are the first
 // thing to touch a container nobody has vetted: a disc rip, a broadcast capture, an HTTP download.
@@ -20,11 +21,14 @@
 // anywhere - inside an id, inside a size vint, inside a frame. The
 // chunking below is driven by the input's own first byte so the mutation
 // engine can steer where those edges land.
-extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+namespace {
+
+void run(const std::uint8_t* data, std::size_t size,
+         const iclforge::containers::matroska::ReadOptions& options) {
     const std::span<const std::byte> bytes{reinterpret_cast<const std::byte*>(data), size};
 
     // Batch, zero-copy: frames come back as views into `bytes`.
-    if (const auto out = iclforge::containers::matroska::demux(bytes)) {
+    if (const auto out = iclforge::containers::matroska::demux(bytes, options)) {
         for (const auto& frame : out->frames) {
             // Touch every frame: a span that escaped its buffer is only a
             // bug if something reads it, and ASan only reports it then.
@@ -58,7 +62,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     // Incremental, over chunk boundaries the input itself picks.
     const std::size_t chunk = size == 0 ? 1 : (static_cast<std::size_t>(data[0]) % 64) + 1;
-    iclforge::containers::matroska::Reader reader{};
+    iclforge::containers::matroska::Reader reader{options};
     const auto sink = [](std::span<const std::byte> frame) {
         volatile std::byte last{};
         for (const auto b : frame) {
@@ -69,9 +73,19 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     for (std::size_t offset = 0; offset < size; offset += chunk) {
         const auto take = chunk < size - offset ? chunk : size - offset;
         if (!reader.push(bytes.subspan(offset, take), sink)) {
-            return 0;  // a rejected file is the expected outcome, not a finding
+            return;  // a rejected file is the expected outcome, not a finding
         }
     }
     (void)reader.finish();
+}
+
+}  // namespace
+
+// Once as a reader with no keys, which refuses a protected track, and once with the keys of the
+// protected seeds (protected_keys.hpp), which reads it. The track is then asked for by its number:
+// the encrypted seed is Opus, which the reader does not select.
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    run(data, size, {});
+    run(data, size, {.track_number = 1, .keys = iclforge::fuzz::protected_keys()});
     return 0;
 }

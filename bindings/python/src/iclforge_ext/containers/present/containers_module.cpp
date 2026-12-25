@@ -1,5 +1,13 @@
 #include "optional_modules.hpp"
 
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
 #include "iclforge/containers/matroska/reader.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
@@ -23,6 +31,27 @@ namespace py = pybind11;
 using detail::to_bytes;
 using detail::to_bytes_list;
 using detail::KwargBinder;
+
+namespace {
+
+// The options of a reader with the `keys` argument of its demux function: a list of decryption keys
+// in the text form of a key file, or None. An error does not repeat what is in the list.
+template <typename Options>
+Options read_options(const std::optional<std::string>& keys) {
+    Options options;
+    if (keys) {
+        auto parsed = iclforge::base::crypto::parse_decryption_keys(
+            std::as_bytes(std::span<const char>{*keys}), "keys");
+        if (!parsed) {
+            throw py::value_error(parsed.error().message);
+        }
+        options.keys =
+            std::make_shared<const iclforge::base::crypto::DecryptionKeys>(*std::move(parsed));
+    }
+    return options;
+}
+
+}  // namespace
 
 void register_containers(py::module_& m) {
     // --- Containers (Python bindings completeness) ------------------------------------------
@@ -205,50 +234,63 @@ void register_containers(py::module_& m) {
 
     containers.def(
         "demux_matroska",
-        [](const py::buffer& file) {
+        [](const py::buffer& file, const std::optional<std::string>& keys) {
             const auto bytes = to_bytes(file);
-            const auto demuxed = iclforge::containers::matroska::demux(bytes);
+            const auto options = read_options<iclforge::containers::matroska::ReadOptions>(keys);
+            const auto demuxed = iclforge::containers::matroska::demux(bytes, options);
             if (!demuxed) {
+                if (iclforge::containers::matroska::is_encryption_error(demuxed.error())) {
+                    if (const auto refused =
+                            iclforge::containers::matroska::list_refused_tracks(bytes, options)) {
+                        throw py::value_error(
+                            iclforge::containers::matroska::describe_refusal(*refused));
+                    }
+                }
                 throw py::value_error(
                     std::string{iclforge::containers::matroska::describe(demuxed.error())});
             }
             return py::make_tuple(demuxed->track.codec_id,
                                   to_bytes_list(demuxed->frames));
         },
-        py::arg("file"),
-        "(codec_id, frames) back out of a Matroska file - the read twin of mux_matroska.");
+        py::arg("file"), py::arg("keys") = py::none(),
+        "(codec_id, frames) back out of a Matroska file - the read twin of mux_matroska. "
+        "`keys` is a list of decryption keys in the form of a key file, for an encrypted track.");
 
     containers.def(
         "demux_mp4",
-        [](const py::buffer& file) {
+        [](const py::buffer& file, const std::optional<std::string>& keys) {
             const auto bytes = to_bytes(file);
-            const auto demuxed = iclforge::containers::mp4::demux(bytes);
+            const auto options = read_options<iclforge::containers::mp4::ReadOptions>(keys);
+            const auto demuxed = iclforge::containers::mp4::demux(bytes, options);
             if (!demuxed) {
-                if (demuxed.error() == iclforge::containers::mp4::DemuxError::kProtectedTrack) {
+                if (iclforge::containers::mp4::is_protection_error(demuxed.error())) {
                     // Which track, and with what scheme and KID, as `forge demux` says it.
-                    if (const auto refused = iclforge::containers::mp4::list_refused_tracks(bytes)) {
-                        throw py::value_error(iclforge::containers::mp4::describe_refusal(*refused));
+                    if (const auto refused =
+                            iclforge::containers::mp4::list_refused_tracks(bytes, options)) {
+                        throw py::value_error(
+                            iclforge::containers::mp4::describe_refusal(*refused));
                     }
                 }
                 throw py::value_error(
                     std::string{iclforge::containers::mp4::describe(demuxed.error())});
             }
             const auto& config = demuxed->track.codec_config;
-            return py::make_tuple(
-                demuxed->track.codec_id,
-                py::bytes(reinterpret_cast<const char*>(config.payload.data()),
-                          config.payload.size()),
-                to_bytes_list(demuxed->samples));
+            return py::make_tuple(demuxed->track.codec_id,
+                                  py::bytes(reinterpret_cast<const char*>(config.payload.data()),
+                                            config.payload.size()),
+                                  to_bytes_list(demuxed->samples));
         },
-        py::arg("file"),
+        py::arg("file"), py::arg("keys") = py::none(),
         "(codec_id, codec_config_payload, samples) back out of an MP4 - the read twin of "
-        "mux_mp4. codec_config_payload is the raw dac3/dec3/dac4 box body, verbatim.");
+        "mux_mp4. codec_config_payload is the raw dac3/dec3/dac4 box body, verbatim. "
+        "`keys` is a list of decryption keys in the form of a key file, for a protected track.");
 
     containers.def(
         "demux_mpegts",
-        [](const py::buffer& file) {
+        [](const py::buffer& file, const std::optional<std::string>& keys) {
             const auto bytes = to_bytes(file);
-            const auto demuxed = iclforge::containers::mpegts::demux(bytes);
+            const auto demuxed = iclforge::containers::mpegts::demux(
+                bytes, read_options<iclforge::containers::mpegts::ReadOptions>(keys));
             if (!demuxed) {
                 throw py::value_error(
                     std::string{iclforge::containers::mpegts::describe(demuxed.error())});
@@ -259,10 +301,11 @@ void register_containers(py::module_& m) {
                                    : iclforge::containers::mpegts::AudioCodec::kAc3;
             return py::make_tuple(codec, to_bytes_list(demuxed->payloads));
         },
-        py::arg("file"),
+        py::arg("file"), py::arg("keys") = py::none(),
         "(codec, pes_payloads) back out of a transport stream. Payloads are PES payloads, "
         "not necessarily one access unit each - concatenate and re-split with "
-        "ac3.split_access_units for the A/52 codecs.");
+        "ac3.split_access_units for the A/52 codecs. `keys` is a list of decryption keys in the "
+        "form of a key file, for a protected stream.");
 }
 
 }  // namespace iclforge::python

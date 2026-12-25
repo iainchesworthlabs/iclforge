@@ -5,6 +5,7 @@
 
 #include "iclforge/containers/mp4/reader.hpp"
 #include "iclforge/containers/mp4/text.hpp"
+#include "protected_keys.hpp"
 
 // iclforge::containers::mp4::demux, iclforge::containers::mp4::Reader and
 // iclforge::containers::mp4::demux_seekable over bytes nobody has vetted. An MP4 is a harder target than the Matroska sibling for one reason: its sample table is
@@ -20,10 +21,13 @@
 // chunk edges and has to decide, per sample, whether the bytes it names have
 // arrived yet or are already gone. The chunk size comes from the input's own
 // first byte so the mutation engine can steer where those edges land.
-extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+namespace {
+
+void run(const std::uint8_t* data, std::size_t size,
+         const iclforge::containers::mp4::ReadOptions& options) {
     const std::span<const std::byte> bytes{reinterpret_cast<const std::byte*>(data), size};
 
-    if (const auto out = iclforge::containers::mp4::demux(bytes)) {
+    if (const auto out = iclforge::containers::mp4::demux(bytes, options)) {
         for (const auto& sample : out->samples) {
             // Touch every byte: a span that escaped its buffer is only a bug
             // if something reads it, and ASan only reports it then.
@@ -40,8 +44,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     // A protected track's sinf is attacker-controlled as well: its boxes nest inside a sample
     // entry whose own length is the file's say-so, and the words describe_refusal() builds from
-    // them (the seeds are protected files, so this reaches the sinf/tenc parse).
-    if (const auto refused = iclforge::containers::mp4::list_refused_tracks(bytes)) {
+    // them.
+    if (const auto refused = iclforge::containers::mp4::list_refused_tracks(bytes, options)) {
         volatile std::size_t words = iclforge::containers::mp4::describe_refusal(*refused).size();
         (void)words;
     }
@@ -69,7 +73,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), take, out.begin());
             return take;
         };
-        (void)iclforge::containers::mp4::demux_seekable(read_at, size, {}, sink);
+        (void)iclforge::containers::mp4::demux_seekable(read_at, size, {}, sink, options);
         // The text tracks go through the sample tables the same way, by a parser of their own.
         for (const auto& track : iclforge::containers::mp4::read_text_tracks(read_at, size)) {
             for (const auto& cue : track.cues) {
@@ -79,15 +83,24 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
 
     const std::size_t chunk = size == 0 ? 1 : (static_cast<std::size_t>(data[0]) % 64) + 1;
-    iclforge::containers::mp4::Reader reader{};
+    iclforge::containers::mp4::Reader reader{options};
     for (std::size_t offset = 0; offset < size; offset += chunk) {
         const auto take = chunk < size - offset ? chunk : size - offset;
         if (!reader.push(bytes.subspan(offset, take), sink)) {
-            return 0;  // a rejected file is the expected outcome, not a finding
+            return;  // a rejected file is the expected outcome, not a finding
         }
     }
     (void)reader.finish();
     volatile std::size_t refused = reader.refused_tracks().size();
     (void)refused;
+}
+
+}  // namespace
+
+// Once as a reader with no keys, which refuses a protected track, and once with the keys of the
+// protected seeds (protected_keys.hpp), which reads it.
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    run(data, size, {});
+    run(data, size, {.keys = iclforge::fuzz::protected_keys()});
     return 0;
 }

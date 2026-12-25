@@ -3,6 +3,7 @@
 #include <span>
 
 #include "iclforge/containers/mpegts/reader.hpp"
+#include "protected_keys.hpp"
 
 // iclforge::containers::mpegts::demux and iclforge::containers::mpegts::Reader over bytes nobody
 // has vetted.
@@ -23,10 +24,13 @@
 // partial PES across chunk edges that can fall anywhere. The chunk size
 // comes from the input's own first byte so the mutation engine can steer
 // where those edges land.
-extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+namespace {
+
+void run(const std::uint8_t* data, std::size_t size,
+         const iclforge::containers::mpegts::ReadOptions& options) {
     const std::span<const std::byte> bytes{reinterpret_cast<const std::byte*>(data), size};
 
-    if (const auto out = iclforge::containers::mpegts::demux(bytes)) {
+    if (const auto out = iclforge::containers::mpegts::demux(bytes, options)) {
         for (const auto& payload : out->payloads) {
             volatile std::byte sink{};
             for (const auto b : payload) {
@@ -37,7 +41,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
 
     const std::size_t chunk = size == 0 ? 1 : (static_cast<std::size_t>(data[0]) % 64) + 1;
-    iclforge::containers::mpegts::Reader reader{};
+    iclforge::containers::mpegts::Reader reader{options};
     const auto sink = [](std::span<const std::byte> payload) {
         volatile std::byte last{};
         for (const auto b : payload) {
@@ -48,9 +52,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     for (std::size_t offset = 0; offset < size; offset += chunk) {
         const auto take = chunk < size - offset ? chunk : size - offset;
         if (!reader.push(bytes.subspan(offset, take), sink)) {
-            return 0;  // a rejected stream is the expected outcome, not a finding
+            return;  // a rejected stream is the expected outcome, not a finding
         }
     }
     (void)reader.finish(sink);
+}
+
+}  // namespace
+
+// Once as a reader with no keys, which refuses a protected track, and once with the keys of the
+// protected seeds (protected_keys.hpp), which reads it.
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    run(data, size, {});
+    run(data, size, {.keys = iclforge::fuzz::protected_keys()});
     return 0;
 }

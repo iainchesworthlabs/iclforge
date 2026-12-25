@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import Hearth
+import HearthDecryption
 import HearthLanguage
 
 // The Settings page: playback,
@@ -43,6 +44,13 @@ ScrollView {
         defaultSuffix: "txt"
         nameFilters: [qsTr("Text files (*.txt)"), qsTr("All files (*)")]
         onAccepted: HearthController.exportDiagnostics(selectedFile.toString())
+    }
+
+    FileDialog {
+        id: decryptionKeyDialog
+        title: qsTr("Choose the file of decryption keys")
+        nameFilters: [qsTr("Text files (*.txt)"), qsTr("All files (*)")]
+        onAccepted: DecryptionKeySetting.choose(selectedFile)
     }
 
     // The same report Save/Copy already produce, refreshed on a timer while
@@ -238,6 +246,71 @@ ScrollView {
                             text: qsTr("Shows the lyrics later (+) or sooner (-) than the music, on top of the "
                                       + "timing in the lyrics file. Nudge it when the words are off against "
                                       + "this output.")
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontSmall
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    // The keys that the listener already has for encrypted files.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        Text {
+                            text: qsTr("Decryption keys")
+                            color: Theme.text
+                            font.pixelSize: Theme.fontNormal
+                            elide: Text.ElideRight
+                            Layout.preferredWidth: root.labelWidth
+                        }
+                        Text {
+                            objectName: "settingsDecryptionKeyFile"
+                            Layout.fillWidth: true
+                            text: DecryptionKeySetting.file.length > 0 ? Theme.ltr(DecryptionKeySetting.file)
+                                  : DecryptionKeySetting.active ? qsTr("From the environment")
+                                  : qsTr("None")
+                            color: Theme.text
+                            font.family: Theme.monoFamily
+                            font.pixelSize: Theme.fontSmall
+                            elide: Text.ElideMiddle
+                        }
+                        AppButton {
+                            objectName: "settingsDecryptionKeyChoose"
+                            text: qsTr("Choose…")
+                            Accessible.description: qsTr("Choose the file of decryption keys")
+                            onClicked: decryptionKeyDialog.open()
+                        }
+                        AppButton {
+                            objectName: "settingsDecryptionKeyReset"
+                            //: Button: use no file of decryption keys.
+                            text: qsTr("Reset", "decryption keys")
+                            visible: DecryptionKeySetting.file.length > 0
+                            onClicked: DecryptionKeySetting.clear()
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        visible: DecryptionKeySetting.error.length > 0
+                        Item { Layout.preferredWidth: root.labelWidth }
+                        Text {
+                            objectName: "settingsDecryptionKeyError"
+                            Layout.fillWidth: true
+                            text: DecryptionKeySetting.error
+                            color: Theme.accentInk
+                            font.pixelSize: Theme.fontSmall
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        Item { Layout.preferredWidth: root.labelWidth }
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("A text file with the keys for encrypted MP4, WebM and transport "
+                                      + "streams, which you must already have. It applies at once, to "
+                                      + "files that you open after this. Hearth keeps the path, and not the keys.")
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
                             wrapMode: Text.WordWrap

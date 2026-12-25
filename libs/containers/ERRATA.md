@@ -1,4 +1,7 @@
-# iclforge::containers: TrueHD in the containers
+# iclforge::containers: TrueHD in the containers, and encryption
+
+The first part of this page is about TrueHD. [Common Encryption](#common-encryption) and
+[Encryption in the other containers](#encryption-in-the-other-containers) follow it.
 
 TH spec §21 names the transport formats a TrueHD stream travels in and gives each a line or a table. It gives no byte
 layout for any of them. This page records what the TrueHD code in `libs/containers` does for each, where the layout
@@ -252,3 +255,84 @@ in PES packets of their own and once at the front of the packet that carries the
 fixture's samples (`tools/checks/verify_truehd_local_streams.py --self-test`; the old `forge decode` reads the same files
 as AC-3 and stops with "no 0x0B77 sync word where a frame should begin"). What is not known is any real disc's layout:
 that is open question 9.
+
+## Common Encryption
+
+The readers decrypt a track that ISO/IEC 23001-7 protects, with keys that the operator has. **The project does not hold
+the text of that standard.** The schemes in `src/cenc/` are written from its public contents list, from the public
+descriptions of W3C ("Stream Format and Initialization Data") and Apple, and from ISO/IEC 14496-12's sample groups and
+auxiliary information. Where those leave a question open, files were made with `tools/generators/cenc_make_protected.py`
+and given to three programs, whose source was not read: GPAC 2.2.1 (`MP4Box -decrypt`), FFmpeg 6.1.1 (`-decryption_key`)
+and Shaka Packager 3.9.3. The entries give what each of them did, on 2026-12-25.
+
+**E1. The block counter of `cenc` and `cens` is 64 bits, and wraps.** With an 8-byte IV, the counter is the other half of
+the block, and nothing can carry. With a 16-byte IV whose low half is close to its end, the count wraps in FFmpeg and Shaka
+Packager and the high half stays as it is. GPAC carries into the high half. The reader follows the first two.
+
+**E2. A sample with no subsample map ignores the pattern.** A `tenc` that says 1:9 and a sample that has no map: FFmpeg and
+GPAC read every whole block as encrypted, and Shaka Packager reads the pattern. The contents list of the standard has
+"whole-block full sample encryption" and "pattern encryption" as separate clauses, which agrees with the first two, so the
+reader does as they do. A file from Shaka Packager is not affected: for audio it writes no pattern (0:0).
+
+**E3. Several protected ranges in one sample.** The four schemes go from one range to the next in different ways:
+
+| Scheme | Reading | Agree | Do not |
+|---|---|---|---|
+| `cenc` | One key stream runs through the ranges, in the middle of a block if a range ends there | All three | |
+| `cbc1` | One chain runs through the ranges. Each range is whole blocks, or its last part is clear | GPAC, Shaka Packager | FFmpeg |
+| `cens` | Only the encrypted blocks count, through the whole sample. The pattern starts again in each range | FFmpeg, Shaka Packager | GPAC, for 1:0 and for 2:1 with ranges that are not whole patterns |
+| `cbcs` | The chain starts from the IV in each range, and the pattern starts again | All three | FFmpeg, for 0:0 with a map |
+
+A map with the pattern 0:0 in `cens` is read by Shaka Packager as this reader reads it, and by neither of the others.
+
+**E4. The bytes after the last whole block are clear** in `cbc1`, `cens` and `cbcs`. All three agree.
+
+**E5. The index of a sample group in a fragment.** An index in `sbgp` above 0x10000 is an entry of the `sgpd` in the same
+fragment. A lower one is an entry of the movie's `sgpd`. If the movie has none, the reader takes the fragment's own, because
+GPAC writes that.
+
+**E6. Where the auxiliary information is.** The reader takes the IVs and the maps from `senc`, or from where `saio` and `saiz`
+say. For a file without fragments, GPAC writes `senc` directly in `trak`, and `saiz` and `saio` in `stbl`; the reader looks
+in both. The `uuid` box of PIFF is read as `senc`, but not with its flag 0x1, which replaces the parameters of the track.
+
+**E7. Shaka Packager's rotation of raw keys.** For each period, it moves the key ID and the key one byte to the left, in a
+circle, and names the new key ID in a `seig` group of the fragment (index 0x10001). The key ID in `tenc` is all zeros. A key
+list for such a file needs an entry for each period.
+
+**E8. What is refused as not supported:** a `csgp` box for `seig`, `sgpd` version 0 for `seig`, more than one key in a sample
+(the multi-key form of `seig` and `senc` version 1 and later), and a scheme with a different name.
+
+**E9. How a wrong key shows.** The encryption has no check of its own, so the reader looks at the first sample of each key: the
+sync word of AC-3 and E-AC-3, the lengths of TrueHD's access units, and for IAMF whether the OBUs add up to a Temporal Unit. For
+AC-4 it compares the version, the sampling frequency and the frame rate in the first four samples with the `dac4` box (7 bits in
+each). A map that leaves those bytes clear hides a wrong key, and then only a decoder finds it.
+
+What is not tested: a file from a commercial service, and a track that another program encrypted as `mlpa` or `ac-4`.
+
+## Encryption in the other containers
+
+**W1. WebM and Matroska.** `ContentEncryption` with AES (`ContentEncAlgo` 5) in counter mode is read as webmproject.org's "WebM
+Encryption" gives it: a signal byte before each frame, an 8-byte IV, and the partitions of a frame that is only partly
+encrypted. RFC 9559 defines the elements and gives no layout for the frame. No other `ContentEncAlgo` has a published one. If a track
+is compressed and encrypted, the encoding with the highest `ContentEncodingOrder` is undone first (RFC 9559, `ContentEncodingOrder`).
+Shaka Packager wrote the test file, with whole frames; the partitions are tested with files from the tests.
+
+**S1. HLS SAMPLE-AES** follows Apple's "MPEG-2 Stream Encryption Format for HTTP Live Streaming". The first 16 bytes of each
+syncframe are clear, and the rest is one AES-CBC chain, with a last part of a block clear. Two readings come from Shaka Packager's
+output, not from the text:
+
+- The chain starts again from the IV with each AC-3 syncframe, and with each E-AC-3 audio frame of six blocks. It goes on through
+  the dependent substreams and through the other programmes of that audio frame.
+- A wrong IV spoils the first frame of each chain only. The reader thus looks at the CRC of those frames, and stops after three
+  that are wrong.
+
+**D1. DVB-CISSA** version 1 (ETSI TS 103 127 V1.1.1 section 6.3) is AES-128-CBC with the IV "DVBTMCPTAESCISSA", on the payload of
+each transport packet, or on that of each PES packet by the part of it in one transport packet. The 0 to 15 bytes at the end are
+clear. The four vectors of Annex B are the only reference, for the cipher. The scrambled streams in the tests are the project's
+own, because no available program writes one. More readings:
+
+- `transport_scrambling_control` 1 is reserved, and is refused.
+- If the PMT has a `scrambling_descriptor`, its mode must be 0x10. If it has none, the stream is taken to be DVB-CISSA, and a wrong
+  guess shows as a wrong key.
+- The reader looks for the start of a frame only in a PES packet that says it has one (`data_alignment_indicator`). A stream that
+  is scrambled in the PES and never sets that bit does not show a wrong key.

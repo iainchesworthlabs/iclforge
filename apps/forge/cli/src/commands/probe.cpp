@@ -476,6 +476,12 @@ void write_access_unit(JsonWriter& json, const io::ProbeAccessUnit& unit, Detail
 // on the line after the file's name; nothing for a bare stream.
 void print_container(const iclforge::apps::ContainerFacts& facts) {
     using iclforge::apps::ContainerKind;
+    const auto print_protection = [&facts] {
+        if (facts.protection.has_value()) {
+            fmt::println("{:<16}{}; read with your decryption key", "protection",
+                         facts.protection->description);
+        }
+    };
     switch (facts.kind) {
         case ContainerKind::kUnknown:
             return;
@@ -485,6 +491,7 @@ void print_container(const iclforge::apps::ContainerFacts& facts) {
                 "payloads, {}-byte packets",
                 "container", facts.track, facts.program_number, facts.stream_type, facts.signalling,
                 facts.samples, facts.packet_size);
+            print_protection();
             return;
         case ContainerKind::kMp4:
         case ContainerKind::kMatroska:
@@ -502,6 +509,7 @@ void print_container(const iclforge::apps::ContainerFacts& facts) {
                  facts.codec_id, facts.samples,
                  facts.kind == ContainerKind::kMp4 ? "samples" : "frames", facts.sample_rate,
                  timescale, facts.channels, box);
+    print_protection();
     // What else the file holds and this reads none of: a picture, a subtitle track.
     if (!facts.other_tracks.empty()) {
         std::string others;
@@ -512,7 +520,8 @@ void print_container(const iclforge::apps::ContainerFacts& facts) {
             others += fmt::format("{} track {} '{}' ({})", other.kind, other.id, other.codec_id,
                                   other.language);
             if (other.protection.has_value()) {
-                others += fmt::format(", protected, not read ({})", other.protection->description);
+                others += fmt::format(", protected{} ({})", other.has_key ? "" : ", not read",
+                                      other.protection->description);
             }
         }
         fmt::println("{:<16}{}", "other tracks", others);

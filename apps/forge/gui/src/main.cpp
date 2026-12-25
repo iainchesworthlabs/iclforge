@@ -24,7 +24,9 @@
 #include "iclforge/ac3/version.hpp"
 #include "encoder_controller.hpp"
 #include "stream_player_controller.hpp"
+#include "decryption_key_setting.hpp"
 #include "language_manager.hpp"
+#include "operator_keys.hpp"
 #include "qml_garbage.hpp"
 #include "settings_migration.hpp"
 #include "window_memory.hpp"
@@ -745,6 +747,12 @@ int main(int argc, char* argv[]) {
     LanguageManager language_manager(app, engine);
     language_manager.applyInitialLanguage();
     engine.rootContext()->setContextProperty(QStringLiteral("languageManager"), &language_manager);
+
+    // Before the QML too, so that a file opened from the command line already has its key.
+    DecryptionKeySetting decryption_keys{iclforge::apps::set_operator_keys};
+    decryption_keys.applyInitial();
+    engine.rootContext()->setContextProperty(QStringLiteral("decryptionKeySetting"),
+                                             &decryption_keys);
 
     // The window's size, position and maximised state, kept in the store between starts
     // (apps/shared/preferences/src/window_placement.hpp has the keys and the rules). Main.qml is

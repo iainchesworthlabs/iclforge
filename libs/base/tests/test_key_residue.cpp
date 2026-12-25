@@ -32,6 +32,7 @@
 
 #include "crypto_test_support.hpp"
 #include "iclforge/base/crypto/credentials.hpp"
+#include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/base/crypto/pem.hpp"
 #include "platform/process.hpp"
 
@@ -105,7 +106,9 @@ void* operator new(std::size_t size) {
     if (size > static_cast<std::size_t>(PTRDIFF_MAX) - kHeaderBytes) {
         throw std::bad_alloc();
     }
-    void* raw = std::malloc(size + kHeaderBytes);
+    // Cleared: a block that is never written to in full would otherwise be freed with what an
+    // earlier owner of the memory left in it, such as a test's own text of the key.
+    void* raw = std::calloc(1, size + kHeaderBytes);
     if (raw == nullptr) {
         throw std::bad_alloc();
     }
@@ -269,5 +272,47 @@ TEST_CASE("a key in the environment leaves no copy of the key in freed memory",
     }
     iclforge::test::platform::unset_environment("ICLFORGE_CONTENT_KEY");
     CHECK(loaded);
+    CHECK(leaks == 0);
+}
+
+TEST_CASE("a list of decryption keys leaves no copy of a key in freed memory",
+          "[crypto][decryption-keys][residue]") {
+    const std::string kid = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+    const std::string key = "00112233445566778899aabbccddeeff";
+    // A key schedule starts with the key, in words of the machine's own byte order.
+    std::vector<Needle> needles;
+    needles.push_back({"the key", from_hex(key)});
+    needles.push_back({"the key as words", from_hex("3322110077665544bbaa9988ffeeddcc")});
+    needles.push_back({"the key as text", to_bytes(key)});
+
+    // Enough entries for the container that holds them to move them to a larger block.
+    std::string list;
+    for (int i = 0; i < 9; ++i) {
+        list += "0" + std::to_string(i) + ":" + key + "\n";
+    }
+    list += kid + ":" + key + "\nsample-aes:" + key + ":" + kid + "\ncissa:" + key + "\n";
+    const std::string path = write_file("keys.txt", to_bytes(list));
+
+    int leaks = 0;
+    bool found = false;
+    {
+        const Watch watch{needles};
+        {
+            const auto from_file = crypto::load_decryption_keys(path);
+            found = from_file.has_value() && from_file->find(from_hex(kid)) != nullptr;
+        }
+        leaks = Watch::hits();
+    }
+    CHECK(found);
+    CHECK(leaks == 0);
+
+    iclforge::test::platform::set_environment("ICLFORGE_DECRYPTION_KEYS", list);
+    {
+        const Watch watch{needles};
+        found = crypto::load_decryption_keys("").has_value();
+        leaks = Watch::hits();
+    }
+    iclforge::test::platform::unset_environment("ICLFORGE_DECRYPTION_KEYS");
+    CHECK(found);
     CHECK(leaks == 0);
 }

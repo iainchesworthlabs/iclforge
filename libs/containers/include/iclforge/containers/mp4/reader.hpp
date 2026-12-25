@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/containers/export.hpp"
 
 // The read side of iclforge::containers::mp4::mux()/iclforge::containers::mp4::fragment(): pulling
@@ -43,17 +44,24 @@
 //              sample where the table says. Reads a moov-last file a stream
 //              refuses.
 //
-// PROTECTED TRACKS ARE REFUSED, NOT READ. A track whose sample entry is 'enca' (ISO/IEC
-// 23001-7 Common Encryption: the entry type of a protected audio track, with a 'sinf' naming
-// the scheme, the original format and, in 'tenc', the default key ID) holds ciphertext, and
-// nothing here decrypts. Such a track is never selected: demux(), Reader and demux_seekable()
-// report DemuxError::kProtectedTrack when it is the only candidate, and describe_refusal() says
-// which track, with what scheme, original format and default KID. A track that holds a clear
-// sample entry beside a protected one (how a packager writes a clear lead-in) is refused whole,
-// not read as far as its clear entry, because the entry a sample belongs to is named per chunk
-// ('stsc') or per fragment ('tfhd', 'trex') and a reader that returned the lead-in alone would
-// hand back a truncated programme as if it were the whole of it. A protected track beside a
-// readable one is listed in Demuxed::skipped with its Protection.
+// PROTECTED TRACKS ARE READ WITH THE OPERATOR'S KEYS, AND REFUSED WITHOUT. A track whose sample
+// entry is 'enca' (ISO/IEC 23001-7 Common Encryption: the entry type of a protected audio track,
+// with a 'sinf' naming the scheme, the original format and, in 'tenc', the default key ID) holds
+// ciphertext. ReadOptions::keys gives the reader the keys that the operator has for it, by key ID.
+// With them the samples come back decrypted: all four schemes ('cenc', 'cbc1', 'cens', 'cbcs'),
+// whole samples and subsample maps, and a track that starts clear or changes its key, whether it
+// does that with a second sample entry or with a sample group. The reader never looks for a key
+// anywhere else, and does not read the 'pssh' boxes, which are for licence servers.
+//
+// Without the key such a track is not read. demux(), Reader and demux_seekable() report
+// DemuxError::kProtectedTrack when no key was given at all and it is the only candidate,
+// kMissingKey when the file uses a key ID that has no key, and kWrongKey when the result is not
+// the audio the track says it is. describe_refusal() says which track, with what scheme, original
+// format and key ID. A track that holds a clear sample entry beside a protected one (how a packager
+// writes a clear lead-in) is refused whole when there is no key, not read as far as its clear
+// entry: a reader that returned the lead-in alone would hand back a truncated programme as if it
+// were the whole of it. A protected track beside a readable one is listed in Demuxed::skipped with
+// its Protection.
 //
 // UNTRUSTED INPUT. Every box length, chunk offset and sample size in an MP4
 // is self-declared, and the sample table is an INDEX - a hostile stsc can
@@ -80,11 +88,21 @@ enum class DemuxError : std::uint8_t {
                       // ones are kProtectedTrack
     kLimitExceeded,   // a box size, sample count or nesting depth beyond ReadOptions
     kMoovAfterMdat,   // Reader only: the sample table follows the data it indexes
-    kProtectedTrack,  // the audio track is protected (Common Encryption) and is not read; see
+    kProtectedTrack,  // the audio track is protected (Common Encryption) and no key was given; see
                       // describe_refusal() for which and how, and the header comment above
+    kMissingKey,      // ReadOptions::keys has no key for a key ID that the track uses
+    kWrongKey,        // the key for a key ID gives something that is not the track's audio
+    kUnsupportedProtection,  // a scheme, or a feature of one, that the reader does not know
 };
 
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string_view describe(DemuxError error);
+
+// Whether the error is about the protection of a track, which list_refused_tracks() and
+// describe_refusal() say more about than describe() does.
+[[nodiscard]] constexpr bool is_protection_error(DemuxError error) {
+    return error == DemuxError::kProtectedTrack || error == DemuxError::kMissingKey ||
+           error == DemuxError::kWrongKey || error == DemuxError::kUnsupportedProtection;
+}
 
 // The parsed dac3/dec3 sample-entry configuration box - the read twin of
 // iclforge::ac3::io::build_codec_config_box, whose own comments carry the field
@@ -146,53 +164,10 @@ struct EditListEntry {
     std::int32_t media_rate = 0x00010000;
 };
 
-// What the container declares about the track - the read-side twin of
-// AudioTrack.
-struct ReadTrack {
-    std::uint32_t track_id = 0;
-    std::string codec_id;  // kCodecAc3, kCodecEac3, kCodecAc4 or kCodecTruehd
-    // The sample entry's own 16.16 samplerate field, integer part.
-    std::uint32_t sample_rate = 0;
-    int channels = 0;
-    // mdhd's timescale, which for an audio track is normally the sample rate
-    // but is not required to be - reported separately rather than conflated.
-    std::uint32_t timescale = 0;
-    // mvhd's timescale, the unit an edit's segment_duration is counted in -
-    // 1000 in many files, whatever the track's rate. 0 when the file has no
-    // movie header, or one too short to read.
-    std::uint32_t movie_timescale = 0;
-    std::string language{"und"};
-    CodecConfig codec_config;
-    // The track's edit list in file order; empty when it has none - what
-    // mux() writes unless MuxOptions::edit asks for one - and when it has one
-    // that declares more entries than it holds or than
-    // ReadOptions::max_edits allows. Neither box is needed to find a sample,
-    // so a broken one is left out rather than failing the file.
-    std::vector<EditListEntry> edits;
-};
-
-// What a track the reader did not select is, by the handler its mdia declares: "soun" is audio,
-// "vide" is video, "text", "sbtl", "subt" and "clcp" are text, and any other handler is other.
-enum class TrackKind : std::uint8_t { kAudio, kVideo, kText, kOther };
-
-[[nodiscard]] constexpr std::string_view describe(TrackKind kind) {
-    switch (kind) {
-        case TrackKind::kAudio:
-            return "audio";
-        case TrackKind::kVideo:
-            return "video";
-        case TrackKind::kText:
-            return "text";
-        case TrackKind::kOther:
-            break;
-    }
-    return "other";
-}
-
 // What a protected sample entry says about its protection: ISO/IEC 14496-12's protection scheme
 // information box ('sinf') of an 'enca' or 'encv' entry, and the track encryption box ('tenc')
 // that ISO/IEC 23001-7 puts in its 'schi'. Reported as stored, for a caller that tells a person
-// what protects a track; nothing here reads a key or decrypts a byte. The layouts are those of
+// what protects a track. The layouts are those of
 // files written by GPAC, FFmpeg and Shaka Packager; the
 // standard itself has not been read.
 struct Protection {
@@ -222,6 +197,60 @@ struct Protection {
     bool track_has_clear_entry = false;
 };
 
+// What the container declares about the track - the read-side twin of
+// AudioTrack.
+struct ReadTrack {
+    std::uint32_t track_id = 0;
+    std::string codec_id;  // kCodecAc3, kCodecEac3, kCodecAc4 or kCodecTruehd
+    // The sample entry's own 16.16 samplerate field, integer part.
+    std::uint32_t sample_rate = 0;
+    int channels = 0;
+    // mdhd's timescale, which for an audio track is normally the sample rate
+    // but is not required to be - reported separately rather than conflated.
+    std::uint32_t timescale = 0;
+    // mvhd's timescale, the unit an edit's segment_duration is counted in -
+    // 1000 in many files, whatever the track's rate. 0 when the file has no
+    // movie header, or one too short to read.
+    std::uint32_t movie_timescale = 0;
+    std::string language{"und"};
+    CodecConfig codec_config;
+    // The track's edit list in file order; empty when it has none - what
+    // mux() writes unless MuxOptions::edit asks for one - and when it has one
+    // that declares more entries than it holds or than
+    // ReadOptions::max_edits allows. Neither box is needed to find a sample,
+    // so a broken one is left out rather than failing the file.
+    std::vector<EditListEntry> edits;
+    // Set for a protected track that is read with ReadOptions::keys. Its samples come back
+    // decrypted, so they are not the bytes that the file holds.
+    std::optional<Protection> protection;
+};
+
+// What a track the reader did not select is, by the handler its mdia declares: "soun" is audio,
+// "vide" is video, "text", "sbtl", "subt" and "clcp" are text, and any other handler is other.
+enum class TrackKind : std::uint8_t { kAudio, kVideo, kText, kOther };
+
+[[nodiscard]] constexpr std::string_view describe(TrackKind kind) {
+    switch (kind) {
+        case TrackKind::kAudio:
+            return "audio";
+        case TrackKind::kVideo:
+            return "video";
+        case TrackKind::kText:
+            return "text";
+        case TrackKind::kOther:
+            break;
+    }
+    return "other";
+}
+
+// Why a protected track was refused.
+enum class ProtectionRefusal : std::uint8_t {
+    kNoKeys,       // ReadOptions::keys was not set
+    kMissingKey,   // it has no key for the key ID
+    kWrongKey,     // its key for the key ID does not decrypt the track
+    kUnsupported,  // the protection is not one the reader knows, whatever the key
+};
+
 // A track the walk saw and did not read: what a file holds besides the audio it gave up. The
 // reader reads no sample of one; this is what its boxes say, for a caller that wants to tell a
 // person what else the file carries (a picture, a subtitle track).
@@ -235,11 +264,15 @@ struct SkippedTrack {
     // Set when a sample entry of the track is protected. The reader reads no sample of a track
     // like this one, whether or not its original format is one it would otherwise read.
     std::optional<Protection> protection;
+    // For a track with a `protection` that the reader refused: why, and for a key that is missing
+    // or wrong, its key ID. A track that changes its key can use another than the default one.
+    ProtectionRefusal refusal = ProtectionRefusal::kNoKeys;
+    std::array<std::uint8_t, 16> refused_kid{};
 };
 
 // A KID as lower-case hex in the 8-4-4-4-12 form DASH's cenc:default_KID attribute uses
 // ("a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90"). A KID is public (it is in the MPD and in 'tenc'), so
-// printing one is no leak; the key it names is something else and is not read here.
+// printing one is no leak; the key it names is something else, and nothing here prints one.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string format_kid(
     const std::array<std::uint8_t, 16>& kid);
 
@@ -247,10 +280,11 @@ struct SkippedTrack {
 // as a person reads it. A field the entry does not state is said not to be stated.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string describe(const Protection& protection);
 
-// The sentence kProtectedTrack stands for, one per refused track, joined by "; ":
-// "track 2 is protected (cenc, original format ec-3, default KID ...); decryption is not
-// supported". Empty `refused` gives the generic sentence describe(DemuxError) has. The tracks come
-// from Reader::refused_tracks() or list_refused_tracks().
+// The sentence kProtectedTrack, kMissingKey, kWrongKey and kUnsupportedProtection stand for, one per
+// refused track, joined by "; ": "track 2 is protected (cenc, original format ec-3, default KID
+// ...): no decryption key was given". Empty `refused` gives the generic sentence
+// describe(DemuxError::kProtectedTrack) has. The tracks come from Reader::refused_tracks() or
+// list_refused_tracks().
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string describe_refusal(
     std::span<const SkippedTrack> refused);
 
@@ -269,12 +303,15 @@ struct AutoSelect {
 // hostile container, not tuning knobs.
 struct ReadOptions {
     // The track to extract. 0 auto-selects the first 'ac-3'/'ec-3'/'ac-4'/'mlpa' track that
-    // auto_select allows and that is not protected; any other value names a track_ID explicitly
-    // (auto_select does not apply to it). A protected track is never extracted: naming one gives
-    // kProtectedTrack.
+    // auto_select allows and that is clear, or protected with a key ID that `keys` has; failing
+    // that, the first protected one, if there are `keys`. Any other value names a track_ID
+    // explicitly (auto_select does not apply to it).
     std::uint32_t track_id = 0;
     // Which codecs track_id 0 may take.
     AutoSelect auto_select{};
+    // The keys for protected tracks (iclforge/base/crypto/decryption_keys.hpp). Without them a
+    // protected track is refused.
+    std::shared_ptr<const base::crypto::DecryptionKeys> keys{};
     // The largest single box the reader will hold. A box it does not need is
     // skipped without ever being buffered, however large.
     std::uint64_t max_box_bytes = 64U << 20;  // 64 MiB
@@ -294,19 +331,26 @@ struct ReadOptions {
     // vector rather than the call stack. ISOBMFF's own deepest path here is
     // moov > trak > mdia > minf > stbl > stsd > sample entry.
     std::uint32_t max_depth = 16;
+    // The most that the samples of a protected track may add up to in Demuxed::storage. A hostile
+    // table can point many samples at the same bytes, so the size of the file does not bound them.
+    // Reader and demux_seekable() keep no sample, and do not apply this.
+    std::uint64_t max_decrypted_bytes = std::uint64_t{1} << 30;  // 1 GiB
 };
 
 struct Demuxed {
     ReadTrack track;
     // Views into the buffer passed to demux(), which must outlive this. In
-    // decode order, which for audio is also presentation order.
+    // decode order, which for audio is also presentation order. The decrypted samples of a
+    // protected track are views into `storage` instead, so move this and do not copy it.
     std::vector<std::span<const std::byte>> samples;
+    // The decrypted samples of a protected track, end to end; empty for any other.
+    std::vector<std::byte> storage;
     // The other tracks the file declares, in file order, up to 64: none of their samples are read.
     std::vector<SkippedTrack> skipped;
 };
 
 // Reads a complete MP4 held in one buffer. Samples come back as views into
-// `file` - no audio is copied.
+// `file` - no audio is copied, unless the track is protected.
 //
 // Reads both layouts the writer produces and both a real muxer does: a plain
 // moov/mdat file (sample table walked through stsc/stsz/stco or co64) and a
@@ -351,8 +395,9 @@ class ICLFORGE_CONTAINERS_EXPORT Reader {
     [[nodiscard]] bool track_found() const;
     [[nodiscard]] std::size_t samples_read() const;
     // The audio tracks refused so far for being protected, in file order, each with its
-    // `protection` set. Complete once finish() has returned; the way to say why it returned
-    // kProtectedTrack.
+    // `protection` set. Complete once push() has returned an error or finish() has returned; the
+    // way to say why one of them returned kProtectedTrack, kMissingKey, kWrongKey or
+    // kUnsupportedProtection.
     [[nodiscard]] const std::vector<SkippedTrack>& refused_tracks() const;
 
    private:
@@ -389,7 +434,8 @@ using TrackFn = std::function<void(const ReadTrack&)>;
     const ReadAtFn& read_at, std::uint64_t size, const TrackFn& on_track,
     const Reader::SampleFn& on_sample, const ReadOptions& options = {});
 
-// Delivers a sample and the offset in the source at which its bytes lie.
+// Delivers a sample and the offset in the source at which its bytes lie. For a protected track
+// (ReadTrack::protection) that is where the encrypted bytes are, and the sample is not in the source.
 using SampleAtFn = std::function<void(std::span<const std::byte>, std::uint64_t)>;
 
 // demux_seekable(), with each sample's offset in the source: a caller that keeps the offsets and
@@ -400,11 +446,12 @@ using SampleAtFn = std::function<void(std::span<const std::byte>, std::uint64_t)
     std::vector<SkippedTrack>* skipped = nullptr);
 
 // The audio tracks of an MP4 that the reader refuses for being protected, in file order, each
-// with its `protection` set: the detail behind a kProtectedTrack that demux() or
-// demux_seekable() returned, for a caller that has no Reader to ask. Walks the boxes the way those
-// do and reads no sample. An empty list means no track is refused, which is also what a file with
-// a readable audio track and a protected video track gives. Errors are the walk's: kNotIsobmff,
-// kMalformed and kLimitExceeded.
+// with its `protection` set: the detail behind a kProtectedTrack, kMissingKey, kWrongKey or
+// kUnsupportedProtection that demux() or demux_seekable() returned for the same `options`, for a
+// caller that has no Reader to ask. Walks the boxes the way those do, and reads a sample only to try
+// a key. An empty list means no track is refused, which is also what a file with a readable audio
+// track and a protected video track gives. Errors are the walk's: kNotIsobmff, kMalformed and
+// kLimitExceeded.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<std::vector<SkippedTrack>, DemuxError>
 list_refused_tracks(std::span<const std::byte> file, const ReadOptions& options = {});
 

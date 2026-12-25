@@ -544,13 +544,13 @@ TEST_CASE("IAMF tells a protected IA track from a file that is not IAMF", "[iamf
         return make_box(type, body);
     };
 
-    SECTION("enca with the original format iamf: needs a key, so unsupported") {
+    SECTION("enca with the original format iamf: needs a key") {
         auto result = iamf::read_isobmff(file_with_entry(audio_entry("enca", "iamf")));
         REQUIRE_FALSE(result.has_value());
-        CHECK(result.error() == iamf::Error::kUnsupported);
+        CHECK(result.error() == iamf::Error::kProtected);
         auto tracks = iamf::read_isobmff_tracks(file_with_entry(audio_entry("enca", "iamf")));
         REQUIRE_FALSE(tracks.has_value());
-        CHECK(tracks.error() == iamf::Error::kUnsupported);
+        CHECK(tracks.error() == iamf::Error::kProtected);
     }
     SECTION("enca of another codec is just not IAMF") {
         auto result = iamf::read_isobmff(file_with_entry(audio_entry("enca", "mp4a")));

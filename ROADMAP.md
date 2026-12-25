@@ -139,7 +139,7 @@ A release has these functions, but some work remains.
 
 | Subject | What remains |
 |---|---|
-| **IAMF** (was IM3) | Nothing is planned. The module does not encode or decode Opus, AAC-LC and FLAC, and does not decrypt. It also does not render or mix, because the standard gives this work to the Open Audio Renderer. |
+| **IAMF** (was IM3) | Nothing is planned. The module does not encode or decode Opus, AAC-LC and FLAC, and does not encrypt its output. It also does not render or mix, because the standard gives this work to the Open Audio Renderer. |
 | **IAB** (was IM1) | A check of an MXF track file by an IMF validator |
 | **Object signing of E-AC-3** | Nothing is planned. The project does not supply a key. See [Object signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/concepts/object-signing.md#decode-modes). |
 | **AC-4 content signing** | The open questions at the top of `libs/ac4/ERRATA.md`. The code does not have a second entry, revocation and other digests, and it refuses an MP4 file. The project does not supply a key or a certificate. TrueHD does not have this function. See [Signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/signing.md#ac-4-content-signing). |
@@ -167,7 +167,7 @@ The checks with Dolby reference content are optional, and run only on a computer
 | More checks with the Dolby Reference Player in CI | More than `none/cpl/spx/aht/all`, on a self-hosted Windows computer | VX5 |
 | Calibration of the perceptual criterion of the encoder | `kPerceptual` | EQ14 |
 | A plug-in for a DAW or an NLE | Only a study | — |
-| Common Encryption (ISO/IEC 23001-7) for E-AC-3, AC-3, AC-4 and TrueHD in MP4 | The readers refuse a protected track, and give its scheme, its original format and its default KID. They also refuse a protected track in Matroska and MPEG-TS. There is no test for a protected TrueHD track. A decrypt with your own keys is a plan of about 2.5 weeks, and waits for a decision of the owner. A writer is not planned in detail. | — |
+| Common Encryption in the writers | The readers decrypt Common Encryption, WebM encryption, HLS SAMPLE-AES and DVB-CISSA with your keys ([Protected files](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/concepts/protected-files.md)). No writer encrypts. A packager can do this after `forge`. | — |
 | One PCB with an ES9080 pair for the ESP32 sinks | See the table of the levels above. The TDM output of the P4 and the PCB remain. | — |
 | A vcpkg git registry | `tools/release/update_vcpkg_registry.py` makes its content. The repository remains. | DR3 |
 | winget and ConanCenter | The manifests are ready. The CLA and the submission remain. | DR4 |

@@ -1555,7 +1555,7 @@ TEST_CASE("demux, decode and probe refuse a protected MP4 by name and write noth
             const auto report = read_log(log);
             INFO(report);
             CHECK(report.find(lead + detail) != std::string::npos);
-            CHECK(report.find("decryption is not supported") != std::string::npos);
+            CHECK(report.find("no decryption key was given") != std::string::npos);
             CHECK_FALSE(fs::exists(out));
         }
         {
@@ -1736,10 +1736,14 @@ TEST_CASE("probe and demux read the clear track of an MP4 and list the protected
                        "\"has_clear_entry\":false}}") != std::string::npos);
     }
 
-    SECTION("a file with no protected track has an empty other_tracks, as before") {
+    SECTION("a file with no protected track has a null protection and an empty other_tracks") {
         REQUIRE(run_cli("probe " + quoted(plain) + " json=1", log) == 0);
         const auto document = read_log(log);
-        CHECK(document.find("\"protection\"") == std::string::npos);
+        INFO(document);
+        const auto at = document.find("\"protection\": null");
+        REQUIRE(at != std::string::npos);
+        CHECK(document.find("\"protection\"", at + 1) == std::string::npos);
+        CHECK(document.find("\"other_tracks\": []") != std::string::npos);
     }
 }
 

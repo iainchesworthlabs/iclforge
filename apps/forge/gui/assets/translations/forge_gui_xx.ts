@@ -3615,6 +3615,10 @@
             <translation>[Téxt fîlés (*.txt) ~~~~~~~]</translation>
         </message>
         <message>
+            <source>Choose the file of decryption keys</source>
+            <translation>[Chõõsé thé fîlé õf décryptîõn kéys ~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>All files (*)</source>
             <translation>[Àll fîlés (*) ~~~~~]</translation>
         </message>
@@ -3793,6 +3797,26 @@
         <message>
             <source>Reset</source>
             <translation>[Rését ~~]</translation>
+        </message>
+        <message>
+            <source>Decryption keys</source>
+            <translation>[Décryptîõn kéys ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>From the environment</source>
+            <translation>[Frõm thé énvîrõnmént ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>None</source>
+            <translation>[Nõné ~~]</translation>
+        </message>
+        <message>
+            <source>Use no file of decryption keys</source>
+            <translation>[Ûsé nõ fîlé õf décryptîõn kéys ~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>A text file with the keys for encrypted MP4, WebM and transport streams, which you must already have. It applies at once, to files that you open after this. Forge keeps the path, and not the keys.</source>
+            <translation>[À téxt fîlé wîth thé kéys fõr éncryptéd MP4, WébM ànd trànspõrt stréàms, whîch yõû mûst àlréàdy hàvé. Ît àpplîés àt õncé, tõ fîlés thàt yõû õpén àftér thîs. Fõrgé kééps thé pàth, ànd nõt thé kéys. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Name new files</source>
@@ -4199,8 +4223,8 @@
             <translation>[TrûéHD / MLP (*.thd *.mlp) ~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>TrueHD in a container (*.mkv *.mp4 *.m4a *.m2ts *.ts)</source>
-            <translation>[TrûéHD în à cõntàînér (*.mkv *.mp4 *.m4à *.m2ts *.ts) ~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Containers (*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts)</source>
+            <translation>[Cõntàînérs (*.mkv *.wébm *.mp4 *.m4à *.mõv *.ts *.m2ts) ~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>All files (*)</source>

@@ -7,7 +7,7 @@ The code that all the codecs use. It has the bit reader and writer, the names of
 A library.
 
 - **Uses:** nothing
-- **Used by:** `ac3`, `ac4`, `app-media`, `audio`, `baremetal`, `containers`, `crucible`, `crypto-bench`, `demo-android`, `dsp`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `iab`, `objects`, `python`, `render`, `tests`, `truehd`, `truehd-probe`
+- **Used by:** `ac3`, `ac4`, `app-media`, `app-preferences`, `audio`, `baremetal`, `containers`, `crucible`, `crypto-bench`, `demo-android`, `dsp`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `iab`, `objects`, `python`, `render`, `tests`, `truehd`, `truehd-probe`
 - **CI lanes:** core
 - **CMake target:** `iclforge::base`
 

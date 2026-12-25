@@ -213,7 +213,7 @@ If a different server has a sink, such as Music Assistant, the sink shows as in 
 
 | Card | Contents |
 |---|---|
-| **Playback** | Gapless playback, whether Hearth keeps the queue and the position for the next start, what it does when an item fails, and the lyric delay |
+| **Playback** | Gapless playback, whether Hearth keeps the queue and the position for the next start, what it does when an item fails, and the lyric delay. Also the file with your decryption keys for [protected files](../concepts/protected-files.md). |
 | **Network** | The name of this computer on the network, the discovery of Sendspin players, and the pairing records, each with **Forget** |
 | **Appearance** | The theme, the palette, the text size and the motion |
 | **Language** | English, German, Spanish, French, Arabic, Hebrew or Yiddish. A machine made the translations, and no speaker read them ([Languages](index.md#languages)). |

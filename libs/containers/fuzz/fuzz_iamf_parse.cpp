@@ -5,6 +5,7 @@
 #include "iclforge/containers/iamf/container.hpp"
 #include "iclforge/containers/iamf/iamf.hpp"
 #include "iclforge/containers/iamf/sequence.hpp"
+#include "protected_keys.hpp"
 
 // iclforge::containers::iamf::read_sequence (the standalone raw OBU stream) and read_isobmff (the
 // ISO-BMFF encapsulation, whole files and movie fragments) on the same bytes, then the paths that
@@ -48,6 +49,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                                        {.layer = 0, .apply_recon_gain = false});
             }
         }
+    }
+    // The protected form of the same track, with the keys of the protected seeds.
+    if (auto file = iamf::read_isobmff(bytes, {.keys = iclforge::fuzz::protected_keys()});
+        file.has_value()) {
+        (void)iamf::write_sequence(file->sequence);
     }
     return 0;
 }

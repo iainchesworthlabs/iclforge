@@ -425,7 +425,7 @@ You can use these functions without the decoder, for example in a muxer:
 
 An AC-4 stream can have a content signature after its last sync frame. You make it and examine it with your own key and certificate chain (`iclforge/ac4/io/content_signature.hpp`, `forge ac4-sign` and `ac4-verify`). It is optional, and the frames do not change. Refer to [AC-4 content signing](signing.md#ac-4-content-signing).
 
-If the AC-4 track of an MP4 has Common Encryption, the library refuses it. It gives the scheme, the original format and the default key ID, and does not decrypt the track ([Muxing and sinks](muxing-and-sinks.md)).
+If the AC-4 track of an MP4 has Common Encryption, the library decrypts it with your key. Without the key, it refuses the track and gives the scheme, the original format and the key ID ([Protected files](../concepts/protected-files.md)).
 
 ## Errors
 

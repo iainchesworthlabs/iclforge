@@ -5435,319 +5435,359 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>Settings</name>
     <message>
-        <location filename="../qml/Settings.qml" line="41"/>
+        <location filename="../qml/Settings.qml" line="42"/>
         <source>Save diagnostics</source>
         <translation>היט אָפּ די דיאַגנאָסטיק</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="44"/>
+        <location filename="../qml/Settings.qml" line="45"/>
+        <location filename="../qml/Settings.qml" line="52"/>
         <source>Text files (*.txt)</source>
         <translation>טעקסט־טעקעס (*.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="44"/>
+        <location filename="../qml/Settings.qml" line="45"/>
+        <location filename="../qml/Settings.qml" line="52"/>
         <source>All files (*)</source>
         <translation>אַלע טעקעס (*)</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="73"/>
+        <location filename="../qml/Settings.qml" line="51"/>
+        <location filename="../qml/Settings.qml" line="280"/>
+        <source>Choose the file of decryption keys</source>
+        <translation>קלײַבן די טעקע מיט דעשיפֿריר־שליסלען</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="81"/>
         <source>Live diagnostics</source>
         <translation>לעבעדיקע דיאַגנאָסטיק</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="75"/>
+        <location filename="../qml/Settings.qml" line="83"/>
         <source>LIVE DIAGNOSTICS</source>
         <translation>לעבעדיקע דיאַגנאָסטיק</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="103"/>
+        <location filename="../qml/Settings.qml" line="111"/>
         <source>Close</source>
         <translation>פֿאַרמאַכן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="141"/>
+        <location filename="../qml/Settings.qml" line="149"/>
         <source>Playback</source>
         <translation>אָפּשפּילן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="147"/>
+        <location filename="../qml/Settings.qml" line="155"/>
         <source>Gapless between items</source>
         <translation>אָן שטילקייטן צווישן אײַטעמס</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="148"/>
+        <location filename="../qml/Settings.qml" line="156"/>
         <source>Keeps the output open from one item to the next when both have the same sample rate and speaker layout. When either changes, the output reopens and the queue says so.</source>
         <translation>האַלט דעם אַרויסגאַנג אָפֿן פֿון איין אײַטעם צום קומענדיקן ווען ביידע האָבן די זעלבע סאַמפּל־ראַטע און דעם זעלבן הילכער־אויסלייג. ווען איינע פֿון זיי ענדערט זיך, עפֿנט זיך דער אַרויסגאַנג ווידער און דער ריי זאָגט עס.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="158"/>
+        <location filename="../qml/Settings.qml" line="166"/>
         <source>Pick up the queue where it was left</source>
         <translation>פֿאָרזעצן דעם ריי וווּ ער איז געבליבן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="159"/>
+        <location filename="../qml/Settings.qml" line="167"/>
         <source>On the next start, at the item and position playing when Hearth closed.</source>
         <translation>בײַם קומענדיקן אָנהייב, בײַם אײַטעם און דער פּאָזיציע וואָס האָבן געשפּילט ווען Hearth האָט זיך פֿאַרמאַכט.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="168"/>
+        <location filename="../qml/Settings.qml" line="176"/>
         <source>An item fails</source>
         <translation>אַן אײַטעם פֿאַלט דורך</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="175"/>
+        <location filename="../qml/Settings.qml" line="183"/>
         <source>When an item fails</source>
         <translation>ווען אַן אײַטעם פֿאַלט דורך</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="178"/>
+        <location filename="../qml/Settings.qml" line="186"/>
         <source>Skip to the next</source>
         <translation>איבערשפּרינגען צום קומענדיקן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="179"/>
+        <location filename="../qml/Settings.qml" line="187"/>
         <source>Stop</source>
         <translation>אָפּשטעלן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="192"/>
+        <location filename="../qml/Settings.qml" line="200"/>
         <source>Lyric delay</source>
         <translation>פֿאַרשפּעטונג פֿון די ווערטער</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="216"/>
+        <location filename="../qml/Settings.qml" line="224"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="227"/>
+        <location filename="../qml/Settings.qml" line="235"/>
         <source>Reset</source>
         <extracomment>Button: set the lyric delay back to zero.</extracomment>
         <translation>צוריקשטעלן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="238"/>
+        <location filename="../qml/Settings.qml" line="246"/>
         <source>Shows the lyrics later (+) or sooner (-) than the music, on top of the timing in the lyrics file. Nudge it when the words are off against this output.</source>
         <translation>ווײַזט די ווערטער שפּעטער (+) אָדער פֿריִער (-) ווי די מוזיק, אין צוגאָב צו דער צײַט אין דער ווערטער־טעקע. פֿאַרשטעלט עס ווען די ווערטער פּאַסן ניט צו דעם אַרויסגאַנג.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="250"/>
+        <location filename="../qml/Settings.qml" line="260"/>
+        <source>Decryption keys</source>
+        <translation>דעשיפֿריר־שליסלען</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="270"/>
+        <source>From the environment</source>
+        <translation>פֿון דער סבֿיבֿה</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="271"/>
+        <source>None</source>
+        <translation>קיינע</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="279"/>
+        <source>Choose…</source>
+        <translation>קלײַבן…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="286"/>
+        <source>Reset</source>
+        <comment>decryption keys</comment>
+        <extracomment>Button: use no file of decryption keys.</extracomment>
+        <translation>צוריקשטעלן</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="311"/>
+        <source>A text file with the keys for encrypted MP4, WebM and transport streams, which you must already have. It applies at once, to files that you open after this. Hearth keeps the path, and not the keys.</source>
+        <translation>אַ טעקסט־טעקע מיט די שליסלען פֿאַר פֿאַרשיפֿרירטע MP4, WebM און טראַנספּאָרט־שטראָמען, וואָס איר מוזט שוין האָבן. זי גילט תּיכּף, פֿאַר טעקעס וואָס איר עפֿנט נאָך דעם. Hearth האַלט דעם דרך, און ניט די שליסלען.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="323"/>
         <source>Network</source>
         <translation>נעץ</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="257"/>
-        <location filename="../qml/Settings.qml" line="267"/>
+        <location filename="../qml/Settings.qml" line="330"/>
+        <location filename="../qml/Settings.qml" line="340"/>
         <source>Name</source>
         <translation>נאָמען</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="286"/>
+        <location filename="../qml/Settings.qml" line="359"/>
         <source>How sinks and players show this computer.</source>
         <translation>ווי שפּילער ווײַזן דעם דאָזיקן קאָמפּיוטער.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="296"/>
+        <location filename="../qml/Settings.qml" line="369"/>
         <source>Look for Sendspin players on this network</source>
         <translation>זוכן Sendspin־שפּילער אין דעם דאָזיקן נעץ</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="297"/>
+        <location filename="../qml/Settings.qml" line="370"/>
         <source>Over mDNS. Off, the Network page lists only players already paired.</source>
         <translation>דורך mDNS. אויס, רשימט דער נעץ־בלאַט נאָר שפּילער וואָס זענען שוין געפּאָרט.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="308"/>
+        <location filename="../qml/Settings.qml" line="381"/>
         <source>PAIRING RECORDS</source>
         <translation>פּאָרונג־רעקאָרדס</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="318"/>
+        <location filename="../qml/Settings.qml" line="391"/>
         <source>There is no sink or player that is paired with this computer.</source>
         <translation>קיין שפּילער האָט זיך נאָך נישט געפּאָרט מיט דעם דאָזיקן קאָמפּיוטער.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="349"/>
+        <location filename="../qml/Settings.qml" line="422"/>
         <source>SINK OR PLAYER</source>
         <translation>שפּילער</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="357"/>
+        <location filename="../qml/Settings.qml" line="430"/>
         <source>PAIRED</source>
         <translation>געפּאָרט</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="398"/>
+        <location filename="../qml/Settings.qml" line="471"/>
         <source>paired %1</source>
         <translation>געפּאָרט אום %1</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="409"/>
+        <location filename="../qml/Settings.qml" line="482"/>
         <source>Forget</source>
         <extracomment>Button: forget this pairing record. The sink or player must pair again.</extracomment>
         <translation>פֿאַרגעסן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="410"/>
+        <location filename="../qml/Settings.qml" line="483"/>
         <source>Forgets this pairing; it has to pair again with a new code.</source>
         <translation>פֿאַרגעסט די דאָזיקע פּאָרונג; ער דאַרף זיך ווידער פּאָרן מיט אַ נײַעם קאָד.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="427"/>
+        <location filename="../qml/Settings.qml" line="500"/>
         <source>Kept in this computer&apos;s settings folder, readable by your account only. Forgetting one means pairing again with a new code.</source>
         <translation>אָפּגעהיט אין דעם אײַנשטעלונג־פּאַפּקע פֿון דעם דאָזיקן קאָמפּיוטער, לייענבאַר נאָר פֿאַר אײַער קאָנטאָ. פֿאַרגעסן אײנעם מיינט זיך ווידער פּאָרן מיט אַ נײַעם קאָד.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="446"/>
+        <location filename="../qml/Settings.qml" line="519"/>
         <source>Appearance</source>
         <translation>אויסזען</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="453"/>
-        <location filename="../qml/Settings.qml" line="460"/>
+        <location filename="../qml/Settings.qml" line="526"/>
+        <location filename="../qml/Settings.qml" line="533"/>
         <source>Theme</source>
         <translation>טעמע</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="464"/>
-        <location filename="../qml/Settings.qml" line="491"/>
-        <location filename="../qml/Settings.qml" line="515"/>
-        <location filename="../qml/Settings.qml" line="548"/>
-        <location filename="../qml/Settings.qml" line="591"/>
+        <location filename="../qml/Settings.qml" line="537"/>
+        <location filename="../qml/Settings.qml" line="564"/>
+        <location filename="../qml/Settings.qml" line="588"/>
+        <location filename="../qml/Settings.qml" line="621"/>
+        <location filename="../qml/Settings.qml" line="664"/>
         <source>System</source>
         <extracomment>Option: follow the desktop&apos;s own setting.</extracomment>
         <translation>סיסטעם</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="465"/>
+        <location filename="../qml/Settings.qml" line="538"/>
         <source>Light</source>
         <translation>ליכטיק</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="466"/>
+        <location filename="../qml/Settings.qml" line="539"/>
         <source>Dark</source>
         <translation>טונקל</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="475"/>
-        <location filename="../qml/Settings.qml" line="482"/>
+        <location filename="../qml/Settings.qml" line="548"/>
+        <location filename="../qml/Settings.qml" line="555"/>
         <source>Palette</source>
         <translation>פּאַלעטע</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="486"/>
+        <location filename="../qml/Settings.qml" line="559"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>סיגנאַל</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="488"/>
+        <location filename="../qml/Settings.qml" line="561"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>טינט</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="490"/>
+        <location filename="../qml/Settings.qml" line="563"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>קאָנסאָל</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="500"/>
-        <location filename="../qml/Settings.qml" line="508"/>
+        <location filename="../qml/Settings.qml" line="573"/>
+        <location filename="../qml/Settings.qml" line="581"/>
         <source>Text size</source>
         <translation>טעקסט־גרייס</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="526"/>
+        <location filename="../qml/Settings.qml" line="599"/>
         <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%.</source>
         <translation>יעדע גרייס אין דעם פֿענצטער גייט נאָך דעם דאָזיקן; 100 % איז די גרייס אין וועלכער עס ווערט געצייכנט. סיסטעם נעמט די טעקסט־גרייס וואָס דער דעסקטאָפּ מעלדט און ציילט 9 pt ווי 100 %.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="537"/>
-        <location filename="../qml/Settings.qml" line="545"/>
+        <location filename="../qml/Settings.qml" line="610"/>
+        <location filename="../qml/Settings.qml" line="618"/>
         <source>Motion</source>
         <translation>באַוועגונג</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="549"/>
+        <location filename="../qml/Settings.qml" line="622"/>
         <source>Reduced</source>
         <translation>פֿאַרמינערט</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="550"/>
+        <location filename="../qml/Settings.qml" line="623"/>
         <source>Full</source>
         <translation>פֿול</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="561"/>
+        <location filename="../qml/Settings.qml" line="634"/>
         <source>Reduced draws the waiting mark as three still squares instead of a turning spinner. System follows the desktop&apos;s own setting for animation.</source>
         <translation>פֿאַרמינערט צייכנט דעם וואַרט־סימן ווי דרײַ שטילע קוואַדראַטן אַנשטאָט אַ דרייענדיקן קרײַז. סיסטעם גייט נאָך דער אַנימאַציע־אײַנשטעלונג פֿון דעם דעסקטאָפּ.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="572"/>
-        <location filename="../qml/Settings.qml" line="579"/>
-        <location filename="../qml/Settings.qml" line="595"/>
+        <location filename="../qml/Settings.qml" line="645"/>
+        <location filename="../qml/Settings.qml" line="652"/>
+        <location filename="../qml/Settings.qml" line="668"/>
         <source>Language</source>
         <translation>שפּראַך</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="623"/>
+        <location filename="../qml/Settings.qml" line="696"/>
         <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made, and no speaker checked them.</source>
         <translation>סיסטעם גייט נאָך דער שפּראַך אויף וועלכער דער דעסקטאָפּ איז אײַנגעשטעלט. ווירקט תיכּף. די איבערזעצונגען זײַנען מאַשין־געמאַכט און קיין רעדער האָט זיי נישט איבערגעלייענט.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="635"/>
+        <location filename="../qml/Settings.qml" line="708"/>
         <source>Diagnostics</source>
         <translation>דיאַגנאָסטיק</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="640"/>
+        <location filename="../qml/Settings.qml" line="713"/>
         <source>A text file of what Hearth did: outputs, streams, sinks found and paired, and every error. It does not contain pairing keys, codes or file paths.</source>
         <translation>אַ טעקסט־טעקע פֿון וואָס Hearth האָט געטאָן: אַרויסגאַנגען געעפֿנט, סטרימס געשפּילט, שפּילער געפֿונען און געפּאָרט, און יעדער פֿעלער. פּאָרונג־שליסלען, קאָדן און טעקע־וועגן ווערן אויסגעלאָזט.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="652"/>
+        <location filename="../qml/Settings.qml" line="725"/>
         <source>Save diagnostics…</source>
         <translation>היט אָפּ די דיאַגנאָסטיק…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="653"/>
+        <location filename="../qml/Settings.qml" line="726"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>שרײַבט אַ פּשוט־טעקסט שטיצע־טעקע וווּ איר קלײַבט אויס. גאָרנישט ווערט ניט געשיקט ערגעץ.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="661"/>
+        <location filename="../qml/Settings.qml" line="734"/>
         <source>View live…</source>
         <translation>ווײַזן לעבעדיק…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="662"/>
+        <location filename="../qml/Settings.qml" line="735"/>
         <source>Opens the same report in a window that keeps itself up to date. Nothing is sent anywhere.</source>
         <translation>עפֿנט דעם זעלבן באַריכט אין אַ פֿענצטער וואָס האַלט זיך אַליין אַקטועל. גאָרנישט ווערט ניט געשיקט ערגעץ.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="667"/>
+        <location filename="../qml/Settings.qml" line="740"/>
         <source>Copy diagnostics</source>
         <translation>קאָפּירן די דיאַגנאָסטיק</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="668"/>
+        <location filename="../qml/Settings.qml" line="741"/>
         <source>Copies the same report to the clipboard. Nothing is sent anywhere.</source>
         <translation>קאָפּירט דעם זעלבן באַריכט אין דער קליפּבאָרד. גאָרנישט ווערט ניט געשיקט ערגעץ.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="700"/>
+        <location filename="../qml/Settings.qml" line="773"/>
         <source>About</source>
         <translation>וועגן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="705"/>
+        <location filename="../qml/Settings.qml" line="778"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>וואָס דאָס איז, די ווערסיע און דער בוי פֿון וואַנען עס איז געקומען, און די ליצענצן וואָס עס טראָגט.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="712"/>
+        <location filename="../qml/Settings.qml" line="785"/>
         <source>About Hearth…</source>
         <translation>וועגן Hearth…</translation>
     </message>
@@ -6302,17 +6342,17 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::HearthController</name>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="1729"/>
+        <location filename="../../src/hearth_controller.cpp" line="1730"/>
         <source>This build carries no embedded notices file (:/notices/NOTICES.txt was not compiled in); the NOTICES.txt beside the application and the repository&apos;s LICENSE say what it ships.</source>
         <translation>דער דאָזיקער בוי טראָגט נישט קיין אײַנגעבויטע נאָטיצן־טעקע (:/notices/NOTICES.txt איז נישט אַרײַנקאָמפּילירט געוואָרן); די NOTICES.txt לעבן דער אַפּליקאַציע און דער LICENSE פֿון דעם רעפּאָזיטאָריע זאָגן וואָס עס קומט מיט.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3055"/>
+        <location filename="../../src/hearth_controller.cpp" line="3062"/>
         <source>saved to %1</source>
         <translation>אָפּגעהיט אין %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3058"/>
+        <location filename="../../src/hearth_controller.cpp" line="3065"/>
         <source>could not write %1: %2</source>
         <translation>האָט נישט געקענט שרײַבן %1: %2</translation>
     </message>

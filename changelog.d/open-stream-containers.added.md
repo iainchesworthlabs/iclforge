@@ -1,0 +1,1 @@
+**Open stream in Forge plays AC-3, E-AC-3 and AC-4 from a container.** The dialog read only a TrueHD track from a Matroska, MP4 or MPEG-TS file, and said that any other one was not a valid E-AC-3 stream.

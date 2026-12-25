@@ -238,7 +238,7 @@ and do not test the name filters of the pickers (as for AC-4 above).
 | Seek while paused; Play (starts, or names the output it could not open) | new | logic (hardware) | TrueHd::test_seekWhilePausedMovesPositionOnATrueHdStream, test_playingATrueHdStreamStartsOrNamesTheOutputItCouldNotOpen |
 | Export decoded WAV from the player | new | logic | TrueHd::test_exportingAnTrueHdStreamWritesAWavWithoutError |
 | A dropped or launched `.thd` or `.mlp` opens the player, not the WAV source loader | new | logic | TrueHd::test_aDroppedTrueHdFileOpensThePlayer |
-| The Open stream and QC pickers offer `*.thd *.mlp`; Open stream also offers a "TrueHD in a container" filter | new | none | No case: the tests set the picker's `selectedFile`, so a name filter is not exercised. |
+| The Open stream and QC pickers offer `*.thd *.mlp`; Open stream also offers a container filter | new | none | No case: the tests set the picker's `selectedFile`, so a name filter is not exercised. |
 | QC: one programme for each presentation, with the stored dialogue norm beside the measurement | new | logic | TrueHd::test_qcOfATrueHdStreamMeasuresEachPresentationAndPassesTheGate |
 | QC: the integrity gate passes a good stream and fails two streams joined end to end | new | logic | TrueHd::test_qcOfATrueHdStreamMeasuresEachPresentationAndPassesTheGate, test_qcOfAStreamJoinedEndToEndFailsTheIntegrityGate |
 | QC of an AC-3 stream has no integrity row | new | logic | TrueHd::test_qcOfAnAc3StreamHasNoIntegrityGate |

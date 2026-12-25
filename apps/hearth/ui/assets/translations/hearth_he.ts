@@ -5435,319 +5435,359 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>Settings</name>
     <message>
-        <location filename="../qml/Settings.qml" line="41"/>
+        <location filename="../qml/Settings.qml" line="42"/>
         <source>Save diagnostics</source>
         <translation>שמירת אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="44"/>
+        <location filename="../qml/Settings.qml" line="45"/>
+        <location filename="../qml/Settings.qml" line="52"/>
         <source>Text files (*.txt)</source>
         <translation>קובצי טקסט (*.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="44"/>
+        <location filename="../qml/Settings.qml" line="45"/>
+        <location filename="../qml/Settings.qml" line="52"/>
         <source>All files (*)</source>
         <translation>כל הקבצים (*)</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="73"/>
+        <location filename="../qml/Settings.qml" line="51"/>
+        <location filename="../qml/Settings.qml" line="280"/>
+        <source>Choose the file of decryption keys</source>
+        <translation>בחירת קובץ מפתחות הפענוח</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="81"/>
         <source>Live diagnostics</source>
         <translation>אבחון חי</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="75"/>
+        <location filename="../qml/Settings.qml" line="83"/>
         <source>LIVE DIAGNOSTICS</source>
         <translation>אבחון חי</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="103"/>
+        <location filename="../qml/Settings.qml" line="111"/>
         <source>Close</source>
         <translation>סגירה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="141"/>
+        <location filename="../qml/Settings.qml" line="149"/>
         <source>Playback</source>
         <translation>השמעה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="147"/>
+        <location filename="../qml/Settings.qml" line="155"/>
         <source>Gapless between items</source>
         <translation>ללא הפסקות בין פריטים</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="148"/>
+        <location filename="../qml/Settings.qml" line="156"/>
         <source>Keeps the output open from one item to the next when both have the same sample rate and speaker layout. When either changes, the output reopens and the queue says so.</source>
         <translation>משאיר את הפלט פתוח מפריט לפריט כששניהם בעלי אותו קצב דגימה ואותה פריסת רמקולים. כשאחד מהם משתנה, הפלט נפתח מחדש והתור מציין זאת.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="158"/>
+        <location filename="../qml/Settings.qml" line="166"/>
         <source>Pick up the queue where it was left</source>
         <translation>להמשיך את התור מהמקום שבו נעצר</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="159"/>
+        <location filename="../qml/Settings.qml" line="167"/>
         <source>On the next start, at the item and position playing when Hearth closed.</source>
         <translation>בהפעלה הבאה, בפריט ובמיקום שהושמעו כש-Hearth נסגר.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="168"/>
+        <location filename="../qml/Settings.qml" line="176"/>
         <source>An item fails</source>
         <translation>פריט נכשל</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="175"/>
+        <location filename="../qml/Settings.qml" line="183"/>
         <source>When an item fails</source>
         <translation>כשפריט נכשל</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="178"/>
+        <location filename="../qml/Settings.qml" line="186"/>
         <source>Skip to the next</source>
         <translation>דילוג להבא</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="179"/>
+        <location filename="../qml/Settings.qml" line="187"/>
         <source>Stop</source>
         <translation>עצרו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="192"/>
+        <location filename="../qml/Settings.qml" line="200"/>
         <source>Lyric delay</source>
         <translation>השהיית המילים</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="216"/>
+        <location filename="../qml/Settings.qml" line="224"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="227"/>
+        <location filename="../qml/Settings.qml" line="235"/>
         <source>Reset</source>
         <extracomment>Button: set the lyric delay back to zero.</extracomment>
         <translation>איפוס</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="238"/>
+        <location filename="../qml/Settings.qml" line="246"/>
         <source>Shows the lyrics later (+) or sooner (-) than the music, on top of the timing in the lyrics file. Nudge it when the words are off against this output.</source>
         <translation>מציג את המילים מאוחר יותר (+) או מוקדם יותר (-) מהמוזיקה, בנוסף לתזמון שבקובץ המילים. כווננו אותו כשהמילים לא מסונכרנות עם הפלט הזה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="250"/>
+        <location filename="../qml/Settings.qml" line="260"/>
+        <source>Decryption keys</source>
+        <translation>מפתחות פענוח</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="270"/>
+        <source>From the environment</source>
+        <translation>מהסביבה</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="271"/>
+        <source>None</source>
+        <translation>ללא</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="279"/>
+        <source>Choose…</source>
+        <translation>בחירה…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="286"/>
+        <source>Reset</source>
+        <comment>decryption keys</comment>
+        <extracomment>Button: use no file of decryption keys.</extracomment>
+        <translation>איפוס</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="311"/>
+        <source>A text file with the keys for encrypted MP4, WebM and transport streams, which you must already have. It applies at once, to files that you open after this. Hearth keeps the path, and not the keys.</source>
+        <translation>קובץ טקסט עם המפתחות לקובצי MP4 ו‑WebM ולזרמי תעבורה מוצפנים, שכבר חייבים להיות ברשותך. הוא חל מיד, על קבצים שייפתחו לאחר מכן. Hearth שומר את הנתיב, ולא את המפתחות.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="323"/>
         <source>Network</source>
         <translation>רשת</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="257"/>
-        <location filename="../qml/Settings.qml" line="267"/>
+        <location filename="../qml/Settings.qml" line="330"/>
+        <location filename="../qml/Settings.qml" line="340"/>
         <source>Name</source>
         <translation>שם</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="286"/>
+        <location filename="../qml/Settings.qml" line="359"/>
         <source>How sinks and players show this computer.</source>
         <translation>כיצד נגנים מציגים את המחשב הזה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="296"/>
+        <location filename="../qml/Settings.qml" line="369"/>
         <source>Look for Sendspin players on this network</source>
         <translation>חיפוש נגני Sendspin ברשת הזו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="297"/>
+        <location filename="../qml/Settings.qml" line="370"/>
         <source>Over mDNS. Off, the Network page lists only players already paired.</source>
         <translation>דרך mDNS. כשכבוי, דף הרשת מפרט רק נגנים שכבר מצומדים.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="308"/>
+        <location filename="../qml/Settings.qml" line="381"/>
         <source>PAIRING RECORDS</source>
         <translation>רשומות צימוד</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="318"/>
+        <location filename="../qml/Settings.qml" line="391"/>
         <source>There is no sink or player that is paired with this computer.</source>
         <translation>אף נגן עדיין לא צומד עם המחשב הזה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="349"/>
+        <location filename="../qml/Settings.qml" line="422"/>
         <source>SINK OR PLAYER</source>
         <translation>נגן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="357"/>
+        <location filename="../qml/Settings.qml" line="430"/>
         <source>PAIRED</source>
         <translation>מצומד</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="398"/>
+        <location filename="../qml/Settings.qml" line="471"/>
         <source>paired %1</source>
         <translation>צומד ב-%1</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="409"/>
+        <location filename="../qml/Settings.qml" line="482"/>
         <source>Forget</source>
         <extracomment>Button: forget this pairing record. The sink or player must pair again.</extracomment>
         <translation>שכחו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="410"/>
+        <location filename="../qml/Settings.qml" line="483"/>
         <source>Forgets this pairing; it has to pair again with a new code.</source>
         <translation>שוכח את הצימוד הזה; הוא יצטרך להצטמד שוב עם קוד חדש.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="427"/>
+        <location filename="../qml/Settings.qml" line="500"/>
         <source>Kept in this computer&apos;s settings folder, readable by your account only. Forgetting one means pairing again with a new code.</source>
         <translation>נשמרות בתיקיית ההגדרות של המחשב הזה, וקריאות רק מהחשבון שלכם. שכחת אחת פירושה צימוד מחדש עם קוד חדש.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="446"/>
+        <location filename="../qml/Settings.qml" line="519"/>
         <source>Appearance</source>
         <translation>מראה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="453"/>
-        <location filename="../qml/Settings.qml" line="460"/>
+        <location filename="../qml/Settings.qml" line="526"/>
+        <location filename="../qml/Settings.qml" line="533"/>
         <source>Theme</source>
         <translation>ערכת נושא</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="464"/>
-        <location filename="../qml/Settings.qml" line="491"/>
-        <location filename="../qml/Settings.qml" line="515"/>
-        <location filename="../qml/Settings.qml" line="548"/>
-        <location filename="../qml/Settings.qml" line="591"/>
+        <location filename="../qml/Settings.qml" line="537"/>
+        <location filename="../qml/Settings.qml" line="564"/>
+        <location filename="../qml/Settings.qml" line="588"/>
+        <location filename="../qml/Settings.qml" line="621"/>
+        <location filename="../qml/Settings.qml" line="664"/>
         <source>System</source>
         <extracomment>Option: follow the desktop&apos;s own setting.</extracomment>
         <translation>מערכת</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="465"/>
+        <location filename="../qml/Settings.qml" line="538"/>
         <source>Light</source>
         <translation>בהיר</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="466"/>
+        <location filename="../qml/Settings.qml" line="539"/>
         <source>Dark</source>
         <translation>כהה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="475"/>
-        <location filename="../qml/Settings.qml" line="482"/>
+        <location filename="../qml/Settings.qml" line="548"/>
+        <location filename="../qml/Settings.qml" line="555"/>
         <source>Palette</source>
         <translation>פלטה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="486"/>
+        <location filename="../qml/Settings.qml" line="559"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>אות</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="488"/>
+        <location filename="../qml/Settings.qml" line="561"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>דיו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="490"/>
+        <location filename="../qml/Settings.qml" line="563"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>קונסולה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="500"/>
-        <location filename="../qml/Settings.qml" line="508"/>
+        <location filename="../qml/Settings.qml" line="573"/>
+        <location filename="../qml/Settings.qml" line="581"/>
         <source>Text size</source>
         <translation>גודל טקסט</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="526"/>
+        <location filename="../qml/Settings.qml" line="599"/>
         <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%.</source>
         <translation>כל הגדלים בחלון עוקבים אחר ההגדרה הזו; 100 % הוא הגודל שבו הוא מצויר. ״מערכת״ לוקח את גודל הטקסט ששולחן העבודה מדווח וסופר 9 pt כ-100 %.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="537"/>
-        <location filename="../qml/Settings.qml" line="545"/>
+        <location filename="../qml/Settings.qml" line="610"/>
+        <location filename="../qml/Settings.qml" line="618"/>
         <source>Motion</source>
         <translation>תנועה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="549"/>
+        <location filename="../qml/Settings.qml" line="622"/>
         <source>Reduced</source>
         <translation>מופחתת</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="550"/>
+        <location filename="../qml/Settings.qml" line="623"/>
         <source>Full</source>
         <translation>מלאה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="561"/>
+        <location filename="../qml/Settings.qml" line="634"/>
         <source>Reduced draws the waiting mark as three still squares instead of a turning spinner. System follows the desktop&apos;s own setting for animation.</source>
         <translation>מופחתת מציירת את חיווי ההמתנה כשלושה ריבועים נייחים במקום עיגול מסתובב. מערכת עוקבת אחר הגדרת האנימציה של שולחן העבודה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="572"/>
-        <location filename="../qml/Settings.qml" line="579"/>
-        <location filename="../qml/Settings.qml" line="595"/>
+        <location filename="../qml/Settings.qml" line="645"/>
+        <location filename="../qml/Settings.qml" line="652"/>
+        <location filename="../qml/Settings.qml" line="668"/>
         <source>Language</source>
         <translation>שפה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="623"/>
+        <location filename="../qml/Settings.qml" line="696"/>
         <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made, and no speaker checked them.</source>
         <translation>מערכת עוקבת אחר השפה ששולחן העבודה מוגדר אליה. חל מיד. התרגומים נוצרו במכונה ולא נקראו בידי דובר.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="635"/>
+        <location filename="../qml/Settings.qml" line="708"/>
         <source>Diagnostics</source>
         <translation>אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="640"/>
+        <location filename="../qml/Settings.qml" line="713"/>
         <source>A text file of what Hearth did: outputs, streams, sinks found and paired, and every error. It does not contain pairing keys, codes or file paths.</source>
         <translation>קובץ טקסט של מה ש-Hearth עשה: פלטים שנפתחו, זרמים שהושמעו, נגנים שנמצאו וצומדו, וכל שגיאה. מפתחות צימוד, קודים ונתיבי קבצים אינם נכללים.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="652"/>
+        <location filename="../qml/Settings.qml" line="725"/>
         <source>Save diagnostics…</source>
         <translation>שמרו אבחון…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="653"/>
+        <location filename="../qml/Settings.qml" line="726"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>כותב קובץ תמיכה בטקסט פשוט במקום שתבחרו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="661"/>
+        <location filename="../qml/Settings.qml" line="734"/>
         <source>View live…</source>
         <translation>הציגו בזמן אמת…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="662"/>
+        <location filename="../qml/Settings.qml" line="735"/>
         <source>Opens the same report in a window that keeps itself up to date. Nothing is sent anywhere.</source>
         <translation>פותח את אותו דוח בחלון שמתעדכן מעצמו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="667"/>
+        <location filename="../qml/Settings.qml" line="740"/>
         <source>Copy diagnostics</source>
         <translation>העתיקו אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="668"/>
+        <location filename="../qml/Settings.qml" line="741"/>
         <source>Copies the same report to the clipboard. Nothing is sent anywhere.</source>
         <translation>מעתיק את אותו דוח ללוח. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="700"/>
+        <location filename="../qml/Settings.qml" line="773"/>
         <source>About</source>
         <translation>אודות</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="705"/>
+        <location filename="../qml/Settings.qml" line="778"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>מה זה, הגרסה והבנייה שממנה הגיע, והרישיונות שהוא נושא.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="712"/>
+        <location filename="../qml/Settings.qml" line="785"/>
         <source>About Hearth…</source>
         <translation>אודות Hearth…</translation>
     </message>
@@ -6302,17 +6342,17 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::HearthController</name>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="1729"/>
+        <location filename="../../src/hearth_controller.cpp" line="1730"/>
         <source>This build carries no embedded notices file (:/notices/NOTICES.txt was not compiled in); the NOTICES.txt beside the application and the repository&apos;s LICENSE say what it ships.</source>
         <translation>בנייה זו אינה נושאת קובץ הודעות מוטמע (:/notices/NOTICES.txt לא הודר לתוכה); קובץ NOTICES.txt שליד היישום וקובץ LICENSE שבמאגר אומרים מה היא כוללת.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3055"/>
+        <location filename="../../src/hearth_controller.cpp" line="3062"/>
         <source>saved to %1</source>
         <translation>נשמר אל %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3058"/>
+        <location filename="../../src/hearth_controller.cpp" line="3065"/>
         <source>could not write %1: %2</source>
         <translation>לא ניתן היה לכתוב את %1: %2</translation>
     </message>

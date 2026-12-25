@@ -42,6 +42,9 @@ enum class Error : std::uint8_t {
     kBadBox,              // an ISO-BMFF box is inconsistent
     kInvalidArgument,     // writing: a value does not fit the field that carries it
     kUnsupported,         // a construct this module does not read or write
+    kProtected,           // the IA track is protected (Common Encryption), and no key was given
+    kMissingKey,          // no key was given for a key ID that the IA track uses
+    kWrongKey,            // the key given for its key ID does not give Temporal Units
 };
 
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string_view describe(Error error);

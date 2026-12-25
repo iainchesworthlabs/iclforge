@@ -5,11 +5,13 @@
 #include <expected>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/containers/export.hpp"
 
 // The read side of iclforge::containers::matroska::mux()/iclforge::containers::matroska::Writer:
@@ -39,18 +41,23 @@
 // Both run the same EBML walker (libs/containers/src/matroska/reader.cpp); the only
 // difference is where the bytes come from and where the frames point.
 //
-// ENCRYPTED TRACKS ARE REFUSED, NOT READ. A TrackEntry that holds a ContentEncodings with a
-// ContentEncryption declares that its frames are encrypted (Matroska's own scheme, which is not
-// Common Encryption). The reader would otherwise hand those frames back as audio, since nothing
-// else in the entry changes; it never selects such a track, and reports kEncryptedTrack when it
-// was the only candidate. Nothing here decrypts or reads a key.
+// ENCRYPTED TRACKS ARE READ WITH THE OPERATOR'S KEYS, AND REFUSED WITHOUT. A TrackEntry that holds
+// a ContentEncodings with a ContentEncryption declares that its frames are encrypted. This is
+// Matroska's own scheme, and WebM's, not Common Encryption, and the one form of it with a published
+// frame layout is read: AES-128 in counter mode, with a signal byte and an IV in front of each
+// frame ("WebM Encryption", webmproject.org). ReadOptions::keys gives the reader the keys that the
+// operator has, by ContentEncKeyID. Without the key such a track is never selected, since nothing
+// else in its entry says that its frames are not audio: the reader reports kEncryptedTrack when no
+// key was given and it was the only candidate, kMissingKey when there is none for its key ID,
+// kWrongKey when the frames do not come out as the codec's, and kUnsupportedEncryption for any
+// other form. describe_refusal() says which track and which key ID.
 //
 // COMPRESSED TRACKS ARE UNPACKED. A ContentEncoding with a ContentCompression over the frames means
 // that a stored frame is not the codec's: zlib packs it, and header stripping leaves out the bytes
 // that every frame starts with, which for AC-3 are the syncword. The reader undoes both, so the
 // frames it gives are the codec's (ReadTrack::compression says which it was). A track packed with
-// one of the other methods (bzip2, LZO, Zstandard), or more than once, is refused in the same way
-// as an encrypted one, with kCompressedTrack.
+// one of the other methods (bzip2, LZO, Zstandard), or more than once, is refused with
+// kCompressedTrack. A track may be compressed and encrypted, in either order.
 //
 // UNTRUSTED INPUT. A container arrives from a disc rip, a broadcast capture
 // or an HTTP download - not from this project's own writer. Every length in
@@ -77,15 +84,34 @@ enum class DemuxError : std::uint8_t {
     kMalformed,        // a vint, element or block layout that cannot be parsed
     kNoAudioTrack,     // Tracks held no track this reader could use
     kLimitExceeded,    // an element size or nesting depth beyond ReadOptions
-    kEncryptedTrack,   // the audio track declares ContentEncryption: its frames are ciphertext
+    kEncryptedTrack,   // the audio track declares ContentEncryption, and no key was given
     kCompressedTrack,  // the audio track's frames are compressed in a way this does not undo
+    kMissingKey,       // ReadOptions::keys has no key for the track's key ID
+    kWrongKey,         // the key for its key ID gives frames that are not the codec's
+    kUnsupportedEncryption,  // a ContentEncryption that this does not undo
 };
 
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string_view describe(DemuxError error);
 
+// Whether the error is about a track's encryption: the ones that describe_refusal() says more of.
+[[nodiscard]] constexpr bool is_encryption_error(DemuxError error) {
+    return error == DemuxError::kEncryptedTrack || error == DemuxError::kMissingKey ||
+           error == DemuxError::kWrongKey || error == DemuxError::kUnsupportedEncryption;
+}
+
 // How a track's frames are stored (ContentCompAlgo). The frames the reader gives are the codec's
 // own in each case.
 enum class Compression : std::uint8_t { kNone, kZlib, kHeaderStripping };
+
+// What a ContentEncryption says, as stored.
+struct Encryption {
+    std::uint64_t algorithm = 0;  // ContentEncAlgo: 5 is AES
+    std::vector<std::byte> key_id{};  // ContentEncKeyID: any length, 16 bytes in most files
+};
+
+// A key ID as lower-case hexadecimal digits. A key ID is public; the key it names is not.
+[[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string format_key_id(
+    std::span<const std::byte> key_id);
 
 // What the container itself declares about the track - the read-side twin of
 // AudioTrack, minus the fields Matroska has nowhere to put
@@ -101,7 +127,16 @@ struct ReadTrack {
     int channels = 1;
     std::string language{"und"};
     Compression compression = Compression::kNone;
+    // Set for an encrypted track that is read with ReadOptions::keys. Its frames come back
+    // decrypted.
+    std::optional<Encryption> encryption{};
 };
+
+// Whether the frames that the reader gives are bytes of the file. Those of a compressed or an
+// encrypted track are not.
+[[nodiscard]] inline bool stored_as_is(const ReadTrack& track) {
+    return track.compression == Compression::kNone && !track.encryption.has_value();
+}
 
 // What a track the reader did not select is, by its TrackType: 1 is video, 2 is audio, 17 is a
 // subtitle track (text, or a bitmap such as VobSub or PGS: the codec says which), and any other
@@ -132,7 +167,17 @@ struct SkippedTrack {
     std::string codec_id;
     // As stored, "und" when the file names none.
     std::string language{"und"};
+    // Set when the track declares a ContentEncryption.
+    std::optional<Encryption> encryption{};
+    // Set for a track that the reader would have read, and refused: kEncryptedTrack,
+    // kCompressedTrack, kMissingKey, kWrongKey or kUnsupportedEncryption.
+    std::optional<DemuxError> refusal{};
 };
+
+// One sentence for each track of `tracks` that has a `refusal`, joined by "; ", with its number
+// and its key ID. Empty when there is none.
+[[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string describe_refusal(
+    std::span<const SkippedTrack> tracks);
 
 // The codecs automatic track selection may take. A codec left false is passed over as if its
 // tracks were not in the file (they are listed in Demuxed::skipped), so the next audio track
@@ -158,6 +203,9 @@ struct ReadOptions {
     std::uint64_t track_number = 0;
     // Which codecs track_number 0 may take.
     AutoSelect auto_select{};
+    // The keys for encrypted tracks (iclforge/base/crypto/decryption_keys.hpp). Without them an
+    // encrypted track is refused.
+    std::shared_ptr<const base::crypto::DecryptionKeys> keys{};
     // The largest single element the reader will hold. Elements bigger than
     // this that it does not need (an attachment, a cue index) are skipped
     // without ever being buffered; one it does need is kLimitExceeded.
@@ -174,7 +222,8 @@ struct ReadOptions {
     // still a memory claim an input should not get to make. Matroska's own
     // deepest path here is Segment > Cluster > BlockGroup.
     std::uint32_t max_depth = 16;
-    // The most that the frames of a compressed track may add up to in Demuxed::storage. zlib can
+    // The most that the frames of a compressed or encrypted track may add up to in
+    // Demuxed::storage. zlib can
     // pack a thousand bytes into one, so the size of the file does not bound them. Reader keeps no
     // frame, and does not apply this.
     std::uint64_t max_unpacked_bytes = std::uint64_t{1} << 30;  // 1 GiB
@@ -182,17 +231,18 @@ struct ReadOptions {
 
 struct Demuxed {
     ReadTrack track;
-    // Views into the buffer passed to demux(), which must outlive this. Those of a compressed track
-    // (track.compression) are views into `storage` instead, so move this and do not copy it.
+    // Views into the buffer passed to demux(), which must outlive this. Those of a compressed or
+    // encrypted track are views into `storage` instead, so move this and do not copy it.
     std::vector<std::span<const std::byte>> frames;
-    // The unpacked frames of a compressed track; empty for any other.
+    // The frames of a compressed or encrypted track, unpacked; empty for any other.
     std::vector<std::vector<std::byte>> storage;
     // The other tracks the file declares, in file order, up to 64: none of their frames are read.
     std::vector<SkippedTrack> skipped;
 };
 
 // Reads a complete Matroska file held in one buffer. Frames come back as
-// views into `file` - no audio is copied, unless the track is compressed.
+// views into `file` - no audio is copied, unless the track is compressed or
+// encrypted.
 //
 // A file whose Segment uses EBML's "unknown size" (what iclforge::containers::matroska::Writer
 // emits for a live recording) reads back exactly like a sized one, and so
@@ -202,6 +252,11 @@ struct Demuxed {
 // to return and is kTruncated.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<Demuxed, DemuxError> demux(
     std::span<const std::byte> file, const ReadOptions& options = {});
+
+// The tracks of `file` that demux() refuses with the same `options`, each with its `refusal` set:
+// what describe_refusal() turns into words, for a caller that has no Reader to ask.
+[[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<std::vector<SkippedTrack>, DemuxError>
+list_refused_tracks(std::span<const std::byte> file, const ReadOptions& options = {});
 
 // Incrementally reads frames out of a Matroska file as its bytes arrive -
 // iclforge::containers::matroska::Writer's mirror image, and the shape `forge demux` uses so a
@@ -240,8 +295,9 @@ class ICLFORGE_CONTAINERS_EXPORT Reader {
     // push(), and each frame comes with the offset in the input (the chunks pushed so far,
     // end to end) of its first byte. A frame is always one run of bytes in the input, laced or
     // not, so a caller that keeps the offsets and lengths can read the frames again later
-    // without parsing the file. The exception is a compressed track (track().compression): the
-    // offset is then that of the stored bytes, and the frame is not in the input.
+    // without parsing the file. The exception is a compressed or an encrypted track (see
+    // stored_as_is()): the offset is then that of the stored bytes, and the frame is not in the
+    // input.
     [[nodiscard]] std::expected<void, DemuxError> push_at(std::span<const std::byte> chunk,
                                                           const FrameAtFn& on_frame);
 
@@ -262,7 +318,8 @@ class ICLFORGE_CONTAINERS_EXPORT Reader {
     [[nodiscard]] bool track_found() const;
     [[nodiscard]] std::size_t frames_read() const;
     // The other tracks the Tracks element declared, as Demuxed::skipped lists them. Complete once
-    // track_found() is true.
+    // track_found() is true. The track itself is added when push() returns kWrongKey for it, so
+    // that describe_refusal() can name it.
     [[nodiscard]] const std::vector<SkippedTrack>& skipped() const;
 
    private:

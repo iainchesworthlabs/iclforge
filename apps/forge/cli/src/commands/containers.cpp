@@ -29,7 +29,9 @@
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
+#include "ac4_key_check.hpp"
 #include "container_input.hpp"
+#include "operator_keys.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
 #include "iclforge/containers/matroska/reader.hpp"
 #include "iclforge/containers/mp4/dash.hpp"
@@ -1239,12 +1241,19 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
         }
     };
 
+    // A protected track is read with the operator's keys. A refusal says which track, how it is
+    // protected and what key is missing: the input is not damaged.
+    const auto keys = iclforge::apps::operator_keys();
+    iclforge::apps::Ac4KeyCheck ac4_key;
     if (kind == iclforge::apps::ContainerKind::kMatroska) {
-        iclforge::containers::matroska::Reader reader{};
+        iclforge::containers::matroska::Reader reader{
+            iclforge::containers::matroska::ReadOptions{.keys = keys}};
         drive(
             reader,
-            [](iclforge::containers::matroska::DemuxError e) {
-                return iclforge::containers::matroska::describe(e);
+            [&reader](iclforge::containers::matroska::DemuxError e) {
+                return iclforge::containers::matroska::is_encryption_error(e)
+                           ? iclforge::containers::matroska::describe_refusal(reader.skipped())
+                           : std::string{iclforge::containers::matroska::describe(e)};
             },
             on_frame);
         codec_id = std::string{reader.track().codec_id};
@@ -1258,11 +1267,15 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
         // apps/shared/media/src/container_input.cpp applies for the decode/qc path,
         // and byte-for-byte what 'forge ts' produces for the same input.
         // A/52 tracks pass through untouched, exactly as before.
-        const auto emit_mp4_sample = [&on_frame](std::string_view track_codec,
-                                                 std::span<const std::byte> sample) {
-            if (track_codec != iclforge::containers::mp4::kCodecAc4) {
+        const auto emit_mp4_sample = [&on_frame, &ac4_key](
+                                         const iclforge::containers::mp4::ReadTrack& track,
+                                         std::span<const std::byte> sample) {
+            if (track.codec_id != iclforge::containers::mp4::kCodecAc4) {
                 on_frame(sample);
                 return;
+            }
+            if (track.protection.has_value()) {
+                ac4_key.add(sample);
             }
             std::vector<std::byte> framed;
             framed.reserve(sample.size() + 7);
@@ -1281,6 +1294,7 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
             framed.insert(framed.end(), sample.begin(), sample.end());
             on_frame(framed);
         };
+        iclforge::containers::mp4::ReadTrack found;
         if (!is_stdio_path(in_path)) {
             // A file can be read at an offset, which a pipe cannot: the
             // sample table is found by walking the boxes and jumping over
@@ -1300,20 +1314,18 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
                           static_cast<std::streamsize>(out.size()));
                 return static_cast<std::size_t>(file.gcount());
             };
-            std::string track_codec;
+            const iclforge::containers::mp4::ReadOptions options{.keys = keys};
             const auto track = iclforge::containers::mp4::demux_seekable(
                 read_at, file_size,
-                [&track_codec](const iclforge::containers::mp4::ReadTrack& t) {
-                    track_codec = t.codec_id;
-                },
-                [&](std::span<const std::byte> sample) { emit_mp4_sample(track_codec, sample); });
+                [&found](const iclforge::containers::mp4::ReadTrack& t) { found = t; },
+                [&](std::span<const std::byte> sample) { emit_mp4_sample(found, sample); },
+                options);
             if (!track.has_value()) {
-                // A protected track is not damaged input; say which one and how it is protected.
                 // The source can be read again, so the detail is one more walk of the boxes.
                 std::string why{iclforge::containers::mp4::describe(track.error())};
-                if (track.error() == iclforge::containers::mp4::DemuxError::kProtectedTrack) {
-                    if (const auto refused =
-                            iclforge::containers::mp4::list_refused_tracks(read_at, file_size)) {
+                if (iclforge::containers::mp4::is_protection_error(track.error())) {
+                    if (const auto refused = iclforge::containers::mp4::list_refused_tracks(
+                            read_at, file_size, options)) {
                         why = iclforge::containers::mp4::describe_refusal(*refused);
                     }
                 }
@@ -1324,7 +1336,8 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
                 channels = track->channels;
             }
         } else {
-            iclforge::containers::mp4::Reader reader{};
+            iclforge::containers::mp4::Reader reader{
+                iclforge::containers::mp4::ReadOptions{.keys = keys}};
             drive(
                 reader,
                 [&reader](iclforge::containers::mp4::DemuxError e) -> std::string {
@@ -1332,17 +1345,21 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
                         return "this MP4's sample table (moov) follows its media data, which "
                                "cannot be read from a pipe: give demux the file's path instead";
                     }
-                    if (e == iclforge::containers::mp4::DemuxError::kProtectedTrack) {
+                    if (iclforge::containers::mp4::is_protection_error(e)) {
                         return iclforge::containers::mp4::describe_refusal(reader.refused_tracks());
                     }
                     return std::string{iclforge::containers::mp4::describe(e)};
                 },
                 [&reader, &emit_mp4_sample](std::span<const std::byte> sample) {
-                    emit_mp4_sample(reader.track().codec_id, sample);
+                    emit_mp4_sample(reader.track(), sample);
                 });
+            found = reader.track();
             codec_id = reader.track().codec_id;
             sample_rate = reader.track().sample_rate;
             channels = reader.track().channels;
+        }
+        if (status == kExitOk && ac4_key.failed()) {
+            status = fail(iclforge::apps::ac4_key_error(*found.protection), kExitInput);
         }
     } else {
         // A Blu-ray transport stream lists its AC-3 and other tracks beside the TrueHD one, and
@@ -1353,7 +1370,8 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
             .auto_select = {.ac3 = !wants_truehd,
                             .eac3 = !wants_truehd,
                             .ac4 = !wants_truehd,
-                            .truehd = true}}};
+                            .truehd = true},
+            .keys = keys}};
         drive(
             reader,
             [](iclforge::containers::mpegts::DemuxError e) {

@@ -92,6 +92,8 @@ else()
         # apps/crucible/CMakeLists.txt takes it from the same place, and the
         # class's own header says it exists so a second Qt app in this
         # repository reuses it.
+        "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/decryption_key_setting.cpp"
+        "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/decryption_key_setting.hpp"
         "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.cpp"
         "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.hpp"
         # What a person saved under the program's old names, copied once at start-up;

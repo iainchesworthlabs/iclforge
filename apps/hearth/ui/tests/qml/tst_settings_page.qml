@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 
 import Hearth
+import HearthDecryption
 import HearthLanguage
 import HearthTest
 
@@ -40,6 +41,35 @@ TestCase {
     function click(item, what) {
         verify(item !== null, "no control for " + what);
         mouseClick(item);
+    }
+
+    // The file of decryption keys: the page shows which one it is and what is wrong with it.
+    // tst_media_page.qml opens a file with it.
+    function test_theDecryptionKeyFileIsChosenAndForgotten() {
+        const dir = "../../../../../testdata/protected/";
+        const page = makePage();
+        const shown = findChild(page, "settingsDecryptionKeyFile");
+        const error = findChild(page, "settingsDecryptionKeyError");
+        const reset = findChild(page, "settingsDecryptionKeyReset");
+        verify(shown !== null && error !== null && reset !== null);
+        compare(shown.text, "None");
+        verify(!reset.visible);
+        verify(!error.visible);
+
+        DecryptionKeySetting.choose(Qt.resolvedUrl(dir + "clear-ac3.ac3"));
+        verify(!DecryptionKeySetting.active);
+        verify(error.visible);
+        verify(error.text.length > 0);
+
+        DecryptionKeySetting.choose(Qt.resolvedUrl(dir + "keys.txt"));
+        verify(DecryptionKeySetting.active);
+        verify(shown.text.indexOf("keys.txt") > 0, shown.text);
+        verify(!error.visible);
+        verify(HearthController.diagnosticsReport().indexOf("keys.txt") < 0);
+
+        click(reset, "Reset");
+        compare(shown.text, "None");
+        verify(!DecryptionKeySetting.active);
     }
 
     function test_playbackCheckboxesAndFailurePolicy() {

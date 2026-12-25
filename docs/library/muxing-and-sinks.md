@@ -46,7 +46,7 @@ The Segment has an unknown size, and there is no Duration. This is the usual for
 
 `iclforge/containers/matroska/reader.hpp` finds a track and gives each frame as bytes. By default, it selects the first audio track with the `CodecID` `A_EAC3`, `A_AC3` or `A_TRUEHD`. `ReadOptions::track_number` selects a different track, with any `CodecID`.
 
-`iclforge/containers/matroska/text.hpp` reads the text tracks (`S_TEXT/…` and `D_WEBVTT/…`) in the same way as the MP4 function: `read_text_tracks` goes over the audio and the video, and reads the text only. It decompresses blocks that use zlib or header stripping. It does not read a track with a different compression, or an encrypted track.
+`iclforge/containers/matroska/text.hpp` reads the text tracks (`S_TEXT/…` and `D_WEBVTT/…`) in the same way as the MP4 function: `read_text_tracks` goes over the audio and the video, and reads the text only. It decompresses blocks that use zlib or header stripping. It does not read a track with a different compression, or an encrypted track. It does not take keys.
 
 `demux` reads a full file from memory. The frames that it returns point into your buffer:
 
@@ -83,7 +83,7 @@ The reader also accepts files from other programs:
 
 If a file stops in a cluster, the reader returns all the complete frames. This is not an error, because a live recording ends in this manner.
 
-**Encrypted tracks.** If a track has a `ContentEncryption`, the reader does not select it and does not decrypt it. If there is no other track, it returns `kEncryptedTrack`. 
+**Encrypted tracks.** If a track has a `ContentEncryption`, the reader decrypts it with your key ([Keys for protected tracks](#keys-for-protected-tracks)). Without the key, it does not select the track. It reads the encryption of WebM: AES-128 in counter mode, for the full frame or for parts of it.
 
 **Compressed tracks.** Some programs compress the frames of a track with zlib, or remove the bytes that all the frames start with (header stripping). The reader gives you the original frames in the two cases, and `ReadTrack::compression` tells you which one it was. There are these differences for such a track:
 
@@ -155,7 +155,7 @@ Full program: [`examples/mux_mp4.cpp`](https://github.com/iainchesworthlabs/iclf
 
 **Text tracks.** `iclforge::containers::mp4::read_text_tracks` (`iclforge/containers/mp4/text.hpp`) reads the `tx3g`, `wvtt` and `text` tracks of a file, with the time of each sample. It gets the bytes through a function that reads at a position, and reads only `moov` and the text. The edit list changes the times. It does not read the samples of a fragmented file.
 
-**A protected track.** A track with an `enca` sample entry has Common Encryption (ISO/IEC 23001-7). The reader reads its `sinf` box, but never selects the track, and does not decrypt it or read a key.
+**A protected track.** A track with an `enca` sample entry has Common Encryption (ISO/IEC 23001-7). The reader decrypts it with your key ([Keys for protected tracks](#keys-for-protected-tracks)), and `ReadTrack::protection` tells you about the protection. Without the key, it does not select the track:
 
 - If there is no other track, the error is `DemuxError::kProtectedTrack`. `describe_refusal(refused)` gives the track, its scheme, the original format and the default KID. `Reader::refused_tracks()` or `list_refused_tracks()` gives the list.
 - If there is a different track, `Demuxed::skipped` has the protected one with its `Protection`.
@@ -286,7 +286,7 @@ if (!reader.finish(on_payload)) { /* ... */ }
 
 `Reader::finish` also takes your function, because the end of a PES packet can be known only at the end of the input.
 
-**Scrambled streams.** If a packet of the audio stream has `transport_scrambling_control` set, the reader stops with `kScrambled`. It does not descramble. The data before that packet is correct. If `transport_error_indicator` is set, the packet has bit errors, and the reader ignores it.
+**Scrambled streams.** The reader descrambles DVB-CISSA and HLS SAMPLE-AES with your key ([Keys for protected tracks](#keys-for-protected-tracks)). Without the key, it stops at the first protected packet with `kScrambled` or `kSampleAes`. The data before that packet is correct. If `transport_error_indicator` is set, the packet has bit errors, and the reader ignores it.
 
 **Input that you do not trust.** A transport stream frequently starts in the middle and has bit errors. The reader examines the CRC-32 of each PAT and PMT, and ignores a damaged one. `ReadOptions` sets the maximum size of a PES packet and a section, and of the search for the packets. `libs/containers/fuzz/fuzz_mpegts_demux.cpp` tests this with random bytes.
 
@@ -480,15 +480,50 @@ These are causes for `kInvalidOptions` in MP4:
 
 `FragmentWriter::create` never returns `kNoFrames`, because a live writer can stop before its first frame.
 
+## Keys for protected tracks
+
+Each reader has `ReadOptions::keys`, a `std::shared_ptr<const iclforge::base::crypto::DecryptionKeys>` (`iclforge/base/crypto/decryption_keys.hpp`). For IAMF, it is `IsobmffReadOptions::keys`. [Protected files](../concepts/protected-files.md) tells which protections the readers know, and gives the form of the list.
+
+```cpp
+#include "iclforge/base/crypto/decryption_keys.hpp"
+#include "iclforge/containers/mp4/reader.hpp"
+
+namespace mp4 = iclforge::containers::mp4;
+using iclforge::base::crypto::DecryptionKeys;
+
+// An empty path means the environment. The error text has no key in it.
+auto keys = iclforge::base::crypto::load_decryption_keys("keys.txt");
+if (!keys) { /* keys.error().message */ }
+
+mp4::ReadOptions options;
+options.keys = std::make_shared<const DecryptionKeys>(*std::move(keys));
+
+const auto demuxed = mp4::demux(file, options);
+if (!demuxed && mp4::is_protection_error(demuxed.error())) {
+    if (const auto refused = mp4::list_refused_tracks(file, options)) {
+        // "track 1 is protected (cenc, original format ec-3, default KID ...): no decryption key was given for ..."
+        report(mp4::describe_refusal(*refused));
+    }
+}
+```
+
+`parse_decryption_keys` reads a list from memory, and `DecryptionKeys::add` takes a key that your program has.
+
+- The library uses only the keys in the options. It does not read the environment itself, and it does not read the `pssh` boxes.
+- `demux` puts the decrypted samples in `Demuxed::storage`, with a limit of `ReadOptions::max_decrypted_bytes` in MP4 and `max_unpacked_bytes` in Matroska.
+- `demux_seekable_at` and `Reader::push_at` give the position of the *encrypted* bytes in the file.
+- For SAMPLE-AES, a payload contains full syncframes, and can be different from the initial PES payload.
+- Matroska also has `is_encryption_error`, `list_refused_tracks` and `describe_refusal`. For MPEG-TS, `describe(error)` is sufficient, because there is only one stream.
+
 ## Demuxer errors
 
 Each module also has its own `DemuxError`:
 
 | Type | Values |
 |---|---|
-| `iclforge::containers::mp4::DemuxError` | `kNotIsobmff`, `kTruncated`, `kMalformed`, `kNoAudioTrack`, `kLimitExceeded`. `kMoovAfterMdat` (only `Reader`). `kProtectedTrack` (Common Encryption). |
-| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header). `kTruncated` (the input stops before the first track). `kMalformed`. `kNoAudioTrack` (no track, or not the one that you selected). `kLimitExceeded`. `kEncryptedTrack`, or `kCompressedTrack` for a compression that the reader does not support. |
-| `iclforge::containers::mpegts::DemuxError` | `kNotTransportStream` (no packets found in `ReadOptions::max_sync_search_bytes`). `kNoProgramme` (no correct PAT or PMT). `kNoAudioStream` (no known audio stream). `kMalformed`. `kLimitExceeded`. `kScrambled`. |
+| `iclforge::containers::mp4::DemuxError` | `kNotIsobmff`, `kTruncated`, `kMalformed`, `kNoAudioTrack`, `kLimitExceeded`. `kMoovAfterMdat` (only `Reader`). For a protected track: `kProtectedTrack` (no keys), `kMissingKey`, `kWrongKey`, `kUnsupportedProtection`. |
+| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header), `kTruncated` (the input stops before the first track), `kMalformed`, `kLimitExceeded`. `kNoAudioTrack` (no track, or not the one that you selected). `kCompressedTrack` (a compression that the reader does not support). For an encrypted track: `kEncryptedTrack` (no keys), `kMissingKey`, `kWrongKey`, `kUnsupportedEncryption`. |
+| `iclforge::containers::mpegts::DemuxError` | `kNotTransportStream` (no packets found in `ReadOptions::max_sync_search_bytes`). `kNoProgramme` (no correct PAT or PMT). `kNoAudioStream` (no known audio stream). `kMalformed`, `kLimitExceeded`. For a protected stream: `kScrambled` or `kSampleAes` (no key), `kMissingKey`, `kWrongKey`, `kUnsupportedScrambling`. |
 
 ## Bitstream sinks (`iclforge::audio`)
 

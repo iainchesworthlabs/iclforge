@@ -88,6 +88,8 @@ qt_add_executable(forge-gui
     ../../shared/cdg-picture/src/cdg_picture.hpp
     ../../shared/theme/src/system_theme.cpp
     ../../shared/theme/src/system_theme.hpp
+    ../../shared/preferences/src/decryption_key_setting.cpp
+    ../../shared/preferences/src/decryption_key_setting.hpp
     ../../shared/preferences/src/language_manager.cpp
     ../../shared/preferences/src/language_manager.hpp
     ../../shared/preferences/src/settings_migration.cpp

@@ -233,7 +233,7 @@ No mode makes a Dolby decoder accept a stream. That decoder uses its own key and
 
 ## What this is not
 
-- **It is not content protection.** The word "protection" in the EMDF field is the name of a tag. The tag encrypts nothing, and has no relation to Common Encryption (ISO/IEC 23001-7) or DRM. The EMDF `key_id` only selects a key for the tag. The MP4 reader refuses a track with Common Encryption and tells you so.
+- **It is not content protection.** The word "protection" in the EMDF field is the name of a tag. The tag encrypts nothing, and has no relation to Common Encryption (ISO/IEC 23001-7) or DRM. The EMDF `key_id` only selects a key for the tag. For a file with encrypted audio, see [Protected files](protected-files.md).
 - **You do not get a key from us.** The library has only the method. You bring your key, and you are responsible for the right to use it.
 - **It is not the algorithm of Dolby.** The method comes from the public layout of the container, and not from a licensed decoder.
 - **`verify-objects` and `verify_atmos_stream` are not a test for a Dolby decoder.** They examine the tag of this library with your key. The result tells you nothing about a licensed decoder.

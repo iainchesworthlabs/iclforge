@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,7 +14,9 @@
 #include <vector>
 
 #include "ebml_detail.hpp"
+#include "iclforge/base/crypto/aes.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
+#include "cenc/plausible.hpp"
 #include "matroska/content_encoding.hpp"
 #include "matroska/inflate.hpp"
 
@@ -174,7 +177,7 @@ Need read_vint(Cursor& c, std::uint64_t& out) {
 [[nodiscard]] bool is_descended(std::uint32_t id) {
     return id == kSegment || id == kCluster || id == kBlockGroup || id == kTracks ||
            id == kTrackEntry || id == kAudio || id == kContentEncodings || id == kContentEncoding ||
-           id == kContentCompression;
+           id == kContentCompression || id == kContentEncryption || id == kContentEncAesSettings;
 }
 
 // Leaf elements the walker needs the bytes of. Everything else is skipped by
@@ -183,8 +186,9 @@ Need read_vint(Cursor& c, std::uint64_t& out) {
 [[nodiscard]] bool is_wanted_leaf(std::uint32_t id) {
     return id == kTrackNumber || id == kTrackType || id == kCodecId || id == kLanguage ||
            id == kSamplingFrequency || id == kChannels || id == kSimpleBlock || id == kBlock ||
-           id == kContentEncryption || id == kContentCompAlgo || id == kContentCompSettings ||
-           id == kContentEncodingScope;
+           id == kContentCompAlgo || id == kContentCompSettings || id == kContentEncodingScope ||
+           id == kContentEncodingOrder || id == kContentEncAlgo || id == kContentEncKeyId ||
+           id == kAesSettingsCipherMode;
 }
 
 // A Segment-level id, i.e. one that cannot appear inside a Cluster. This is
@@ -403,7 +407,16 @@ std::string_view describe(DemuxError error) {
             return "element size or nesting depth beyond the reader's limits";
         case DemuxError::kEncryptedTrack:
             return "the audio track is encrypted: it declares ContentEncryption, its frames "
-                   "are ciphertext and decryption is not supported";
+                   "are ciphertext, and no decryption key was given";
+        case DemuxError::kMissingKey:
+            return "the audio track is encrypted with a key ID that no decryption key was given "
+                   "for";
+        case DemuxError::kWrongKey:
+            return "the audio track is encrypted, and the decryption key given for its key ID is "
+                   "not the right one";
+        case DemuxError::kUnsupportedEncryption:
+            return "the audio track is encrypted in a way that is not supported (AES in counter "
+                   "mode, once over the frames, is)";
         case DemuxError::kCompressedTrack:
             return "the audio track is compressed in a way that is not supported (zlib and header "
                    "stripping, once over the frames, are); write the file again without "
@@ -411,6 +424,52 @@ std::string_view describe(DemuxError error) {
                    "--compression -1:none)";
     }
     return "unknown error";
+}
+
+std::string format_key_id(std::span<const std::byte> key_id) {
+    constexpr std::string_view kDigits = "0123456789abcdef";
+    std::string out;
+    for (const std::byte b : key_id) {
+        out.push_back(kDigits[std::to_integer<std::size_t>(b) >> 4U]);
+        out.push_back(kDigits[std::to_integer<std::size_t>(b) & 0x0FU]);
+    }
+    return out;
+}
+
+std::string describe_refusal(std::span<const SkippedTrack> tracks) {
+    std::string out;
+    for (const SkippedTrack& track : tracks) {
+        if (!track.refusal.has_value()) {
+            continue;
+        }
+        if (!out.empty()) {
+            out += "; ";
+        }
+        const std::string key_id = track.encryption.has_value() && !track.encryption->key_id.empty()
+                                       ? "key ID " + format_key_id(track.encryption->key_id)
+                                       : std::string{"a key ID that the file does not state"};
+        out += "track " + std::to_string(track.track_number);
+        switch (*track.refusal) {
+            case DemuxError::kEncryptedTrack:
+                out += " is encrypted (" + key_id + "): no decryption key was given";
+                break;
+            case DemuxError::kMissingKey:
+                out += " is encrypted: no decryption key was given for " + key_id;
+                break;
+            case DemuxError::kWrongKey:
+                out += " is encrypted: the decryption key given for " + key_id +
+                       " is not the right one";
+                break;
+            case DemuxError::kUnsupportedEncryption:
+                out += " is encrypted (" + key_id +
+                       "): only AES in counter mode, once over the frames, is supported";
+                break;
+            default:
+                out += ": " + std::string{describe(*track.refusal)};
+                break;
+        }
+    }
+    return out;
 }
 
 // Everything the walk carries between calls. demux() keeps one on the stack
@@ -437,11 +496,14 @@ struct ReaderState {
     bool pending_is_audio = false;
     std::uint64_t pending_track_type = 0;
     bool pending_has_number = false;
-    // A ContentEncryption was seen in this TrackEntry.
-    bool pending_encrypted = false;
     // The ContentEncodings of the TrackEntry being read, and what they come to for `track`.
     std::vector<ContentEncoding> pending_encodings;
     Unpacker unpacker;
+    // Set when `track` is encrypted: whether decryption comes before the unpacker, and the key,
+    // which options.keys holds. key_checked is set once a frame has shown that it is the right one.
+    std::optional<FrameEncryption> decryption;
+    const base::crypto::Aes128* key = nullptr;
+    bool key_checked = false;
     bool in_track_entry = false;
     std::uint32_t track_entries_seen = 0;
 
@@ -449,14 +511,6 @@ struct ReaderState {
     bool track_found = false;
     // The tracks that were not selected, to kMaxSkippedTracks.
     std::vector<SkippedTrack> skipped;
-    // The audio tracks refused for how their frames are stored (each is in `skipped` too), to
-    // kMaxSkippedTracks: the reason finish_verdict gives kEncryptedTrack or kCompressedTrack and
-    // not kNoAudioTrack.
-    struct Refused {
-        std::uint64_t track_number = 0;
-        DemuxError reason = DemuxError::kEncryptedTrack;
-    };
-    std::vector<Refused> refused;
     // Set once a Tracks element has closed: no later one may retarget a
     // selection already made.
     bool tracks_seen = false;
@@ -470,9 +524,11 @@ struct ReaderState {
     // block; only ever holds one block's frames.
     std::vector<std::span<const std::byte>> block_frames;
     // The frame being given out, as the file stores it: for push_at(), whose caller wants to know
-    // where that is. And that frame unpacked, when the track is compressed.
+    // where that is. And that frame unpacked, when the track is compressed or encrypted, with a
+    // second buffer for a track that is both.
     std::span<const std::byte> stored_frame;
     std::vector<std::byte> unpacked;
+    std::vector<std::byte> half_unpacked;
 
     // Incremental input only: bytes pushed but not yet parsed. demux()
     // leaves this empty and walks the caller's buffer directly, which is
@@ -500,6 +556,51 @@ void consume_open(ReaderState& s, std::uint64_t n) {
     }
 }
 
+// What a track's ContentEncodings say of its encryption, for a person to read.
+[[nodiscard]] std::optional<Encryption> encryption_of(std::span<const ContentEncoding> encodings) {
+    const auto found = std::ranges::find_if(
+        encodings, [](const ContentEncoding& encoding) { return encoding.encrypts; });
+    if (found == encodings.end()) {
+        return std::nullopt;
+    }
+    return Encryption{.algorithm = found->encryption_algo, .key_id = found->key_id};
+}
+
+// Makes the pending TrackEntry the track that is read, or gives the reason why it cannot be: a
+// track that is compressed in a way that is not undone, or encrypted and without a key, holds
+// frames that nothing else in its entry marks as such. Read as audio they would be noise, with
+// exit code 0.
+[[nodiscard]] std::optional<DemuxError> take_track(ReaderState& s) {
+    const auto encryption = encryption_of(s.pending_encodings);
+    std::optional<FrameEncryption> decryption;
+    const base::crypto::Aes128* key = nullptr;
+    if (encryption.has_value()) {
+        if (s.options.keys == nullptr) {
+            return DemuxError::kEncryptedTrack;
+        }
+        decryption = frame_encryption_of(s.pending_encodings);
+        if (!decryption.has_value()) {
+            return DemuxError::kUnsupportedEncryption;
+        }
+        key = s.options.keys->find(decryption->key_id);
+        if (key == nullptr) {
+            return DemuxError::kMissingKey;
+        }
+    }
+    auto unpacker = unpacker_for(s.pending_encodings, kContentScopeFrames);
+    if (!unpacker) {
+        return DemuxError::kCompressedTrack;
+    }
+    s.track = s.pending;
+    s.track.compression = unpacker->compression;
+    s.track.encryption = encryption;
+    s.unpacker = std::move(*unpacker);
+    s.decryption = std::move(decryption);
+    s.key = key;
+    s.track_found = true;
+    return std::nullopt;
+}
+
 void close_finished(ReaderState& s) {
     while (!s.open.empty()) {
         auto& top = s.open.back();
@@ -508,33 +609,22 @@ void close_finished(ReaderState& s) {
         }
         if (top.id == kTrackEntry) {
             bool selected_now = false;
+            std::optional<DemuxError> refusal;
             if (s.in_track_entry && !s.track_found && s.pending_has_number && s.pending_is_audio) {
                 const bool wanted =
                     s.options.track_number != 0
                         ? s.pending.track_number == s.options.track_number
                         : is_selectable_codec(s.pending.codec_id, s.options.auto_select);
-                // A track that is encrypted, or compressed in a way that is not undone, holds
-                // frames that nothing else in its entry marks as such, so it is never selected:
-                // read as audio they would be noise, with exit code 0.
-                auto unpacker = unpacker_for(s.pending_encodings, kContentScopeFrames);
-                if (wanted && (s.pending_encrypted || !unpacker)) {
-                    if (s.refused.size() < kMaxSkippedTracks) {
-                        s.refused.push_back(ReaderState::Refused{
-                            .track_number = s.pending.track_number,
-                            .reason = s.pending_encrypted ? DemuxError::kEncryptedTrack
-                                                          : DemuxError::kCompressedTrack});
-                    }
-                } else if (wanted) {
-                    s.track = s.pending;
-                    s.track.compression = unpacker->compression;
-                    s.unpacker = std::move(*unpacker);
-                    s.track_found = true;
-                    selected_now = true;
+                if (wanted) {
+                    refusal = take_track(s);
+                    selected_now = !refusal.has_value();
                 }
             }
             if (s.in_track_entry && !selected_now && s.pending_has_number &&
                 s.skipped.size() < kMaxSkippedTracks) {
                 s.skipped.push_back(skipped_of(s.pending, s.pending_track_type));
+                s.skipped.back().refusal = refusal;
+                s.skipped.back().encryption = encryption_of(s.pending_encodings);
             }
             s.in_track_entry = false;
         } else if (top.id == kTracks) {
@@ -544,10 +634,12 @@ void close_finished(ReaderState& s) {
     }
 }
 
-// The codec's frame for the one `s.stored_frame` stores, in `s.unpacked`.
-[[nodiscard]] std::expected<void, DemuxError> unpack(ReaderState& s) {
-    s.unpacked.clear();
-    switch (s.unpacker.unpack(s.stored_frame, s.options.max_element_bytes, s.unpacked)) {
+// Undoes the compression of `stored` into `out`.
+[[nodiscard]] std::expected<void, DemuxError> decompress(ReaderState& s,
+                                                         std::span<const std::byte> stored,
+                                                         std::vector<std::byte>& out) {
+    out.clear();
+    switch (s.unpacker.unpack(stored, s.options.max_element_bytes, out)) {
         case InflateStatus::kOk:
             return {};
         case InflateStatus::kTooLong:
@@ -556,6 +648,61 @@ void close_finished(ReaderState& s) {
             break;
     }
     return std::unexpected(DemuxError::kMalformed);
+}
+
+[[nodiscard]] bool looks_decrypted(std::string_view codec_id, std::span<const std::byte> frame) {
+    if (codec_id.starts_with(kCodecAc3) || codec_id == kCodecEac3) {
+        return containers::detail::starts_with_ac3_syncword(frame);
+    }
+    if (codec_id == kCodecTruehd || codec_id == kCodecMlp) {
+        return containers::detail::is_mlp_access_units(frame);
+    }
+    return true;
+}
+
+// The codec's frame for the one `s.stored_frame` stores, in `s.unpacked`.
+[[nodiscard]] std::expected<void, DemuxError> unpack(ReaderState& s) {
+    if (!s.decryption.has_value()) {
+        return decompress(s, s.stored_frame, s.unpacked);
+    }
+    // A key that is wrong gives zlib bytes that it cannot read.
+    const auto wrong_key = [&s] {
+        if (s.skipped.size() < kMaxSkippedTracks) {
+            s.skipped.push_back(skipped_of(s.track, kTrackTypeAudio));
+            s.skipped.back().refusal = DemuxError::kWrongKey;
+            s.skipped.back().encryption = s.track.encryption;
+        }
+        return std::unexpected(DemuxError::kWrongKey);
+    };
+    const bool compressed = s.track.compression != Compression::kNone;
+    if (!s.decryption->outermost) {
+        if (const auto done = decompress(s, s.stored_frame, s.half_unpacked); !done.has_value()) {
+            return done;
+        }
+        if (!decrypt_frame(*s.key, s.half_unpacked, s.unpacked)) {
+            return std::unexpected(DemuxError::kMalformed);
+        }
+    } else {
+        std::vector<std::byte>& plain = compressed ? s.half_unpacked : s.unpacked;
+        if (!decrypt_frame(*s.key, s.stored_frame, plain)) {
+            return std::unexpected(DemuxError::kMalformed);
+        }
+        if (compressed) {
+            const auto done = decompress(s, s.half_unpacked, s.unpacked);
+            if (!done.has_value()) {
+                return s.key_checked || done.error() != DemuxError::kMalformed ? done : wrong_key();
+            }
+        }
+    }
+    // A frame that its signal byte says is clear shows nothing about the key.
+    const auto& signalled = s.decryption->outermost ? s.stored_frame : s.half_unpacked;
+    if (!s.key_checked && (std::to_integer<unsigned>(signalled.front()) & 1U) != 0) {
+        if (!looks_decrypted(s.track.codec_id, s.unpacked)) {
+            return wrong_key();
+        }
+        s.key_checked = true;
+    }
+    return {};
 }
 
 // Parses as much of `data` as it can, returning how many bytes it consumed;
@@ -653,7 +800,6 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
                 s.pending_is_audio = false;
                 s.pending_track_type = 0;
                 s.pending_has_number = false;
-                s.pending_encrypted = false;
                 s.pending_encodings.clear();
                 s.in_track_entry = true;
             }
@@ -665,6 +811,9 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
             }
             if (id == kContentCompression && !s.pending_encodings.empty()) {
                 s.pending_encodings.back().compresses = true;
+            }
+            if (id == kContentEncryption && !s.pending_encodings.empty()) {
+                s.pending_encodings.back().encrypts = true;
             }
             consume_open(s, header_bytes);
             s.open.push_back(ReaderState::Open{id, size, unknown_size});
@@ -714,10 +863,15 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
             case kCodecId:
                 s.pending.codec_id = read_string(body);
                 break;
-            case kContentEncryption:
-                s.pending_encrypted = true;
+            case kContentEncKeyId:
+                if (!s.pending_encodings.empty()) {
+                    s.pending_encodings.back().key_id.assign(body.begin(), body.end());
+                }
                 break;
             case kContentCompAlgo:
+            case kContentEncodingOrder:
+            case kContentEncAlgo:
+            case kAesSettingsCipherMode:
             case kContentEncodingScope: {
                 std::uint64_t value = 0;
                 if (!read_uint(body, value)) {
@@ -725,7 +879,11 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
                 }
                 if (!s.pending_encodings.empty()) {
                     ContentEncoding& encoding = s.pending_encodings.back();
-                    (id == kContentCompAlgo ? encoding.algo : encoding.scope) = value;
+                    (id == kContentCompAlgo         ? encoding.algo
+                     : id == kContentEncodingOrder  ? encoding.order
+                     : id == kContentEncAlgo        ? encoding.encryption_algo
+                     : id == kAesSettingsCipherMode ? encoding.cipher_mode
+                                                    : encoding.scope) = value;
                 }
                 break;
             }
@@ -774,7 +932,7 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
                     }
                     for (const auto& frame : s.block_frames) {
                         s.stored_frame = frame;
-                        if (s.track.compression == Compression::kNone) {
+                        if (stored_as_is(s.track)) {
                             on_frame(frame);
                         } else {
                             if (const auto unpacked = unpack(s); !unpacked.has_value()) {
@@ -810,12 +968,13 @@ std::expected<void, DemuxError> finish_verdict(const ReaderState& s) {
             return std::unexpected(DemuxError::kTruncated);
         }
         // A named track_number means the refused track asked for, not any.
-        const auto refused = s.options.track_number == 0
-                                 ? s.refused.begin()
-                                 : std::ranges::find(s.refused, s.options.track_number,
-                                                     &ReaderState::Refused::track_number);
-        return std::unexpected(refused != s.refused.end() ? refused->reason
-                                                          : DemuxError::kNoAudioTrack);
+        for (const SkippedTrack& track : s.skipped) {
+            if (track.refusal.has_value() &&
+                (s.options.track_number == 0 || track.track_number == s.options.track_number)) {
+                return std::unexpected(*track.refusal);
+            }
+        }
+        return std::unexpected(DemuxError::kNoAudioTrack);
     }
     return {};
 }
@@ -833,7 +992,7 @@ std::expected<Demuxed, DemuxError> demux(std::span<const std::byte> file,
     // An unpacked frame is in the walker's own buffer, and is kept here.
     std::uint64_t unpacked_bytes = 0;
     const auto collect = [&](std::span<const std::byte> frame) {
-        if (s.track.compression != Compression::kNone) {
+        if (!stored_as_is(s.track)) {
             unpacked_bytes += frame.size();
             if (unpacked_bytes > options.max_unpacked_bytes) {
                 return;
@@ -857,6 +1016,21 @@ std::expected<Demuxed, DemuxError> demux(std::span<const std::byte> file,
     out.track = s.track;
     out.skipped = s.skipped;
     return out;
+}
+
+std::expected<std::vector<SkippedTrack>, DemuxError> list_refused_tracks(
+    std::span<const std::byte> file, const ReadOptions& options) {
+    detail::ReaderState s;
+    s.options = options;
+    const auto consumed = walk(s, file, [](std::span<const std::byte>) {});
+    if (!consumed.has_value() && consumed.error() != DemuxError::kWrongKey) {
+        return std::unexpected(consumed.error());
+    }
+    if (!s.ebml_header_seen) {
+        return std::unexpected(DemuxError::kNotMatroska);
+    }
+    std::erase_if(s.skipped, [](const SkippedTrack& track) { return !track.refusal.has_value(); });
+    return s.skipped;
 }
 
 Reader::Reader(const ReadOptions& options)
