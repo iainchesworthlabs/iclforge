@@ -14,8 +14,8 @@
 // pseudocode (tools/references/bitalloc_ref.py) with zero tolerance.
 //
 // Scope: fbw, LFE and coupling channels — the coupling channel enters higher
-// up the spectrum and seeds its leak state from cplfleak/cplsleak instead of
-// running lowcomp (§7.2.2.4), which BitAllocRegion below selects. Delta bit
+// up the spectrum and seeds its leak state from cplfleak/cplsleak (§7.2.2.4),
+// which BitAllocRegion below selects. Delta bit
 // allocation (§7.2.2.6) lets an encoder nudge the masking curve this routine
 // derives from exponents alone, in either direction, per band.
 
@@ -95,10 +95,10 @@ struct DeltaSegments {
 };
 
 // Where the allocation starts, and - for the coupling channel - the leak
-// state the spec seeds instead of running the low-frequency lowcomp path.
+// state the spec seeds instead of deriving it from bands 2 to 6.
 struct BitAllocRegion {
     int start = 0;          // strtmant: 0 for fbw and LFE, cplstrtmant for coupling
-    bool coupling = false;  // §7.2.2.4 takes the "else" branch: no lowcomp
+    bool coupling = false;  // §7.2.2.4 takes the "else" branch: seeded leaks
     int cplfleak = 0;       // 3-bit cplfleak, only when coupling
     int cplsleak = 0;       // 3-bit cplsleak, only when coupling
     // §7.2.2.1.1: the all-zero-SNR mute is a FRAME-WIDE condition - csnroffst

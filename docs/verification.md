@@ -348,7 +348,14 @@ $ ffmpeg -v error -f eac3 -i two.ec3 -f null -
 
 FFmpeg can decode each programme after you separate them with `iclforge::ac3::split_access_units(stream, programme)`. `forge mkv` writes the first programme, and `forge mp4 programme=N` writes one of them. `tools/ci/run_codec_matrix.sh` decodes these files with FFmpeg. An MP4 with all the programmes gets a different check: `forge demux` must return the same bytes.
 
-**Enhanced coupling has no external reference.** FFmpeg has no code for its syntax, and does not even refuse these streams correctly. The CI check in `tools/ci/quality_race.py` uses our decoder (`decode_scores_ours`). Thus it cannot find an error that the encoder and the decoder have in common.
+**Enhanced coupling has no external reference decoder.** FFmpeg has no code for its syntax, and does not even refuse these streams correctly. The CI check in `tools/ci/quality_race.py` uses our decoder (`decode_scores_ours`). Thus it cannot find an error that the encoder and the decoder have in common.
+
+A comparison with a different encoder found such an error in December 2026. [FFmpeg ticket 10958](https://trac.ffmpeg.org/ticket/10958) gives two stereo streams of one song from a Dolby encoder. The stream at 88 kbit/s uses enhanced coupling. The stream at 96 kbit/s uses standard coupling, and FFmpeg decodes it.
+
+- **The error.** In the coupled band, our decoder was 6 dB too quiet and our encoder was 6 dB too loud. A round trip did not show this.
+- **After the correction.** The two streams agree to 0.33 dB from 1.3 to 9 kHz. For the stream at 96 kbit/s, our decoder agrees with FFmpeg to 0.04 dB in the coupled band.
+
+We cannot distribute the song, so CI does not do this comparison again. `libs/ac3/tests/encoder/test_enhanced_coupling.cpp` compares the level with the formula of the standard, and `testdata/bitalloc_goldens.hpp` has the bit allocation for a coupling channel that starts at bin 13.
 
 **Transient pre-noise processing has a partial reference.** FFmpeg decodes these streams without the correction, and agrees with our decoder to 37 to 40 dB below 4 kHz. The Reference Player of Dolby applies the correction, and agrees to about 70 dB. This comparison found an error in the position of the correction, which is now correct (`iclforge/ac3/decoder/transient_prenoise.hpp`). The gold-reference check has five seconds of the DEE stream. `libs/ac3/tests/decoder/test_eac3_transient_prenoise.cpp` tests the positions.
 

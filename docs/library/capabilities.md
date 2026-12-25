@@ -266,7 +266,7 @@ In `iclforge::containers::iamf` ([IAMF](iamf.md)):
 
     AC-4 over IEC 61937 is from the standard. No device that we have accepts AC-4, and thus no receiver got it. Of the microcontrollers, only the ESP32-P4 and the ESP32-S3 play AC-4.
 
-**Enhanced coupling** has no external reference, because FFmpeg cannot read it. The CI check in `tools/ci/quality_race.py` uses our own decoder ([Validation](../verification.md#where-the-oracles-dont-reach)). On real material, it was *better* than standard coupling at each bit rate and layout. It is not in `auto`, because FFmpeg must be able to read those streams.
+**Enhanced coupling** has no external reference decoder, because FFmpeg cannot read it. The CI check in `tools/ci/quality_race.py` uses our own decoder ([Validation](../verification.md#where-the-oracles-dont-reach)). On one film mix, it was *better* than standard coupling at each bit rate and layout. On 11 other clips, there was no difference on average ([Encoding E-AC-3](encoding-eac3.md#what-auto-will-not-choose)). It is not in `auto`, because FFmpeg must be able to read those streams.
 
 **Transient pre-noise processing** has a partial reference. FFmpeg reads its streams, but does not apply the correction. The gold-reference check also has a stream of the Dolby Encoding Engine with this tool.
 

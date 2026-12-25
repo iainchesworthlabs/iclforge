@@ -399,6 +399,10 @@ def channel_rms(path: pathlib.Path) -> list[float]:
         if chunk_id == b"fmt ":
             fmt_tag, channels = struct.unpack_from("<HH", body, 0)
             (bits,) = struct.unpack_from("<H", body, 14)
+            if fmt_tag == 0xFFFE:
+                # WAVE_FORMAT_EXTENSIBLE, for more than two channels: the
+                # format is the first two bytes of the SubFormat GUID.
+                (fmt_tag,) = struct.unpack_from("<H", body, 24)
         elif chunk_id == b"data":
             if fmt_tag == 3 and bits == 32:
                 samples = list(struct.unpack(f"<{len(body) // 4}f", body))

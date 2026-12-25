@@ -5,7 +5,7 @@ sharing table extraction with gen_bitalloc_tables.py so both implementations
 draw from the same source of truth: the standard's own text. Generates
 bit-exact golden bap vectors for the C++ engine's unit tests.
 
-Includes two known spec erratum fixes:
+Includes three known spec erratum fixes:
 
 - calc_lowcomp (§7.2.2.4 pseudocode has a stray semicolon after
   `if ((b0 + 256) == b1)`; the universally implemented intent - matching the
@@ -15,6 +15,11 @@ Includes two known spec erratum fixes:
   channel - whose own band range does not start at 0 - both FFmpeg and
   Dolby's own reference decoder (dlbac3dec, verified directly via gst-launch)
   require band to start at bndstrt instead, or they reject the stream.
+- §7.2.2.4 with enhanced coupling (§E3.5) from bin 13, which the pseudocode
+  was not written for. It runs lowcomp for the channels that start at band 0
+  only, and stops it one band early for the LFE only. The streams of Dolby's
+  own encoder parse to the last bit only if lowcomp runs for every band below
+  22, the coupling channel's too, and no channel's last band updates it.
 
 Run from the repo root:  python tools/references/bitalloc_ref.py
 """
@@ -84,9 +89,9 @@ def bit_alloc(exps, fscod, sdcycod, fdcycod, sgaincod, dbpbcod, floorcod,
               deltoffst=(), deltlen=(), deltba=()):
     """§7.2.2.1 through §7.2.2.7 for one channel.
 
-    start/coupling select the two shapes: fbw and LFE channels start at bin 0
-    and run the lowcomp path; the coupling channel starts at cplstrtmant and
-    seeds its leak state from cplfleak/cplsleak instead. high_efficiency picks
+    start/coupling select the two starts: fbw and LFE channels start at bin 0;
+    the coupling channel starts at cplstrtmant and seeds its leak state from
+    cplfleak/cplsleak instead. high_efficiency picks
     §E3.4.3.1's hebaptab, which is the only change AHT makes to the routine.
     deltnseg/deltoffst/deltlen/deltba are §7.2.2.6's delta bit allocation -
     deltnseg == 0 (the default) is the spec's own "no delta" reset state.
@@ -127,54 +132,51 @@ def bit_alloc(exps, fscod, sdcycod, fdcycod, sgaincod, dbpbcod, floorcod,
         if end <= lastbin:
             break
 
-    # 7.2.2.4: excitation function. Two shapes: fbw/LFE start at band 0 and
-    # run lowcomp; the coupling channel starts higher and seeds its leaks.
+    # 7.2.2.4: excitation function. Two starts: fbw/LFE at band 0, and the
+    # coupling channel higher, with seeded leaks. lowcomp goes with the bands
+    # below 22 and never looks past the channel's last band (see the module's
+    # third erratum).
     bndstrt = T["masktab"][start]
     bndend = T["masktab"][end - 1] + 1
     excite = {}
     fastleak = slowleak = 0
-    begin_band = bndstrt
+    begin = bndstrt
+
+    def next_lowcomp(bin_):
+        if bin_ + 1 == bndend:
+            return lowcomp
+        return calc_lowcomp(lowcomp, bndpsd[bin_], bndpsd[bin_ + 1], bin_)
+
     if coupling:
         fastleak = (cplfleak << 8) + 768
         slowleak = (cplsleak << 8) + 768
     else:
         assert bndstrt == 0
-
-        # LFE (bndend == 7): skip calc_lowcomp and the break check at bin 6.
-        def not_lfe_last(bin_):
-            return bndend != 7 or bin_ != 6
-
-        lowcomp = calc_lowcomp(lowcomp, bndpsd[0], bndpsd[1], 0)
+        lowcomp = next_lowcomp(0)
         excite[0] = bndpsd[0] - fgain - lowcomp
-        lowcomp = calc_lowcomp(lowcomp, bndpsd[1], bndpsd[2], 1)
+        lowcomp = next_lowcomp(1)
         excite[1] = bndpsd[1] - fgain - lowcomp
         begin = 7
         for bin_ in range(2, 7):
-            if not_lfe_last(bin_):
-                lowcomp = calc_lowcomp(lowcomp, bndpsd[bin_], bndpsd[bin_ + 1], bin_)
+            lowcomp = next_lowcomp(bin_)
             fastleak = bndpsd[bin_] - fgain
             slowleak = bndpsd[bin_] - sgain
             excite[bin_] = fastleak - lowcomp
-            if not_lfe_last(bin_) and bndpsd[bin_] <= bndpsd[bin_ + 1]:
+            if bin_ + 1 < bndend and bndpsd[bin_] <= bndpsd[bin_ + 1]:
                 begin = bin_ + 1
                 break
-        for bin_ in range(begin, min(bndend, 22)):
-            if not_lfe_last(bin_):
-                lowcomp = calc_lowcomp(lowcomp, bndpsd[bin_], bndpsd[bin_ + 1], bin_)
-            fastleak -= fdecay
-            fastleak = max(fastleak, bndpsd[bin_] - fgain)
-            slowleak -= sdecay
-            slowleak = max(slowleak, bndpsd[bin_] - sgain)
-            excite[bin_] = max(fastleak - lowcomp, slowleak)
-        begin_band = 22
 
-    # Common upper region: no lowcomp, plain dual-leak decay.
-    for bin_ in range(begin_band, bndend):
+    for bin_ in range(begin, bndend):
         fastleak -= fdecay
         fastleak = max(fastleak, bndpsd[bin_] - fgain)
         slowleak -= sdecay
         slowleak = max(slowleak, bndpsd[bin_] - sgain)
-        excite[bin_] = max(fastleak, slowleak)
+        if bin_ < 22:
+            lowcomp = next_lowcomp(bin_)
+            excite[bin_] = max(fastleak - lowcomp, slowleak)
+        else:
+            # The upper region: no lowcomp, plain dual-leak decay.
+            excite[bin_] = max(fastleak, slowleak)
 
     # 7.2.2.5: masking curve.
     mask = {}
@@ -283,6 +285,17 @@ def main():
             exps[bin_] = 4 + (bin_ * 5) % 19
         add_case(f"Coupling{tag}", exps, start=strtmant, coupling=True,
                  cplfleak=fleak, cplsleak=sleak, csnr=22, fsnr=9)
+
+    # Enhanced coupling from bin 13 (ecplbegf 0): the coupling channel then
+    # runs lowcomp in bands 13 to 21, and the coupled channels end at band 13,
+    # with no next band for their last one. The +2/-1 steps of the exponents
+    # make each branch of calc_lowcomp act.
+    low_steps = [9, 7, 8, 8, 6, 7, 9, 7, 5, 6, 8, 6]
+    ecpl = [24] * 13 + [low_steps[i % 12] + i // 24 for i in range(84)]
+    add_case("EnhancedCouplingFromBin13", ecpl, start=13, coupling=True,
+             cplfleak=2, cplsleak=1, csnr=24, fsnr=5)
+    add_case("ChannelBelowEnhancedCoupling",
+             [7, 6, 7, 8, 8, 9, 7, 6, 8, 6, 5, 6, 8], csnr=24, fsnr=5)
 
     # §7.2.2.6: delta bit allocation. One boost segment, one cut segment, and
     # a multi-segment case exercising the offset-from-previous-end encoding.
