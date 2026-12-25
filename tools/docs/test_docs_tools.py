@@ -55,6 +55,11 @@ class CommentTest(unittest.TestCase):
     def test_a_digit_separator_is_not_a_character(self) -> None:
         self.check("int a = 48'000;  // Hz", "int a = 48'000;  ///< Hz")
 
+    def test_many_digit_separators_do_not_take_exponential_time(self) -> None:
+        # With two ways to read each quote, this line would take longer than the test run.
+        line = "0" + "'0" * 200 + '"'
+        self.assertEqual(convert(line), line)
+
     def test_doxygen_syntax_is_escaped_outside_code(self) -> None:
         self.check("// a <b> #1 @x `c<d>`\nint a;", "/// a \\<b> \\#1 \\@x `c<d>`\nint a;")
 

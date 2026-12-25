@@ -20,10 +20,11 @@ import sys
 
 # A line that is only a comment, and one that ends a declaration, a parameter or an enumerator
 # before its comment. The code part is matched with its strings, so that "http://" is not taken
-# for a comment.
+# for a comment. A quote after a digit separates digits, and only another one starts a character: if
+# both could match, a line such as 0'0'0'0 would take exponential time.
 FULL_LINE = re.compile(r"^(\s*)//(?![/!])(.*)$")
 TRAILING = re.compile(
-    r"^(\s*(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])'|[^\"'/]|/(?!/)|(?<=\d)')*?)(\s*)//(?![/!])(.*)$"
+    r"^(\s*(?:\"(?:\\.|[^\"\\])*\"|(?<!\d)'(?:\\.|[^'\\])'|[^\"'/]|/(?!/)|(?<=\d)')*?)(\s*)//(?![/!])(.*)$"
 )
 ENDS_DECLARATION = re.compile(r"(?:[;,]|^\s*\w+(?:\s*=\s*[\w:'+\-<>() ]+)?)$")
 # What doxygen would read as a command, an entity or an HTML tag.
