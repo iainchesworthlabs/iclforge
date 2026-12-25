@@ -203,7 +203,9 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
     HostConnection(HostConnection&&) = delete;
     HostConnection& operator=(HostConnection&&) = delete;
 
-    void start(std::unique_ptr<transport::Connection> transport) {
+    // Makes the driver, which every other call here uses: before the host's other threads can find
+    // this connection.
+    void attach(std::unique_ptr<transport::Connection> transport) {
         peer_ = transport->peer();
         ServerHost::State* host = host_;
         driver_ = std::make_unique<SessionDriver>(
@@ -212,8 +214,10 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
                           .tick = [this] { return session_->tick(); },
                           .next_tick_us = [this] { return session_->next_tick_us(); },
                           .ended = [host, id = id_] { host->post([host, id] { host->remove(id); }); }});
-        driver_->start();
     }
+
+    // Starts the driver's threads: once the host holds this connection, since its end removes it.
+    void start() { driver_->start(); }
 
     // Tells the client of its group, when that is not what it was last told.
     void tell_group(m::PlaybackState state, const std::string& id, const std::string& name) {
@@ -679,11 +683,14 @@ void ServerHost::State::accept(std::unique_ptr<transport::Connection> transport,
     std::shared_ptr<HostConnection> connection;
     {
         const std::lock_guard lock(mutex);
-        const std::uint64_t id = next_id++;
-        connection = std::make_shared<HostConnection>(*this, id, std::move(url));
-        connections[id] = connection;
+        connection = std::make_shared<HostConnection>(*this, next_id++, std::move(url));
     }
-    connection->start(std::move(transport));
+    connection->attach(std::move(transport));
+    {
+        const std::lock_guard lock(mutex);
+        connections[connection->id()] = connection;
+    }
+    connection->start();
 }
 
 void ServerHost::State::dial(const std::string& url) {

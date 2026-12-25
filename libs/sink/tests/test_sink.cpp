@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -906,6 +907,30 @@ TEST_CASE("sink: the status says who is connected, for what, and the code a serv
     const iclforge::sink::Sink::Status paired = (*sink)->status();
     CHECK_FALSE(paired.pairing_code.has_value());
     CHECK(paired.paired_servers == 1);
+}
+
+// A screen reads the status over and over, whatever comes in meanwhile.
+TEST_CASE("sink: the status can be read while connections come in", "[sink][websocket]") {
+    const fs::path dir = scratch("status-meanwhile");
+    Recording recording;
+    FakeOutputs outputs(recording);
+    Lines log;
+    auto sink = iclforge::sink::Sink::start(options_in(dir), outputs, log);
+    REQUIRE(sink.has_value());
+    const std::string url = "ws://127.0.0.1:" + std::to_string((*sink)->port()) + "/sendspin";
+    std::atomic<bool> done = false;
+    std::thread reader([&] {
+        while (!done) {
+            (void)(*sink)->status();
+        }
+    });
+    std::size_t connected = 0;
+    for (int i = 0; i < 200; ++i) {
+        connected += websocket::connect(url).has_value() ? 1U : 0U;
+    }
+    done = true;
+    reader.join();
+    CHECK(connected == 200);
 }
 
 TEST_CASE("sink: the totals are what the outputs say they counted", "[sink][websocket]") {
