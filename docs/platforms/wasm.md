@@ -257,7 +257,7 @@ The package gets its version from the release tag, the same as the `iclforge` pa
 
 **The `build-wasm` job** (`.github/workflows/_build.yml`) runs each night, and after a merge that changes `apps/demos/wasm/` or `bindings/js/`. First it builds and tests `bindings/js/`. Then it builds the modules and runs the browser tests.
 
-**The published demos come from current source.** The `deploy` job of `.github/workflows/docs.yml` runs on a push to `main`. It builds `apps/demos/wasm/`, and puts the four demos in `docs/assets/` before it publishes the site. The two jobs use the same Emscripten version.
+**The published demos come from current source.** The `site` job of `.github/workflows/docs.yml` runs on a push to `main`. It builds `apps/demos/wasm/`, and puts the four demos in `docs/assets/` before it publishes the site. The two jobs use the same Emscripten version.
 
 **The committed copies** of the decode and encode demos let you build the site without Emscripten. The `build` job of `docs.yml` runs for each pull request that changes the docs or the WASM source. It compares the page files with their originals in `apps/demos/wasm/`:
 

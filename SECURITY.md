@@ -6,7 +6,7 @@ ICL Forge is before version 1.0 and is in active development. Security correctio
 
 ## Threat model
 
-Before you use this decoder with input that you do not control, read the [threat model](https://iainchesworthlabs.github.io/iclforge/threat-model/). It describes these subjects:
+Before you use this decoder with input that you do not control, read the [threat model](https://iainchesworthlabs.com/forge/docs/threat-model/). It describes these subjects:
 
 - The input that the project does not trust. This includes the AC-3, E-AC-3, AC-4 and TrueHD/MLP streams, and the MP4, Matroska and MPEG-TS containers. It also includes the object metadata, the AC-4 content signatures, WAV and ADM files, OSC packets and Sendspin messages.
 - The memory safety, and the interfaces with raw pointers: the C API, the WASM bindings and the JNI bridge.
@@ -28,6 +28,6 @@ If you use the library in your own program, two more items help:
 - The input itself. A file from a fuzzer is best, and it becomes a permanent test (`fuzz/regressions/`).
 - The function that you called. The decode functions that allocate and the `_into` functions have different contracts.
 
-`forge --version` prints the version, the commit and the toolchain. See also [Reporting an issue](https://iainchesworthlabs.github.io/iclforge/threat-model/#reporting-an-issue).
+`forge --version` prints the version, the commit and the toolchain. See also [Reporting an issue](https://iainchesworthlabs.com/forge/docs/threat-model/#reporting-an-issue).
 
 We try to answer a new report in 7 days. After we confirm the problem, we agree with you on a date to make it public.

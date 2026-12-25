@@ -37,7 +37,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 ORIGIN = "https://iainchesworthlabs.com"
 BASE = f"{ORIGIN}/forge/"
-DOCS = "https://iainchesworthlabs.github.io/iclforge/"
+DOCS = "https://iainchesworthlabs.com/forge/docs/"
 SOURCE = re.compile(r"https://github\.com/iainchesworthlabs/iclforge/(?:blob|tree)/main/([^#?]*)")
 # The families of the company site, whose colours the Products menu uses.
 FAMILIES = ("audio", "test-equipment", "games", "house")

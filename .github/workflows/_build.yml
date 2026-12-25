@@ -1901,7 +1901,7 @@ jobs:
       # files (index.html/demo.js/favicons/the demo bitstream) plus whatever
       # RUNTIME_OUTPUT_DIRECTORY put there (iclforge_decode.js/.wasm) - it
       # has no reason to learn about npm. This step is the same idea
-      # docs.yml's own deploy job already uses for its gh-pages assembly:
+      # docs.yml's own site job already uses to assemble the site:
       # plain shell, not a build-system feature.
       - name: Assemble iclforge-wasm-decoder into the demo directories
         run: |
@@ -4393,8 +4393,8 @@ jobs:
           pattern: gold-reference-*
           path: results
 
-      # Plain git over an HTTPS remote carrying the token, mirroring docs.yml's
-      # own gh-deploy pattern - not actions/checkout, because that fails
+      # Plain git over an HTTPS remote carrying the token
+      # - not actions/checkout, because that fails
       # outright if `quality-history` does not exist yet (true only on this
       # feature's first-ever run), and there is no built-in "create the branch
       # if missing" input for it.
