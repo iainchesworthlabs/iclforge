@@ -178,6 +178,12 @@ struct PlayerConfig {
     // error - rather than played at the wrong speed.
     std::uint32_t sample_rate_hz = 48000;
 
+    // Compares the free heap with what an AC-3 or E-AC-3 stream's decode can ask for
+    // (iclforge/decode_heap.hpp) before a decoder is made, and refuses a stream that may not fit: the
+    // play fails with the reason "memory" and the bytes that were free as its error. Off, such a
+    // stream is tried, and an allocation that fails aborts. AC-4 has a check of its own.
+    bool check_decode_heap = false;
+
 #if CONFIG_ICLFORGE_AC4
     // How a stream that opens with an AC-4 sync word is decoded
     // (CONFIG_ICLFORGE_AC4). Its output layout is served
@@ -296,7 +302,8 @@ struct PlayerStats {
     // Why the run ended, once `finished`: "passes" (max_passes reached), "end
     // of stream" (the source could not rewind), or with `failed` set,
     // "framing" or "decode" with the library's own error code in `error`,
-    // or "sample rate" with the stream's rate in Hz (PlayerConfig::sample_rate_hz).
+    // "sample rate" with the stream's rate in Hz (PlayerConfig::sample_rate_hz),
+    // or "memory" with the bytes that were free (PlayerConfig::check_decode_heap).
     const char* failure = "";
     int error = 0;
 };

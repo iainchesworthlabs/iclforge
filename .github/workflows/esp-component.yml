@@ -172,6 +172,9 @@ jobs:
       - name: The URIs the media source takes
         run: g++ -std=c++20 -fsyntax-only firmware/esphome/tests/uri_match_test.cpp
 
+      - name: When the media source gives a play up
+        run: g++ -std=c++20 -fsyntax-only firmware/esphome/tests/play_watch_test.cpp
+
       # The test config uses a LOCAL source pointing at the working tree, not
       # the git one the docs show - a git source would validate whatever is on
       # the default branch and pass regardless of what this PR changed.

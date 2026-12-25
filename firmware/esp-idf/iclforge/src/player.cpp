@@ -31,6 +31,7 @@
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/render/render.hpp"
 
+#include "iclforge/decode_heap.hpp"
 #include "iclforge/unit_hold.hpp"
 
 #if CONFIG_ICLFORGE_AC4
@@ -194,6 +195,8 @@ struct Player::Impl {
     // through Eac3Decoder under a fold.
     std::optional<iclforge::ac3::FrameDecoder> ac3_decoder;
     std::optional<iclforge::ac3::Eac3Decoder> eac3_decoder;
+    // PlayerConfig::check_decode_heap's.
+    DecodeHeapCheck heap_check;
     // The AC-3 and E-AC-3 decode's second lane (PlayerConfig::decode_lane), made when the decode
     // loop starts and given back when it ends; the decoders are made with a pointer to it.
     std::optional<lanes::TaskExecutor> decode_lane;
@@ -665,6 +668,28 @@ struct Player::Impl {
 
     // True when the unit produced audio, false when the decoder held it back
     // (§3.7's transient pre-noise processing releases each frame one call late).
+    // What a unit's headers say of the decode it needs: its first substream's channels, and the
+    // dependent substreams behind it.
+    [[nodiscard]] static CodedShape coded_shape(std::span<const std::byte> unit) {
+        CodedShape shape;
+        bool first = true;
+        while (!unit.empty()) {
+            const auto header = iclforge::ac3::io::read_frame_header(unit);
+            if (!header || header->bytes == 0 || header->bytes > unit.size()) {
+                break;
+            }
+            if (first) {
+                shape.eac3 = header->kind == iclforge::ac3::io::StreamKind::kEac3;
+                shape.channels = header->coded_channels();
+                first = false;
+            } else if (header->strmtyp == iclforge::ac3::eac3::StreamType::kDependent) {
+                ++shape.dependents;
+            }
+            unit = unit.subspan(header->bytes);
+        }
+        return shape;
+    }
+
     std::expected<bool, iclforge::ac3::DecodeError> decode_unit(std::span<const std::byte> unit) {
         const auto header = iclforge::ac3::io::read_frame_header(unit);
         const bool one_ac3_syncframe = header.has_value() &&
@@ -1185,6 +1210,19 @@ struct Player::Impl {
                     } else if (header->substreamid != *programme) {
                         continue;
                     }
+                }
+            }
+
+            if (config.check_decode_heap) {
+                const CodedShape shape = coded_shape(unit.bytes);
+                const std::size_t room = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
+                if (!heap_check.admits(shape, room)) {
+                    std::printf("player: this stream's decode can need %lu bytes of heap and %lu "
+                                "are free: refused\n",
+                                static_cast<unsigned long>(decode_heap_bytes(shape)),
+                                static_cast<unsigned long>(room));
+                    finish("memory", true, static_cast<int>(room));
+                    break;
                 }
             }
 
