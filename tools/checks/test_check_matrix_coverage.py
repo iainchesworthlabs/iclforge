@@ -115,8 +115,8 @@ class Parsing(unittest.TestCase):
                              {"none", "cpl", "auto", "numblkscod"})
 
     def test_probes_parse_an_answer_that_names_the_help(self):
-        """forge ends its message with where to read more, and its usage text gives the vbr syntax on
-        the line below the name."""
+        """forge ends its message with where to read more, and its usage text gives the vbr syntax
+        on the line below the name."""
         fake = FakeCli()
 
         def answer(cli, *args):
