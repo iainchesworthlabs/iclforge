@@ -1340,8 +1340,8 @@ jobs:
       - name: Configure
         run: cmake --preset config-linux-llvm
 
-      - name: Build forge, the TrueHD container tool and the TrueHD encode tool
-        run: cmake --build --preset build-linux-llvm --target forge iclforge-truehd-container-tool iclforge-truehd-encode-tool -- -k 0
+      - name: Build forge, the TrueHD tools and Crucible's tests
+        run: cmake --build --preset build-linux-llvm --target forge iclforge-truehd-container-tool iclforge-truehd-encode-tool iclforge-crucible-tests -- -k 0
 
       - name: Codec matrix against the FFmpeg oracle
         env:
