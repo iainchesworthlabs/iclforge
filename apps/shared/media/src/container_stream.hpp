@@ -88,8 +88,9 @@ struct StreamedTrack {
     std::optional<TrackCodec> codec = std::nullopt;
     // Where the track lies. Empty for a file that is not a container, and for a transport stream.
     ExtentMap extents;
-    // The stream itself, for a Matroska track whose frames the file holds compressed: `extents` is
-    // empty then. track_source gives a reader for either.
+    // The stream itself, for a track whose frames are not in the file as they are: a compressed
+    // Matroska one, or one that was decrypted. `extents` is empty then, and AC-4 samples are
+    // wrapped in sync frames already. track_source gives a reader for either.
     std::shared_ptr<ByteSource> unpacked;
     // The file is a container this does not read in windows (MPEG-TS): the caller reads it whole
     // and uses elementary_stream_from_bytes.

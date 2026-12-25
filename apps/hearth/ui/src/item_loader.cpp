@@ -97,7 +97,7 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
 // transport stream that lists none is not asked for one.
 [[nodiscard]] bool lists_compressed_track(const iclforge::apps::ContainerFacts& container) {
     return std::ranges::any_of(container.other_tracks, [](const iclforge::apps::OtherTrack& other) {
-        return other.codec && !other.protection && kCompressedCodecs.contains(*other.codec);
+        return iclforge::apps::can_be_read(other) && kCompressedCodecs.contains(*other.codec);
     });
 }
 

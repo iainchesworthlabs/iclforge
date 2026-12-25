@@ -5,11 +5,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <fmt/base.h>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "iclforge/audio/audio_backend.hpp"
@@ -31,6 +33,8 @@
 #include "commands/truehd.hpp"
 #include "exit_codes.hpp"
 #include "platform/console_encoding.hpp"
+#include "iclforge/base/crypto/decryption_keys.hpp"
+#include "operator_keys.hpp"
 #include "support.hpp"
 #include "usage.hpp"
 
@@ -748,6 +752,69 @@ int run_completions(std::string_view shell) {
     return print_completions(shell, command_infos());
 }
 
+// decryption-keys= and decryption-key=, which every command takes: the keys for a protected input
+// (operator_keys.hpp). They are taken off the command line before the options of a command are
+// read, so that no command can repeat one in a message or a report.
+struct DecryptionKeyOptions {
+    std::vector<std::string_view> files;
+    std::vector<std::string_view> entries;
+
+    // Whether `token` was one of the two.
+    bool take(std::string_view token) {
+        constexpr std::string_view kFiles = "decryption-keys=";
+        constexpr std::string_view kEntry = "decryption-key=";
+        if (token.starts_with(kFiles)) {
+            files.push_back(token.substr(kFiles.size()));
+            return true;
+        }
+        if (token.starts_with(kEntry)) {
+            entries.push_back(token.substr(kEntry.size()));
+            return true;
+        }
+        return false;
+    }
+};
+
+// Reads the keys, and gives them to everything that opens a file. The environment's are used when
+// no file is named; what is wrong with them is then only a warning, as the command may not need
+// them.
+[[nodiscard]] int load_decryption_key_options(const DecryptionKeyOptions& given) {
+    using namespace iclforge::base::crypto;
+    DecryptionKeys keys;
+    if (given.files.empty()) {
+        if (const auto loaded = load_decryption_keys({})) {
+            keys.merge(*loaded);
+        } else if (loaded.error().kind != KeyErrorKind::kAbsent) {
+            fmt::println(stderr, "warning: {}", loaded.error().message);
+        }
+    }
+    for (const std::string_view path : given.files) {
+        if (path.empty()) {
+            fmt::println(stderr, "error: decryption-keys= needs a key file path");
+            return kExitUsage;
+        }
+        const auto loaded = load_decryption_keys(path);
+        if (!loaded.has_value()) {
+            fmt::println(stderr, "error: {}", loaded.error().message);
+            return kExitInput;
+        }
+        keys.merge(*loaded);
+    }
+    for (const std::string_view entry : given.entries) {
+        const auto parsed =
+            parse_decryption_keys(std::as_bytes(std::span{entry}), "decryption-key=");
+        if (!parsed.has_value()) {
+            fmt::println(stderr, "error: {}", parsed.error().message);
+            return kExitUsage;
+        }
+        keys.merge(*parsed);
+    }
+    if (!keys.empty()) {
+        iclforge::apps::set_operator_keys(std::make_shared<const DecryptionKeys>(std::move(keys)));
+    }
+    return kExitOk;
+}
+
 // Holds a Windows console on UTF-8 for the length of the run and puts its own
 // code page back afterwards, so the section signs in this CLI's spec
 // citations ("A/52 §7.8" and the seventy-nine others) render as themselves
@@ -818,8 +885,12 @@ int run_main(int argc, char** argv) {
     std::vector<char*> options{};
     bool couple_flag = false;
     bool help_flag = false;
+    DecryptionKeyOptions decryption_keys;
     for (std::size_t i = 1; i < raw.size(); ++i) {
         const std::string_view token{raw[i]};
+        if (decryption_keys.take(token)) {
+            continue;
+        }
         if (token == "--help" || token == "-h") {
             help_flag = true;
             continue;
@@ -873,6 +944,9 @@ int run_main(int argc, char** argv) {
 
     const std::string_view command{args[0]};
     if (const auto* c = find_command(command)) {
+        if (const int refused = load_decryption_key_options(decryption_keys); refused != kExitOk) {
+            return refused;
+        }
         if (args.size() < c->min_args) {
             // This command's own row and grammars, not the whole manual: the
             // one line the operator needs is the one they typed wrong, and

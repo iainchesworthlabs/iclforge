@@ -1555,7 +1555,7 @@ TEST_CASE("demux, decode and probe refuse a protected MP4 by name and write noth
             const auto report = read_log(log);
             INFO(report);
             CHECK(report.find(lead + detail) != std::string::npos);
-            CHECK(report.find("decryption is not supported") != std::string::npos);
+            CHECK(report.find("no decryption key was given") != std::string::npos);
             CHECK_FALSE(fs::exists(out));
         }
         {

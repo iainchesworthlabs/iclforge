@@ -1,5 +1,7 @@
 #include "container_input.hpp"
+#include "ac4_key_check.hpp"
 #include "container_stream.hpp"
+#include "operator_keys.hpp"
 
 #include <algorithm>
 #include <array>
@@ -242,11 +244,68 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     return stream.eac3 ? TrackCodec::kEac3 : TrackCodec::kAc3;
 }
 
+[[nodiscard]] ProtectionFacts protection_facts(const iclforge::containers::mp4::Protection& p) {
+    return ProtectionFacts{
+        .entry_type = p.entry_type,
+        .scheme = p.scheme,
+        .original_format = p.original_format,
+        .default_kid =
+            p.has_tenc ? iclforge::containers::mp4::format_kid(p.default_kid) : std::string{},
+        .description = iclforge::containers::mp4::describe(p),
+        .default_iv_size = p.default_iv_size,
+        .crypt_byte_block = p.crypt_byte_block,
+        .skip_byte_block = p.skip_byte_block,
+        .has_clear_entry = p.track_has_clear_entry};
+}
+
+[[nodiscard]] ProtectionFacts protection_facts(
+    const iclforge::containers::matroska::Encryption& encryption) {
+    const std::string key_id = iclforge::containers::matroska::format_key_id(encryption.key_id);
+    return ProtectionFacts{
+        .scheme = "webm",
+        .default_kid = key_id,
+        .description = "ContentEncryption" +
+                       (key_id.empty() ? std::string{", no key ID"} : ", key ID " + key_id)};
+}
+
+[[nodiscard]] std::optional<ProtectionFacts> protection_facts(
+    const iclforge::containers::mpegts::ReadStream& stream) {
+    if (stream.sample_aes) {
+        return ProtectionFacts{.scheme = "sample-aes", .description = "HLS SAMPLE-AES"};
+    }
+    if (stream.descrambled) {
+        return ProtectionFacts{.scheme = "cissa", .description = "DVB-CISSA"};
+    }
+    return std::nullopt;
+}
+
+// Appends a sample of an 'ac-4' track, which is the raw_ac4_frame ALONE (TS 103 190-2 Annex E.4):
+// no sync word, no frame_size, no CRC. A plain concatenation is not an elementary stream anything
+// can re-sync on, so each sample is wrapped in Annex G.3.1's ac4_syncframe: 0xAC40 (the no-CRC sync
+// word), the 16-bit frame_size, and the escape (0xFFFF + 24-bit) for a frame the short field cannot
+// hold.
+void append_ac4_sync_frame(std::vector<std::byte>& out, std::span<const std::byte> sample) {
+    const auto put = [&out](std::uint32_t v, int bytes) {
+        for (int b = bytes - 1; b >= 0; --b) {
+            out.push_back(static_cast<std::byte>((v >> (8 * b)) & 0xFFu));
+        }
+    };
+    put(0xAC40u, 2);
+    if (sample.size() >= 0xFFFF) {
+        put(0xFFFFu, 2);
+        put(static_cast<std::uint32_t>(sample.size()), 3);
+    } else {
+        put(static_cast<std::uint32_t>(sample.size()), 2);
+    }
+    out.insert(out.end(), sample.begin(), sample.end());
+}
+
 [[nodiscard]] ContainerFacts mp4_facts(
     const iclforge::containers::mp4::ReadTrack& track,
     const std::vector<iclforge::containers::mp4::SkippedTrack>& skipped, std::size_t samples) {
     ContainerFacts facts;
     facts.kind = ContainerKind::kMp4;
+    const auto keys = operator_keys();
     for (const auto& other : skipped) {
         OtherTrack listed{.id = other.track_id,
                           .kind = std::string{describe(other.kind)},
@@ -254,24 +313,23 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
                           .codec = codec_of_mp4(other.codec_id),
                           .language = other.language};
         if (other.protection.has_value()) {
-            const iclforge::containers::mp4::Protection& p = *other.protection;
-            listed.protection = ProtectionFacts{
-                .entry_type = p.entry_type,
-                .scheme = p.scheme,
-                .original_format = p.original_format,
-                .default_kid = p.has_tenc ? iclforge::containers::mp4::format_kid(p.default_kid)
-                                          : std::string{},
-                .description = iclforge::containers::mp4::describe(p),
-                .default_iv_size = p.default_iv_size,
-                .crypt_byte_block = p.crypt_byte_block,
-                .skip_byte_block = p.skip_byte_block,
-                .has_clear_entry = p.track_has_clear_entry};
+            listed.protection = protection_facts(*other.protection);
+            // The sample entry is 'enca'; the codec is the one the 'frma' in it names.
+            if (!listed.codec.has_value()) {
+                listed.codec = codec_of_mp4(other.protection->original_format);
+            }
+            listed.has_key =
+                keys != nullptr && other.protection->has_tenc &&
+                keys->find(std::as_bytes(std::span{other.protection->default_kid})) != nullptr;
         }
         facts.other_tracks.push_back(std::move(listed));
     }
     facts.codec_id = track.codec_id;
     facts.track = track.track_id;
     facts.track_codec = codec_of_mp4(track.codec_id);
+    if (track.protection.has_value()) {
+        facts.protection = protection_facts(*track.protection);
+    }
     facts.language = track.language;
     facts.samples = samples;
     facts.sample_rate = track.sample_rate;
@@ -319,16 +377,25 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     std::size_t frames) {
     ContainerFacts facts;
     facts.kind = ContainerKind::kMatroska;
+    const auto keys = operator_keys();
     for (const auto& other : skipped) {
-        facts.other_tracks.push_back(OtherTrack{.id = other.track_number,
-                                                .kind = std::string{describe(other.kind)},
-                                                .codec_id = other.codec_id,
-                                                .codec = codec_of_matroska(other.codec_id),
-                                                .language = other.language});
+        OtherTrack listed{.id = other.track_number,
+                          .kind = std::string{describe(other.kind)},
+                          .codec_id = other.codec_id,
+                          .codec = codec_of_matroska(other.codec_id),
+                          .language = other.language};
+        if (other.encryption.has_value()) {
+            listed.protection = protection_facts(*other.encryption);
+            listed.has_key = keys != nullptr && keys->find(other.encryption->key_id) != nullptr;
+        }
+        facts.other_tracks.push_back(std::move(listed));
     }
     facts.codec_id = track.codec_id;
     facts.track = track.track_number;
     facts.track_codec = codec_of_matroska(track.codec_id);
+    if (track.encryption.has_value()) {
+        facts.protection = protection_facts(*track.encryption);
+    }
     facts.language = track.language;
     facts.samples = frames;
     facts.sample_rate = track.sample_rate;
@@ -354,6 +421,8 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
             return "hdmv_stream_type";
         case iclforge::containers::mpegts::CodecSignalling::kBareTruehdStreamType:
             return "bare_truehd_stream_type";
+        case iclforge::containers::mpegts::CodecSignalling::kSampleAesStreamType:
+            return "sample_aes_stream_type";
     }
     return "";
 }
@@ -362,8 +431,10 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     const iclforge::containers::mpegts::ReadStream& stream = demuxed.stream;
     ContainerFacts facts;
     facts.kind = ContainerKind::kMpegTs;
+    const auto keys = operator_keys();
     facts.track = stream.elementary_pid;
     facts.track_codec = codec_of_mpegts(stream);
+    facts.protection = protection_facts(stream);
     facts.samples = demuxed.payloads.size();
     facts.program_number = stream.program_number;
     facts.pmt_pid = stream.pmt_pid;
@@ -376,7 +447,10 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
                                                 .kind = "audio",
                                                 .codec_id = {},
                                                 .codec = codec_of_mpegts(other),
-                                                .language = other.language});
+                                                .language = other.language,
+                                                .protection = protection_facts(other),
+                                                .has_key = keys != nullptr && other.sample_aes &&
+                                                           keys->sample_aes().has_value()});
     }
     facts.codec_changed = stream.codec_changed;
     facts.language_changed = stream.language_changed;
@@ -400,6 +474,21 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
 // caller's set left out.
 [[nodiscard]] bool allows_every_codec(const CodecSet& codecs) {
     return codecs.ac3 && codecs.eac3 && codecs.ac4 && codecs.truehd;
+}
+
+// What the readers say of a protected track that they refused: which one it is, how it is protected
+// and what key is missing. The file is not damaged, so that comes first. The generic sentence stands
+// in when the second walk finds nothing to name.
+template <typename Refused, typename Error>
+[[nodiscard]] std::string refusal_text(std::string_view file, const Refused& refused, Error error) {
+    std::string named;
+    if (refused.has_value()) {
+        named = describe_refusal(*refused);
+    }
+    if (named.empty()) {
+        named = std::string{describe(error)};
+    }
+    return std::string{file} + " file this build cannot demux: " + named;
 }
 
 // The error for a track asked for by an id the file has no readable audio track for.
@@ -653,11 +742,12 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
         }
         case ContainerKind::kMatroska: {
             namespace mkv = iclforge::containers::matroska;
-            const auto demuxed = mkv::demux(
-                file, mkv::ReadOptions{.track_number = track.value_or(0),
-                                       .auto_select = {.ac3 = codecs.ac3,
-                                                       .eac3 = codecs.eac3,
-                                                       .truehd = codecs.truehd}});
+            const mkv::ReadOptions options{.track_number = track.value_or(0),
+                                           .auto_select = {.ac3 = codecs.ac3,
+                                                           .eac3 = codecs.eac3,
+                                                           .truehd = codecs.truehd},
+                                           .keys = operator_keys()};
+            const auto demuxed = mkv::demux(file, options);
             if (!demuxed && track && demuxed.error() == mkv::DemuxError::kNoAudioTrack) {
                 return {.bytes = {}, .error = no_such_track("Matroska/WebM file", *track)};
             }
@@ -665,11 +755,17 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
                 !allows_every_codec(codecs)) {
                 // Nothing in a codec the caller can use: look again with every codec allowed,
                 // to say what the file holds.
-                const auto every = mkv::demux(file);
+                const auto every = mkv::demux(file, {.keys = options.keys});
                 const auto codec = every ? codec_of_matroska(every->track.codec_id) : std::nullopt;
                 if (codec) {
                     return declined("Matroska/WebM", *codec, facts_of(*every));
                 }
+            }
+            if (!demuxed && mkv::is_encryption_error(demuxed.error())) {
+                return {.bytes = {},
+                        .error = refusal_text("Matroska/WebM",
+                                              mkv::list_refused_tracks(file, options),
+                                              demuxed.error())};
             }
             if (!demuxed) {
                 return {.bytes = {},
@@ -689,36 +785,29 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
         }
         case ContainerKind::kMp4: {
             namespace mp4 = iclforge::containers::mp4;
-            const auto demuxed = mp4::demux(
-                file, mp4::ReadOptions{.track_id = mp4_track_id(track),
-                                       .auto_select = {.ac3 = codecs.ac3,
-                                                       .eac3 = codecs.eac3,
-                                                       .ac4 = codecs.ac4,
-                                                       .truehd = codecs.truehd}});
+            const mp4::ReadOptions options{.track_id = mp4_track_id(track),
+                                           .auto_select = {.ac3 = codecs.ac3,
+                                                           .eac3 = codecs.eac3,
+                                                           .ac4 = codecs.ac4,
+                                                           .truehd = codecs.truehd},
+                                           .keys = operator_keys()};
+            const auto demuxed = mp4::demux(file, options);
             if (!demuxed && track && demuxed.error() == mp4::DemuxError::kNoAudioTrack) {
                 return {.bytes = {}, .error = no_such_track("MP4 file", *track)};
             }
             if (!demuxed && demuxed.error() == mp4::DemuxError::kNoAudioTrack &&
                 !allows_every_codec(codecs)) {
-                const auto every = mp4::demux(file);
+                const auto every = mp4::demux(file, {.keys = options.keys});
                 const auto codec = every ? codec_of_mp4(every->track.codec_id) : std::nullopt;
                 if (codec) {
                     return declined("MP4", *codec, facts_of(*every));
                 }
             }
             if (!demuxed) {
-                if (demuxed.error() == iclforge::containers::mp4::DemuxError::kProtectedTrack) {
-                    // Which track, and with what scheme and KID, is what a person needs to hear
-                    // first: the file is not damaged, its audio is encrypted. The generic sentence
-                    // stands in if the second walk finds nothing to name.
-                    const auto refused = iclforge::containers::mp4::list_refused_tracks(file);
-                    std::string named;
-                    if (refused.has_value()) {
-                        named = iclforge::containers::mp4::describe_refusal(*refused);
-                    } else {
-                        named = std::string{iclforge::containers::mp4::describe(demuxed.error())};
-                    }
-                    return {.bytes = {}, .error = "MP4 file this build cannot demux: " + named};
+                if (mp4::is_protection_error(demuxed.error())) {
+                    return {.bytes = {},
+                            .error = refusal_text("MP4", mp4::list_refused_tracks(file, options),
+                                                  demuxed.error())};
                 }
                 return {.bytes = {},
                         .error = std::string{"MP4 file this build cannot demux ("} +
@@ -726,28 +815,17 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
                                  ")"};
             }
             if (demuxed->track.codec_id == iclforge::containers::mp4::kCodecAc4) {
-                // An 'ac-4' sample is the raw_ac4_frame ALONE (TS 103 190-2
-                // Annex E.4) - no sync word, no frame_size, no CRC - so a
-                // plain concatenation is not an elementary stream anything
-                // can re-sync on. Re-wrap each sample in Annex G.3.1's
-                // ac4_syncframe: 0xAC40 (the no-CRC sync word), the 16-bit
-                // frame_size, and the escape (0xFFFF + 24-bit) for a frame
-                // the short field cannot hold.
                 std::vector<std::byte> out;
+                Ac4KeyCheck check;
                 for (const auto sample : demuxed->samples) {
-                    const auto put = [&out](std::uint32_t v, int bytes) {
-                        for (int b = bytes - 1; b >= 0; --b) {
-                            out.push_back(static_cast<std::byte>((v >> (8 * b)) & 0xFFu));
-                        }
-                    };
-                    put(0xAC40u, 2);
-                    if (sample.size() >= 0xFFFF) {
-                        put(0xFFFFu, 2);
-                        put(static_cast<std::uint32_t>(sample.size()), 3);
-                    } else {
-                        put(static_cast<std::uint32_t>(sample.size()), 2);
+                    if (demuxed->track.protection.has_value()) {
+                        check.add(sample);
                     }
-                    out.insert(out.end(), sample.begin(), sample.end());
+                    append_ac4_sync_frame(out, sample);
+                }
+                if (check.failed()) {
+                    return {.bytes = {}, .error = "MP4 file this build cannot demux: " +
+                                      ac4_key_error(*demuxed->track.protection)};
                 }
                 return {.bytes = std::move(out),
                         .error = {},
@@ -765,18 +843,20 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
         }
         case ContainerKind::kMpegTs: {
             namespace ts = iclforge::containers::mpegts;
+            const auto keys = operator_keys();
             const auto demuxed = ts::demux(
                 file, ts::ReadOptions{.auto_select = {.ac3 = codecs.ac3,
                                                       .eac3 = codecs.eac3,
                                                       .ac4 = codecs.ac4,
                                                       .truehd = codecs.truehd},
-                                      .elementary_pid = elementary_pid(track)});
+                                      .elementary_pid = elementary_pid(track),
+                                      .keys = keys});
             if (!demuxed && track && demuxed.error() == ts::DemuxError::kNoAudioStream) {
                 return {.bytes = {}, .error = no_such_track("Transport Stream", *track)};
             }
             if (!demuxed && demuxed.error() == ts::DemuxError::kNoAudioStream &&
                 !allows_every_codec(codecs)) {
-                const auto every = ts::demux(file);
+                const auto every = ts::demux(file, {.keys = keys});
                 if (every) {
                     return declined("Transport Stream", codec_of_mpegts(every->stream),
                                     facts_of(*every));
@@ -881,8 +961,8 @@ namespace {
     return out;
 }
 
-// The most of a compressed track that is held: its frames are not in the file as they are, so
-// there is no place in it to read them from later.
+// The most of a compressed or decrypted track that is held: its frames are not in the file as they
+// are, so there is no place in it to read them from later.
 constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
 
 [[nodiscard]] StreamedTrack index_matroska(ByteSource& file, const CodecSet& codecs,
@@ -914,15 +994,17 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
     std::size_t frames = 0;
     std::vector<std::byte> unpacked;
     bool too_long = false;
+    const auto keys = operator_keys();
     mkv::Reader reader(mkv::ReadOptions{.track_number = options.track.value_or(0),
                                         .auto_select = {.ac3 = codecs.ac3,
                                                         .eac3 = codecs.eac3,
-                                                        .truehd = codecs.truehd}});
+                                                        .truehd = codecs.truehd},
+                                        .keys = keys});
     const auto verdict = feed(
         reader,
         [&](std::span<const std::byte> frame, std::uint64_t at) {
             ++frames;
-            if (reader.track().compression == mkv::Compression::kNone) {
+            if (mkv::stored_as_is(reader.track())) {
                 out.extents.add(at, frame.size());
             } else if (frame.size() > kUnpackedLimit - unpacked.size()) {
                 too_long = true;
@@ -934,8 +1016,8 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
     if (too_long) {
         return failed(
             cannot_demux("Matroska/WebM",
-                         "its audio track is compressed, and is over 1 GiB unpacked: this "
-                         "program holds one in memory"));
+                         "its audio track is compressed or encrypted, and is over 1 GiB unpacked: "
+                         "this program holds one in memory"));
     }
     if (!verdict.has_value()) {
         if (options.track && verdict.error() == mkv::DemuxError::kNoAudioTrack) {
@@ -944,7 +1026,7 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
         if (verdict.error() == mkv::DemuxError::kNoAudioTrack && !allows_every_codec(codecs)) {
             // Nothing in a codec the caller can use: look at the Tracks element again with every
             // codec allowed, to say what the file holds. The frames are not wanted.
-            mkv::Reader every;
+            mkv::Reader every{mkv::ReadOptions{.keys = keys}};
             const auto looked = feed(
                 every, [](std::span<const std::byte>, std::uint64_t) {},
                 [&every] { return every.track_found(); });
@@ -956,6 +1038,10 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
                 }
             }
         }
+        if (mkv::is_encryption_error(verdict.error())) {
+            return failed(refusal_text("Matroska/WebM", std::optional{reader.skipped()},
+                                       verdict.error()));
+        }
         return failed(cannot_demux("Matroska/WebM", mkv::describe(verdict.error())));
     }
     out.container = matroska_facts(reader.track(), reader.skipped(), frames);
@@ -964,7 +1050,7 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
         // The reader gives a named track whatever its codec.
         return failed(no_such_track("Matroska/WebM file", *options.track));
     }
-    if (reader.track().compression != mkv::Compression::kNone) {
+    if (!mkv::stored_as_is(reader.track())) {
         out.unpacked = std::make_shared<MemoryByteSource>(std::move(unpacked));
     }
     return out;
@@ -982,19 +1068,46 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
     std::vector<mp4::SkippedTrack> skipped;
     std::size_t samples = 0;
     bool join = true;
+    // A protected track's samples are not in the file as they are, so they are held here.
+    bool decrypted = false;
+    bool too_long = false;
+    std::vector<std::byte> unpacked;
+    Ac4KeyCheck check;
+    const mp4::ReadOptions read_options{.track_id = mp4_track_id(options.track),
+                                        .auto_select = {.ac3 = codecs.ac3,
+                                                        .eac3 = codecs.eac3,
+                                                        .ac4 = codecs.ac4,
+                                                        .truehd = codecs.truehd},
+                                        .keys = operator_keys()};
     const auto track = mp4::demux_seekable_at(
-        read_at, size, [&](const mp4::ReadTrack& t) { join = t.codec_id != mp4::kCodecAc4; },
-        [&](std::span<const std::byte> sample, std::uint64_t at) {
-            // AC-4 samples are wrapped one by one when they are read back, so each stays a run.
-            out.extents.add(at, sample.size(), join);
-            ++samples;
+        [&](std::uint64_t offset, std::span<std::byte> bytes) -> std::size_t {
+            return too_long ? 0 : read_at(offset, bytes);
         },
-        mp4::ReadOptions{.track_id = mp4_track_id(options.track),
-                         .auto_select = {.ac3 = codecs.ac3,
-                                         .eac3 = codecs.eac3,
-                                         .ac4 = codecs.ac4,
-                                         .truehd = codecs.truehd}},
-        &skipped);
+        size,
+        [&](const mp4::ReadTrack& t) {
+            join = t.codec_id != mp4::kCodecAc4;
+            decrypted = t.protection.has_value();
+        },
+        [&](std::span<const std::byte> sample, std::uint64_t at) {
+            ++samples;
+            if (!decrypted) {
+                // AC-4 samples are wrapped one by one when they are read back, so each stays a run.
+                out.extents.add(at, sample.size(), join);
+            } else if (sample.size() > kUnpackedLimit - std::min(unpacked.size(), kUnpackedLimit)) {
+                too_long = true;
+            } else if (join) {
+                unpacked.insert(unpacked.end(), sample.begin(), sample.end());
+            } else {
+                check.add(sample);
+                append_ac4_sync_frame(unpacked, sample);
+            }
+        },
+        read_options, &skipped);
+    if (too_long) {
+        return failed(cannot_demux("MP4",
+                                   "its audio track is protected, and is over 1 GiB decrypted: "
+                                   "this program holds one in memory"));
+    }
     if (!track.has_value()) {
         if (options.track && track.error() == mp4::DemuxError::kNoAudioTrack) {
             return failed(no_such_track("MP4 file", *options.track));
@@ -1014,24 +1127,25 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
                     boxes_done = true;
                     seen = t;
                 },
-                [](std::span<const std::byte>, std::uint64_t) {}, mp4::ReadOptions{}, &other);
+                [](std::span<const std::byte>, std::uint64_t) {},
+                mp4::ReadOptions{.keys = read_options.keys}, &other);
             if (every.has_value()) {
                 if (const auto codec = codec_of_mp4(seen.codec_id)) {
                     return declined_track("MP4", *codec, mp4_facts(seen, other, 0));
                 }
             }
         }
-        if (track.error() == mp4::DemuxError::kProtectedTrack) {
-            // Which track, and with what scheme and KID, is what a person needs to hear first: the
-            // file is not damaged, its audio is encrypted. The generic sentence stands in if the
-            // second walk finds nothing to name.
-            const auto refused = mp4::list_refused_tracks(read_at, size);
-            const std::string named = refused.has_value()
-                                          ? mp4::describe_refusal(*refused)
-                                          : std::string{mp4::describe(track.error())};
-            return failed("MP4 file this build cannot demux: " + named);
+        if (mp4::is_protection_error(track.error())) {
+            return failed(refusal_text("MP4", mp4::list_refused_tracks(read_at, size, read_options),
+                                       track.error()));
         }
         return failed(cannot_demux("MP4", mp4::describe(track.error())));
+    }
+    if (check.failed()) {
+        return failed("MP4 file this build cannot demux: " + ac4_key_error(*track->protection));
+    }
+    if (decrypted) {
+        out.unpacked = std::make_shared<MemoryByteSource>(std::move(unpacked));
     }
     out.container = mp4_facts(*track, skipped, samples);
     out.codec = codec_of_mp4(track->codec_id);
@@ -1094,19 +1208,7 @@ std::vector<std::byte> read_track_bytes(ByteSource& file, const StreamedTrack& t
         if (track.extents.read(file, run.stream_offset, sample) != run.length) {
             break;
         }
-        const auto put = [&out](std::uint32_t v, int bytes) {
-            for (int b = bytes - 1; b >= 0; --b) {
-                out.push_back(static_cast<std::byte>((v >> (8 * b)) & 0xFFu));
-            }
-        };
-        put(0xAC40u, 2);
-        if (sample.size() >= 0xFFFF) {
-            put(0xFFFFu, 2);
-            put(static_cast<std::uint32_t>(sample.size()), 3);
-        } else {
-            put(static_cast<std::uint32_t>(sample.size()), 2);
-        }
-        out.insert(out.end(), sample.begin(), sample.end());
+        append_ac4_sync_frame(out, sample);
     }
     return out;
 }
