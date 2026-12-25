@@ -346,9 +346,10 @@ run decode eac3_51.ec3 dc2_eac3_repeat.wav conceal=repeat
 # changes the forward transform's rounding, nodither only pins §7.3.4's
 # dithflag at 0 instead of deciding it from content - so their streams differ
 # from "none"'s at the coefficient/dither level, not the syntax level.
+# "nodelta" only leaves out the delta bit allocation, which "none" can use.
 # Anything that actually sets coupling/spx/aht does not round-trip like
 # "none", per the note above.
-for tools in none "atten:2" noatten nofastmdct nodither; do
+for tools in none "atten:2" noatten nofastmdct nodither nodelta; do
     safe=$(echo "$tools" | tr ':+' '__')
     run eac3-encode bootstrap_51.wav "eac3enc_${safe}.ec3" 192 "$tools" 51
     run decode "eac3enc_${safe}.ec3" "eac3enc_${safe}.wav"
@@ -1614,6 +1615,13 @@ for fixture in truehd_st48_s24.thd truehd_st96_s24.thd truehd_st192_s24.thd true
     run_truehd_container_check "th_$name.ts" "$src" truehd
     run probe "th_$name.ts"
     run_truehd_probe_json_check "th_$name.ts"
+    # Blu-ray's own file, with an AC-3 core beside the TrueHD at the rates that a core can have.
+    if [[ "$name" != *st44* ]]; then
+        run ts "$src" "th_$name.m2ts" truehd-core=448
+        run_truehd_container_check "th_$name.m2ts" "$src" truehd
+        run probe "th_$name.m2ts"
+        run_truehd_probe_json_check "th_$name.m2ts"
+    fi
     # Remuxing one container into another goes through the same readers and writers. A transport
     # stream without a profile is Blu-ray's for TrueHD (remux once passed dvb, which ts refuses).
     run mkv "th_$name.mp4" "th_${name}_remux.mkv"

@@ -114,6 +114,23 @@ class Parsing(unittest.TestCase):
             self.assertEqual(cmc.tool_names("cli", Path(tmp)),
                              {"none", "cpl", "auto", "numblkscod"})
 
+    def test_probes_parse_an_answer_that_names_the_help(self):
+        """forge ends its message with where to read more, and its usage text gives the vbr syntax on
+        the line below the name."""
+        fake = FakeCli()
+
+        def answer(cli, *args):
+            code, out, err = fake(cli, *args)
+            return code, out, err.rstrip() + f". See 'forge help {args[0]}'.\n" if err else err
+
+        with mock.patch.object(cmc, "run", answer), tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(cmc.layout_names("cli", Path(tmp), "sine"), {"mono", "stereo", "51"})
+            self.assertEqual(cmc.tool_names("cli", Path(tmp)),
+                             {"none", "cpl", "auto", "numblkscod"})
+        two_lines = "vbr (eac3-encode only):\n        off | q:0..1 | avg:kbps\n"
+        with mock.patch.object(cmc, "run", FakeCli(usage=two_lines)):
+            self.assertTrue(cmc.abr_supported("cli"))
+
     def test_unparseable_probes_are_fatal(self):
         """An introspection answer the parser no longer understands must stop
         the check, not silently yield an empty canonical set (a pass)."""
