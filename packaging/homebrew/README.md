@@ -12,7 +12,7 @@ brew install iainchesworthlabs/iclforge/iclforge          # forge, built from so
 brew install --cask iainchesworthlabs/iclforge/iclforge   # forge-gui.app, prebuilt
 ```
 
-The files here are for `v0.12.0-beta.1`. The tap still has the old formula `ac3forge` and the old cask `ac3gui`, at `v0.10.0-beta.1`. The commands above operate only after the tap gets the new files.
+The files here are for `v0.12.0-beta.1`. The tap has the same version.
 
 `tap_migrations.json` maps the old names to the new ones. `manifest-bump.yml` copies it to the tap with the formula and the cask, and removes `Formula/ac3forge.rb` and `Casks/ac3gui.rb`.
 
