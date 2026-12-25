@@ -145,6 +145,17 @@ class PatchModeChecks(unittest.TestCase):
         self.assertIn("author is Iain Chesworth <wrong@example.com>", out)
         self.assertIn(f"expected Iain Chesworth <{AUTHOR_EMAIL}>", out)
 
+    def test_each_of_two_expected_emails_passes_and_a_third_fails(self) -> None:
+        for email, ok in ((AUTHOR_EMAIL, True), ("b@example.com", True), ("c@example.com", False)):
+            with self.subTest(email=email):
+                chunk = _patch_chunk("feat: add a thing", author=f"Iain Chesworth <{email}>")
+                code, out = self._run(
+                    "--patch", str(_write_patch(self.root, chunk)),
+                    "--expect-name", "Iain Chesworth",
+                    "--expect-email", AUTHOR_EMAIL, "--expect-email", "b@example.com",
+                )
+                self.assertEqual(code == 0, ok, out)
+
     def test_wrong_author_name_fails(self) -> None:
         author = f"Someone Else <{AUTHOR_EMAIL}>"
         patch = _write_patch(self.root, _patch_chunk("feat: add a thing", "Fine.\n", author=author))

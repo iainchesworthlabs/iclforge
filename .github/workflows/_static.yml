@@ -417,6 +417,7 @@ jobs:
       # own (see the script's header), proved by
       # RangeModeChecks.test_merge_commits_are_excluded in
       # test_check_patch_attribution.py.
+      # New commits have the noreply address. The other one is only for commits that exist already.
       - name: Patch attribution
         if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'dependabot/') }}
         shell: bash
@@ -424,7 +425,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 tools/checks/check_patch_attribution.py --range "$BASE_SHA..HEAD" \
-            --expect-name "Iain Chesworth" --expect-email "iain.chesworth@gmail.com"
+            --expect-name "Iain Chesworth" \
+            --expect-email "7805095+iainchesworth@users.noreply.github.com" \
+            --expect-email "iain.chesworth@gmail.com"
 
       # Where a change's changelog entry goes. CHANGELOG.md's `## [Unreleased]` took every pull
       # request's entry at the same place, so two pull requests landing together collided, and the
