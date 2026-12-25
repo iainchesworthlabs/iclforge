@@ -653,16 +653,18 @@ TEST_CASE("live stops rather than encoding a bitstreaming capture as audio",
 TEST_CASE("live carries on when its monitor output goes away, and says when it went",
           "[cli][audio-io][alsa-null][concurrency]") {
     const auto dir = scratch_dir();
+    // The null capture gives the take at once, and the monitor's queue holds over a second of it. Three
+    // seconds do not fit, so the loss shows during the take and not only at the end of it.
     const auto config = write_default_config(dir / "live_full.conf", "\"null\"", "\"full\"");
     const auto take = dir / "live_gone.ac3";
     const auto log = dir / "live_gone.log";
-    CHECK(run_cli(config, "live \"" + take.string() + "\" 0 1 192 -1 -2", log) == kExitRuntime);
+    CHECK(run_cli(config, "live \"" + take.string() + "\" 0 3 192 -1 -2", log) == kExitRuntime);
     const auto out = read_text(log);
     check_clean(out);
     CHECK(contains(out, "monitoring stopped, the take carries on"));
     CHECK(contains(out, "error: monitor output \"default endpoint\" went away"));
     // The take itself is whole.
-    CHECK(decoded_ac3_frames(take, 2) == 32);
+    CHECK(decoded_ac3_frames(take, 2) == 94);
 }
 
 TEST_CASE("live mode=atmos binds objects from map= and holds objects= as the budget",
