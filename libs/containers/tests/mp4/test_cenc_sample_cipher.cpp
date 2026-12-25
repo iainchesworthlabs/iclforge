@@ -5,6 +5,7 @@
 #include <initializer_list>
 #include <span>
 
+#include "cenc/plausible.hpp"
 #include "cenc/sample_cipher.hpp"
 #include "encrypted_files.hpp"
 
@@ -92,4 +93,29 @@ TEST_CASE("a subsample map that goes past the end of its sample is refused",
     CHECK_FALSE(takes(map_of({{0, 0xFFFFFFFFU}})));
     CHECK_FALSE(takes(map_of({{1, 0xFFFFFFFFU}, {0, 0}})));
     CHECK(takes(map_of({{200, 0}})));
+}
+
+TEST_CASE("the start of an AC-4 frame is compared with its dac4 box", "[mp4][protected][keys]") {
+    using iclforge::containers::detail::agrees_with_dac4;
+    const auto bytes = [](std::initializer_list<unsigned> values) {
+        Bytes out;
+        for (const unsigned value : values) {
+            out.push_back(static_cast<std::byte>(value));
+        }
+        return out;
+    };
+    // ac4_dsi_version 1, bitstream_version 2, fs_index 1 (48 kHz), frame_rate_index 13.
+    const Bytes box = bytes({0b0010'0000, 0b1011'1010, 0});
+    // bitstream_version 2, sequence_counter 5, b_wait_frames 0, then the two fields.
+    CHECK(agrees_with_dac4(bytes({0b1000'0000, 0b0101'0111, 0b0100'0000}), box));
+    // b_wait_frames 1 with wait_frames 0, and with wait_frames 2 and the 2 bits after it.
+    CHECK(agrees_with_dac4(bytes({0b1000'0000, 0b0101'1000, 0b1110'1000}), box));
+    CHECK(agrees_with_dac4(bytes({0b1000'0000, 0b0101'1010, 0b0011'1010}), box));
+    // Another version, sampling frequency and frame rate.
+    CHECK_FALSE(agrees_with_dac4(bytes({0b0000'0000, 0b0101'0111, 0b0100'0000}), box));
+    CHECK_FALSE(agrees_with_dac4(bytes({0b1000'0000, 0b0101'0011, 0b0100'0000}), box));
+    CHECK_FALSE(agrees_with_dac4(bytes({0b1000'0000, 0b0101'0111, 0b0000'0000}), box));
+    // Nothing to compare: a short frame, and a later version of the box.
+    CHECK(agrees_with_dac4(bytes({0, 0}), box));
+    CHECK(agrees_with_dac4(bytes({0, 0, 0}), bytes({0b0100'0000, 0b1011'1010, 0})));
 }

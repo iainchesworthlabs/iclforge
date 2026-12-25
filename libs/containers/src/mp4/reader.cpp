@@ -1456,12 +1456,14 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
 }
 
 // Whether a decrypted sample can be what its track says it holds, which is how a wrong key shows.
-// An AC-4 sample has no fixed bytes, so for it the decoder is the judge.
-[[nodiscard]] bool looks_decrypted(std::string_view codec_id, std::span<const std::byte> sample) {
-    if (codec_id == kCodecAc3 || codec_id == kCodecEac3) {
+[[nodiscard]] bool looks_decrypted(const ReadTrack& track, std::span<const std::byte> sample) {
+    if (track.codec_id == kCodecAc3 || track.codec_id == kCodecEac3) {
         return containers::detail::starts_with_ac3_syncword(sample);
     }
-    return codec_id != kCodecTruehd || containers::detail::is_mlp_access_units(sample);
+    if (track.codec_id == kCodecAc4) {
+        return containers::detail::agrees_with_dac4(sample, track.codec_config.payload);
+    }
+    return track.codec_id != kCodecTruehd || containers::detail::is_mlp_access_units(sample);
 }
 
 // Decrypts `sample`, which `record` is for, in place.
@@ -1472,7 +1474,9 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
         return std::unexpected(
             refuse_selected(s, error_of(status), s.decryptor->last_key_id()));
     }
-    if (s.decryptor->first_of_its_key() && !looks_decrypted(s.track.codec_id, sample)) {
+    // One sample in 128 looks like AC-4 by chance, so four are looked at.
+    constexpr std::uint32_t kSamplesToJudge = 4;
+    if (s.decryptor->place_in_its_key() < kSamplesToJudge && !looks_decrypted(s.track, sample)) {
         return std::unexpected(
             refuse_selected(s, DemuxError::kWrongKey, s.decryptor->last_key_id()));
     }

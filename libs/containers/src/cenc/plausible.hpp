@@ -30,4 +30,39 @@ namespace iclforge::containers::detail {
     return at == frame.size() && at != 0;
 }
 
+// The fields that the start of an AC-4 frame (ac4_toc(), TS 103 190-2 section 6.2.1.1) and the
+// 'dac4' box of its track (Annex E.6, `box` is the box's body) both have: the bitstream version,
+// the base sampling frequency and the frame rate, 7 bits in all. True too when the two cannot be
+// compared: a later version of either layout, or fewer bytes than the fields need.
+[[nodiscard]] inline bool agrees_with_dac4(std::span<const std::byte> frame,
+                                           std::span<const std::byte> box) {
+    constexpr unsigned kLastBoxVersion = 1;
+    constexpr unsigned kLastBitstreamVersion = 2;
+    constexpr std::size_t kBytes = 3;
+    if (frame.size() < kBytes || box.size() < kBytes) {
+        return true;
+    }
+    const auto first_bits = [](std::span<const std::byte> bytes) {
+        return (std::to_integer<unsigned>(bytes[0]) << 16U) |
+               (std::to_integer<unsigned>(bytes[1]) << 8U) | std::to_integer<unsigned>(bytes[2]);
+    };
+    // The `count` bits at `at` of the 24 above.
+    const auto field = [](unsigned bits, unsigned at, unsigned count) {
+        return (bits >> (24U - at - count)) & ((1U << count) - 1U);
+    };
+    // ac4_dsi_version(3), bitstream_version(7), fs_index(1), frame_rate_index(4)
+    const unsigned dsi = first_bits(box);
+    if (field(dsi, 0, 3) > kLastBoxVersion || field(dsi, 3, 7) > kLastBitstreamVersion) {
+        return true;
+    }
+    // bitstream_version(2), sequence_counter(10), b_wait_frames(1), and with that bit set
+    // wait_frames(3) and, when it is not 0, 2 more bits. Then fs_index(1), frame_rate_index(4).
+    const unsigned toc = first_bits(frame);
+    unsigned at = 13;
+    if (field(toc, 12, 1) != 0) {
+        at += field(toc, 13, 3) != 0 ? 5U : 3U;
+    }
+    return field(toc, 0, 2) == field(dsi, 3, 7) && field(toc, at, 5) == field(dsi, 10, 5);
+}
+
 }  // namespace iclforge::containers::detail

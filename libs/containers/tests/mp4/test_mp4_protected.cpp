@@ -181,9 +181,22 @@ TEST_CASE("MP4 reads every layout of the protected seeds with their keys",
         File{"protected-ec3-cenc-leader-seig.mp4", kEac3},
         File{"protected-ec3-cens-rotate.mp4", kEac3},
         File{"dolby-ac4-cbcs-1-9-subsample.mp4", kAc4},
-        File{"dolby-ac4-cenc-subsample-piff.mp4", kAc4}, File{"protected-ac4-cens-iv16.mp4", kAc4});
+        File{"dolby-ac4-cenc-subsample-piff.mp4", kAc4}, File{"protected-ac4-cens-iv16.mp4", kAc4},
+        File{"protected-ac4-cbcs-rotate.mp4", kAc4});
     CAPTURE(file.name);
     check_reads(seed(file.name), keys_of(kBothKeys), protected_file(file.clear), 6);
+}
+
+TEST_CASE("MP4 finds a wrong key for AC-4 from the start of its frames",
+          "[mp4][reader][protected][keys]") {
+    // An AC-4 sample has no sync word. Its first fields have to be those of the 'dac4' box.
+    for (const std::string_view key :
+         {kWrongKey, std::string_view{"ffeeddccbbaa99887766554433221100"},
+          std::string_view{"0123456789abcdef0123456789abcdef"}}) {
+        CAPTURE(key);
+        check_refuses(seed("protected-ac4-cens-iv16.mp4"), key_for(kKeyId, key),
+                      DemuxError::kWrongKey, "is not the right one");
+    }
 }
 
 TEST_CASE("MP4 reads protected TrueHD with its keys", "[mp4][reader][protected][keys]") {

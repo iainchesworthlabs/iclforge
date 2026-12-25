@@ -58,10 +58,19 @@ SEEDS = (
     ("protected-ac4-cens-iv16.mp4", "ac4", ("cens", "--iv-size", "16")),
 )
 
+# harness: (the file in testdata/protected, the name of the seed). libs/containers/tests/iamf reads
+# the IAMF seeds too, and does not decode those that start with coded-.
 COPIES = {
-    "fuzz_mpegts_demux": ("shaka-sample-aes-ac3.ts", "shaka-sample-aes-eac3.ts"),
-    "fuzz_matroska_demux": ("shaka-opus.webm",),
-    "fuzz_iamf_parse": ("gpac-iamf-cenc.mp4", "iamf-cbc1.mp4", "iamf-cbcs.mp4"),
+    "fuzz_mpegts_demux": (
+        ("shaka-sample-aes-ac3.ts", "shaka-sample-aes-ac3.ts"),
+        ("shaka-sample-aes-eac3.ts", "shaka-sample-aes-eac3.ts"),
+    ),
+    "fuzz_matroska_demux": (("shaka-opus.webm", "shaka-opus.webm"),),
+    "fuzz_iamf_parse": (
+        ("gpac-iamf-cenc.mp4", "coded-opus-gpac-cenc.mp4"),
+        ("iamf-cbc1.mp4", "coded-opus-cbc1.mp4"),
+        ("iamf-cbcs.mp4", "coded-opus-cbcs.mp4"),
+    ),
 }
 CISSA_KEY = bytes.fromhex("00112233445566778899aabbccddeeff")
 CISSA_IV = b"DVBTMCPTAESCISSA"
@@ -120,8 +129,8 @@ def main():
     mp4s.mkdir(parents=True, exist_ok=True)
     for harness, names in COPIES.items():
         (args.out / harness).mkdir(exist_ok=True)
-        for name in names:
-            shutil.copyfile(PROTECTED / name, args.out / harness / name)
+        for name, seed in names:
+            shutil.copyfile(PROTECTED / name, args.out / harness / seed)
     with tempfile.TemporaryDirectory() as scratch:
         work = pathlib.Path(scratch)
         clear = {

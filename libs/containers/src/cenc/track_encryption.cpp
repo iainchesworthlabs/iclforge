@@ -558,7 +558,7 @@ Status TrackDecryptor::decrypt(std::uint32_t record, std::span<std::byte> sample
     const Record& entry = records_[record - 1];
     Parameters& used = parameters_[entry.parameters];
     last_key_id_ = used.params.key_id;
-    first_of_its_key_ = !std::exchange(used.used, true);
+    place_in_its_key_ = used.used++;
     if (used.key == nullptr) {
         return Status::kMissingKey;
     }

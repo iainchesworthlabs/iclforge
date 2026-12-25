@@ -2,9 +2,9 @@
 """Writes the protected MP4s that the MP4 reader's tests and fuzz harness read.
 
 The reader decrypts a protected track with the operator's keys, and without them refuses it and
-names it (libs/containers/src/mp4/reader.cpp). Its tests build most of
-their boxes by hand; these files add the layouts real packagers write, made by
-tools/generators/cenc_make_protected.py from a short stream that `forge` encodes. Two sets, chosen with --set (the default is both):
+names it (libs/containers/src/mp4/reader.cpp). Its tests build most of their boxes by hand; these
+files add the layouts real packagers write, made by tools/generators/cenc_make_protected.py from a
+short stream that `forge` encodes. Two sets, chosen with --set (the default is both):
 
 --set refusal: three files of E-AC-3, from Shaka Packager's and GPAC's layouts
 

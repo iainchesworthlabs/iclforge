@@ -140,16 +140,16 @@ class TrackDecryptor {
     [[nodiscard]] Status decrypt(std::uint32_t record, std::span<std::byte> sample);
     // The key ID of the last sample that decrypt() was given.
     [[nodiscard]] const KeyId& last_key_id() const { return last_key_id_; }
-    // Whether the sample decrypt() was given last is the first with its parameters: the one to
-    // look at to see whether the key is the right one.
-    [[nodiscard]] bool first_of_its_key() const { return first_of_its_key_; }
+    // How many samples with the same parameters came before the one decrypt() was given last. The
+    // first ones are those to look at to see whether the key is the right one.
+    [[nodiscard]] std::uint32_t place_in_its_key() const { return place_in_its_key_; }
 
    private:
     struct Parameters {
         Scheme scheme = Scheme::kUnknown;
         SampleParams params;
         const base::crypto::Aes128* key = nullptr;
-        bool used = false;
+        std::uint32_t used = 0;
     };
     struct Record {
         std::size_t store_at = 0;
@@ -173,7 +173,7 @@ class TrackDecryptor {
     std::vector<Fetch> fetches_;
     std::size_t next_fetch_ = 0;
     KeyId last_key_id_{};
-    bool first_of_its_key_ = false;
+    std::uint32_t place_in_its_key_ = 0;
 };
 
 }  // namespace iclforge::containers::detail::cenc

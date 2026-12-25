@@ -1363,7 +1363,7 @@ void set_defaults(TrackTables& tables, const TrackDefaults& defaults) {
                                            ? Error::kProtected
                                            : error_of(status));
             }
-            shows_key = tables.decryptor->first_of_its_key();
+            shows_key = tables.decryptor->place_in_its_key() == 0;
             bytes = decrypted;
         }
         auto unit = read_temporal_unit(track.sequence, bytes);

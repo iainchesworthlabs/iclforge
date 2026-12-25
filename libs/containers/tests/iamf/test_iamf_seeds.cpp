@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "encrypted_files.hpp"
 #include "iclforge/containers/iamf/container.hpp"
 #include "iclforge/containers/iamf/iamf.hpp"
 #include "iclforge/containers/iamf/model.hpp"
@@ -70,15 +71,20 @@ TEST_CASE("fuzz_iamf_parse seeds: each OBU stream reads and decodes", "[iamf][se
 TEST_CASE("fuzz_iamf_parse seeds: each ISO-BMFF file reads and decodes", "[iamf][seeds]") {
     const auto seeds = seeds_with(".mp4");
     REQUIRE(seeds.size() >= 7);
+    // For the protected ones, which the others do not need.
+    const iamf::IsobmffReadOptions options{
+        .keys = iclforge::containers::encrypted_files::keys_of(
+            "a1b2c3d4e5f60718293a4b5c6d7e8f90:00112233445566778899aabbccddeeff "
+            "0f1e2d3c4b5a69788796a5b4c3d2e1f0:ffeeddccbbaa99887766554433221100")};
     bool fragmented = false;
     for (const auto& path : seeds) {
         INFO(path.filename().string());
         const auto bytes = read_all(path);
-        auto file = iamf::read_isobmff(bytes);
+        auto file = iamf::read_isobmff(bytes, options);
         REQUIRE(file.has_value());
         CHECK_FALSE(file->sequence.temporal_units.empty());
         fragmented = fragmented || file->info.fragmented;
-        auto tracks = iamf::read_isobmff_tracks(bytes);
+        auto tracks = iamf::read_isobmff_tracks(bytes, options);
         REQUIRE(tracks.has_value());
         CHECK(tracks->size() == 1);
         if (path.filename().string().starts_with("coded-")) {
