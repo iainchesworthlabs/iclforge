@@ -974,7 +974,7 @@ jobs:
           cmake --install build/config-linux-gcc --prefix "$PWD/AppDir/usr" --component runtime
           echo "ldd build/config-linux-gcc/bin/forge-gui:"
           ldd build/config-linux-gcc/bin/forge-gui
-          if ldd build/config-linux-gcc/bin/forge-gui | grep -qE 'libiclforge|libmatroska\.so|libmp4\.so|libmpegts\.so'; then
+          if grep -qE 'libiclforge|libmatroska\.so|libmp4\.so|libmpegts\.so' < <(ldd build/config-linux-gcc/bin/forge-gui); then
             echo "forge-gui links a project .so - installing the library/libruntime components too"
             cmake --install build/config-linux-gcc --prefix "$PWD/AppDir/usr" --component library
             cmake --install build/config-linux-gcc --prefix "$PWD/AppDir/usr" --component libruntime
@@ -1154,7 +1154,7 @@ jobs:
             echo "::error::EXTRA_PLATFORM_PLUGINS did not put libqoffscreen.so in the AppDir - the smoke test's QT_QPA_PLATFORM=offscreen would fail the same way this was fixed for"
             exit 1
           fi
-          if ! find AppDir/usr/qml -iname '*qtquickcontrols2plugin*' 2>/dev/null | grep -q .; then
+          if ! grep -q . < <(find AppDir/usr/qml -iname '*qtquickcontrols2plugin*' 2>/dev/null); then
             echo "::error::QML_SOURCES_PATHS did not get the QtQuick.Controls plugin bundled under AppDir/usr/qml - the smoke test's QML load would fail the same way this was fixed for"
             exit 1
           fi
@@ -1908,7 +1908,7 @@ jobs:
           set -euo pipefail
           for demo in decode ac4 truehd; do
             mkdir -p "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package"
-            cp -r bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
+            cp -R bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
           done
 
       # The npm package with the modules in it, as npm.yml's publish job makes it: packed, installed in
@@ -2917,9 +2917,12 @@ jobs:
           # gain the decode task applies; /stop must answer.
           status=$(curl -s -m 10 http://127.0.0.1:8080/status) || fail "GET /status did not answer (curl exit $?)"
           echo "status: $status"
-          echo "$status" | grep -q '"state":"finished"' || fail "/status did not report the run as finished"
-          echo "$status" | grep -q '"frames":250' || fail "/status did not report 250 frames"
-          curl -s -m 10 -X POST -d 0.5 http://127.0.0.1:8080/volume | grep -q '^ok' || fail "POST /volume was not accepted"
+          # case and not grep: a step here without `shell: bash` runs under sh, which has neither
+          # <<< nor <(...), and shellcheck refuses a pipe into grep -q.
+          case "$status" in *'"state":"finished"'*) ;; *) fail "/status did not report the run as finished" ;; esac
+          case "$status" in *'"frames":250'*) ;; *) fail "/status did not report 250 frames" ;; esac
+          reply=$(curl -s -m 10 -X POST -d 0.5 http://127.0.0.1:8080/volume) || fail "POST /volume did not answer (curl exit $?)"
+          case "$reply" in ok*) ;; *) fail "POST /volume was not accepted" ;; esac
           code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST -d http://10.0.2.2:8000/demo.ec3 http://127.0.0.1:8080/play) || fail "POST /play did not answer (curl exit $?)"
           [ "$code" = "202" ] || fail "POST /play answered $code, expected 202"
           for _ in $(seq 1 60); do
@@ -2930,7 +2933,8 @@ jobs:
           # Half of 60,906 and 52,119.
           check_rms 0 30453
           check_rms 1 26059
-          curl -s -m 10 -X POST http://127.0.0.1:8080/stop | grep -q '^stopped' || fail "POST /stop was not accepted"
+          reply=$(curl -s -m 10 -X POST http://127.0.0.1:8080/stop) || fail "POST /stop did not answer (curl exit $?)"
+          case "$reply" in stopped*) ;; *) fail "POST /stop was not accepted" ;; esac
 
           # Then the console, once the part has nothing left to do. /stop is
           # answered as soon as it is queued, and /status reads "stopped" only
@@ -2938,7 +2942,7 @@ jobs:
           # the code that freed the ring twice on 2026-09-10.
           stopped=
           for _ in $(seq 1 30); do
-            if curl -s -m 10 http://127.0.0.1:8080/status | grep -q '"state":"stopped"'; then stopped=1; break; fi
+            case "$(curl -s -m 10 http://127.0.0.1:8080/status)" in *'"state":"stopped"'*) stopped=1; break ;; esac
             sleep 1
           done
           [ -n "$stopped" ] || fail "/status did not report the player as stopped"
@@ -3027,7 +3031,7 @@ jobs:
           # should not rest on what the test happens to do last.
           stopped=
           for _ in $(seq 1 30); do
-            if curl -s -m 10 http://127.0.0.1:8080/status | grep -q '"state":"stopped"'; then stopped=1; break; fi
+            case "$(curl -s -m 10 http://127.0.0.1:8080/status)" in *'"state":"stopped"'*) stopped=1; break ;; esac
             sleep 1
           done
           [ -n "$stopped" ] || fail "/status did not report the player as stopped"
@@ -3099,7 +3103,7 @@ jobs:
           # Then the console, once the page's last play has ended.
           settled=
           for _ in $(seq 1 30); do
-            if curl -s -m 10 http://127.0.0.1:8080/status | grep -qE '"state":"(finished|failed|stopped)"'; then settled=1; break; fi
+            case "$(curl -s -m 10 http://127.0.0.1:8080/status)" in *'"state":"finished"'* | *'"state":"failed"'* | *'"state":"stopped"'*) settled=1; break ;; esac
             sleep 1
           done
           [ -n "$settled" ] || fail "/status did not report the play as ended"
@@ -3190,7 +3194,7 @@ jobs:
 
           settled=
           for _ in $(seq 1 30); do
-            if curl -s -m 10 http://127.0.0.1:8080/status | grep -qE '"state":"(finished|failed|stopped)"'; then settled=1; break; fi
+            case "$(curl -s -m 10 http://127.0.0.1:8080/status)" in *'"state":"finished"'* | *'"state":"failed"'* | *'"state":"stopped"'*) settled=1; break ;; esac
             sleep 1
           done
           [ -n "$settled" ] || fail "/status did not report the play as ended"
@@ -3420,8 +3424,8 @@ jobs:
           expected=$(python3 "$profile" identity s3-n16r8)
           want_id="${expected% *}"
           want_hash="${expected#* }"
-          echo "$hardware" | grep -q "\"profile\":\"$want_id\"" || fail "GET /hardware does not say profile $want_id: $hardware"
-          echo "$hardware" | grep -q "\"profile_hash\":\"$want_hash\"" || fail "GET /hardware does not carry the profile's hash $want_hash"
+          grep -q "\"profile\":\"$want_id\"" <<< "$hardware" || fail "GET /hardware does not say profile $want_id: $hardware"
+          grep -q "\"profile_hash\":\"$want_hash\"" <<< "$hardware" || fail "GET /hardware does not carry the profile's hash $want_hash"
 
           # Plays, over POST /play as a board gets them: an AC-3 2/0, an E-AC-3 2/0 and a 5.1 with
           # objects folded to the layout the board plays, each to a result=pass with every unit
@@ -3441,7 +3445,7 @@ jobs:
             done
             [ "$after" -gt "$before" ] || fail "$name did not report a verdict"
             [ "$(grep '^result=' "$console" | sed -n "$((before + 1))p")" = "result=pass" ] || fail "$name did not report result=pass"
-            grep "stream.units=$units " "$console" | grep -q 'stream.resync_bytes=0 ' || fail "$name was not $units units with no resynchronised byte"
+            grep -q 'stream.resync_bytes=0 ' < <(grep "stream.units=$units " "$console") || fail "$name was not $units units with no resynchronised byte"
           }
           check_rms() {
             local channel="$1" expected="$2" got slack
@@ -3467,7 +3471,7 @@ jobs:
 
           settled=
           for _ in $(seq 1 30); do
-            if curl -s -m 10 http://127.0.0.1:8080/status | grep -qE '"state":"(finished|failed|stopped)"'; then settled=1; break; fi
+            if grep -qE '"state":"(finished|failed|stopped)"' < <(curl -s -m 10 http://127.0.0.1:8080/status); then settled=1; break; fi
             sleep 1
           done
           [ -n "$settled" ] || fail "/status did not report the play as ended"
