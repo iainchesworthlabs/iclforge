@@ -52,10 +52,11 @@ Keep `format: NONE`. With a different format, Home Assistant converts the file b
 
 | Option | Default | Description |
 |---|---|---|
-| `version` | `main` | The version of ICL Forge |
 | `buffer_size` | `32768` | The buffer between the network and the decoder. The default holds 0.57 s at 448 kbit/s |
 | `num_channels` | `2` | The output channels, 1 or 2 |
 | `task_stack_in_psram` | `false` | Puts the 32 KB stack of the decode task in PSRAM. It needs `psram:` |
+
+`ref` in `external_components` selects the version of the component and of the library. Set it to a tag if the project must continue to operate. v0.12.0-beta.1 and older versions do not compile with this configuration.
 
 The source plays `http://` and `https://` addresses if the file name ends in `.ac3`, `.ec3` or `.eac3`. For other files, put `audio_http` of ESPHome after it in the `sources:` list. The decoder folds a wide stream to stereo. A pause keeps the connection open.
 
@@ -63,26 +64,14 @@ The source plays `http://` and `https://` addresses if the file name ends in `.a
 
 ```yaml
 iclforge:
-  version: main
   buffer_size: 16384
 ```
-
-This configuration has two versions:
-
-| Setting | What it selects |
-|---|---|
-| `ref` in `external_components` | The version of this ESPHome component |
-| `version` in `iclforge` | The version of the library |
-
-Set the two to tags if the project must continue to operate.
-
-The component gets the ESP-IDF component from `firmware/esp-idf/iclforge`. Release v0.11.0-beta.1 and later releases have this directory. In v0.10.0-beta.1, the directory was `esp-idf/iclforge`, so you cannot use that version here.
 
 `buffer_size` is the buffer of the framer. The minimum is 4,160 bytes: one syncframe and the header of the next. Use 16 KB if you do not know the stream. This holds an independent substream and three dependent substreams, as in an Atmos access unit.
 
 ## Which chips
 
-**The only tested chip is the ESP32-S3.** CI examines the configuration for `esp32-s3-devkitc-1`, but it does not compile it. It compiles for that chip with ESP-IDF 5.5.6, the default of ESPHome, and with 6.1.1. There is no recorded play on a board, and no recorded build for a different chip.
+**The only tested chip is the ESP32-S3.** CI compiles for `esp32-s3-devkitc-1` with the default ESP-IDF of ESPHome. It also compiled for that chip with ESP-IDF 6.1.1. There is no recorded play on a board, and no recorded build for a different chip.
 
 The component compiles the project as C++23, because the library needs it. The default of ESPHome is C++20.
 
@@ -96,12 +85,16 @@ The S3 has 304,680 bytes of internal SRAM free on QEMU, before ESPHome and Wi-Fi
 
 The S3 decodes AC-3 5.1 in 0.31 of real time in the probe ([the S3 page](../../docs/platforms/bare-metal/esp32-s3.md#timing)). There is no recorded time for this component.
 
-## Why a git dependency and not the registry
+## How the build gets the library
 
-ICL Forge is not in the ESP Component Registry. [`.github/workflows/esp-component.yml`](../../.github/workflows/esp-component.yml) gives the reason. `add_idf_component` in ESPHome writes `git:`, `version:` and `path:` into the generated `idf_component.yml`. The component manager of ESP-IDF can thus get the component from a subdirectory of the repository.
+ESPHome clones the full repository for `external_components`. The component gives the build the directory `firmware/esp-idf/iclforge` of that clone. Thus there is no second download, and ICL Forge does not have to be in the ESP Component Registry.
+
+A `local` source must be in a clone of the repository. A copy of only `firmware/esphome/components` does not have the library.
 
 ## Validation
 
-CI runs `esphome config` on the configurations in [`tests/`](tests/), with the component from the working tree. This examines the schema and `to_code`, which calls `add_idf_component`. CI also makes sure that ESPHome refuses a `buffer_size` that is too small.
+CI does these checks:
 
-CI does not compile the firmware. Such a build would get ICL Forge from the configured version, and not from the change in review.
+- It runs `esphome config` on the `*-test.yaml` configurations in [`tests/`](tests/), with the component from the working tree. This examines the schema and `to_code`.
+- It makes sure that ESPHome refuses a `buffer_size` that is too small.
+- It compiles [`tests/install-from-git.yaml`](tests/install-from-git.yaml), which has the setup of this page. ESPHome gets the component from GitHub, at the commit of the CI run.

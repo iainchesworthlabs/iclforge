@@ -1,0 +1,54 @@
+# The setup firmware/esphome/README.md shows, compiled by CI (.github/workflows/esp-component.yml).
+#
+# A GIT source, unlike the *-test.yaml files: what this build checks is the way a user gets the
+# component and the library. The ref is the commit under test, which must be on GitHub:
+#
+#     esphome -s ref <branch, tag or commit> compile firmware/esphome/tests/install-from-git.yaml
+substitutions:
+  ref: main
+
+esphome:
+  name: iclforge-git
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/iainchesworthlabs/iclforge
+      ref: ${ref}
+      path: firmware/esphome/components
+    components: [iclforge]
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: test
+  password: test-only
+
+i2s_audio:
+  i2s_lrclk_pin: GPIO6
+  i2s_bclk_pin: GPIO5
+
+speaker:
+  - platform: i2s_audio
+    id: dac
+    dac_type: external
+    i2s_dout_pin: GPIO7
+    sample_rate: 48000
+    channel: stereo
+
+media_source:
+  - platform: iclforge
+    id: dolby
+
+media_player:
+  - platform: speaker_source
+    name: Player
+    media_pipeline:
+      speaker: dac
+      sources: [dolby]
+      format: NONE
