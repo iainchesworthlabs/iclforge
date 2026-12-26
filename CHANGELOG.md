@@ -14,7 +14,7 @@ Changes pending release are one file each in [`changelog.d/`](changelog.d/README
 
 ## [0.14.0-beta.1] - 2026-12-26
 
-Fourteenth tagged release. Forge, Hearth, the C++ library and the Python package read protected files, if you supply the keys. E-AC-3 streams with enhanced coupling now have the correct level, and three faults in the decoding of Dolby E-AC-3 streams are corrected. AC-4 takes less time on a processor with two cores, which includes the ESP32-P4 and the ESP32-S3. An ESPHome play that cannot go on ends with an error, and does not restart the board.
+Fourteenth tagged release. Forge, Hearth, the C++ library and the Python package read protected files, if you supply the keys. E-AC-3 streams with enhanced coupling now have the correct level, and two other faults in the decoding of E-AC-3 streams are corrected. AC-4 takes less time on a processor with two cores, which includes the ESP32-P4 and the ESP32-S3. An ESPHome play that cannot go on ends with an error, and does not restart the board.
 
 Before you upgrade: encode each E-AC-3 stream that you made with `cpl+ecpl` again. If you test ESP32 boards with the streams of `firmware/hearth-sink/www/`, update the firmware and the streams together, because `51-ecpl.ec3` and `714-ecpl.ec3` are made again with the correct level. In the C++ library, `DemuxError` and `iamf::Error` have new values.
 
