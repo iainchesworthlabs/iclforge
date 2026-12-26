@@ -1,0 +1,1 @@
+**On Linux and macOS, `hearth-player` creates its key files with access for their owner only.** Before, it made a new file private just after it wrote it, so another user of the same computer could read the key in that moment. The files are its identity key, its pairing key and its pairing records.

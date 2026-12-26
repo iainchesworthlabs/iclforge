@@ -17,6 +17,11 @@ add_library(iclforge_sink STATIC src/sink.cpp src/store.cpp src/lyric_frame.cpp 
 add_library(iclforge::sink ALIAS iclforge_sink)
 target_include_directories(iclforge_sink PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+if(WIN32)
+    target_sources(iclforge_sink PRIVATE src/platform/windows/private_file.cpp)
+else()
+    target_sources(iclforge_sink PRIVATE src/platform/posix/private_file.cpp)
+endif()
 target_compile_features(iclforge_sink PUBLIC cxx_std_23)
 target_link_libraries(iclforge_sink PUBLIC iclforge::sendspin iclforge::lyrics)
 # iclforge::coverage: the sink's sources are linked into the Hearth tests (apps/hearth/engine/tests),
