@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -1242,6 +1243,43 @@ TEST_CASE("sink: the store keeps the identity, the pairing PSK and the records b
         REQUIRE(store.has_value());
         CHECK((*store)->records() == 1);
     }
+}
+
+TEST_CASE("sink: the store's files are their owner's alone, and are never a file that somebody has open",
+          "[sink][store]") {
+    const fs::path dir = scratch("store-private") / "state";
+    fs::create_directories(dir);
+    const auto others = fs::perms::group_all | fs::perms::others_all;
+    // A file that a crash left, which any user can read and one has open.
+    const fs::path left = dir / "identity.key.new";
+    std::ofstream(left) << "left";
+    fs::permissions(left, fs::perms::owner_read | fs::perms::owner_write);
+    if ((fs::status(left).permissions() & others) != fs::perms::none) {
+        SKIP("this file system has no permissions");
+    }
+    fs::permissions(left, fs::perms::group_read | fs::perms::others_read, fs::perm_options::add);
+    std::ifstream reader(left);
+    REQUIRE(reader.is_open());
+    // And a link in the place of another, to a file of somebody else's.
+    const fs::path elsewhere = dir / "elsewhere";
+    std::ofstream(elsewhere) << "kept";
+    fs::create_symlink(elsewhere, dir / "pairing.psk.new");
+
+    const auto store = iclforge::sink::Store::open(dir);
+    REQUIRE(store.has_value());
+    CHECK((*store)->add_record(Key32{}, Key32{}));
+    for (const char* name : {"identity.key", "pairing.psk", "records.txt"}) {
+        INFO(name);
+        CHECK(fs::symlink_status(dir / name).type() == fs::file_type::regular);
+        CHECK((fs::status(dir / name).permissions() & others) == fs::perms::none);
+        CHECK_FALSE(fs::exists(dir / (std::string(name) + ".new")));
+    }
+    std::string seen;
+    std::getline(reader, seen);
+    CHECK(seen == "left");
+    std::string linked;
+    std::ifstream(elsewhere) >> linked;
+    CHECK(linked == "kept");
 }
 
 TEST_CASE("sink: a vocals choice asks for the aware reproduction when it is both, and the capable one otherwise",
