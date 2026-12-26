@@ -2,97 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ICL Forge - AC-4 demo</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="icon" type="image/png" href="favicon-32.png">
-<link rel="stylesheet" href="page.css">
+<title>This page has moved</title>
+<link rel="canonical" href="https://iainchesworthlabs.com/forge/docs/assets/wasm-ac4-demo/">
+<script>location.replace("https://iainchesworthlabs.com/forge/docs/assets/wasm-ac4-demo/" + location.search + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://iainchesworthlabs.com/forge/docs/assets/wasm-ac4-demo/"></noscript>
 </head>
-<body>
-<div class="wrap">
-  <h1>ICL Forge - AC-4 demo</h1>
-  <p class="lede">
-    An AC-4 encoder and decoder, compiled to WebAssembly and running in this tab. Open a
-    <code>.ac4</code> file to play it, or a <code>.wav</code> file to encode it. The example is made
-    and encoded here: one stream with a music bed, two dialogues and an audio description, which the
-    player mixes for the presentation you choose. Its parts are plain tones, each at a pitch of its
-    own. Nothing is uploaded.
-  </p>
-
-  <div class="panel">
-    <div id="dropZone">Drop a .ac4 or .wav file here, or use the picker below</div>
-    <div class="controls">
-      <input type="file" id="fileInput" accept=".ac4,.wav,audio/wav" aria-label="Choose an AC-4 or WAV file">
-      <label>Bitrate for a WAV (kbps)
-        <input type="number" id="bitrate" value="192" min="16" max="1536" step="8">
-      </label>
-      <button id="exampleBtn">Encode the example</button>
-    </div>
-    <div id="status" role="status"></div>
-  </div>
-
-  <div id="streamPanel" class="panel" hidden>
-    <h2>Stream</h2>
-    <div class="scroll"><table id="streamTable"></table></div>
-    <h2 style="margin-top: 16px;">Presentations</h2>
-    <div class="scroll">
-      <table id="presentationTable">
-        <thead>
-          <tr><th>Id</th><th>Name</th><th>Language</th><th>Channels</th><th>Level</th><th>State</th></tr>
-        </thead>
-      </table>
-    </div>
-  </div>
-
-  <div id="playPanel" class="panel" hidden>
-    <h2>Play</h2>
-    <div class="controls">
-      <label>Presentation <select id="presentation"></select></label>
-      <label>Output
-        <select id="downmix">
-          <option value="2">Stereo</option>
-          <option value="1">5.1</option>
-          <option value="5">Mono</option>
-        </select>
-      </label>
-      <label>DRC
-        <select id="drc">
-          <option value="0">Off</option>
-          <option value="1" selected>The stream's default</option>
-          <option value="2">Home theatre</option>
-          <option value="3">Flat panel TV</option>
-          <option value="4">Portable speakers</option>
-          <option value="5">Portable headphones</option>
-        </select>
-      </label>
-      <label>Dialogue enhancement
-        <select id="dialogue">
-          <option value="0">Off</option>
-          <option value="3">3 dB</option>
-          <option value="6">6 dB</option>
-          <option value="9">9 dB</option>
-          <option value="12">12 dB</option>
-        </select>
-      </label>
-    </div>
-    <div class="controls">
-      <button id="playBtn">Decode and play</button>
-      <button id="stopBtn">Stop</button>
-      <button id="downloadBtn">Download .ac4</button>
-    </div>
-    <p class="hint">
-      A setting takes effect at the next decode. The stream limits dialogue enhancement: a stream that
-      allows 6 dB gives 6 dB, however much you ask for, and a stream that carries none is not changed.
-    </p>
-  </div>
-
-  <footer>
-    Part of <a href="https://github.com/iainchesworthlabs/iclforge">ICL Forge</a>. Source:
-    <code>apps/demos/wasm/ac4/</code>. See also the
-    <a href="https://iainchesworthlabs.github.io/iclforge/wasm-truehd-demo/">TrueHD demo</a>. Licensed under
-    <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/LICENSE">GPLv3</a>.
-  </footer>
-</div>
-<script type="module" src="app.js"></script>
-</body>
+<body><p>This page has moved to <a href="https://iainchesworthlabs.com/forge/docs/assets/wasm-ac4-demo/">https://iainchesworthlabs.com/forge/docs/assets/wasm-ac4-demo/</a>.</p></body>
 </html>
