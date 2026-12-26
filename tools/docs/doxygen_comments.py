@@ -18,14 +18,11 @@ from __future__ import annotations
 import re
 import sys
 
-# A line that is only a comment, and one that ends a declaration, a parameter or an enumerator
-# before its comment. The code part is matched with its strings, so that "http://" is not taken
-# for a comment. A quote after a digit separates digits, and only another one starts a character: if
-# both could match, a line such as 0'0'0'0 would take exponential time.
+# A line that is only a comment.
 FULL_LINE = re.compile(r"^(\s*)//(?![/!])(.*)$")
-TRAILING = re.compile(
-    r"^(\s*(?:\"(?:\\.|[^\"\\])*\"|(?<!\d)'(?:\\.|[^'\\])'|[^\"'/]|/(?!/)|(?<=\d)')*?)(\s*)//(?![/!])(.*)$"
-)
+# A string or a character in a line of code.
+STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+CHARACTER = re.compile(r"'(?:\\.|[^'\\])'")
 ENDS_DECLARATION = re.compile(r"(?:[;,]|^\s*\w+(?:\s*=\s*[\w:'+\-<>() ]+)?)$")
 # What doxygen would read as a command, an entity or an HTML tag.
 SPECIAL = re.compile(r"[\\@<&#]")
@@ -33,6 +30,31 @@ RULE = re.compile(r"^\s*[-=*/]{3,}\s*$")
 # "--- metadata ---------": a heading inside a class, which would otherwise start the text of
 # the next member.
 HEADING = re.compile(r"^\s*[-=]{2,}\s.*[-=]{2,}\s*$")
+
+
+def trailing_comment(line: str) -> tuple[str, str] | None:
+    """The code of a line and the text of the plain comment after it, or None if it has none.
+
+    The code is read from the left with its strings and characters taken whole, so that "http://" is
+    not taken for a comment. One pattern for all of this would let CodeQL report that it can take
+    exponential time (py/redos).
+    """
+    at = 0
+    while at < len(line):
+        if line.startswith("//", at):
+            text = line[at + 2 :]
+            return None if text.startswith(("/", "!")) else (line[:at], text)
+        if line[at] == '"':
+            token = STRING.match(line, at)
+        elif line[at] == "'" and not line[at - 1 : at].isdigit():
+            token = CHARACTER.match(line, at)
+        else:  # also a quote after a digit, which separates digits
+            at += 1
+            continue
+        if token is None:
+            return None
+        at = token.end()
+    return None
 
 
 def texts_of(comments: list[str]) -> list[str]:
@@ -92,12 +114,12 @@ def convert(source: str) -> str:
                     seen_file_comment = True
             index = end
             continue
-        trailing = TRAILING.match(lines[index])
+        trailing = trailing_comment(lines[index])
         if trailing and not lines[index].lstrip().startswith("#"):
-            code = trailing.group(1).rstrip()
+            before, text = trailing
+            code = before.rstrip()
             if code and ENDS_DECLARATION.search(code):
-                before = trailing.group(1) + trailing.group(2)
-                out[index] = f"{before}///<{texts_of([trailing.group(3)])[0]}"
+                out[index] = f"{before}///<{texts_of([text])[0]}"
                 trailing_column = len(before)
         index += 1
     return "\n".join(out)
