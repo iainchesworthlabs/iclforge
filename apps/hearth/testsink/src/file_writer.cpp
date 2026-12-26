@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <ios>
@@ -57,10 +58,11 @@ FileWriter::~FileWriter() {
 }
 
 void FileWriter::post(std::function<void()> work) {
-    add_pending();
     {
         const std::lock_guard lock(mutex_);
         queue_.push_back(std::move(work));
+        // Counted before the thread can take it, and not at all if there was no memory to queue it.
+        add_pending();
     }
     changed_.notify_all();
 }
@@ -86,7 +88,15 @@ void FileWriter::run() {
     }
 }
 
-StreamFiles::~StreamFiles() { close(); }
+StreamFiles::~StreamFiles() {
+    try {
+        close();
+    } catch (const std::exception&) {
+        // There was no memory to queue the work. The files' own destructors close them, after
+        // the writer's.
+        finish_pending();
+    }
+}
 
 void StreamFiles::open(const std::filesystem::path& file, std::uint32_t sample_rate, std::uint16_t channels) {
     close();

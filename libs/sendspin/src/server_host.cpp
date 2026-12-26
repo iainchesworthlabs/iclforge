@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <exception>
 #include <expected>
 #include <functional>
 #include <limits>
@@ -1916,12 +1917,20 @@ struct Group::State {
 Group::Group(std::shared_ptr<State> state) : state_(std::move(state)) {}
 
 Group::~Group() {
-    stop();
-    const std::lock_guard lock(state_->mutex);
-    for (const State::Member& member : state_->members) {
-        state_->leave(member);
+    try {
+        stop();
+    } catch (const std::exception&) {
+        // No memory to tell the sinks of the end: each plays what it has and gets no more.
     }
-    state_->members.clear();
+    try {
+        const std::lock_guard lock(state_->mutex);
+        for (const State::Member& member : state_->members) {
+            state_->leave(member);
+        }
+        state_->members.clear();
+    } catch (const std::exception&) {
+        // The same: the connections stay as they are until their clients go.
+    }
 }
 
 std::shared_ptr<Group> ServerHost::make_group(std::string name) {
