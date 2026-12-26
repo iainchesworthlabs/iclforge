@@ -951,10 +951,11 @@ void Sink::remove(Arbiter::Id id) {
         if (found == connections_.end()) {
             return;
         }
-        ended = std::move(found->second);
-        connections_.erase(found);
+        ended = found->second;
     }
-    arbiter_.ended(id);
+    // Counted while the connection is still listed, and moved to the ended totals in the same step
+    // that takes it off the list: totals() then finds each count in one of the two places at every
+    // moment. Only the worker removes a connection, so it is still there for the second step.
     Totals counted;
     ended->driver().inspect([&] {
         const OutputCounts stream = ended->output().counts();
@@ -969,6 +970,7 @@ void Sink::remove(Arbiter::Id id) {
     });
     {
         const std::lock_guard lock(connections_mutex_);
+        connections_.erase(id);
         ended_totals_.streams += counted.streams;
         ended_totals_.chunks += counted.chunks;
         ended_totals_.frames += counted.frames;
@@ -976,6 +978,7 @@ void Sink::remove(Arbiter::Id id) {
         ended_totals_.bursts += counted.bursts;
         ended_totals_.burst_frames += counted.burst_frames;
     }
+    arbiter_.ended(id);
     log("[" + std::to_string(id) + "] closed");
     // A window goes with the connection it was bound to: another server's attempt may take it now.
     ended.reset();

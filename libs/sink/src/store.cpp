@@ -19,6 +19,7 @@
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/handshake_session.hpp"
 #include "iclforge/sendspin/noise.hpp"
+#include "iclforge/sink/private_file.hpp"
 
 namespace iclforge::sink {
 
@@ -43,26 +44,6 @@ constexpr std::string_view kNameFile = "name.txt";
     return text.str();
 }
 
-// Writes `text` to a temporary file beside `path`, readable and writable by its owner only, and
-// renames it over `path`, so a crash never leaves half a file.
-[[nodiscard]] bool write_text(const fs::path& path, const std::string& text) {
-    const fs::path temporary = fs::path(path).concat(".new");
-    {
-        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            return false;
-        }
-        out << text;
-        if (!out.flush()) {
-            return false;
-        }
-    }
-    std::error_code error;
-    fs::permissions(temporary, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace, error);
-    fs::rename(temporary, path, error);
-    return !error;
-}
-
 [[nodiscard]] std::string trimmed(std::string_view text) {
     const auto first = text.find_first_not_of(" \t\r\n");
     if (first == std::string_view::npos) {
@@ -85,7 +66,7 @@ constexpr std::string_view kNameFile = "name.txt";
     if (!sendspin::crypto::random_bytes(key)) {
         return std::unexpected(std::string("no random bytes for a new key"));
     }
-    if (!write_text(path, hex_of(key) + "\n")) {
+    if (!replace_private_file(path, hex_of(key) + "\n")) {
         return std::unexpected("cannot write " + path.string());
     }
     return key;
@@ -209,7 +190,7 @@ bool Store::save_records() const {
     for (const Record& record : records_) {
         text += hex_of(record.server_key) + " " + hex_of(record.psk) + "\n";
     }
-    return write_text(directory_ / kRecordsFile, text);
+    return replace_private_file(directory_ / kRecordsFile, text);
 }
 
 bool Store::add_record(const Key32& server_key, const Key32& long_term_psk) {
@@ -244,7 +225,7 @@ void Store::set_last_playback(const Key32& server_key) {
         return;
     }
     last_playback_ = server_key;
-    (void)write_text(directory_ / kLastPlaybackFile, hex_of(server_key) + "\n");
+    (void)replace_private_file(directory_ / kLastPlaybackFile, hex_of(server_key) + "\n");
 }
 
 std::optional<std::string> Store::name(std::string_view given) const {
@@ -260,7 +241,7 @@ bool Store::set_name(std::string_view given, std::string_view name) {
     const std::lock_guard lock(mutex_);
     given_name_ = given;
     name_ = name == given ? std::string_view{} : name;
-    return write_text(directory_ / kNameFile, given_name_ + "\n" + name_ + "\n");
+    return replace_private_file(directory_ / kNameFile, given_name_ + "\n" + name_ + "\n");
 }
 
 }  // namespace iclforge::sink

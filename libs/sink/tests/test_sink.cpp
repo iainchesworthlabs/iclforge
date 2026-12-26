@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -130,6 +131,8 @@ struct Recording {
     // What the output says it has counted, as the program's would.
     std::uint32_t streams = 0;
     std::uint32_t burst_streams = 0;
+    // How long it takes to say so, which holds open the moment a closed connection's counts move.
+    std::atomic<std::chrono::milliseconds> counts_take{0ms};
 };
 
 class FakeStream final : public iclforge::sink::StreamOutput {
@@ -161,6 +164,7 @@ class FakeStream final : public iclforge::sink::StreamOutput {
         recording_->stream_volumes.emplace_back(volume, muted);
     }
     [[nodiscard]] iclforge::sink::OutputCounts counts() const override {
+        std::this_thread::sleep_for(recording_->counts_take.load());
         const std::lock_guard lock(recording_->mutex);
         std::uint64_t frames = 0;
         for (const auto& chunk : recording_->chunks) {
@@ -1113,8 +1117,10 @@ TEST_CASE("sink: the totals are what the outputs say they counted", "[sink][webs
         CHECK(open.streams == 1);
         CHECK(open.chunks == 4);
         CHECK(open.frames == 4 * 480);
+        recording.counts_take = 200ms;
     }
-    // Once it has closed, what it counted is still counted.
+    // Once it has closed, what it counted is still counted, from the first read that no longer finds
+    // the connection.
     const auto deadline = std::chrono::steady_clock::now() + 10s;
     while ((*sink)->totals().connections != 0 && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(20ms);
@@ -1237,6 +1243,43 @@ TEST_CASE("sink: the store keeps the identity, the pairing PSK and the records b
         REQUIRE(store.has_value());
         CHECK((*store)->records() == 1);
     }
+}
+
+TEST_CASE("sink: the store's files are their owner's alone, and are never a file that somebody has open",
+          "[sink][store]") {
+    const fs::path dir = scratch("store-private") / "state";
+    fs::create_directories(dir);
+    const auto others = fs::perms::group_all | fs::perms::others_all;
+    // A file that a crash left, which any user can read and one has open.
+    const fs::path left = dir / "identity.key.new";
+    std::ofstream(left) << "left";
+    fs::permissions(left, fs::perms::owner_read | fs::perms::owner_write);
+    if ((fs::status(left).permissions() & others) != fs::perms::none) {
+        SKIP("this file system has no permissions");
+    }
+    fs::permissions(left, fs::perms::group_read | fs::perms::others_read, fs::perm_options::add);
+    std::ifstream reader(left);
+    REQUIRE(reader.is_open());
+    // And a link in the place of another, to a file of somebody else's.
+    const fs::path elsewhere = dir / "elsewhere";
+    std::ofstream(elsewhere) << "kept";
+    fs::create_symlink(elsewhere, dir / "pairing.psk.new");
+
+    const auto store = iclforge::sink::Store::open(dir);
+    REQUIRE(store.has_value());
+    CHECK((*store)->add_record(Key32{}, Key32{}));
+    for (const char* name : {"identity.key", "pairing.psk", "records.txt"}) {
+        INFO(name);
+        CHECK(fs::symlink_status(dir / name).type() == fs::file_type::regular);
+        CHECK((fs::status(dir / name).permissions() & others) == fs::perms::none);
+        CHECK_FALSE(fs::exists(dir / (std::string(name) + ".new")));
+    }
+    std::string seen;
+    std::getline(reader, seen);
+    CHECK(seen == "left");
+    std::string linked;
+    std::ifstream(elsewhere) >> linked;
+    CHECK(linked == "kept");
 }
 
 TEST_CASE("sink: a vocals choice asks for the aware reproduction when it is both, and the capable one otherwise",

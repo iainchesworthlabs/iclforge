@@ -14,6 +14,7 @@
 #include "iclforge/sendspin/crypto.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/noise.hpp"
+#include "iclforge/sink/private_file.hpp"
 #include "iclforge/sink/store.hpp"
 
 namespace iclforge::hearth::testserver {
@@ -113,8 +114,6 @@ void FileServerStore::set_approved(const Key32& client_key, bool approved) {
     memory_.set_approved(client_key, approved);
 }
 
-// Written to a temporary file beside the state file, readable and writable by its owner only, and
-// renamed over it, so a crash never leaves half a file.
 bool FileServerStore::save() const {
     std::ostringstream text;
     text << "identity " << hex_of(identity_.private_key()) << "\n";
@@ -124,21 +123,7 @@ bool FileServerStore::save() const {
             text << "record " << hex_of(client) << " " << hex_of(psk) << "\n";
         }
     }
-    const fs::path temporary = fs::path(file_).concat(".new");
-    {
-        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            return false;
-        }
-        out << text.str();
-        if (!out.flush()) {
-            return false;
-        }
-    }
-    std::error_code error;
-    fs::permissions(temporary, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace, error);
-    fs::rename(temporary, file_, error);
-    return !error;
+    return sink::replace_private_file(file_, text.str());
 }
 
 }  // namespace iclforge::hearth::testserver
