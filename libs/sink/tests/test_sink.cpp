@@ -130,6 +130,8 @@ struct Recording {
     // What the output says it has counted, as the program's would.
     std::uint32_t streams = 0;
     std::uint32_t burst_streams = 0;
+    // How long it takes to say so, which holds open the moment a closed connection's counts move.
+    std::atomic<std::chrono::milliseconds> counts_take{0ms};
 };
 
 class FakeStream final : public iclforge::sink::StreamOutput {
@@ -161,6 +163,7 @@ class FakeStream final : public iclforge::sink::StreamOutput {
         recording_->stream_volumes.emplace_back(volume, muted);
     }
     [[nodiscard]] iclforge::sink::OutputCounts counts() const override {
+        std::this_thread::sleep_for(recording_->counts_take.load());
         const std::lock_guard lock(recording_->mutex);
         std::uint64_t frames = 0;
         for (const auto& chunk : recording_->chunks) {
@@ -1113,8 +1116,10 @@ TEST_CASE("sink: the totals are what the outputs say they counted", "[sink][webs
         CHECK(open.streams == 1);
         CHECK(open.chunks == 4);
         CHECK(open.frames == 4 * 480);
+        recording.counts_take = 200ms;
     }
-    // Once it has closed, what it counted is still counted.
+    // Once it has closed, what it counted is still counted, from the first read that no longer finds
+    // the connection.
     const auto deadline = std::chrono::steady_clock::now() + 10s;
     while ((*sink)->totals().connections != 0 && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(20ms);
