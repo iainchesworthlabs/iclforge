@@ -27,3 +27,6 @@ sources:
   "0.13.0-beta.1":
     url: "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v0.13.0-beta.1.tar.gz"
     sha256: "0d4a48223a423d86737a5d455fa7853304e1dadb7e865abb5a898cb63429dcbe"
+  "0.14.0-beta.1":
+    url: "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v0.14.0-beta.1.tar.gz"
+    sha256: "7c4b7a5531a4eb804f6f6f61cc61daa487c424d786cb527380b9d92ecb8b59b8"
