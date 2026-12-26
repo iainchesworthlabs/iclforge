@@ -1358,7 +1358,8 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
             sample_rate = reader.track().sample_rate;
             channels = reader.track().channels;
         }
-        if (status == kExitOk && ac4_key.failed()) {
+        // Only the samples of a protected track go to the check, so `protection` has a value here.
+        if (status == kExitOk && ac4_key.failed() && found.protection.has_value()) {
             status = fail(iclforge::apps::ac4_key_error(*found.protection), kExitInput);
         }
     } else {
