@@ -21,6 +21,12 @@ target_link_libraries(iclforge-containers-tests PRIVATE iclforge::containers icl
 # mpegts/test_mpegts_protected.cpp holds the library's own mpegts/cissa.hpp to published vectors, and
 # mp4/test_cenc_sample_cipher.cpp tests cenc/sample_cipher.hpp.
 target_include_directories(iclforge-containers-tests PRIVATE "${CMAKE_SOURCE_DIR}/libs/containers/src")
+# libiclforge_containers.so does not export the functions of that private header, so a shared build
+# compiles their source into this target a second time, as libs/dsp/tests does with AC-4's kernels.
+if(BUILD_SHARED_LIBS)
+    target_sources(iclforge-containers-tests PRIVATE
+        "${CMAKE_SOURCE_DIR}/libs/containers/src/cenc/sample_cipher.cpp")
+endif()
 
 # mp4/test_mp4_reader.cpp reads the protected MP4s that are also the MP4 fuzz harness's seeds
 # (tools/generators/gen_cenc_reader_fixtures.py makes them). A path, for the reason the CLI tests'
