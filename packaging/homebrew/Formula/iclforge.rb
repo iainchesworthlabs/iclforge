@@ -17,12 +17,12 @@
 class Iclforge < Formula
   desc "Clean-room AC-3/E-AC-3/AC-4 encoder, decoder and Atmos object-layer CLI"
   homepage "https://github.com/iainchesworthlabs/iclforge"
-  url "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v0.13.0-beta.1.tar.gz"
+  url "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v0.14.0-beta.1.tar.gz"
   # Computed directly (sha256sum) from the same release tarball the vcpkg
   # port's portfile.cmake pins by SHA512 - see that file's comment. If
   # `brew install` reports a mismatch, trust brew's reported hash over this
   # one and update it here.
-  sha256 "0d4a48223a423d86737a5d455fa7853304e1dadb7e865abb5a898cb63429dcbe"
+  sha256 "7c4b7a5531a4eb804f6f6f61cc61daa487c424d786cb527380b9d92ecb8b59b8"
   license "GPL-3.0-or-later"
   head "https://github.com/iainchesworthlabs/iclforge.git", branch: "main"
 
