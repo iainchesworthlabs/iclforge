@@ -16,6 +16,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <utility>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -206,6 +207,12 @@ struct BurstPlayer::Impl {
     // The session task's scratch for one entry, and the decode task's.
     std::uint8_t* send_buffer = nullptr;
     std::uint8_t* receive_buffer = nullptr;
+    // The entry after the one being played, taken from the ring early so that the AC-4 decoder can
+    // read its syntax on the decode lane (read_ahead()), and its size: 0 when there is none. The
+    // buffer is made for the first AC-4 stream that has a lane, in PSRAM alone.
+    std::uint8_t* ahead_buffer = nullptr;
+    std::size_t ahead_bytes = 0;
+    std::uint64_t ahead_chunks = 0;
     std::size_t entry_bytes = 0;
     std::atomic<std::uint32_t> generation{1};
     StreamCuts cuts;
@@ -832,6 +839,7 @@ struct BurstPlayer::Impl {
         coded_bytes = 0;
         late_chunks = 0;
         late_kept_chunks = 0;
+        ahead_chunks = 0;
         lost_frames = 0;
         accounted_frame = 0;
         ac4_decode_ratio = kAc4PriorRatio;
@@ -931,7 +939,8 @@ struct BurstPlayer::Impl {
             "invalid=%llu underruns=%llu "
             "resyncs=%u silence_frames=%llu skipped_frames=%llu dropped_frames=%llu "
             "repeated_frames=%llu "
-            "worst_error_us=%lld burst_us=%llu sink_us=%llu ring_high=%lu heap_free=%lu\n",
+            "worst_error_us=%lld burst_us=%llu sink_us=%llu ring_high=%lu heap_free=%lu "
+            "read_ahead=%llu\n",
             stream == Stream::kBursts ? "bursts" : "pcm",
             static_cast<unsigned long long>(bursts_played),
             static_cast<unsigned long long>(late_chunks),
@@ -947,7 +956,8 @@ struct BurstPlayer::Impl {
             static_cast<long long>(p.worst_error_us),
             static_cast<unsigned long long>(timed_bursts > 0 ? decode_us_total / timed_bursts : 0),
             static_cast<unsigned long long>(timed_bursts > 0 ? sink_us_total / timed_bursts : 0),
-            static_cast<unsigned long>(ring_high), static_cast<unsigned long>(least_heap));
+            static_cast<unsigned long>(ring_high), static_cast<unsigned long>(least_heap),
+            static_cast<unsigned long long>(ahead_chunks));
         for (std::size_t o = 0; o < outputs_open; ++o) {
             std::printf("sendspin.rms[%u]=%lu\n", static_cast<unsigned>(o),
                         static_cast<unsigned long>(stream_rms(o)));
@@ -1518,6 +1528,43 @@ struct BurstPlayer::Impl {
         return false;
     }
 
+    // The sync frame of the next chunk, where the ring holds it already: the decoder reads its
+    // syntax on the lane while it reconstructs this one. Empty when there is no lane, no second
+    // buffer, or the next entry is not a chunk of this stream. The entry is then in ahead_buffer,
+    // and the task's loop takes it from there before it takes another from the ring. Nothing
+    // waits for a chunk, so the play has no more latency. A chunk read ahead and then not decoded (a
+    // clear, or one that is too late) is always followed by a reset of the decoder.
+    [[nodiscard]] std::span<const std::byte> read_ahead() {
+        if (!lane.has_value()) {
+            return {};
+        }
+        if (ahead_buffer == nullptr) {
+            if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) == 0) {
+                return {};
+            }
+            ahead_buffer = static_cast<std::uint8_t*>(
+                heap_caps_malloc(entry_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+            if (ahead_buffer == nullptr) {
+                return {};
+            }
+        }
+        if (ahead_bytes == 0) {
+            ahead_bytes = xMessageBufferReceive(ring, ahead_buffer, entry_bytes, 0);
+        }
+        if (ahead_bytes <= sizeof(Header)) {
+            return {};
+        }
+        Header header;
+        std::memcpy(&header, ahead_buffer, sizeof(Header));
+        if (header.kind != Kind::kBurst || header.generation != generation.load() ||
+            static_cast<ss::BurstDataType>(header.pc & 0x1FU) != ac::burst_data_type(data_type)) {
+            return {};
+        }
+        ++ahead_chunks;
+        return std::as_bytes(std::span<const std::uint8_t>(ahead_buffer + sizeof(Header),
+                                                           ahead_bytes - sizeof(Header)));
+    }
+
     // One chunk of an AC-4 stream: its sync frame decoded. False when it was not one, which starts
     // the decoder again.
     [[nodiscard]] bool decode_ac4(std::span<const std::byte> sync_frame) {
@@ -1528,7 +1575,7 @@ struct BurstPlayer::Impl {
         if (!ensure_ac4_open()) {
             return true;
         }
-        switch (ac4->decode(sync_frame, &Impl::ac4_block, this)) {
+        switch (ac4->decode(sync_frame, read_ahead(), &Impl::ac4_block, this)) {
             case Ac4Stream::Result::kDecoded: {
                 ac4_frame_samples = ac4->frame_samples();
                 if (!have_decoder_report) {
@@ -1674,7 +1721,8 @@ struct BurstPlayer::Impl {
             return;
         }
         const std::int64_t started = esp_timer_get_time();
-        const Ac4Stream::Result result = ac4->decode(sync_frame, &Impl::ac4_discard_block, this);
+        const Ac4Stream::Result result =
+            ac4->decode(sync_frame, read_ahead(), &Impl::ac4_discard_block, this);
         const std::uint64_t spent = static_cast<std::uint64_t>(esp_timer_get_time() - started);
         reset_output();
         switch (result) {
@@ -1969,6 +2017,7 @@ struct BurstPlayer::Impl {
                                   .dropped_chunks = dropped_chunks.load(),
                                   .invalid_chunks = invalid_chunks.load()};
         s.coded_bytes = coded_bytes;
+        s.read_ahead = ahead_chunks;
         s.playout = playout->stats();
         if (s.playout.have_last) {
             s.have_play = true;
@@ -2032,7 +2081,9 @@ struct BurstPlayer::Impl {
         if (config.decode_lane && (config.core == 0 || config.core == 1)) {
             lane.emplace();
             const bool in_psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
-            if (lane->start(1 - config.core, config.priority, in_psram ? 16384 : 12288, in_psram)) {
+            // The syntax of an AC-4 frame that is read ahead uses up to 13.2 KB of stack.
+            const std::uint32_t lane_stack = !in_psram ? 12288 : Ac4Stream::available() ? 24576 : 16384;
+            if (lane->start(1 - config.core, config.priority, lane_stack, in_psram)) {
                 decoder_config.executor = &*lane;
                 std::printf("burst player: decode stages on cores %d and %d\n", static_cast<int>(config.core),
                             static_cast<int>(1 - config.core));
@@ -2053,8 +2104,15 @@ struct BurstPlayer::Impl {
             }
             const TickType_t wait = (identifying || local_identify.active()) && stream == Stream::kIdle ? 0 : pdMS_TO_TICKS(50);
             const std::size_t free_now = xMessageBufferSpacesAvailable(ring);
-            const std::size_t held = ring_free_empty > free_now ? ring_free_empty - free_now : 0;
-            const std::size_t got = xMessageBufferReceive(ring, receive_buffer, entry_bytes, wait);
+            const std::size_t held =
+                (ring_free_empty > free_now ? ring_free_empty - free_now : 0) + ahead_bytes;
+            std::size_t got = 0;
+            if (ahead_bytes != 0) {
+                std::swap(receive_buffer, ahead_buffer);
+                got = std::exchange(ahead_bytes, 0);
+            } else {
+                got = xMessageBufferReceive(ring, receive_buffer, entry_bytes, wait);
+            }
             if (stream != Stream::kIdle) {
                 ring_high = std::max(ring_high, held);
             }
@@ -2151,12 +2209,15 @@ struct BurstPlayer::Impl {
         heap_caps_free(ring_storage);
         heap_caps_free(send_buffer);
         heap_caps_free(receive_buffer);
+        heap_caps_free(ahead_buffer);
         heap_caps_free(floats);
         heap_caps_free(delay_floats);
         ring_struct = nullptr;
         ring_storage = nullptr;
         send_buffer = nullptr;
         receive_buffer = nullptr;
+        ahead_buffer = nullptr;
+        ahead_bytes = 0;
         floats = nullptr;
         delay_floats = nullptr;
         buffer_slots = 0;

@@ -246,71 +246,74 @@ void masking_curve(std::span<const std::uint8_t> exps, SampleRate sample_rate,
     // §7.2.2.3: banded integration via log-addition.
     const std::array<int, 50> bndpsd = band_psd(psd, kStart, end);
 
-    // §7.2.2.4: excitation function. Two shapes: fbw/LFE channels start at
-    // band 0 and run the lowcomp low-frequency compensation, the coupling
-    // channel starts higher and seeds its leaks instead.
+    // §7.2.2.4: excitation function. Two starts: fbw/LFE channels begin at
+    // band 0, and the coupling channel begins higher and seeds its leaks.
+    //
+    // The spec gives the lowcomp low-frequency compensation (bands 0 to 21)
+    // to the first kind only, and stops it one band early for the LFE channel
+    // only. Both rules hold for every region its base syntax can make: a
+    // coupling channel there starts at band 31, and a full-bandwidth channel
+    // ends above band 21. Enhanced coupling (§E3.5) can start at bin 13, and
+    // then neither is true. A Dolby encoder's streams show what is meant: the
+    // compensation belongs to the BANDS below 22, whichever channel codes
+    // them, and a channel's last band has no next band to compare with. By the
+    // text's own letter most frames of such a stream do not parse.
     const int bndstrt = kMaskTab[static_cast<std::size_t>(kStart)];
     const int bndend = kMaskTab[static_cast<std::size_t>(end - 1)] + 1;
+    constexpr int kLowcompEnd = 22;
     std::array<int, 50> excite{};
     int lowcomp = 0;
     int fastleak = 0;
     int slowleak = 0;
-    int begin_band = bndstrt;
+    int begin = bndstrt;
+    const auto has_next = [bndend](int bin) { return bin + 1 < bndend; };
+    const auto update_lowcomp = [&](int bin) {
+        if (has_next(bin)) {
+            lowcomp = calc_lowcomp(lowcomp, bndpsd[static_cast<std::size_t>(bin)],
+                                   bndpsd[static_cast<std::size_t>(bin) + 1], bin);
+        }
+    };
     if (region.coupling) {
-        // §7.2.2.1 / §7.2.2.4: the coupling channel starts above the
-        // low-frequency region entirely, so it skips the lowcomp machinery
-        // and instead seeds the leak state from the transmitted cplfleak /
-        // cplsleak, continuing the decay from wherever the fbw channels left
-        // off below the coupling frequency.
+        // §7.2.2.1: the leaks continue the decay from wherever the fbw
+        // channels left off below the coupling frequency, from the
+        // transmitted cplfleak / cplsleak.
         fastleak = (region.cplfleak << 8) + 768;
         slowleak = (region.cplsleak << 8) + 768;
     } else {
         assert(bndstrt == 0);
-        // §7.2.2.4: for the LFE channel (bndend == 7), calc_lowcomp and the
-        // monotone-rise break check are skipped for the last band (bin 6) —
-        // bndpsd[7] does not exist there.
-        const auto not_lfe_last = [bndend](int bin) { return bndend != 7 || bin != 6; };
-        lowcomp = calc_lowcomp(lowcomp, bndpsd[0], bndpsd[1], 0);
+        update_lowcomp(0);
         excite[0] = bndpsd[0] - fgain - lowcomp;
-        lowcomp = calc_lowcomp(lowcomp, bndpsd[1], bndpsd[2], 1);
+        update_lowcomp(1);
         excite[1] = bndpsd[1] - fgain - lowcomp;
-        int begin = 7;
+        begin = 7;
         for (int bin = 2; bin < 7; ++bin) {
-            if (not_lfe_last(bin)) {
-                lowcomp = calc_lowcomp(lowcomp, bndpsd[static_cast<std::size_t>(bin)],
-                                       bndpsd[static_cast<std::size_t>(bin) + 1], bin);
-            }
+            update_lowcomp(bin);
             fastleak = bndpsd[static_cast<std::size_t>(bin)] - fgain;
             slowleak = bndpsd[static_cast<std::size_t>(bin)] - sgain;
             excite[static_cast<std::size_t>(bin)] = fastleak - lowcomp;
-            if (not_lfe_last(bin) && bndpsd[static_cast<std::size_t>(bin)] <=
-                                         bndpsd[static_cast<std::size_t>(bin) + 1]) {
+            if (has_next(bin) && bndpsd[static_cast<std::size_t>(bin)] <=
+                                     bndpsd[static_cast<std::size_t>(bin) + 1]) {
                 begin = bin + 1;
                 break;
             }
         }
-        for (int bin = begin; bin < std::min(bndend, 22); ++bin) {
-            if (not_lfe_last(bin)) {
-                lowcomp = calc_lowcomp(lowcomp, bndpsd[static_cast<std::size_t>(bin)],
-                                       bndpsd[static_cast<std::size_t>(bin) + 1], bin);
-            }
-            fastleak -= fdecay;
-            fastleak = std::max(fastleak, bndpsd[static_cast<std::size_t>(bin)] - fgain);
-            slowleak -= sdecay;
-            slowleak = std::max(slowleak, bndpsd[static_cast<std::size_t>(bin)] - sgain);
-            excite[static_cast<std::size_t>(bin)] = std::max(fastleak - lowcomp, slowleak);
-        }
-        begin_band = 22;
     }
-
-    // The common upper region: no lowcomp, plain dual-leak decay. For fbw
-    // channels this picks up at band 22; for the coupling channel it is the
-    // whole range.
-    for (int bin = begin_band; bin < bndend; ++bin) {
+    const auto decay_leaks = [&](int bin) {
         fastleak -= fdecay;
         fastleak = std::max(fastleak, bndpsd[static_cast<std::size_t>(bin)] - fgain);
         slowleak -= sdecay;
         slowleak = std::max(slowleak, bndpsd[static_cast<std::size_t>(bin)] - sgain);
+    };
+    for (int bin = begin; bin < std::min(bndend, kLowcompEnd); ++bin) {
+        update_lowcomp(bin);
+        decay_leaks(bin);
+        excite[static_cast<std::size_t>(bin)] = std::max(fastleak - lowcomp, slowleak);
+    }
+
+    // The upper region: plain dual-leak decay. For the coupling channel it is
+    // the whole range, unless enhanced coupling starts below it.
+    for (int bin = std::max(begin, kLowcompEnd); bin < bndend; ++bin) {
+        decay_leaks(bin);
         excite[static_cast<std::size_t>(bin)] = std::max(fastleak, slowleak);
     }
 

@@ -83,21 +83,24 @@ struct CodecBox {
     std::size_t bytes = 0;
 };
 
-// What a protected MP4 track's sample entry says about its protection (Common Encryption, ISO/IEC
-// 23001-7: the 'sinf' and its 'tenc'), as text and numbers for whoever shows the file. Nothing
-// here is a key; the default KID names one and is public.
+// What a container says about how a track is protected, as text and numbers for whoever shows the
+// file: an MP4's sample entry (Common Encryption, ISO/IEC 23001-7: the 'sinf' and its 'tenc'), a
+// Matroska track's ContentEncryption, or a transport stream's scrambling. Nothing here is a key;
+// the default KID names one and is public.
 struct ProtectionFacts {
-    std::string entry_type{};       // "enca" or "encv"
-    std::string scheme{};           // "cenc", "cbc1", "cens", "cbcs"; empty when not stated
+    std::string entry_type{};  // MP4: "enca" or "encv"
+    // MP4: "cenc", "cbc1", "cens", "cbcs"; empty when not stated. Matroska: "webm". MPEG-TS:
+    // "sample-aes" or "cissa".
+    std::string scheme{};
     std::string original_format{};  // "ec-3", "ac-3", "ac-4", "avc1"; empty when not stated
-    std::string default_kid{};      // 8-4-4-4-12 hex; empty when the entry has no 'tenc'
+    // MP4: 8-4-4-4-12 hex; empty when the entry has no 'tenc'. Matroska: the ContentEncKeyID, hex.
+    std::string default_kid{};
     // The three above as a person reads them: "cenc, original format ec-3, default KID ...".
     std::string description{};
     int default_iv_size = 0;   // 8 or 16, or 0 for a constant IV
     int crypt_byte_block = 0;  // 'tenc' version 1's pattern
     int skip_byte_block = 0;
-    // The track also holds a clear sample entry, so a reader cannot tell its clear samples from
-    // its protected ones and reads none.
+    // The track also holds a clear sample entry: some of its samples are clear.
     bool has_clear_entry = false;
 };
 
@@ -119,9 +122,17 @@ struct OtherTrack {
     // (elementary_stream_from_bytes, StreamOptions::track).
     std::optional<TrackCodec> codec = std::nullopt;
     std::string language{};
-    // Set when the track is protected: it is not read, whatever its codec.
+    // Set when the track is protected: reading it needs its key (operator_keys.hpp).
     std::optional<ProtectionFacts> protection = std::nullopt;
+    // Set with `protection` when operator_keys() has the key for it, so that it can be asked for.
+    bool has_key = false;
 };
+
+// Whether the track can be asked for by its id: an audio codec that is read, and clear or with a
+// key.
+[[nodiscard]] inline bool can_be_read(const OtherTrack& track) {
+    return track.codec.has_value() && (!track.protection.has_value() || track.has_key);
+}
 
 // What a container declared about the track it gave up, for whoever shows the
 // file. A bare elementary stream has kind kUnknown and nothing else set.
@@ -134,6 +145,9 @@ struct ContainerFacts {
     std::uint64_t track = 0;
     // The codec, when it is one of TrackCodec's.
     std::optional<TrackCodec> track_codec = std::nullopt;
+    // Set when the track was protected and has been read with the operator's key
+    // (operator_keys.hpp).
+    std::optional<ProtectionFacts> protection = std::nullopt;
     // ISO 639-2, as stored ("und" when an MP4 or Matroska file names none;
     // empty when an MPEG-TS programme map does not).
     std::string language{};
@@ -155,8 +169,8 @@ struct ContainerFacts {
     std::vector<OtherTrack> other_tracks{};
     // MPEG-TS: the programme, its PMT's PID, the stream_type, how the PMT
     // named the codec ("atsc_stream_type", "dvb_descriptor",
-    // "registration_descriptor", "dvb_extension_descriptor",
-    // "hdmv_stream_type" or "bare_truehd_stream_type") and the packet size.
+    // "registration_descriptor", "dvb_extension_descriptor", "hdmv_stream_type",
+    // "bare_truehd_stream_type" or "sample_aes_stream_type") and the packet size.
     std::uint16_t program_number = 0;
     std::uint16_t pmt_pid = 0;
     std::uint8_t stream_type = 0;
@@ -281,6 +295,8 @@ struct CutEnds {
     bool frame_cut_off = false;
 };
 
+// A protected track is read with the keys that operator_keys() has (operator_keys.hpp).
+//
 // `file`'s elementary stream: `file` itself, unchanged, if it does not sniff
 // as one of the three containers this build reads (packed audio's tags are
 // taken out), or the first track of a

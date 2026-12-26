@@ -6,7 +6,7 @@ The settings store and its migration, shared by the desktop programs. Internal; 
 
 A app library, internal to the repository.
 
-- **Uses:** nothing
+- **Uses:** `base`
 - **Used by:** `crucible`, `forge`, `hearth`
 - **CI lanes:** windows, linux, macos
 

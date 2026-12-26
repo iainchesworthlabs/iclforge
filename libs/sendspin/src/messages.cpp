@@ -229,7 +229,10 @@ template <class E, std::size_t N>
 // A string of at most `max_bytes` bytes of UTF-8.
 [[nodiscard]] std::optional<std::string> read_text(json::Value value, std::size_t max_bytes) {
     std::optional<std::string> text = value.as_string();
-    return text && text->size() <= max_bytes ? std::move(text) : std::nullopt;
+    if (text && text->size() > max_bytes) {
+        text.reset();
+    }
+    return text;
 }
 
 // The `roles` of a message that ends or clears streams: absent for every stream, otherwise not empty,

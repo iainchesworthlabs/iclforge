@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
-"""Protected MP4s for fuzz_mp4_demux: TrueHD and MLP ('mlpa'), E-AC-3 and AC-4 in the layouts a
-packager writes that the committed seeds do not already cover.
+"""Protected seeds for the container harnesses, which read them with the keys in
+libs/containers/fuzz/protected_keys.hpp.
 
   protected-seeds.py OUT_DIR --forge PATH
 
-The files are made by tools/generators/cenc_make_protected.py from a short clear MP4 (the same ones
-tools/generators/gen_cenc_reader_fixtures.py makes for E-AC-3 and AC-4, and a cut of a TrueHD
-fixture for 'mlpa'), under the keys that generator fixes for tests, which unlock nothing but these
-files.
-They carry the boxes of Common Encryption: `sinf` with `frma`, `schm` and `schi`/`tenc`, `senc`,
-`saiz`, `saio`, `pssh` in `moov`, and for the leader and rotate variants a `sgpd`/`sbgp` pair with
-`seig` entries. The reader parses `sinf`, `frma`, `schm` and `tenc` and refuses the track by name;
-the others it walks over, so a mutation that turns another box into one of them reaches nothing
-yet, and the seeds are there for the day a reader decrypts. (run.sh merge keeps the files that
-reach different branches today.) The schemes and variants are the generator's: `cenc` and `cens`
-(AES-CTR), `cbc1` and `cbcs` (AES-CBC); a clear lead-in entry in either order of `stsd`, a clear
-first fragment marked by a `seig` group, and a second key rotated in by a `seig` group.
+OUT_DIR gets one directory for each harness:
+
+  fuzz_mp4_demux     TrueHD and MLP ('mlpa'), E-AC-3 and AC-4 in the layouts a packager writes that
+                     the committed seeds do not already cover, made by
+                     tools/generators/cenc_make_protected.py from a short clear MP4 (the same ones
+                     tools/generators/gen_cenc_reader_fixtures.py makes for E-AC-3 and AC-4, and a
+                     cut of a TrueHD fixture for 'mlpa')
+  fuzz_mpegts_demux  AC-3 scrambled with DVB-CISSA in the transport packets (ETSI TS 103 127), and
+                     the HLS SAMPLE-AES files of testdata/protected
+  fuzz_matroska_demux, fuzz_iamf_parse
+                     the encrypted WebM and the protected IAMF files of testdata/protected
+
+The keys are fixed test values, which unlock nothing but these files. The MP4s carry the boxes of
+Common Encryption: `sinf` with `frma`, `schm` and `schi`/`tenc`, `senc`, `saiz`, `saio`, `pssh` in
+`moov`, and for the leader and rotate variants a `sgpd`/`sbgp` pair with `seig` entries. The schemes
+and variants are the generator's: `cenc` and `cens` (AES-CTR), `cbc1` and `cbcs` (AES-CBC); a clear
+lead-in entry in either order of `stsd`, a clear first fragment marked by a `seig` group, and a
+second key rotated in by a `seig` group.
 """
 
 import argparse
 import importlib.util
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +35,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "testdata" / "truehd"
 GENERATORS = ROOT / "tools" / "generators"
+PROTECTED = ROOT / "testdata" / "protected"
 SAMPLES = 6
 MLPA_UNITS = 8
 
@@ -50,6 +58,23 @@ SEEDS = (
     ("protected-ac4-cens-iv16.mp4", "ac4", ("cens", "--iv-size", "16")),
 )
 
+# harness: (the file in testdata/protected, the name of the seed). libs/containers/tests/iamf reads
+# the IAMF seeds too, and does not decode those that start with coded-.
+COPIES = {
+    "fuzz_mpegts_demux": (
+        ("shaka-sample-aes-ac3.ts", "shaka-sample-aes-ac3.ts"),
+        ("shaka-sample-aes-eac3.ts", "shaka-sample-aes-eac3.ts"),
+    ),
+    "fuzz_matroska_demux": (("shaka-opus.webm", "shaka-opus.webm"),),
+    "fuzz_iamf_parse": (
+        ("gpac-iamf-cenc.mp4", "coded-opus-gpac-cenc.mp4"),
+        ("iamf-cbc1.mp4", "coded-opus-cbc1.mp4"),
+        ("iamf-cbcs.mp4", "coded-opus-cbcs.mp4"),
+    ),
+}
+CISSA_KEY = bytes.fromhex("00112233445566778899aabbccddeeff")
+CISSA_IV = b"DVBTMCPTAESCISSA"
+
 
 def load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -69,6 +94,29 @@ def clear_mlpa_mp4(forge, work, seeds):
     return mp4
 
 
+def cissa_ts(forge, work, protect):
+    """testdata's AC-3 in a transport stream, scrambled with the even control word (TS 103 127
+    section 6.3: AES-128-CBC over the whole blocks of a packet's payload, and the rest clear)."""
+    clear = work / "clear.ts"
+    subprocess.run(
+        [forge, "ts", PROTECTED / "clear-ac3.ac3", clear], check=True, capture_output=True
+    )
+    data = bytearray(clear.read_bytes())
+    audio = None
+    for at in range(0, len(data), 188):
+        packet = data[at : at + 188]
+        pid = (packet[1] & 0x1F) << 8 | packet[2]
+        payload = 5 + packet[4] if packet[3] & 0x20 else 4
+        if packet[1] & 0x40 and packet[payload : payload + 4] == b"\x00\x00\x01\xbd":
+            audio = pid
+        if pid == audio:
+            data[at + 3] |= 0x80
+            data[at + payload : at + 188] = protect.crypt_sample(
+                "cbc1", CISSA_KEY, bytes(packet[payload:]), CISSA_IV
+            )
+    return bytes(data)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=pathlib.Path)
@@ -76,7 +124,13 @@ def main():
     args = parser.parse_args()
     fixtures = load(GENERATORS / "gen_cenc_reader_fixtures.py", "gen_cenc_reader_fixtures")
     seeds = load(pathlib.Path(__file__).with_name("truehd-seeds.py"), "truehd_seeds")
-    args.out.mkdir(parents=True, exist_ok=True)
+    protect = load(GENERATORS / "cenc_make_protected.py", "cenc_make_protected")
+    mp4s = args.out / "fuzz_mp4_demux"
+    mp4s.mkdir(parents=True, exist_ok=True)
+    for harness, names in COPIES.items():
+        (args.out / harness).mkdir(exist_ok=True)
+        for name, seed in names:
+            shutil.copyfile(PROTECTED / name, args.out / harness / seed)
     with tempfile.TemporaryDirectory() as scratch:
         work = pathlib.Path(scratch)
         clear = {
@@ -89,7 +143,7 @@ def main():
                 sys.executable,
                 str(GENERATORS / "cenc_make_protected.py"),
                 str(clear[codec]),
-                str(args.out / name),
+                str(mp4s / name),
                 arguments[0],
                 *arguments[1:],
                 "--fragment",
@@ -98,7 +152,9 @@ def main():
                 str(SAMPLES),
             ]
             subprocess.run(command, check=True, capture_output=True)
-    print(f"{len(SEEDS)} files in {args.out}")
+        scrambled = cissa_ts(args.forge, work, protect)
+        (args.out / "fuzz_mpegts_demux" / "cissa-ac3.ts").write_bytes(scrambled)
+    print(f"{sum(1 for path in args.out.glob('*/*'))} files in {args.out}")
     return 0
 
 

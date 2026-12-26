@@ -1364,7 +1364,10 @@ TEST_CASE("MP4 describe() names every demux error", "[mp4][reader]") {
                              iclforge::containers::mp4::DemuxError::kNoAudioTrack,
                              iclforge::containers::mp4::DemuxError::kLimitExceeded,
                              iclforge::containers::mp4::DemuxError::kMoovAfterMdat,
-                             iclforge::containers::mp4::DemuxError::kProtectedTrack}) {
+                             iclforge::containers::mp4::DemuxError::kProtectedTrack,
+                             iclforge::containers::mp4::DemuxError::kMissingKey,
+                             iclforge::containers::mp4::DemuxError::kWrongKey,
+                             iclforge::containers::mp4::DemuxError::kUnsupportedProtection}) {
         CHECK_FALSE(iclforge::containers::mp4::describe(error).empty());
         CHECK(iclforge::containers::mp4::describe(error) != "unknown error");
     }
@@ -2064,9 +2067,16 @@ TEST_CASE("MP4 fragmented reader across tfhd/trun flag combinations", "[mp4][rea
     }
 
     SECTION("sample-description-index-present and default-sample-duration-present are skipped") {
+        const auto tfhd = build_tfhd_flagged(0x020000U | 0x000002U | 0x000008U, kTrackId,
+                                             std::nullopt, std::uint32_t{1}, std::uint32_t{1536});
+        const auto measured =
+            build_trun_flagged(0x000201U, 0, std::nullopt, {TrunSample{.size = 40}});
+        const auto data_offset =
+            static_cast<std::int32_t>(build_moof_with(1, tfhd, measured).size() + 8);
         const auto moof =
-            build_moof_relative(kTrackId, 0x000002U | 0x000008U, 0x000200U,
-                                {TrunSample{.size = 40}});
+            build_moof_with(1, tfhd,
+                            build_trun_flagged(0x000201U, data_offset, std::nullopt,
+                                               {TrunSample{.size = 40}}));
         const auto file = assemble(1536, 0, moof, frame_of(40, 0x22));
         const auto out = iclforge::containers::mp4::demux(file);
         REQUIRE(out.has_value());
@@ -2598,7 +2608,7 @@ void check_refused_everywhere(const Bytes& file, std::string_view expected_text,
 std::string plain_text(std::string_view scheme, std::string_view original = "ec-3") {
     return "track 1 is protected (" + std::string{scheme} + ", original format " +
            std::string{original} + ", default KID " + std::string{kTestKidText} +
-           "); decryption is not supported";
+           "): no decryption key was given";
 }
 
 }  // namespace
@@ -2636,7 +2646,7 @@ TEST_CASE("MP4 refuses a protected track and says which, with its scheme, format
             plain_file(spec, clear_then_cipher_frames()),
             "track 1 mixes a clear sample entry with a protected one, entry 2 (cenc, original "
             "format ec-3, default KID " +
-                std::string{kTestKidText} + "), and is refused whole; decryption is not supported");
+                std::string{kTestKidText} + "): no decryption key was given");
     }
 
     SECTION("enca, then a clear entry: the order Shaka Packager writes") {
@@ -2647,7 +2657,7 @@ TEST_CASE("MP4 refuses a protected track and says which, with its scheme, format
             plain_file(spec, clear_then_cipher_frames()),
             "track 1 mixes a clear sample entry with a protected one, entry 1 (cenc, original "
             "format ec-3, default KID " +
-                std::string{kTestKidText} + "), and is refused whole; decryption is not supported");
+                std::string{kTestKidText} + "): no decryption key was given");
     }
 
     SECTION("a protected entry that no chunk uses still refuses the track") {
@@ -2664,7 +2674,7 @@ TEST_CASE("MP4 refuses a protected track and says which, with its scheme, format
     }
 
     SECTION("a damaged or missing sinf still refuses, and says what it could not read") {
-        const std::string tail = "; decryption is not supported";
+        const std::string tail = ": no decryption key was given";
         {
             const MoovSpec spec{.sizes = {}, .stsd = stsd_of({enca_entry({.with_tenc = false})})};
             check_refused_everywhere(
@@ -2922,7 +2932,7 @@ TEST_CASE("MP4 refuses the protected files the audit's generator writes",
             read_seed("cenc-clear-entry-then-enca.mp4"),
             "track 1 mixes a clear sample entry with a protected one, entry 2 (cenc, original "
             "format ec-3, default KID " +
-                std::string{kTestKidText} + "), and is refused whole; decryption is not supported");
+                std::string{kTestKidText} + "): no decryption key was given");
     }
     SECTION("cenc, enca only") {
         check_refused_everywhere(read_seed("cenc-enca-only.mp4"), plain_text("cenc"));

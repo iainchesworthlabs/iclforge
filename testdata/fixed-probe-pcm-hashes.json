@@ -1,5 +1,5 @@
 {
-  "_comment": "The fixed-point decode tier's PCM hashes: FNV-1a over every sample the bare-metal probe delivers for each fixture, as <codec>.pcm_hash prints them. Integer arithmetic, so the same on every platform by construction; measured 2026-09-10 on the x86 host and the Cortex-M3 leg, identical. Re-pin when the tier's arithmetic changes on purpose (tools/checks/check_probe_hashes.py --expected). Re-pinned 2026-10-08 for the consolidation: the inverse transform runs on the family's one FFT, a Stockham autosort, whose rounding differs from the radix-4/2 kernel's; the x86 host and the Cortex-M3 leg agree on every fixture. Re-pinned 2026-10-13: an E-AC-3 stream with no mixmdate folds at -3 dB centre and -3 dB surround (AC-3's -4.5 and -6 before), so eac3_fold and eac3_714_fold moved and no other fixture did. Re-pinned 2026-12-24: the bins AHT sent no bits for are dithered (§7.3.4), 2/0 is dematrixed before spectral extension copies from it, and the extension's border notch covers the two coded bins below it, so every fixture coded with those tools moved and no other did.",
+  "_comment": "The fixed-point decode tier's PCM hashes: FNV-1a over every sample the bare-metal probe delivers for each fixture, as <codec>.pcm_hash prints them. Integer arithmetic, so the same on every platform by construction; measured 2026-09-10 on the x86 host and the Cortex-M3 leg, identical. Re-pin when the tier's arithmetic changes on purpose (tools/checks/check_probe_hashes.py --expected). Re-pinned 2026-10-08 for the consolidation: the inverse transform runs on the family's one FFT, a Stockham autosort, whose rounding differs from the radix-4/2 kernel's; the x86 host and the Cortex-M3 leg agree on every fixture. Re-pinned 2026-10-13: an E-AC-3 stream with no mixmdate folds at -3 dB centre and -3 dB surround (AC-3's -4.5 and -6 before), so eac3_fold and eac3_714_fold moved and no other fixture did. Re-pinned 2026-12-24: the bins AHT sent no bits for are dithered (§7.3.4), 2/0 is dematrixed before spectral extension copies from it, and the extension's border notch covers the two coded bins below it, so every fixture coded with those tools moved and no other did. Re-pinned 2026-12-25: enhanced coupling decodes 6.02 dB higher and its fixture was made again by the corrected encoder, so eac3_ecpl moved and no other fixture did (measured on the x86 host).",
   "hashes": {
     "ac3": "92e5cab83f3a6de5",
     "ac3_fold": "ba764ebe62f5e518",
@@ -11,7 +11,7 @@
     "eac3_atmos_bed": "43eb313d6379de31",
     "eac3_atmos_objects": "43eb313d6379de31",
     "eac3_atmos_render": "c17ca7087732833b",
-    "eac3_ecpl": "3ac41cca5610e5d5",
+    "eac3_ecpl": "d985c50a38667c57",
     "eac3_fold": "c76a41dbcdedbef5",
     "eac3_line": "9711ad6b701e7957",
     "eac3_stereo": "33ec79311d43b4ef"

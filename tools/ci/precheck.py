@@ -36,8 +36,10 @@ import plan_gate  # noqa: E402
 BRANCH_RE = re.compile(r"^(feature|bugfix|hotfix|docs|chore)/[a-z0-9]+(-[a-z0-9]+)*$")
 # The identity ci's patch-attribution step expects, as in _static.yml.
 EXPECT_NAME = "Iain Chesworth"
-# New commits have the noreply address. The other one is only for commits that exist already.
+# New commits have one of the two noreply addresses, which GitHub gives to one account. The last
+# address is only for commits that exist already.
 EXPECT_EMAILS = (
+    "iainchesworth@users.noreply.github.com",
     "7805095+iainchesworth@users.noreply.github.com",
     "iain.chesworth@gmail.com",
 )

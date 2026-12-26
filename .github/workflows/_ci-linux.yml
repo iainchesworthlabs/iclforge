@@ -1161,6 +1161,30 @@ jobs:
         env:
           MATRIX_PRESET: ${{ matrix.preset }}
 
+      # dpkg refuses a package that has a file of another installed package. In
+      # 0.12 and 0.13, libiclforge-dev and libiclforge0 had the same
+      # LICENSE.txt, so nobody could install the first beside the second, which
+      # it depends on.
+      - name: Assert that no two .deb packages have the same file
+        if: matrix.packageable && inputs.do_package && matrix.release_package
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(packages/*.deb)
+          if [ ${#debs[@]} -lt 3 ]; then
+            echo "::error::expected at least three .deb packages in packages/, found ${#debs[@]}"
+            exit 1
+          fi
+          for deb in "${debs[@]}"; do
+            dpkg-deb --fsys-tarfile "$deb" | tar -t | sed '/\/$/d'
+          done | sort | uniq -d > shared-files.txt
+          if [ -s shared-files.txt ]; then
+            echo "::error::these files are in more than one .deb package, so the packages cannot be installed together: $(tr '\n' ' ' < shared-files.txt)"
+            exit 1
+          fi
+          echo "no file is in two of the ${#debs[@]} packages"
+
       # The counterpart to the two Windows asserts above, for the files that
       # had no assertion at all: forge's generated man page and its four
       # shell completions (apps/forge/cli/CMakeLists.txt, CLI shell completions). Those are

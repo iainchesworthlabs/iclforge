@@ -386,7 +386,7 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
         return open_truehd(path);
     }
     // A Matroska, MP4 or transport stream with a TrueHD track plays that track the same way, read
-    // where it lies in the file. One with none is read as it always was below.
+    // where it lies in the file. One with none gives its AC-3, E-AC-3 or AC-4 track below.
     if (head == HeadKind::kContainer) {
         bool no_truehd_track = false;
         auto opened = open_truehd(path, &no_truehd_track);
@@ -403,6 +403,14 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
     std::vector<std::byte> stream(raw.size());
     for (std::size_t i = 0; i < raw.size(); ++i) {
         stream[i] = static_cast<std::byte>(static_cast<unsigned char>(raw[i]));
+    }
+    if (head == HeadKind::kContainer) {
+        auto demuxed = iclforge::apps::elementary_stream_from_bytes(stream);
+        if (!demuxed.error.empty()) {
+            outcome.error = QStringLiteral("%1 is a %2").arg(path, to_qstring(demuxed.error));
+            return outcome;
+        }
+        stream = std::move(demuxed.bytes);
     }
     iclforge::apps::keep_whole_frames(stream);
 

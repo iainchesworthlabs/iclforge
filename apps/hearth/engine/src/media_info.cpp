@@ -174,6 +174,17 @@ void write_container(JsonSink& json, const apps::ContainerFacts& facts) {
     } else {
         json.member_null("channels");
     }
+    // The track was protected, and has been read with the operator's decryption key.
+    json.key("protection");
+    if (facts.protection) {
+        json.begin_object();
+        text_or_null(json, "scheme", facts.protection->scheme);
+        text_or_null(json, "default_kid", facts.protection->default_kid);
+        json.member("description", facts.protection->description);
+        json.end_object();
+    } else {
+        json.value_null();
+    }
 
     json.key("mp4");
     if (facts.kind == apps::ContainerKind::kMp4) {

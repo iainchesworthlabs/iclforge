@@ -5,6 +5,8 @@ iclforge_add_test_binary(iclforge-base-tests PROJECT base SOURCES
     test_crc16.cpp
     test_meters.cpp
     test_crypto.cpp
+    test_aes.cpp
+    test_decryption_keys.cpp
     test_ecdsa_p256.cpp
     test_x509_chain.cpp
     test_credentials.cpp

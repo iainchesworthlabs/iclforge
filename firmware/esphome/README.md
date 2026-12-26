@@ -60,6 +60,22 @@ Keep `format: NONE`. With a different format, Home Assistant converts the file b
 
 The source plays `http://` and `https://` addresses if the file name ends in `.ac3`, `.ec3` or `.eac3`. For other files, put `audio_http` of ESPHome after it in the `sources:` list. The decoder folds a wide stream to stereo. A pause keeps the connection open.
 
+### When a play stops with an error
+
+The log gives the reason, and the board continues to run:
+
+| Log | Cause | What to do |
+|---|---|---|
+| `This chip cannot decode ... in time` | The decoder is more than 1 s behind the sound | Use a stereo file, or a faster chip |
+| `Not enough memory to decode ...` | The free heap is less than the decoder can use for this type of stream | Use a stereo file, a smaller `buffer_size`, or a board with PSRAM |
+| `The speaker took no sound for 10 s` | The speaker did not start. Frequently, there is no memory for its buffer | Set `buffer_duration: 100ms` for the speaker |
+
+The decoder has the same priority as the main loop of ESPHome, so the two share a core. The memory check uses the largest value that the probe measured for each type of stream. A stream can thus be refused although it fits.
+
+On an ESP32-C6, the first and the third error stopped 12 of 12 plays of 5.1 and Atmos files. The board did not restart, and a stereo file played after each of them. The memory error did not occur on a board; it is tested on a computer only.
+
+A pause starts the 10 s of the speaker again.
+
 ## Using the decoder from another component
 
 ```yaml
@@ -77,13 +93,35 @@ iclforge:
 | ESP32-C6 | Tested on one board, without PSRAM. Use it only for stereo files |
 | ESP32-C3, ESP32-P4 | No recorded build with ESPHome |
 
-**On an ESP32-C6, play only stereo files.** AC-3 2.0 and E-AC-3 2.0 played to their end for 30 s, with ESPHome 2026.12.2 and `buffer_size: 16384`. No person listened to the sound.
+**On an ESP32-C6, play only stereo files, and always set `buffer_duration: 100ms` for the speaker:**
 
-A 5.1 or Atmos file does not play reliably there, and **it can restart the board**:
+```yaml
+speaker:
+  - platform: i2s_audio
+    id: dac
+    dac_type: external
+    i2s_dout_pin: GPIO7
+    sample_rate: 48000
+    channel: stereo
+    buffer_duration: 100ms
 
-- With the default `buffer_duration` of the speaker (500 ms), E-AC-3 5.1 and Atmos gave no sound, and the player stayed in the state "playing".
-- With `buffer_duration: 100ms`, a short E-AC-3 5.1 file played, but each Atmos play restarted the board.
-- AC-3 5.1 was tested only with a file of 2.5 s. It played with the two values.
+media_source:
+  - platform: iclforge
+    id: dolby
+    buffer_size: 16384
+```
+
+The default of 500 ms needs one block of 96,000 bytes, and that is almost all that the chip has. In one of 16 stereo plays, the largest free block was 94,208 bytes, and there was no sound.
+
+These are the results on one board, with ESPHome 2026.12.2 and `buffer_size: 16384`. No person listened to the sound.
+
+| File | `buffer_duration: 100ms` | Default |
+|---|---|---|
+| AC-3 and E-AC-3 2.0 | 9 of 9 plays came to their end. The lowest free heap was 103,264 bytes | 15 of 16 plays came to their end. The lowest free heap was 24,752 bytes |
+| E-AC-3 5.1 | Too slow. A play stops with an error after approximately 2.5 s | The speaker does not start. A play stops with an error after 10 s |
+| E-AC-3 with Atmos | Too slow. A play stops with an error after approximately 4.5 s | The same as 5.1 |
+
+AC-3 5.1 is also too slow when it is folded to stereo ([the measured times](../../docs/platforms/bare-metal/esp32-c6.md)). A short file can come to its end.
 
 The component compiles the project as C++23, because the library needs it. The default of ESPHome is C++20.
 

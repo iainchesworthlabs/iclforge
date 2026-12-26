@@ -57,8 +57,8 @@ The [header map](header-map.md) lists the headers that you usually use. This pag
 | `iclforge/ac4/core/toc.hpp`, `iclforge/ac4/decoder/decoder.hpp`, `iclforge/ac4/encoder/encoder.hpp` | **Experimental**, but installed and on by default. |
 | `iclforge/ac4/core/syntax.hpp` | Diagnostic. This is the syntax trace of AC-4. |
 | `iclforge_c/iclforge.h` | Public, with the limits in [C API](c-api.md). |
-| `iclforge/base/crypto/signing_key.hpp`, `iclforge/ac3/signing/emdf_atmos_signer.hpp` | Public. |
-| `iclforge/base/crypto/sha256.hpp`, `hmac_sha256.hpp` | Internal. Use `emdf_atmos_signer.hpp` to sign and to verify. |
+| `iclforge/base/crypto/signing_key.hpp`, `decryption_keys.hpp`, `iclforge/ac3/signing/emdf_atmos_signer.hpp` | Public. |
+| `iclforge/base/crypto/sha256.hpp`, `hmac_sha256.hpp`, `aes.hpp` | Internal. Use `emdf_atmos_signer.hpp` to sign and to verify, and the container readers to decrypt. |
 
 **The `detail` namespace.** There is no promise for the contents of a `namespace detail`, in a header of any tier. Five public headers have one: `silent_frame.hpp`, `meta/drc.hpp`, `core/tables.hpp`, `core/window.hpp` and `core/crc16.hpp`. A `detail/` directory has the same meaning, and is not installed.
 

@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 169> kOptionTokens{{
+constexpr std::array<OptionToken, 171> kOptionTokens{{
     {"couple", "use channel coupling in each encode of this command"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -128,6 +128,8 @@ constexpr std::array<OptionToken, 169> kOptionTokens{{
      "off. Without strict, such a decode exits 0 with a warning."},
     {"quiet", "print no status: only the errors and the payload"},
     {"verbose", "always print the progress line on stderr"},
+    {"decryption-keys=", "a file with your decryption keys, for a protected input"},
+    {"decryption-key=", "one decryption key for a protected input, <key ID>:<key>; repeat it for more"},
     {"drc=", "§7.7.1 DRC profile (encode) or partial-compression scale (decode)"},
     {"drc2=", "Ch2's own DRC profile (layout 1+1)"},
     {"ceiling=", "heavy compression's peak ceiling, dBFS"},
@@ -1622,6 +1624,18 @@ void print_common_options() {
     fmt::println("                    source and each routing decision. Without quiet and");
     fmt::println("                    verbose, only a run of more than a few seconds shows that");
     fmt::println("                    line.");
+    fmt::println("  decryption-keys=<file>");
+    fmt::println("                    your keys for a protected input: Matroska/WebM, MP4 or");
+    fmt::println("                    MPEG-TS. Each line of the file is one of these, in hex:");
+    fmt::println("                      <key ID>:<key>         Common Encryption, WebM");
+    fmt::println("                      sample-aes:<key>:<IV>  HLS SAMPLE-AES in MPEG-TS");
+    fmt::println("                      cissa:<key>            DVB-CISSA in MPEG-TS. For two");
+    fmt::println("                                             keys: cissa-even:, cissa-odd:");
+    fmt::println("                    Without it: ICLFORGE_DECRYPTION_KEYS_FILE, or the list in");
+    fmt::println("                    ICLFORGE_DECRYPTION_KEYS. The output is not protected.");
+    fmt::println("  decryption-key=<key ID>:<key>");
+    fmt::println("                    one such line. Repeat it for more keys. Other users of the");
+    fmt::println("                    computer can see a command line, so a file is safer.");
     fmt::println("  --help, -h        the help of this command. 'forge help <command>' is the");
     fmt::println("                    same.");
     fmt::println("Exit codes: 0 success, {} usage, {} input, {} output, {} unavailable here,",

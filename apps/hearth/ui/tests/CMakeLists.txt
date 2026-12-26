@@ -57,6 +57,8 @@ qt_add_executable(hearth_qmltests
     # Settings.qml imports HearthLanguage now, so the suite needs the
     # same LanguageManager hearth itself compiles in - a third singleton,
     # registered the same way and failing the same way without its sources.
+    "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/decryption_key_setting.cpp"
+    "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/decryption_key_setting.hpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.hpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/container_input.cpp"

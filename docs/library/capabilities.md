@@ -121,7 +121,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | Atmos: substream 3 (16 channels), the object metadata and the evolution frame | Provisional. Refer to the text below. | The lossless check of the stream, a Python version, and FFmpeg for the bed. For substream 3 and the metadata, there is **no reference** outside this project (`libs/truehd/ERRATA.md` entries 60 to 64). |
 | A tag in the evolution frame | Available (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with your own key. It is not the method of Dolby ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). | A Python version that writes the same bytes |
 | The content signature of the specification | Not available | The specification does not confirm the layout ([Signing](signing.md#the-seam-for-other-codecs)) |
-| `mlpa` tracks with Common Encryption | Refused, with the code for the other codecs | No test |
+| `mlpa` tracks with Common Encryption | Read with your key, with the code for the other codecs ([Protected files](../concepts/protected-files.md)) | Files that this project encrypted |
 | Python, JavaScript (WebAssembly) and Rust | Probe, scan, decode and encode. Only C++ has the Atmos functions. | The tests of each binding |
 | Forge GUI | Plays, examines and encodes TrueHD. Plays and examines MLP. | The tests of the GUI |
 | Hearth | Plays TrueHD and MLP. Sends MAT to a receiver through ALSA and PipeWire, and access units to sinks. | One receiver, an Onkyo TX-RZ740, from a Raspberry Pi 4B |
@@ -189,10 +189,10 @@ In Python, use `ac3.verify.trace_to_csv` or `trace_to_json_lines`. For Parquet, 
 
 | Component | Function |
 |---|---|
-| `iclforge::containers::matroska` | Writes and reads Matroska with one track. There is no codec ID for AC-4, or for an AC-3 core with E-AC-3 dependents, and the module refuses these. The reader refuses an encrypted track (`kEncryptedTrack`), and decompresses a track that uses zlib or header stripping. |
+| `iclforge::containers::matroska` | Writes and reads Matroska with one track. There is no codec ID for AC-4, or for an AC-3 core with E-AC-3 dependents, and the module refuses these. The reader decrypts a track with WebM encryption, if you supply the key. It decompresses a track that uses zlib or header stripping. |
 | `iclforge::containers::mp4` | Writes and reads MP4. Refer to the list below. |
 | `iclforge::containers::mp4::fragment`, `hls.hpp`, `dash.hpp` | Fragmented MP4 (CMAF) with the manifests for HLS and DASH, with the correct codec strings and the Atmos data. A playlist can have an Atmos and a 5.1 version. AC-4 follows TS 103 190-2 Annex H. `forge fmp4` uses this. |
-| `iclforge::containers::mpegts` | Writes and reads an MPEG-2 transport stream with one programme, in the DVB, the ATSC or the Blu-ray profile. The Blu-ray profile can write an `.m2ts` file, and an AC-3 core with TrueHD. AC-4 is only in DVB. The reader gives the service data of the PMT, and refuses a scrambled stream (`kScrambled`). A multiplex with more services is [out of scope](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope). |
+| `iclforge::containers::mpegts` | Writes and reads an MPEG-2 transport stream with one programme, in the DVB, the ATSC or the Blu-ray profile. The Blu-ray profile can write an `.m2ts` file, and an AC-3 core with TrueHD. AC-4 is only in DVB. The reader gives the service data of the PMT, and descrambles DVB-CISSA and HLS SAMPLE-AES if you supply the key. A multiplex with more services is [out of scope](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope). |
 | `iclforge::containers::iec61937` | Bursts for S/PDIF and HDMI. AC-3 is the same as FFmpeg, byte for byte. We compared E-AC-3 with FFmpeg and with the documentation of Microsoft. AC-4 is from IEC 61937-14, and no device that we have accepts it. |
 | `iclforge::containers`, TrueHD | MP4, Matroska, MPEG-TS and MAT, in the layouts of FFmpeg ([TrueHD in the containers](muxing-and-sinks.md#truehd-in-the-containers)). One receiver played MAT. No disc player read the files. |
 | `iclforge::containers::iamf` | Writes and reads IAMF v2.0.0. Refer to the list below. |
@@ -202,7 +202,7 @@ In `iclforge::containers::mp4`:
 - `iclforge::ac3::io::build_codec_config_box` makes the `dac3` or `dec3` box from the bitstream, with the Atmos data and `chan_loc` (ETSI TS 102 366 Annex F). `iclforge::ac4::build_dac4()` makes the `dac4` box.
 - By default, the `dec3` box is for the first programme. For a track with all of them, use `build_codec_config_box(stream, BoxProgrammes::kAll)` and `iclforge::ac3::io::all_programme_access_units()`. `extract_programme()` makes one programme a separate stream.
 - `demux()` reads a buffer, `Reader` a stream, and `demux_seekable()` a file with little memory.
-- The reader refuses a track with Common Encryption (`DemuxError::kProtectedTrack`), and never decrypts.
+- The reader decrypts a track with Common Encryption if you supply the key ([Protected files](../concepts/protected-files.md)). Without the key, it refuses the track (`DemuxError::kProtectedTrack`). The writers do not encrypt.
 
 In `iclforge::containers::iamf` ([IAMF](iamf.md)):
 
@@ -266,7 +266,7 @@ In `iclforge::containers::iamf` ([IAMF](iamf.md)):
 
     AC-4 over IEC 61937 is from the standard. No device that we have accepts AC-4, and thus no receiver got it. Of the microcontrollers, only the ESP32-P4 and the ESP32-S3 play AC-4.
 
-**Enhanced coupling** has no external reference, because FFmpeg cannot read it. The CI check in `tools/ci/quality_race.py` uses our own decoder ([Validation](../verification.md#where-the-oracles-dont-reach)). On real material, it was *better* than standard coupling at each bit rate and layout. It is not in `auto`, because FFmpeg must be able to read those streams.
+**Enhanced coupling** has no external reference decoder, because FFmpeg cannot read it. The CI check in `tools/ci/quality_race.py` uses our own decoder ([Validation](../verification.md#where-the-oracles-dont-reach)). On one film mix, it was *better* than standard coupling at each bit rate and layout. On 11 other clips, there was no difference on average ([Encoding E-AC-3](encoding-eac3.md#what-auto-will-not-choose)). It is not in `auto`, because FFmpeg must be able to read those streams.
 
 **Transient pre-noise processing** has a partial reference. FFmpeg reads its streams, but does not apply the correction. The gold-reference check also has a stream of the Dolby Encoding Engine with this tool.
 

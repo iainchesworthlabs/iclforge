@@ -5435,319 +5435,359 @@ Suelta aquí archivos AC-3, E-AC-3, AC-4, TrueHD o MLP (sin procesar, MP4, Matro
 <context>
     <name>Settings</name>
     <message>
-        <location filename="../qml/Settings.qml" line="41"/>
+        <location filename="../qml/Settings.qml" line="42"/>
         <source>Save diagnostics</source>
         <translation>Guardar el diagnóstico</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="44"/>
+        <location filename="../qml/Settings.qml" line="45"/>
+        <location filename="../qml/Settings.qml" line="52"/>
         <source>Text files (*.txt)</source>
         <translation>Archivos de texto (*.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="44"/>
+        <location filename="../qml/Settings.qml" line="45"/>
+        <location filename="../qml/Settings.qml" line="52"/>
         <source>All files (*)</source>
         <translation>Todos los archivos (*)</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="73"/>
+        <location filename="../qml/Settings.qml" line="51"/>
+        <location filename="../qml/Settings.qml" line="280"/>
+        <source>Choose the file of decryption keys</source>
+        <translation>Elegir el archivo de claves de descifrado</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="81"/>
         <source>Live diagnostics</source>
         <translation>Diagnóstico en directo</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="75"/>
+        <location filename="../qml/Settings.qml" line="83"/>
         <source>LIVE DIAGNOSTICS</source>
         <translation>DIAGNÓSTICO EN DIRECTO</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="103"/>
+        <location filename="../qml/Settings.qml" line="111"/>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="141"/>
+        <location filename="../qml/Settings.qml" line="149"/>
         <source>Playback</source>
         <translation>Reproducción</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="147"/>
+        <location filename="../qml/Settings.qml" line="155"/>
         <source>Gapless between items</source>
         <translation>Sin pausas entre elementos</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="148"/>
+        <location filename="../qml/Settings.qml" line="156"/>
         <source>Keeps the output open from one item to the next when both have the same sample rate and speaker layout. When either changes, the output reopens and the queue says so.</source>
         <translation>Mantiene abierta la salida de un elemento al siguiente cuando ambos tienen la misma frecuencia de muestreo y la misma disposición de altavoces. Cuando cambia alguna de las dos, la salida se vuelve a abrir y la cola lo indica.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="158"/>
+        <location filename="../qml/Settings.qml" line="166"/>
         <source>Pick up the queue where it was left</source>
         <translation>Retomar la cola donde se dejó</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="159"/>
+        <location filename="../qml/Settings.qml" line="167"/>
         <source>On the next start, at the item and position playing when Hearth closed.</source>
         <translation>En el siguiente inicio, en el elemento y la posición que se reproducían al cerrar Hearth.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="168"/>
+        <location filename="../qml/Settings.qml" line="176"/>
         <source>An item fails</source>
         <translation>Un elemento falla</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="175"/>
+        <location filename="../qml/Settings.qml" line="183"/>
         <source>When an item fails</source>
         <translation>Cuando un elemento falla</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="178"/>
+        <location filename="../qml/Settings.qml" line="186"/>
         <source>Skip to the next</source>
         <translation>Pasar al siguiente</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="179"/>
+        <location filename="../qml/Settings.qml" line="187"/>
         <source>Stop</source>
         <translation>Detener</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="192"/>
+        <location filename="../qml/Settings.qml" line="200"/>
         <source>Lyric delay</source>
         <translation>Retardo de la letra</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="216"/>
+        <location filename="../qml/Settings.qml" line="224"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="227"/>
+        <location filename="../qml/Settings.qml" line="235"/>
         <source>Reset</source>
         <extracomment>Button: set the lyric delay back to zero.</extracomment>
         <translation>Restablecer</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="238"/>
+        <location filename="../qml/Settings.qml" line="246"/>
         <source>Shows the lyrics later (+) or sooner (-) than the music, on top of the timing in the lyrics file. Nudge it when the words are off against this output.</source>
         <translation>Muestra la letra más tarde (+) o antes (-) que la música, además del tiempo del archivo de letra. Ajústalo cuando las palabras no coincidan con esta salida.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="250"/>
+        <location filename="../qml/Settings.qml" line="260"/>
+        <source>Decryption keys</source>
+        <translation>Claves de descifrado</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="270"/>
+        <source>From the environment</source>
+        <translation>Del entorno</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="271"/>
+        <source>None</source>
+        <translation>Ninguno</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="279"/>
+        <source>Choose…</source>
+        <translation>Elegir…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="286"/>
+        <source>Reset</source>
+        <comment>decryption keys</comment>
+        <extracomment>Button: use no file of decryption keys.</extracomment>
+        <translation>Restablecer</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="311"/>
+        <source>A text file with the keys for encrypted MP4, WebM and transport streams, which you must already have. It applies at once, to files that you open after this. Hearth keeps the path, and not the keys.</source>
+        <translation>Un archivo de texto con las claves de los archivos MP4 y WebM y de los flujos de transporte cifrados, que ya debe tener. Se aplica de inmediato, a los archivos que abra después. Hearth guarda la ruta, y no las claves.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="323"/>
         <source>Network</source>
         <translation>Red</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="257"/>
-        <location filename="../qml/Settings.qml" line="267"/>
+        <location filename="../qml/Settings.qml" line="330"/>
+        <location filename="../qml/Settings.qml" line="340"/>
         <source>Name</source>
         <translation>Nombre</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="286"/>
+        <location filename="../qml/Settings.qml" line="359"/>
         <source>How sinks and players show this computer.</source>
         <translation>Cómo muestran este equipo los reproductores.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="296"/>
+        <location filename="../qml/Settings.qml" line="369"/>
         <source>Look for Sendspin players on this network</source>
         <translation>Buscar reproductores Sendspin en esta red</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="297"/>
+        <location filename="../qml/Settings.qml" line="370"/>
         <source>Over mDNS. Off, the Network page lists only players already paired.</source>
         <translation>Por mDNS. Desactivado, la página Red solo lista los reproductores ya emparejados.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="308"/>
+        <location filename="../qml/Settings.qml" line="381"/>
         <source>PAIRING RECORDS</source>
         <translation>REGISTROS DE EMPAREJAMIENTO</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="318"/>
+        <location filename="../qml/Settings.qml" line="391"/>
         <source>There is no sink or player that is paired with this computer.</source>
         <translation>Ningún reproductor se ha emparejado todavía con este equipo.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="349"/>
+        <location filename="../qml/Settings.qml" line="422"/>
         <source>SINK OR PLAYER</source>
         <translation>REPRODUCTOR</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="357"/>
+        <location filename="../qml/Settings.qml" line="430"/>
         <source>PAIRED</source>
         <translation>EMPAREJADO</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="398"/>
+        <location filename="../qml/Settings.qml" line="471"/>
         <source>paired %1</source>
         <translation>emparejado el %1</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="409"/>
+        <location filename="../qml/Settings.qml" line="482"/>
         <source>Forget</source>
         <extracomment>Button: forget this pairing record. The sink or player must pair again.</extracomment>
         <translation>Olvidar</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="410"/>
+        <location filename="../qml/Settings.qml" line="483"/>
         <source>Forgets this pairing; it has to pair again with a new code.</source>
         <translation>Olvida este emparejamiento; tendrá que emparejarse de nuevo con un código nuevo.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="427"/>
+        <location filename="../qml/Settings.qml" line="500"/>
         <source>Kept in this computer&apos;s settings folder, readable by your account only. Forgetting one means pairing again with a new code.</source>
         <translation>Se guardan en la carpeta de ajustes de este equipo y solo los puede leer tu cuenta. Olvidar uno significa emparejarlo de nuevo con un código nuevo.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="446"/>
+        <location filename="../qml/Settings.qml" line="519"/>
         <source>Appearance</source>
         <translation>Apariencia</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="453"/>
-        <location filename="../qml/Settings.qml" line="460"/>
+        <location filename="../qml/Settings.qml" line="526"/>
+        <location filename="../qml/Settings.qml" line="533"/>
         <source>Theme</source>
         <translation>Tema</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="464"/>
-        <location filename="../qml/Settings.qml" line="491"/>
-        <location filename="../qml/Settings.qml" line="515"/>
-        <location filename="../qml/Settings.qml" line="548"/>
-        <location filename="../qml/Settings.qml" line="591"/>
+        <location filename="../qml/Settings.qml" line="537"/>
+        <location filename="../qml/Settings.qml" line="564"/>
+        <location filename="../qml/Settings.qml" line="588"/>
+        <location filename="../qml/Settings.qml" line="621"/>
+        <location filename="../qml/Settings.qml" line="664"/>
         <source>System</source>
         <extracomment>Option: follow the desktop&apos;s own setting.</extracomment>
         <translation>Sistema</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="465"/>
+        <location filename="../qml/Settings.qml" line="538"/>
         <source>Light</source>
         <translation>Claro</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="466"/>
+        <location filename="../qml/Settings.qml" line="539"/>
         <source>Dark</source>
         <translation>Oscuro</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="475"/>
-        <location filename="../qml/Settings.qml" line="482"/>
+        <location filename="../qml/Settings.qml" line="548"/>
+        <location filename="../qml/Settings.qml" line="555"/>
         <source>Palette</source>
         <translation>Paleta</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="486"/>
+        <location filename="../qml/Settings.qml" line="559"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>Señal</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="488"/>
+        <location filename="../qml/Settings.qml" line="561"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>Tinta</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="490"/>
+        <location filename="../qml/Settings.qml" line="563"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>Consola</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="500"/>
-        <location filename="../qml/Settings.qml" line="508"/>
+        <location filename="../qml/Settings.qml" line="573"/>
+        <location filename="../qml/Settings.qml" line="581"/>
         <source>Text size</source>
         <translation>Tamaño del texto</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="526"/>
+        <location filename="../qml/Settings.qml" line="599"/>
         <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%.</source>
         <translation>Todos los tamaños de la ventana siguen este ajuste; 100 % es el tamaño al que se dibuja. Sistema toma el tamaño de texto que informa el escritorio y cuenta 9 pt como 100 %.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="537"/>
-        <location filename="../qml/Settings.qml" line="545"/>
+        <location filename="../qml/Settings.qml" line="610"/>
+        <location filename="../qml/Settings.qml" line="618"/>
         <source>Motion</source>
         <translation>Movimiento</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="549"/>
+        <location filename="../qml/Settings.qml" line="622"/>
         <source>Reduced</source>
         <translation>Reducido</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="550"/>
+        <location filename="../qml/Settings.qml" line="623"/>
         <source>Full</source>
         <translation>Completo</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="561"/>
+        <location filename="../qml/Settings.qml" line="634"/>
         <source>Reduced draws the waiting mark as three still squares instead of a turning spinner. System follows the desktop&apos;s own setting for animation.</source>
         <translation>Reducido dibuja el indicador de espera como tres cuadrados fijos en lugar de un círculo giratorio. Sistema sigue el ajuste de animación del escritorio.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="572"/>
-        <location filename="../qml/Settings.qml" line="579"/>
-        <location filename="../qml/Settings.qml" line="595"/>
+        <location filename="../qml/Settings.qml" line="645"/>
+        <location filename="../qml/Settings.qml" line="652"/>
+        <location filename="../qml/Settings.qml" line="668"/>
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="623"/>
+        <location filename="../qml/Settings.qml" line="696"/>
         <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made, and no speaker checked them.</source>
         <translation>Sistema sigue el idioma configurado en el escritorio. Se aplica de inmediato. Las traducciones están hechas por una máquina y no las ha leído ningún hablante.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="635"/>
+        <location filename="../qml/Settings.qml" line="708"/>
         <source>Diagnostics</source>
         <translation>Diagnóstico</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="640"/>
+        <location filename="../qml/Settings.qml" line="713"/>
         <source>A text file of what Hearth did: outputs, streams, sinks found and paired, and every error. It does not contain pairing keys, codes or file paths.</source>
         <translation>Un archivo de texto con lo que Hearth ha hecho: salidas abiertas, flujos reproducidos, reproductores encontrados y emparejados, y cada error. Las claves de emparejamiento, los códigos y las rutas de archivo se omiten.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="652"/>
+        <location filename="../qml/Settings.qml" line="725"/>
         <source>Save diagnostics…</source>
         <translation>Guardar el diagnóstico…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="653"/>
+        <location filename="../qml/Settings.qml" line="726"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>Escribe un archivo de texto plano de soporte donde elijas. No se envía nada a ninguna parte.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="661"/>
+        <location filename="../qml/Settings.qml" line="734"/>
         <source>View live…</source>
         <translation>Ver en directo…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="662"/>
+        <location filename="../qml/Settings.qml" line="735"/>
         <source>Opens the same report in a window that keeps itself up to date. Nothing is sent anywhere.</source>
         <translation>Abre el mismo informe en una ventana que se mantiene actualizada. No se envía nada a ninguna parte.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="667"/>
+        <location filename="../qml/Settings.qml" line="740"/>
         <source>Copy diagnostics</source>
         <translation>Copiar el diagnóstico</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="668"/>
+        <location filename="../qml/Settings.qml" line="741"/>
         <source>Copies the same report to the clipboard. Nothing is sent anywhere.</source>
         <translation>Copia el mismo informe al portapapeles. No se envía nada a ninguna parte.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="700"/>
+        <location filename="../qml/Settings.qml" line="773"/>
         <source>About</source>
         <translation>Acerca de</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="705"/>
+        <location filename="../qml/Settings.qml" line="778"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>Qué es, la versión y la compilación de la que procede, y las licencias que incluye.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="712"/>
+        <location filename="../qml/Settings.qml" line="785"/>
         <source>About Hearth…</source>
         <translation>Acerca de Hearth…</translation>
     </message>
@@ -6302,17 +6342,17 @@ Suelta aquí archivos AC-3, E-AC-3, AC-4, TrueHD o MLP (sin procesar, MP4, Matro
 <context>
     <name>iclforge::hearth::ui::HearthController</name>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="1729"/>
+        <location filename="../../src/hearth_controller.cpp" line="1730"/>
         <source>This build carries no embedded notices file (:/notices/NOTICES.txt was not compiled in); the NOTICES.txt beside the application and the repository&apos;s LICENSE say what it ships.</source>
         <translation>Esta compilación no lleva ningún archivo de avisos incrustado (:/notices/NOTICES.txt no se compiló); el NOTICES.txt que está junto a la aplicación y el LICENSE del repositorio indican lo que se distribuye.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3055"/>
+        <location filename="../../src/hearth_controller.cpp" line="3062"/>
         <source>saved to %1</source>
         <translation>guardado en %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3058"/>
+        <location filename="../../src/hearth_controller.cpp" line="3065"/>
         <source>could not write %1: %2</source>
         <translation>no se pudo escribir %1: %2</translation>
     </message>

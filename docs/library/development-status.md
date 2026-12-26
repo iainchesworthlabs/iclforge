@@ -226,7 +226,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | IEC 61937 MAT (data type 22) pack and unpack | 🟢 | Medium | Important | 24 access units in a burst of 61,440 bytes, the same as FFmpeg, byte for byte. There is no reference to read MAT. One receiver, an Onkyo TX-RZ740, played MAT from Hearth |
 | | Fragmented MP4 / CMAF, HLS, DASH | 🔴🔵 | Low | Optional | The library can make fragments, but no published document gives a codec string or manifest data (we looked again on 2026-12-24), and `forge fmp4` refuses. Accepted until a document does |
 | | `PassthroughSink` and device capability lists | 🟡 | Medium | Important | ALSA, PipeWire, WASAPI and Android can send MAT. Receivers played it from ALSA, PipeWire and Android |
-| | MP4 protected tracks (Common Encryption, `enca`) | 🔴 | Low | Optional | Refused with a name (`DemuxError::kProtectedTrack`), with no test for `mlpa` |
+| | MP4 protected tracks (Common Encryption, `enca`) | 🟢 | Low | Optional | Read with your key ([Protected files](../concepts/protected-files.md)). The test files are from this project, because no other program that we have encrypts `mlpa` |
 | **Verification** | Shipping TrueHD interop | 🟡 | Low | Important | FFmpeg is the only reference in CI. The full set of DEE streams, on 2026-10-31, gave 87 PASS, 9 ALTER, 46 UNEXPLAINED and 0 FAIL from 142. The UNEXPLAINED results are open. The Dolby Reference Player accepted the streams that we tried, and one receiver played MAT |
 | | Fuzzing and the encoder-space search | 🟡 | Medium | Important | Four fuzz tests of the library, a comparison with the decode of FFmpeg, and a search of the encoder configurations. The comparison cannot fail the CI job yet. There was no run of more than ten minutes |
 | | Performance, memory and kernel benchmarks | 🟡 | Medium | Important | Stereo and 5.1, encode and decode, are in the performance, memory and kernel benchmarks. There are no instruction counts or image sizes for the Cortex-M3 and the ESP32, and no minimum-footprint profile |
@@ -280,7 +280,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | Opus / AAC-LC / FLAC carriage | 🟢 | Low | Nice-to-have | `mux_coded()`, with a `decoder_config` for each codec. FFmpeg 8.0.1 decodes the three to the correct samples, for a 5.1 programme |
 | | Opus / AAC-LC / FLAC encode and decode | 🔴🔵 | Low | Nice-to-have | Your encoder supplies the packets (`examples/iamf_coded.cpp`), and your decoder reads them (`reconstruct_channels()`). Accepted: the module links no codec ([Roadmap](../roadmap.md), IAMF) |
 | | More than one IA track in a file | 🟡🔵 | Low | Optional | `read_isobmff_tracks()` reads all of them. Accepted: the writers write one track (6.2.1) |
-| | Common Encryption (§6.3) | 🔴🔵 | Low | Optional | A protected track is refused (`kUnsupported`). Accepted: the module has no third-party dependency, and a packager can encrypt the output ([Roadmap](../roadmap.md), IAMF) |
+| | Common Encryption (§6.3) | 🟡🔵 | Low | Optional | A protected track is read with your key ([Protected files](../concepts/protected-files.md)). Accepted: the writer does not encrypt, because a packager can encrypt the output |
 | **Reader** | OBU / file reader | 🟢 | Low | Nice-to-have | `read_sequence()`, `read_isobmff()`, `read_isobmff_tracks()`, `decode_pcm()` and `codecs_string()`, for files and fragments |
 | | Scalable channel layer reconstruction | 🟢 | Low | Nice-to-have | A maximum of six layers (§7.2), in `decode_pcm()` and `reconstruct_channels()`. The result agrees with libiamf of AOM at 24 bits, but we do not apply its overlap window on lossless streams without recon gain |
 | | Expanded loudspeaker layouts (`loudspeaker_layout` 15) | 🟢 | Low | Nice-to-have | `expanded_layout_info()` and `decode_pcm()`, for layouts 0 to 19 |
@@ -299,7 +299,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | **Mux** | MP4 / ISOBMFF | 🟢 | High | Essential | Write and read: AC-3, E-AC-3, AC-4 and TrueHD (`mlpa`, refer to [TrueHD / MLP](#truehd-mlp)) |
 | | MP4 `moov`-after-`mdat` demux from a file | 🟢 | Low | Optional | `demux_seekable()` reads it with little memory. `forge demux` uses it for a file |
 | | MP4 `moov`-after-`mdat` demux from a pipe | 🔴🔵 | Low | Optional | Refused with the reason. Accepted: a pipe cannot go back. Use a file, or `demux()` with all the data |
-| | MP4 protected tracks (Common Encryption, `enca`) | 🔴🔵 | Low | Optional | Refused with the method, the original format and the default KID (`DemuxError::kProtectedTrack`). Accepted: nothing decrypts |
+| | MP4 protected tracks (Common Encryption, `enca`) | 🟡🔵 | Low | Optional | Read with your key: `cenc`, `cbc1`, `cens` and `cbcs` ([Protected files](../concepts/protected-files.md)). Refused without it, with the method, the original format and the key ID. Accepted: the writer does not encrypt, because a packager can do this |
 | | Fragmented MP4 / CMAF | 🟢 | High | Essential | With AC-4 of TS 103 190-2 Annex H |
 | | Matroska | 🟢 | Medium | Important | Write and read: AC-3, E-AC-3 and TrueHD (`A_TRUEHD`). Read only: MLP (`A_MLP`), the older names of AC-3 (`A_AC3/BSID9` and `A_AC3/BSID10`), and tracks compressed with zlib or header stripping |
 | | Matroska AC-4 | 🔴🔵 | Low | Out-of-scope | Refused. Accepted: Matroska has no codec ID for AC-4 (examined 2026-10-10) |
@@ -409,7 +409,7 @@ This is a list of only the **open** items (🟡 or 🔴) for each standard. The 
 |---|---|---|
 | Codecs | Encode and decode of Opus, AAC-LC and FLAC | 🔴🔵 |
 | §7.4 | The render to a layout, and the mix | 🔴🔵 |
-| §6.3 | Common Encryption | 🔴🔵 |
+| §6.3 | Common Encryption of the output | 🔴🔵 |
 
 ### Carriage (Annex F, IEC 61937, MPEG-TS, HLS, DASH)
 

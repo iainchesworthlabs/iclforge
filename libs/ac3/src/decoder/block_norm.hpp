@@ -66,11 +66,11 @@ inline constexpr int kRematrixGuardBits = 1;
 // The spectral extension blend adds a noise term of at most the translated
 // band's own level (§E3.6.4.2.4) before the coordinate scales the sum.
 inline constexpr int kSpxBlendGuardBits = 1;
-// Enhanced coupling's reconstruction runs through float in this phase
-// (Phase C brings it into the tier); the DFT-domain amplitude it applies can
-// exceed the MDCT-domain coefficient it stands in for, so two bits of room
-// above the coupling channel's own level.
-inline constexpr int kEcplGuardBits = 2;
+// Enhanced coupling gives a channel at angle 0 the coupling channel's own
+// coefficients, at most. At other angles it mixes in the imaginary part of the
+// spectrum, which three blocks and every bin near this one add to, so three
+// bits of room above the coupling channel's own level.
+inline constexpr int kEcplGuardBits = 3;
 // Larger than any exponent: what min_exponent returns for an empty range.
 inline constexpr int kNoExponent = 64;
 // The exponent's range. The floor keeps exp - norm within the 32-entry

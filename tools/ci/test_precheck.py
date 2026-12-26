@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -35,6 +36,15 @@ class BranchName(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertFalse(precheck.branch_name_ok(name))
+
+
+class Identity(unittest.TestCase):
+    def test_the_gate_accepts_the_same_addresses(self):
+        workflow = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_static.yml"
+        text = workflow.read_text(encoding="utf-8")
+        emails = re.findall(r'--expect-email "([^"]+)"', text)
+        self.assertEqual(tuple(emails), precheck.EXPECT_EMAILS)
+        self.assertIn(f'--expect-name "{precheck.EXPECT_NAME}"', text)
 
 
 class Summary(unittest.TestCase):

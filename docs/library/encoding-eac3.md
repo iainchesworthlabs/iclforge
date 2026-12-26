@@ -58,7 +58,11 @@ for (int frame = 0; frame < 31; ++frame) {
 | `strmtyp`, `substreamid`, `chanmap`, `last_dependent` | independent, 0, none, false | The identity of the substream. `AccessUnitEncoder` sets these. |
 | `oba_complexity_index` | none | The number of objects in `addbsi` (TS 103 420 §8.3). FFmpeg uses it to show "Dolby Digital Plus + Dolby Atmos". |
 
-**Enhanced coupling** is only for use with `coupling` (`cpl+ecpl`). It has 22 sub-bands, with an amplitude, an angle and a chaos value for each. The decoder uses a full DFT to restore the phase. This encoder calculates the amplitude and the angle as an exact least-squares fit. It finds the chaos value in a search of its eight codes. If two different channels share one narrow band, the quality decreases, because there is only one coordinate for the band.
+**Enhanced coupling** is only for use with `coupling` (`cpl+ecpl`). It has 22 sub-bands, with an amplitude, an angle and a chaos value for each. The decoder uses a full DFT to restore the phase. This encoder calculates the amplitude and the angle as an exact least-squares fit. It finds the chaos value in a search of its eight codes.
+
+If two different channels share one narrow band, the quality decreases, because there is only one coordinate for the band.
+
+TS 102 366 v1.3.1 and later do not use the angle and the chaos value. A decoder that follows them applies only the amplitude. The sound is then almost the same: the ViSQOL MOS-LQO was 0.02 lower on average.
 
 **Transient pre-noise processing** replaces the pre-echo before a transient with a copy of the clean audio before it. It uses the transient detector of the block switching, and thus has an effect only where the block switches. The decoder then has an additional delay of 1536 samples, and you must call `flush()` ([Decoding](decoding.md)).
 
@@ -96,7 +100,7 @@ With VBR, there is no constant rate. `auto` then uses `VbrConfig::nominal_kbps`,
 
 The two tools below are complete. The decoder in this project decodes them in each layout, and CI tests them.
 
-**Enhanced coupling (§E3.5)** has good quality. We compared it with standard coupling on six parts, each of 12 s, of a 5.1 film mix. It had a higher ViSQOL MOS-LQO at each point:
+**Enhanced coupling (§E3.5)** can sound better than standard coupling. We compared it with standard coupling on six parts, each of 12 s, of a 5.1 film mix. It had a higher ViSQOL MOS-LQO at each point:
 
 | Layout | Rate | Difference in MOS-LQO |
 |---|---|---|
@@ -108,6 +112,8 @@ The two tools below are complete. The decoder in this project decodes them in ea
 | 5.1 | 384 kbit/s | +0.16 |
 
 The SNR is lower in all the trend data. The two results are correct, because this tool keeps the sound and not the waveform. Compared with the full set of `auto`, the advantage is smaller.
+
+The result is different for other material. In December 2026 we compared the two tools on 11 other clips (six stereo, five 5.1) at two rates each. The difference was from -0.67 to +0.92, and the mean was -0.02.
 
 `auto` does not select it because FFmpeg cannot read it. FFmpeg does not refuse the stream, but reads it incorrectly and reports a damaged frame. `auto` must make streams that the available decoders can play. If you know that your decoder reads enhanced coupling, use `cpl+ecpl`.
 

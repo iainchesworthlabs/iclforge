@@ -53,6 +53,7 @@
 #include "iclforge/render/layout.hpp"
 #include "iclforge/sendspin/crypto.hpp"
 #include "decoder_settings.hpp"
+#include "decryption_key_secrets.hpp"
 #include "diagnostics_report.hpp"
 #include "diagnostics_server.hpp"
 #include "engine_thread.hpp"
@@ -154,7 +155,7 @@ constexpr int kPollMs = 60;
     const iclforge::objects::oba::DisplayObject& object);
 
 // The tracks of the file Hearth can play, in the order of their ids: the one the facts describe and
-// the others in a codec it reads, less any that is protected.
+// the others in a codec it reads, less any that is protected and has no decryption key.
 [[nodiscard]] QVariantList media_audio_tracks_to_list(const apps::ContainerFacts& facts) {
     struct Row {
         std::uint64_t id;
@@ -167,7 +168,7 @@ constexpr int kPollMs = 60;
                           QString::fromStdString(facts.language)});
     }
     for (const apps::OtherTrack& other : facts.other_tracks) {
-        if (other.codec && !other.protection) {
+        if (apps::can_be_read(other)) {
             tracks.push_back({other.id, to_qstring(apps::codec_name(*other.codec)),
                               QString::fromStdString(other.language)});
         }
@@ -3022,6 +3023,12 @@ QString HearthController::diagnosticsReport() const {
     };
     add_secret(QFileInfo(settings_.fileName()).absolutePath());
     add_secret(QStandardPaths::writableLocation(QStandardPaths::HomeLocation));
+    for (const QString& path : iclforge::apps::decryption_key_paths()) {
+        add_secret(path);
+    }
+    for (const QString& value : iclforge::apps::decryption_key_values()) {
+        secrets.strings.push_back(value.toStdString());
+    }
 
     return QString::fromStdString(iclforge::hearth::render_report(facts, status, log_, secrets));
 }

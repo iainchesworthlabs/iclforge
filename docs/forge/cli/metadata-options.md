@@ -795,7 +795,7 @@ forge play programme.ec3 2                # follows the sink (the default)
 forge play programme.ec3 2 follow=off     # the old plain refusal instead
 ```
 
-## Common options (every command): `quiet`, `verbose`
+## Common options (every command): `quiet`, `verbose`, `decryption-keys=`
 
 ```text
 common options (every command; any order, after the positional arguments):
@@ -805,6 +805,18 @@ common options (every command; any order, after the positional arguments):
                     source and each routing decision. Without quiet and
                     verbose, only a run of more than a few seconds shows that
                     line.
+  decryption-keys=<file>
+                    your keys for a protected input: Matroska/WebM, MP4 or
+                    MPEG-TS. Each line of the file is one of these, in hex:
+                      <key ID>:<key>         Common Encryption, WebM
+                      sample-aes:<key>:<IV>  HLS SAMPLE-AES in MPEG-TS
+                      cissa:<key>            DVB-CISSA in MPEG-TS. For two
+                                             keys: cissa-even:, cissa-odd:
+                    Without it: ICLFORGE_DECRYPTION_KEYS_FILE, or the list in
+                    ICLFORGE_DECRYPTION_KEYS. The output is not protected.
+  decryption-key=<key ID>:<key>
+                    one such line. Repeat it for more keys. Other users of the
+                    computer can see a command line, so a file is safer.
   --help, -h        the help of this command. 'forge help <command>' is the
                     same.
 Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 unavailable here,
@@ -821,6 +833,8 @@ Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 unavailable here,
 forge encode in.wav out.ac3 448 51 quiet && echo "encoded"
 forge decode long.ec3 - verbose > out.wav
 ```
+
+`decryption-keys=` has no effect on an input that is not protected. An incorrect list stops the run before it opens the input: the exit code is `2` for a file, and `1` for `decryption-key=`. An incorrect list in the environment gives only a warning. For the details, see [Protected files](../../concepts/protected-files.md).
 
 ## Exit codes
 

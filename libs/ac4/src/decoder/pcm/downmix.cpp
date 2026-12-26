@@ -545,7 +545,10 @@ void DownmixStage::process(const DownmixValues& values, std::span<const QmfMatri
     const std::size_t length = in.empty() ? 0 : in.front().size();
     out.resize(matrix_.size());
     run_lanes(executor, matrix_.size(), [&](std::size_t o, std::size_t) {
-        out[o].assign(length, QmfValue{});
+        // The first channel that contributes writes the values, and the others add to them: to
+        // clear the 16 KB of a frame before that would only move memory.
+        out[o].resize(length);
+        bool written = false;
         for (std::size_t c = 0; c < in.size() && c < matrix_[o].size(); ++c) {
             const double w = matrix_[o][c];
             if (w == 0.0) {
@@ -557,9 +560,20 @@ void DownmixStage::process(const DownmixValues& values, std::span<const QmfMatri
             // same shape a DRC gain matrix keeps.
             const auto weight = static_cast<Real>(w);
             const QmfMatrix source = in[c];
-            for (std::size_t i = 0; i < length; ++i) {
-                out[o][i] += weight * source[i];
+            if (written) {
+                for (std::size_t i = 0; i < length; ++i) {
+                    out[o][i] += weight * source[i];
+                }
+                continue;
             }
+            for (std::size_t i = 0; i < length; ++i) {
+                // The sum starts at zero, which makes a negative zero positive.
+                out[o][i] = QmfValue{} + weight * source[i];
+            }
+            written = true;
+        }
+        if (!written) {
+            std::ranges::fill(out[o], QmfValue{});
         }
     });
 }

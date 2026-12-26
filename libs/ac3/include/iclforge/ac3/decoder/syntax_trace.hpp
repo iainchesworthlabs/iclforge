@@ -138,7 +138,7 @@ struct FrameSyntax {
     bool per_block_exp_strategy = true;
     // §E2.3.2.27: blkstrtinfo, the offsets of the blocks after the first: the
     // position of the blkstrtinfoe flag, and the width of the element behind it
-    // (zero where the flag is clear). A six-block frame has no such flag, and
+    // (zero where the flag is clear). A one-block frame has no such flag, and
     // reports zero for both. E-AC-3 only.
     std::uint32_t block_start_info_bit = 0;
     std::uint32_t block_start_info_bits = 0;

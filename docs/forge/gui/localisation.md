@@ -95,7 +95,7 @@ Crucible has the same six languages (`apps/crucible/ui/assets/translations/`), i
 - The text is newer than the pseudo-locale file.
 
 `tools/generators/gen_pseudo_locale.py` makes the file from the messages in `forge_gui_fr.ts`. The file is not in `ICLFORGE_TS_FILES`, so `forge-gui_lupdate` does not
-update it, and CI does not tell you when it is old. It has the same 1140 messages as the six languages, and the `[gui][translations]` test makes sure that none is unfinished. When the messages change, run these commands:
+update it, and CI does not tell you when it is old. It has the same 1146 messages as the six languages, and the `[gui][translations]` test makes sure that none is unfinished. When the messages change, run these commands:
 
 ```sh
 cmake --build --preset <preset> --target forge-gui_lupdate

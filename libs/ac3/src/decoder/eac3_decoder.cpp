@@ -2129,7 +2129,7 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
     subband_band.clear();
     // The cplbndstrc[] merge flags themselves, indexed relative to this
     // block's cplbegf. Kept for the whole frame because a later block may
-    // reuse them - see spx_structure_set below for the rule all three band
+    // reuse them - see cpl_structure_set below for the rule all three band
     // structures share.
     auto& cpl_structure = impl_->cpl_structure_;
     cpl_structure.clear();
@@ -2165,9 +2165,11 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
     int spx_endmant = 0;    // spx_band_start(spx_end_subbnd) - one past the last bin
     int spx_copystart = 0;  // spx_band_start(spxstrtf) - copy-up wraps back to here
     eac3::BandLayout spx_bands{};
-    // spxbndstrc, relative to the region's first sub-band (as group_bands
-    // wants it), frame-lifetime for the same reason cpl_structure is.
-    std::array<bool, eac3::kSpxSubBands> spx_structure{};
+    // spxbndstrc, by absolute sub-band as Table E1.4 sends it. It holds the
+    // default (Table E2.11) at the start of the frame, a block that sends
+    // flags replaces those of its own region, and a later block can move the
+    // region without sending any (§E3.6.2).
+    std::array<bool, eac3::kSpxSubBands> spx_structure = eac3::kDefaultSpxBandStructure;
     // §E2.3.3.7/.15/.18: spxbndstrce, cplbndstrce and ecplbndstrce all mean
     // "the band structure follows" when set. When CLEAR they mean one of two
     // different things depending on where in the frame they appear: the
@@ -2182,9 +2184,11 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
     // stream resends coupling geometry mid-frame with cplbndstrce clear; see
     // testdata/external-baseline/eac3-51-256/dee.ec3 and the third-party
     // interop checks in tools/checks/verify_gold_reference.sh.
-    bool spx_structure_set = false;
+    //
+    // spx_structure and ecpl_structure are absolute, so starting them at
+    // their default tables is the whole rule. cplbndstrc is sent relative to
+    // the block's own cplbegf, so it needs to know whether it was set.
     bool cpl_structure_set = false;
-    bool ecpl_structure_set = false;
 
     // §E2.3.2.28-30: the "first time this frame" states, all initialised at
     // audfrm's end and then maintained by the blocks. They are what makes
@@ -2227,7 +2231,7 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
     // std::array rather than vector<bool>: it needs to convert to
     // std::span<const bool> at the call sites below, which vector<bool>'s
     // bitset specialization cannot do.
-    std::array<bool, eac3::kEcplSubBands> ecpl_structure{};
+    std::array<bool, eac3::kEcplSubBands> ecpl_structure = eac3::kDefaultEcplBandStructure;
     bool ecplangleintrp = false;
     // [channel][band] - the raw transmitted indices, persisted until
     // re-sent. Kept as indices (not decoded values) because decoding
@@ -2413,43 +2417,40 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                 spx_endmant = eac3::spx_band_start(end_subbnd);
                 spx_copystart = eac3::spx_band_start(spxstrtf);
                 const int subband_count = end_subbnd - begin_subbnd;
-                // spxbndstrc is relative to the region's first sub-band (as
-                // group_bands wants it); the default table
-                // (kDefaultSpxBandStructure) is ABSOLUTE-indexed, so it is
-                // sliced at begin_subbnd rather than used as-is.
                 if (r.read(1) != 0) {  // spxbndstrce
-                    spx_structure.fill(false);
-                    for (int i = 1; i < subband_count; ++i) {
-                        spx_structure[static_cast<std::size_t>(i)] = r.read(1) != 0;
+                    for (int sbnd = begin_subbnd + 1; sbnd < end_subbnd; ++sbnd) {
+                        spx_structure[static_cast<std::size_t>(sbnd)] = r.read(1) != 0;
                     }
-                    spx_structure_set = true;
-                } else if (!spx_structure_set) {
-                    // Unlike coupling's default table, spx's Table E2.11 is
-                    // unambiguous (absolute-sub-band-indexed, verified
-                    // against the spec text directly), so it is implemented
-                    // for real rather than refused.
-                    spx_structure.fill(false);
-                    for (int i = 0; i < subband_count; ++i) {
-                        spx_structure[static_cast<std::size_t>(i)] =
-                            eac3::kDefaultSpxBandStructure[static_cast<std::size_t>(begin_subbnd +
-                                                                                    i)];
-                    }
-                    spx_structure_set = true;
                 }
-                // else: a later block with the bit clear reuses what
-                // spx_structure already holds, untouched.
+                // else: what spx_structure holds, which is the default table
+                // until a block of this frame sends flags.
+                //
+                // group_bands wants the flags from the region's first
+                // sub-band, and starts a band there whatever its flag says.
                 spx_bands = eac3::group_bands(
                     spx_startmant, subband_count, eac3::kSpxBinsPerSubBand,
-                    std::span{spx_structure}.first(static_cast<std::size_t>(subband_count)));
+                    std::span{spx_structure}.subspan(static_cast<std::size_t>(begin_subbnd),
+                                                     static_cast<std::size_t>(subband_count)));
+                // resize, not assign: spxcoe == 0 in this very block means
+                // "reuse the previous coordinates", as cplcoe == 0 does for
+                // coupling below.
                 for (auto& channel : spxco) {
-                    channel.assign(static_cast<std::size_t>(spx_bands.count),
+                    channel.resize(static_cast<std::size_t>(spx_bands.count),
                                    internal::decode_scalar_t{0});
                 }
                 if constexpr (internal::kNormalisedStore<internal::decode_scalar_t>) {
                     for (auto& channel : spxco_exp) {
-                        channel.assign(static_cast<std::size_t>(spx_bands.count), 0);
+                        channel.resize(static_cast<std::size_t>(spx_bands.count), 0);
                     }
                 }
+            } else {
+                // Table E1.4: a strategy of "no spectral extension" takes
+                // every channel out and arms its first-coordinates state, so
+                // the block that turns the tool on again implies spxcoe.
+                // A Dolby encoder does both inside a frame, most often near
+                // a transient.
+                std::fill(chinspx.begin(), chinspx.end(), false);
+                std::fill(firstspxcos.begin(), firstspxcos.end(), true);
             }
         }
 
@@ -2600,14 +2601,15 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                 // change in geometry forces a resize, and only the new entries
                 // start at zero.
                 for (auto& channel : cplco) {
-                    channel.assign(static_cast<std::size_t>(subband_count), internal::decode_scalar_t{0});
+                    channel.resize(static_cast<std::size_t>(subband_count),
+                                   internal::decode_scalar_t{0});
                 }
                 if constexpr (internal::kNormalisedStore<internal::decode_scalar_t>) {
                     for (auto& channel : cplco_exp) {
-                        channel.assign(static_cast<std::size_t>(subband_count), 0);
+                        channel.resize(static_cast<std::size_t>(subband_count), 0);
                     }
                 }
-                phsflg.assign(static_cast<std::size_t>(ncplbnd), false);
+                phsflg.resize(static_cast<std::size_t>(ncplbnd), false);
             } else {
                 // --- enhanced coupling geometry (§E2.3.3.16-19, §E3.5.2) ---
                 phsflginu = false;
@@ -2625,24 +2627,14 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                 cplstrtmant = eac3::kEcplSubBandTab[static_cast<std::size_t>(ecpl_begin_subbnd)];
                 cplendmant = eac3::kEcplSubBandTab[static_cast<std::size_t>(ecpl_end_subbnd)];
                 if (r.read(1) != 0) {  // ecplbndstrce
-                    ecpl_structure.fill(false);
                     const int first = std::max(9, ecpl_begin_subbnd + 1);
                     for (int sbnd = first; sbnd < ecpl_end_subbnd; ++sbnd) {
                         ecpl_structure[static_cast<std::size_t>(sbnd)] = r.read(1) != 0;
                     }
-                    ecpl_structure_set = true;
-                } else if (!ecpl_structure_set) {
-                    // Table E2.13's default table has an unambiguous absolute
-                    // sub-band index (verified against the spec text
-                    // directly, unlike standard coupling's Table E2.12) - so
-                    // it is used for real here rather than refused. Only in
-                    // the frame's first enhanced-coupling block, though; a
-                    // later one reuses the previous block's structure
-                    // (§E2.3.3.18), which is what ecpl_structure already
-                    // holds.
-                    ecpl_structure = eac3::kDefaultEcplBandStructure;
-                    ecpl_structure_set = true;
                 }
+                // else: what ecpl_structure holds - Table E2.13 until a block
+                // of this frame sends flags (§E2.3.3.18), by absolute
+                // sub-band like spx_structure.
                 // Coordinates survive a re-sent strategy, same reasoning as
                 // standard coupling above - only a geometry change forces a
                 // resize.
@@ -2650,13 +2642,13 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                     eac3::ecpl_group_bands(ecpl_begin_subbnd, ecpl_end_subbnd, ecpl_structure)
                         .count);
                 for (auto& channel : ecplamp_raw) {
-                    channel.assign(band_count, 0);
+                    channel.resize(band_count, 0);
                 }
                 for (auto& channel : ecplangle_raw) {
-                    channel.assign(band_count, 0);
+                    channel.resize(band_count, 0);
                 }
                 for (auto& channel : ecplchaos_raw) {
-                    channel.assign(band_count, 0);
+                    channel.resize(band_count, 0);
                 }
             }
         }

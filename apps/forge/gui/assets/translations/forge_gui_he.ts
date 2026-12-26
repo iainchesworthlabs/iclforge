@@ -544,17 +544,17 @@
 <context>
     <name>EncoderController</name>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9296"/>
+        <location filename="../../src/encoder_controller.cpp" line="9307"/>
         <source>Saved to %1</source>
         <translation>נשמר אל %1</translation>
     </message>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9299"/>
+        <location filename="../../src/encoder_controller.cpp" line="9310"/>
         <source>Could not write %1: %2</source>
         <translation>לא ניתן לכתוב את %1: %2</translation>
     </message>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9318"/>
+        <location filename="../../src/encoder_controller.cpp" line="9329"/>
         <source>This build carries no embedded notices file (:/notices/NOTICES.txt was not compiled in); the NOTICES.txt beside the application and the repository&apos;s LICENSE say what it ships.</source>
         <translation>בנייה זו אינה נושאת קובץ הודעות מוטמע (:/notices/NOTICES.txt לא הודר לתוכה); קובץ NOTICES.txt שליד היישום וקובץ LICENSE שבמאגר אומרים מה היא כוללת.</translation>
     </message>
@@ -4626,394 +4626,429 @@
         <translation>בחירת תיקיית פלט</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="108"/>
+        <location filename="../qml/PreferencesDialog.qml" line="117"/>
         <source>Save diagnostics</source>
         <translation>שמירת נתוני אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="111"/>
+        <location filename="../qml/PreferencesDialog.qml" line="106"/>
+        <location filename="../qml/PreferencesDialog.qml" line="120"/>
         <source>Text files (*.txt)</source>
         <translation>קובצי טקסט (*.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="111"/>
+        <location filename="../qml/PreferencesDialog.qml" line="105"/>
+        <location filename="../qml/PreferencesDialog.qml" line="450"/>
+        <source>Choose the file of decryption keys</source>
+        <translation>בחירת קובץ מפתחות הפענוח</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="106"/>
+        <location filename="../qml/PreferencesDialog.qml" line="120"/>
         <source>All files (*)</source>
         <translation>כל הקבצים (*)</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="141"/>
-        <location filename="../qml/PreferencesDialog.qml" line="144"/>
+        <location filename="../qml/PreferencesDialog.qml" line="150"/>
+        <location filename="../qml/PreferencesDialog.qml" line="153"/>
         <source>Settings</source>
         <translation>הגדרות</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="162"/>
+        <location filename="../qml/PreferencesDialog.qml" line="171"/>
         <source>APPEARANCE</source>
         <translation>מראה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="164"/>
-        <location filename="../qml/PreferencesDialog.qml" line="166"/>
+        <location filename="../qml/PreferencesDialog.qml" line="173"/>
+        <location filename="../qml/PreferencesDialog.qml" line="175"/>
         <source>Theme</source>
         <translation>ערכת נושא</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="168"/>
+        <location filename="../qml/PreferencesDialog.qml" line="177"/>
         <source>Light</source>
         <translation>בהיר</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="169"/>
+        <location filename="../qml/PreferencesDialog.qml" line="178"/>
         <source>Dark</source>
         <translation>כהה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="170"/>
-        <location filename="../qml/PreferencesDialog.qml" line="193"/>
-        <location filename="../qml/PreferencesDialog.qml" line="213"/>
+        <location filename="../qml/PreferencesDialog.qml" line="179"/>
+        <location filename="../qml/PreferencesDialog.qml" line="202"/>
+        <location filename="../qml/PreferencesDialog.qml" line="222"/>
         <source>System</source>
         <translation>מערכת</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="176"/>
+        <location filename="../qml/PreferencesDialog.qml" line="185"/>
         <source>Light and dark are each hand-tuned per palette; the level thresholds never move.</source>
         <translation>מצב בהיר ומצב כהה מכוילים ידנית לכל פלטה בנפרד; ספי הרמה לעולם אינם משתנים.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="181"/>
-        <location filename="../qml/PreferencesDialog.qml" line="184"/>
+        <location filename="../qml/PreferencesDialog.qml" line="190"/>
+        <location filename="../qml/PreferencesDialog.qml" line="193"/>
         <source>Text size</source>
         <translation>גודל טקסט</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="199"/>
+        <location filename="../qml/PreferencesDialog.qml" line="208"/>
         <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger. Some panels have a fixed height and can clip the largest sizes — docs/forge/gui/accessibility.md lists them.</source>
         <translation>כל גודל בחלון עוקב אחרי זה; 100% הוא הגודל שבו הוא מוצג. &apos;מערכת&apos; לוקחת את גודל הטקסט ששולחן העבודה מדווח וסופרת 9 pt כ-100%, ולכן בשולחן עבודה שגודל הבסיס שלו גדול יותר גם החלון מתחיל גדול יותר. חלק מהלוחות עדיין מחזיקים את הבקרות שלהם בגובה קבוע ועלולים לחתוך את הגדלים הגדולים ביותר — docs/forge/gui/accessibility.md אומר אילו.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="208"/>
-        <location filename="../qml/PreferencesDialog.qml" line="211"/>
+        <location filename="../qml/PreferencesDialog.qml" line="217"/>
+        <location filename="../qml/PreferencesDialog.qml" line="220"/>
         <source>Motion</source>
         <translation>תנועה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="214"/>
+        <location filename="../qml/PreferencesDialog.qml" line="223"/>
         <source>Reduced</source>
         <translation>מופחתת</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="215"/>
+        <location filename="../qml/PreferencesDialog.qml" line="224"/>
         <source>Full</source>
         <translation>מלאה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="221"/>
+        <location filename="../qml/PreferencesDialog.qml" line="230"/>
         <source>Reduced draws the waiting mark as three still squares instead of a turning spinner, and holds the Guided wizard&apos;s movement preview still. System follows the desktop&apos;s own setting for animation.</source>
         <translation>מופחתת מציירת את חיווי ההמתנה כשלושה ריבועים נייחים במקום עיגול מסתובב, ומקפיאה את תצוגת התנועה של האשף המודרך. מערכת עוקבת אחר הגדרת האנימציה של שולחן העבודה.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="226"/>
-        <location filename="../qml/PreferencesDialog.qml" line="229"/>
+        <location filename="../qml/PreferencesDialog.qml" line="235"/>
+        <location filename="../qml/PreferencesDialog.qml" line="238"/>
         <source>Palette</source>
         <translation>פלטה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="232"/>
+        <location filename="../qml/PreferencesDialog.qml" line="241"/>
         <source>Signal — the design system&apos;s red</source>
         <translation>Signal — האדום של מערכת העיצוב</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="233"/>
+        <location filename="../qml/PreferencesDialog.qml" line="242"/>
         <source>Ink — a cooler blue</source>
         <translation>Ink — כחול קריר יותר</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="234"/>
+        <location filename="../qml/PreferencesDialog.qml" line="243"/>
         <source>Console — studio amber</source>
         <translation>Console — ענבר אולפן</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="235"/>
+        <location filename="../qml/PreferencesDialog.qml" line="244"/>
         <source>System — the desktop&apos;s accent colour</source>
         <translation>מערכת — צבע ההדגשה של שולחן העבודה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="246"/>
+        <location filename="../qml/PreferencesDialog.qml" line="255"/>
         <source>System follows the accent colour of the desktop. Windows, macOS and KDE have one. On other desktops, it uses the highlight colour. If you change it in the OS Settings, it changes here immediately.</source>
         <translation>מערכת עוקבת אחר צבע ההדגשה שחושף שולחן העבודה — Windows, macOS ו-KDE מספקים אחד באופן טבעי; במקומות אחרים חוזרים לצבע ההדגשה המובנה. שינוי בהגדרות המערכת מופיע כאן באופן חי.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="255"/>
-        <location filename="../qml/PreferencesDialog.qml" line="290"/>
+        <location filename="../qml/PreferencesDialog.qml" line="264"/>
+        <location filename="../qml/PreferencesDialog.qml" line="299"/>
         <source>Language</source>
         <translation>שפה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="291"/>
+        <location filename="../qml/PreferencesDialog.qml" line="300"/>
         <source>Switches the app&apos;s own text; Arabic, Hebrew and Yiddish also mirror the whole window right-to-left.</source>
         <translation>מחליף את הטקסט של היישום עצמו; ערבית, עברית ויידיש גם משקפות את כל החלון מימין לשמאל.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="305"/>
+        <location filename="../qml/PreferencesDialog.qml" line="314"/>
         <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
         <translation>מערכת עוקבת אחר השפה ששולחן העבודה מוגדר אליה. התרגומים נוצרו במכונה ולא נקראו בידי דובר.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="311"/>
-        <location filename="../qml/PreferencesDialog.qml" line="313"/>
+        <location filename="../qml/PreferencesDialog.qml" line="320"/>
+        <location filename="../qml/PreferencesDialog.qml" line="322"/>
         <source>Meters — show</source>
         <translation>מדים — הצג</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="315"/>
+        <location filename="../qml/PreferencesDialog.qml" line="324"/>
         <source>Every coded channel</source>
         <translation>כל ערוץ מקודד</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="316"/>
+        <location filename="../qml/PreferencesDialog.qml" line="325"/>
         <source>Only speakers a receiver drives</source>
         <translation>רק רמקולים שמפעיל מקלט</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="322"/>
+        <location filename="../qml/PreferencesDialog.qml" line="331"/>
         <source>A stream can carry channels no speaker plays — silent beds under objects, or positions a dependent substream replaces. Showing every coded channel tells you what is in the file; showing rendered speakers tells you what a listener hears.</source>
         <translation>זרם יכול לשאת ערוצים שאף רמקול אינו מנגן — מצעים שקטים מתחת לאובייקטים, או מיקומים שזרם-משנה תלוי מחליף. הצגת כל ערוץ מקודד מראה מה נמצא בקובץ; הצגת רמקולים מעובדים מראה מה המאזין שומע בפועל.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="327"/>
+        <location filename="../qml/PreferencesDialog.qml" line="336"/>
         <source>EXPLANATIONS</source>
         <translation>הסברים</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="329"/>
+        <location filename="../qml/PreferencesDialog.qml" line="338"/>
         <source>Show the plain-language notes beside controls</source>
         <translation>הצגת הערות בשפה פשוטה לצד הבקרות</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="335"/>
+        <location filename="../qml/PreferencesDialog.qml" line="344"/>
         <source>Warn before a choice changes the codec</source>
         <translation>התראה לפני שבחירה משנה את המקודד</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="341"/>
+        <location filename="../qml/PreferencesDialog.qml" line="350"/>
         <source>The codec always follows the channels either way — the warning only makes the moment it changes a deliberate one.</source>
         <translation>המקודד תמיד עוקב אחר הערוצים בכל מקרה — האזהרה רק הופכת את רגע השינוי למכוון.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="352"/>
+        <location filename="../qml/PreferencesDialog.qml" line="361"/>
         <source>WHEN FORGE OPENS</source>
         <translation>בעת פתיחת FORGE</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="354"/>
-        <location filename="../qml/PreferencesDialog.qml" line="356"/>
+        <location filename="../qml/PreferencesDialog.qml" line="363"/>
+        <location filename="../qml/PreferencesDialog.qml" line="365"/>
         <source>Controls</source>
         <translation>בקרות</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="359"/>
+        <location filename="../qml/PreferencesDialog.qml" line="368"/>
         <source>Guided — one step at a time</source>
         <translation>מודרך — צעד אחר צעד</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="360"/>
+        <location filename="../qml/PreferencesDialog.qml" line="369"/>
         <source>Advanced — all the format controls</source>
         <translation>מתקדם — כל בקרות הפורמט</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="361"/>
+        <location filename="../qml/PreferencesDialog.qml" line="370"/>
         <source>Expert — coding tools and broadcast metadata</source>
         <translation>מומחה — כלי קידוד ומטא-נתוני שידור</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="362"/>
+        <location filename="../qml/PreferencesDialog.qml" line="371"/>
         <source>Whatever I used last</source>
         <translation>מה שהשתמשתי בו לאחרונה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="373"/>
+        <location filename="../qml/PreferencesDialog.qml" line="382"/>
         <source>Guided asks a question per step and applies the constraints for you. Advanced shows the format, channels and objects at once. Expert adds the Annex E tools and the metadata panel.</source>
         <translation>מודרך שואל שאלה בכל שלב ומחיל את המגבלות עבורך. מתקדם מציג את הפורמט, הערוצים והאובייקטים בבת אחת. מומחה מוסיף את כלי נספח E ואת לוח המטא-נתונים.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="377"/>
+        <location filename="../qml/PreferencesDialog.qml" line="386"/>
         <source>Reopen the last session&apos;s sources and assignments</source>
         <translation>פתיחה מחדש של המקורות וההקצאות מהפעלה האחרונה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="383"/>
+        <location filename="../qml/PreferencesDialog.qml" line="392"/>
         <source>Start on the last screen I was on</source>
         <translation>התחלה במסך האחרון שבו הייתי</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="391"/>
+        <location filename="../qml/PreferencesDialog.qml" line="400"/>
         <source>FILES AND RUNS</source>
         <translation>קבצים והרצות</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="393"/>
+        <location filename="../qml/PreferencesDialog.qml" line="402"/>
         <source>Output folder</source>
         <translation>תיקיית פלט</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="403"/>
+        <location filename="../qml/PreferencesDialog.qml" line="412"/>
         <source>Beside the first source</source>
         <translation>לצד המקור הראשון</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="410"/>
+        <location filename="../qml/PreferencesDialog.qml" line="419"/>
+        <location filename="../qml/PreferencesDialog.qml" line="449"/>
         <source>Choose…</source>
         <translation>בחירה…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="415"/>
+        <location filename="../qml/PreferencesDialog.qml" line="424"/>
+        <location filename="../qml/PreferencesDialog.qml" line="456"/>
         <source>Reset</source>
         <translation>איפוס</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="421"/>
-        <location filename="../qml/PreferencesDialog.qml" line="424"/>
+        <location filename="../qml/PreferencesDialog.qml" line="430"/>
+        <source>Decryption keys</source>
+        <translation>מפתחות פענוח</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="441"/>
+        <source>From the environment</source>
+        <translation>מהסביבה</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="442"/>
+        <source>None</source>
+        <translation>ללא</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="457"/>
+        <source>Use no file of decryption keys</source>
+        <translation>לא להשתמש בקובץ מפתחות פענוח</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="469"/>
+        <source>A text file with the keys for encrypted MP4, WebM and transport streams, which you must already have. It applies at once, to files that you open after this. Forge keeps the path, and not the keys.</source>
+        <translation>קובץ טקסט עם המפתחות לקובצי MP4 ו‑WebM ולזרמי תעבורה מוצפנים, שכבר חייבים להיות ברשותך. הוא חל מיד, על קבצים שייפתחו לאחר מכן. Forge שומר את הנתיב, ולא את המפתחות.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="472"/>
+        <location filename="../qml/PreferencesDialog.qml" line="475"/>
         <source>Name new files</source>
         <translation>שם לקבצים חדשים</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="432"/>
+        <location filename="../qml/PreferencesDialog.qml" line="483"/>
         <source>{source} is the first source&apos;s own name, {ext} the suffix the plan derives — a pattern with neither would name every encode identically.</source>
         <translation>{source} הוא השם העצמי של המקור הראשון, {ext} הוא הסיומת שהתוכנית גוזרת — תבנית ללא אף אחד מהם הייתה מכנה כל קידוד באותו שם בדיוק.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="436"/>
+        <location filename="../qml/PreferencesDialog.qml" line="487"/>
         <source>Keep partial output when a run fails</source>
         <translation>שמירת פלט חלקי כאשר הרצה נכשלת</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="442"/>
+        <location filename="../qml/PreferencesDialog.qml" line="493"/>
         <source>A failed or cancelled run&apos;s frames are kept beside the intended output as &lt;name&gt;.partial.&lt;ext&gt; — named, never silently discarded.</source>
         <translation>המסגרות של הרצה שנכשלה או בוטלה נשמרות לצד הפלט המיועד בשם &lt;name&gt;.partial.&lt;ext&gt; — בעלות שם, ולעולם לא נמחקות בשקט.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="453"/>
+        <location filename="../qml/PreferencesDialog.qml" line="504"/>
         <source>DEFAULTS FOR A NEW ENCODE</source>
         <translation>ברירות מחדל לקידוד חדש</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="455"/>
-        <location filename="../qml/PreferencesDialog.qml" line="457"/>
+        <location filename="../qml/PreferencesDialog.qml" line="506"/>
+        <location filename="../qml/PreferencesDialog.qml" line="508"/>
         <source>Container</source>
         <translation>מכל</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="464"/>
-        <location filename="../qml/PreferencesDialog.qml" line="466"/>
+        <location filename="../qml/PreferencesDialog.qml" line="515"/>
+        <location filename="../qml/PreferencesDialog.qml" line="517"/>
         <source>Rate mode</source>
         <translation>מצב קצב</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="468"/>
+        <location filename="../qml/PreferencesDialog.qml" line="519"/>
         <source>Constant</source>
         <translation>קבוע</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="469"/>
+        <location filename="../qml/PreferencesDialog.qml" line="520"/>
         <source>Variable</source>
         <translation>משתנה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="475"/>
-        <location filename="../qml/PreferencesDialog.qml" line="478"/>
+        <location filename="../qml/PreferencesDialog.qml" line="526"/>
+        <location filename="../qml/PreferencesDialog.qml" line="529"/>
         <source>Bit rate</source>
         <translation>קצב סיביות</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="481"/>
-        <location filename="../qml/PreferencesDialog.qml" line="485"/>
+        <location filename="../qml/PreferencesDialog.qml" line="532"/>
+        <location filename="../qml/PreferencesDialog.qml" line="536"/>
         <source>%1 kbps</source>
         <translation>%1 קילוסיביות לשנייה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="495"/>
-        <location filename="../qml/PreferencesDialog.qml" line="506"/>
+        <location filename="../qml/PreferencesDialog.qml" line="546"/>
+        <location filename="../qml/PreferencesDialog.qml" line="557"/>
         <source>VBR quality</source>
         <translation>איכות VBR</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="516"/>
-        <location filename="../qml/PreferencesDialog.qml" line="518"/>
+        <location filename="../qml/PreferencesDialog.qml" line="567"/>
+        <location filename="../qml/PreferencesDialog.qml" line="569"/>
         <source>DRC profile</source>
         <translation>פרופיל DRC</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="526"/>
+        <location filename="../qml/PreferencesDialog.qml" line="577"/>
         <source>Measure loudness and set dialnorm from it</source>
         <translation>מדידת רמת הקול וקביעת dialnorm על פיה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="532"/>
+        <location filename="../qml/PreferencesDialog.qml" line="583"/>
         <source>The codec is not a default — it follows the channels you pick, and there is no default channel layout for the same reason. Variable rate applies to Dolby Digital Plus files only.</source>
         <translation>המקודד אינו ברירת מחדל — הוא עוקב אחר הערוצים שבחרת, ומאותה סיבה אין פריסת ערוצים כברירת מחדל. קצב משתנה חל רק על קובצי Dolby Digital Plus.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="537"/>
+        <location filename="../qml/PreferencesDialog.qml" line="588"/>
         <source>CAPTURE</source>
         <translation>לכידה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="539"/>
+        <location filename="../qml/PreferencesDialog.qml" line="590"/>
         <source>Start monitoring as soon as a device is chosen</source>
         <translation>התחלת ניטור מיד עם בחירת התקן</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="545"/>
+        <location filename="../qml/PreferencesDialog.qml" line="596"/>
         <source>Ask for a filename before recording</source>
         <translation>בקשת שם קובץ לפני ההקלטה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="551"/>
+        <location filename="../qml/PreferencesDialog.qml" line="602"/>
         <source>Left unticked, Record writes straight to the output folder under a timestamped take name — the run strip and status line always say where.</source>
         <translation>אם לא מסומן, ההקלטה נכתבת ישירות לתיקיית הפלט תחת שם צילום עם חותמת זמן — רצועת ההרצה ושורת הסטטוס תמיד אומרות איפה.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="556"/>
+        <location filename="../qml/PreferencesDialog.qml" line="607"/>
         <source>COMMAND LINE</source>
         <translation>שורת פקודה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="558"/>
+        <location filename="../qml/PreferencesDialog.qml" line="609"/>
         <source>Keep the forge line visible</source>
         <translation>השארת שורת forge גלויה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="569"/>
+        <location filename="../qml/PreferencesDialog.qml" line="620"/>
         <source>DIAGNOSTICS</source>
         <translation>נתוני אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="571"/>
+        <location filename="../qml/PreferencesDialog.qml" line="622"/>
         <source>A plain-text file for a bug report. It has the versions, the platform, the loaded files, the settings and the last messages of the window. It has no audio, no part of your files, no signing key and no value of an environment variable. It only says if the two signing variables have a value.</source>
         <translation>קובץ טקסט פשוט לצירוף לדוח באג: הגרסאות, הפלטפורמה של המכונה הזאת, מה נטען, ההגדרות שבתוקף וההודעות האחרונות שהחלון רשם ביומן. הוא אינו נושא אודיו, אף חלק מקובץ שטענתם, אף מפתח חתימה ואף ערך של משתנה סביבה — רק האם שני משתני החתימה מוגדרים בכלל.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="579"/>
+        <location filename="../qml/PreferencesDialog.qml" line="630"/>
         <source>Save diagnostics…</source>
         <translation>שמרו נתוני אבחון…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="580"/>
+        <location filename="../qml/PreferencesDialog.qml" line="631"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>כותב קובץ תמיכה בטקסט פשוט במקום שתבחרו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="602"/>
+        <location filename="../qml/PreferencesDialog.qml" line="653"/>
         <source>About Forge…</source>
         <translation>אודות Forge…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="610"/>
+        <location filename="../qml/PreferencesDialog.qml" line="661"/>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="615"/>
+        <location filename="../qml/PreferencesDialog.qml" line="666"/>
         <source>Save</source>
         <translation>שמירה</translation>
     </message>
@@ -5388,8 +5423,8 @@
     </message>
     <message>
         <location filename="../qml/StreamPlayerDialog.qml" line="49"/>
-        <source>TrueHD in a container (*.mkv *.mp4 *.m4a *.m2ts *.ts)</source>
-        <translation>TrueHD במכולה (*.mkv *.mp4 *.m4a *.m2ts *.ts)</translation>
+        <source>Containers (*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts)</source>
+        <translation>מכולות (*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts)</translation>
     </message>
     <message>
         <location filename="../qml/StreamPlayerDialog.qml" line="50"/>

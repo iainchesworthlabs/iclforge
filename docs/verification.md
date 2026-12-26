@@ -348,7 +348,14 @@ $ ffmpeg -v error -f eac3 -i two.ec3 -f null -
 
 FFmpeg can decode each programme after you separate them with `iclforge::ac3::split_access_units(stream, programme)`. `forge mkv` writes the first programme, and `forge mp4 programme=N` writes one of them. `tools/ci/run_codec_matrix.sh` decodes these files with FFmpeg. An MP4 with all the programmes gets a different check: `forge demux` must return the same bytes.
 
-**Enhanced coupling has no external reference.** FFmpeg has no code for its syntax, and does not even refuse these streams correctly. The CI check in `tools/ci/quality_race.py` uses our decoder (`decode_scores_ours`). Thus it cannot find an error that the encoder and the decoder have in common.
+**Enhanced coupling has no external reference decoder.** FFmpeg has no code for its syntax, and does not even refuse these streams correctly. The CI check in `tools/ci/quality_race.py` uses our decoder (`decode_scores_ours`). Thus it cannot find an error that the encoder and the decoder have in common.
+
+A comparison with a different encoder found such an error in December 2026. [FFmpeg ticket 10958](https://trac.ffmpeg.org/ticket/10958) gives two stereo streams of one song from a Dolby encoder. The stream at 88 kbit/s uses enhanced coupling. The stream at 96 kbit/s uses standard coupling, and FFmpeg decodes it.
+
+- **The error.** In the coupled band, our decoder was 6 dB too quiet and our encoder was 6 dB too loud. A round trip did not show this.
+- **After the correction.** The two streams agree to 0.33 dB from 1.3 to 9 kHz. For the stream at 96 kbit/s, our decoder agrees with FFmpeg to 0.04 dB in the coupled band.
+
+We cannot distribute the song, so CI does not do this comparison again. `libs/ac3/tests/encoder/test_enhanced_coupling.cpp` compares the level with the formula of the standard, and `testdata/bitalloc_goldens.hpp` has the bit allocation for a coupling channel that starts at bin 13.
 
 **Transient pre-noise processing has a partial reference.** FFmpeg decodes these streams without the correction, and agrees with our decoder to 37 to 40 dB below 4 kHz. The Reference Player of Dolby applies the correction, and agrees to about 70 dB. This comparison found an error in the position of the correction, which is now correct (`iclforge/ac3/decoder/transient_prenoise.hpp`). The gold-reference check has five seconds of the DEE stream. `libs/ac3/tests/decoder/test_eac3_transient_prenoise.cpp` tests the positions.
 
@@ -425,7 +432,7 @@ None of these is an error in `forge`. The tools of Dolby are the only reference 
 
 **The encryption is not tested.** For 76 of the 108 files, streamdemuxer gave "Need a key for decryption". The correct key in different formats made no difference. Thus the check does not run the decryption tests.
 
-With `--require-decrypt`, this is an error. GPAC and FFmpeg are the only references for the decryption. A newer streamdemuxer, or a protected stream from Dolby with a public key, can answer this question.
+With `--require-decrypt`, this is an error. The other programs in [Protected files](#protected-files) are the references for the decryption. A newer streamdemuxer, or a protected stream from Dolby with a public key, can answer this question.
 
 **Files that the tool does not read.** streamdemuxer writes nothing for the 32 files with a clear entry beside an `enca` entry. It also crashes on an MP4 with fragments from GPAC (`MP4Box -frag`), but it reads those of `forge`.
 
@@ -449,6 +456,25 @@ You can use it by hand:
 | File | Version and date of the validator | Result | Error |
 |---|---|---|---|
 | (not run) | | | |
+
+## Protected files
+
+The readers decrypt a protected track with the key of the operator ([Protected files](concepts/protected-files.md)). A test that encrypts and decrypts with the same code can only agree with itself. Thus the committed files in `testdata/protected/` come from other programs, or were read by them:
+
+| Protection | Reference |
+|---|---|
+| AES-128 | The vectors of FIPS 197 and NIST SP 800-38A |
+| Common Encryption in MP4 | Files from Shaka Packager 3.9.3 (four schemes, a clear start, a change of key) and GPAC 2.2.1 (a file without fragments) |
+| Common Encryption with subsamples | Files from `cenc_make_protected.py`, which Shaka Packager, GPAC and FFmpeg 6.1.1 decrypt. Not each program reads each file. |
+| IAMF in protected MP4 | A file from GPAC. The two other files are from this project. |
+| WebM encryption | A file from Shaka Packager |
+| HLS SAMPLE-AES | Files from Shaka Packager: AC-3, 7.1 E-AC-3 and E-AC-3 with two programmes |
+| DVB-CISSA | The vectors in ETSI TS 103 127 Annex B. No program that we have writes such a stream. |
+| TrueHD and AC-4 | Files from this project only. FFmpeg decrypts the TrueHD files with `cenc` and `cbcs` to the same bytes. |
+
+Each test compares the decrypted stream with the clear stream, byte for byte. It also tries an absent and an incorrect key, and examines the text of the error for a key. Where the programs do not agree, [`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md#common-encryption) gives the interpretation that we selected.
+
+We had no file from a commercial service, and no text of ISO/IEC 23001-7.
 
 ## Going the other way: published conformance vectors
 

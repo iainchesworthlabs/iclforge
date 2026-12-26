@@ -252,6 +252,6 @@ LSB bypass is independent of the generators (§10.2.1). It is one bit for each s
 
 **Signatures.** The protection field of the evolution frame can have a tag for each frame, made with your own key. A gate can remove the object layer of the frames with an incorrect tag (`iclforge::truehd::signing`, [Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). This function is from iclforge, and a licensed decoder does not accept it as authentic from Dolby. There is no signature for a full TrueHD stream. The specification describes one in the container of [AC-4 content signing](signing.md#ac-4-content-signing), but no stream that we examined has it ([other codecs](signing.md#the-seam-for-other-codecs)).
 
-**Protected files.** The MP4 reader refuses a protected `mlpa` track (Common Encryption) and gives the name of the scheme. There is no test of this with an `mlpa` track.
+**Protected files.** The MP4 reader decrypts a protected `mlpa` track (Common Encryption) if you supply its key ([Protected files](../concepts/protected-files.md)). The tests use files that this project encrypted, because no other program that we have can encrypt an `mlpa` track.
 
 **In the applications.** The Forge GUI, Hearth and Crucible use this library, and Hearth sends TrueHD to a receiver as MAT. `forge play` also sends TrueHD as MAT, or plays the decode. `forge live` and `forge fmp4` refuse TrueHD. [Development status](development-status.md#truehd-mlp) has a row for each application, binding and container.

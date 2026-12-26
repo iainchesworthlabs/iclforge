@@ -45,11 +45,13 @@
 #include "iclforge/ac3/io/elementary.hpp"
 
 #include "hearth_controller.hpp"
+#include "decryption_key_setting.hpp"
 #include "language_manager.hpp"
 #include "microphone_controller.hpp"
 #include "microphone_input.hpp"
 #include "multi_track_files.hpp"
 #include "network_controller.hpp"
+#include "operator_keys.hpp"
 #include "qml_garbage.hpp"
 #include "test_room.hpp"
 
@@ -765,6 +767,11 @@ public slots:
             *qGuiApp, *engine, QStringLiteral("hearth"));
         qmlRegisterSingletonInstance("HearthLanguage", 1, 0, "LanguageManager",
                                      language_manager_.get());
+        decryption_keys_ =
+            std::make_unique<DecryptionKeySetting>(iclforge::apps::set_operator_keys);
+        decryption_keys_->applyInitial();
+        qmlRegisterSingletonInstance("HearthDecryption", 1, 0, "DecryptionKeySetting",
+                                     decryption_keys_.get());
         // Before the microphone singleton is first used, which is when the QML makes it: every
         // suite has the scripted microphone, so none of them lists or opens a person's.
         iclforge::hearth::ui::MicrophoneController::set_test_input_factory(
@@ -777,6 +784,7 @@ private:
     std::optional<QTemporaryDir> scratch_;
     std::shared_ptr<MicrophoneScript> microphone_script_ = std::make_shared<MicrophoneScript>();
     std::unique_ptr<LanguageManager> language_manager_;
+    std::unique_ptr<DecryptionKeySetting> decryption_keys_;
     std::unique_ptr<TestServices> test_services_;
 };
 

@@ -23,10 +23,12 @@
 #include <optional>
 #include <vector>
 
+#include "../../../shared/preferences/src/decryption_key_setting.hpp"
 #include "../../../shared/preferences/src/language_manager.hpp"
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/ac3/version.hpp"
 #include "iclforge/base/crypto/pem.hpp"
+#include "operator_keys.hpp"
 #include "qml_garbage.hpp"
 #include "test_pki.hpp"
 
@@ -373,6 +375,10 @@ public slots:
         language_manager_->applyInitialLanguage();
         engine->rootContext()->setContextProperty(QStringLiteral("languageManager"),
                                                    &*language_manager_);
+        decryption_keys_.emplace(iclforge::apps::set_operator_keys);
+        decryption_keys_->applyInitial();
+        engine->rootContext()->setContextProperty(QStringLiteral("decryptionKeySetting"),
+                                                  &*decryption_keys_);
         // Same context property, same value, main.cpp installs: without it
         // AboutDialog's version line is a ReferenceError here and the About
         // dialog could only ever be tested showing nothing.
@@ -387,6 +393,7 @@ public slots:
 private:
     std::optional<QTemporaryDir> scratch_;
     std::optional<LanguageManager> language_manager_;
+    std::optional<DecryptionKeySetting> decryption_keys_;
     std::optional<AudioFixtures> audio_fixtures_;
     CliRunner cli_runner_;
 };

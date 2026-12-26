@@ -618,14 +618,14 @@ TEST_CASE("elementary_stream_from_bytes names a protected MP4 track and reads no
     CHECK(mixed.error ==
           "MP4 file this build cannot demux: track 1 mixes a clear sample entry with a protected "
           "one, entry 2 (cenc, original format ec-3, default KID " +
-              kid + "), and is refused whole; decryption is not supported");
+              kid + "): no decryption key was given");
 
     const auto plain = iclforge::apps::elementary_stream_from_bytes(read("cenc-enca-only.mp4"));
     CHECK(plain.bytes.empty());
     CHECK(plain.error ==
           "MP4 file this build cannot demux: track 1 is protected (cenc, original format ec-3, "
           "default KID " +
-              kid + "); decryption is not supported");
+              kid + "): no decryption key was given");
 
     const auto cbcs = iclforge::apps::elementary_stream_from_bytes(read("cbcs-enca-only.mp4"));
     CHECK(cbcs.bytes.empty());

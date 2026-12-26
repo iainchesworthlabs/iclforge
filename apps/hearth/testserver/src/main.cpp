@@ -1426,7 +1426,7 @@ int main(int argc, char** argv) {
 
     auto store = iclforge::hearth::testserver::FileServerStore::open(state_directory);
     if (!store) {
-        std::cerr << "hearth-testserver: " << store.error() << "\n";
+        std::cerr << "hearth-testserver: " << iclforge::base::crypto::escape_text(store.error()) << "\n";
         return kExitUsage;
     }
     Events events;
@@ -1440,7 +1440,7 @@ int main(int argc, char** argv) {
                                        .mdns_interfaces = {}},
                                       **store, events);
     if (!host) {
-        std::cerr << "hearth-testserver: " << host.error() << "\n";
+        std::cerr << "hearth-testserver: " << iclforge::base::crypto::escape_text(host.error()) << "\n";
         return kExitUsage;
     }
     note("server " + (*host)->server_id().substr(0, 8) + " (\"" + server_name + "\")");

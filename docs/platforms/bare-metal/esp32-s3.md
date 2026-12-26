@@ -542,7 +542,7 @@ These methods make the player fast:
 - **JOC runs in single precision.** The QMF banks `dsp::QmfAnalysisF` and `dsp::QmfSynthesisF` are `float`. They agree with the `double` banks to 140 dB (`test_joc_single.cpp`).
 - **The second core does part of the work.** The `decode-lane` task does the inverse transforms, the QMF analysis of the bed, the JOC objects and part of the enhanced coupling. The PCM is the same on one core and on two (`libs/ac3/tests/decoder/test_lanes.cpp`).
 
-`CONFIG_ICLFORGE_EXAMPLE_DECODE_LANE` sets the use of the second core. It is on by default only on a part with PSRAM. The task has a stack of 12 KB in internal RAM, or 16 KB when the decode stack is in PSRAM. It also uses 23 KB of PSRAM for enhanced coupling. CI runs it in one shape (`sdkconfig.ci-lane`).
+`CONFIG_ICLFORGE_EXAMPLE_DECODE_LANE` sets the use of the second core. It is on by default only on a part with PSRAM. The task has a stack of 12 KB in internal RAM, or in PSRAM when the decode stack is there. In the PSRAM it has 16 KB, or 24 KB for the Sendspin player of an image with AC-4. It also uses 23 KB of PSRAM for enhanced coupling. CI runs it in one shape (`sdkconfig.ci-lane`).
 
 **These streams are too slow:** enhanced coupling at 7.1.4, and objects on a 7.1.4 layout. The two cores read the same PSRAM through the same cache. One object takes 3.1 ms to 3.7 ms of a frame here, and 1.0 ms to 1.4 ms on the P4.
 

@@ -112,6 +112,7 @@ TEST_CASE("the gui report carries the named facts and no signing value",
     facts.platform.emplace_back("os", "Windows 11");
     facts.env_key_file_set = true;
     facts.env_key_inline_set = false;
+    facts.env_decryption_inline_set = true;
 
     SourceFacts source;
     source.name = "stems.wav";
@@ -156,6 +157,9 @@ TEST_CASE("the gui report carries the named facts and no signing value",
     // Whether the variables are set, never what they hold.
     REQUIRE(has(report, "ICLFORGE_SIGNING_KEY_FILE: set"));
     REQUIRE(has(report, "ICLFORGE_SIGNING_KEY: not set"));
+    REQUIRE(has(report, "key file in Preferences: not set"));
+    REQUIRE(has(report, "ICLFORGE_DECRYPTION_KEYS_FILE: not set"));
+    REQUIRE(has(report, "ICLFORGE_DECRYPTION_KEYS: set"));
 
     // And the key path is gone from BOTH the whitelisted setting (structurally,
     // by the signing/ rule) and the ring's message (by the scrub).

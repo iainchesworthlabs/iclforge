@@ -1481,14 +1481,15 @@ A change that breaks one of these rules gets a new version.
 | `format` | `"matroska"`, `"mp4"` or `"mpegts"` |
 | `codec_id` | The Matroska CodecID or the MP4 sample entry, such as `"A_EAC3"`, `"ec-3"` or `"ac-4"`. `null` for MPEG-TS. |
 | `track`, `language`, `samples`, `sample_rate_hz`, `channels` | The values of the track. Each is `null` if the container does not give it. MPEG-TS does not. |
+| `protection` | The protection of the track that `forge` decrypted with your key, or `null`. Refer to its members below. |
 | `other_tracks` | The other tracks of the file, in the order of the file, 64 maximum. It is empty for MPEG-TS. |
 | `mp4` | The MP4 data. `null` for the other formats. |
 | `mpegts` | The MPEG-TS data. `null` for the other formats. |
 
-An entry of `other_tracks` has `track`, `kind` (`"audio"`, `"video"`, `"text"` or `"other"`), `codec_id` (such as `"avc1"`, `"tx3g"` or `"S_TEXT/UTF8"`), `language` and `protection`. `protection` is `null` for a track that is not protected. An MP4 track with an `enca` or `encv` sample entry uses Common Encryption, which this build does not decrypt. For that track, `protection` has these members:
+An entry of `other_tracks` has `track`, `kind` (`"audio"`, `"video"`, `"text"` or `"other"`), `codec_id` (such as `"avc1"`, `"tx3g"` or `"S_TEXT/UTF8"`), `language` and `protection`. `protection` is `null` for a track that is not protected. For a protected track, it has these members:
 
-- `entry_type`
-- `scheme`: `"cenc"`, `"cbc1"`, `"cens"`, `"cbcs"`, or `null` if the entry gives none
+- `entry_type`: `"enca"` or `"encv"` in MP4, and `null` in the other formats
+- `scheme`: for MP4 `"cenc"`, `"cbc1"`, `"cens"`, `"cbcs"`, or `null` if the entry gives none. For the other formats `"webm"`, `"sample-aes"` or `"cissa"`
 - `original_format`: for example `"ec-3"`, or `null`
 - `default_kid`: hexadecimal digits in groups of 8-4-4-4-12, or `null` without a `tenc`
 - `default_iv_size`, `crypt_byte_block`, `skip_byte_block` and `has_clear_entry`.
@@ -1982,13 +1983,13 @@ The TrueHD must be at 48, 96 or 192 kHz. An encoded core has the 5.1 or smaller 
 
 The command reads the input in parts of 64 KiB and writes each access unit immediately. Thus it uses the same memory for a file of any length. In some MP4 files, the `moov` box comes after `mdat`. `demux` can read such a file from a path, but refuses it from a pipe, because it cannot go back in a pipe.
 
-`demux` refuses protected audio (exit `2`) and writes no file:
+For protected audio, supply your keys. The output is the clear stream:
 
-- An MP4 track with Common Encryption (an `enca` sample entry). The error gives the track, the scheme, the initial format and the default KID, and says `decryption is not supported`. This is also so for a track that has a clear part and a protected part.
-- A Matroska track with `ContentEncryption`.
-- An MPEG-TS PID with `transport_scrambling_control` set.
+```bash
+forge demux film.mp4 film.ec3 decryption-keys=keys.txt
+```
 
-`probe`, `decode`, `qc` and the other commands that open a container do the same.
+Without the correct key, `demux` stops with the exit code `2` and writes no file. The error gives the track and the key ID, but never a key. This is also so for a track that has a clear part and a protected part. `probe`, `decode`, `qc` and the other commands that open a container do the same. [Protected files](../../concepts/protected-files.md) tells which protections `forge` can read, and gives the form of the list of keys.
 
 For MPEG-TS, the output is the PES payloads in sequence. A payload is not always one access unit. The status line does not show the sample rate or the channels, because the PMT does not have them.
 
@@ -2313,7 +2314,7 @@ There is no recorded test with an HDMI or S/PDIF capture device (see [Windows](.
 All three come from the same table of commands. `forge <command> --help` (or `-h`) is the same as `forge help <command>`. It operates also if the other arguments are not correct.
 
 Each command also has `quiet` (no status output) and `verbose` (always shows the progress line on stderr). See
-[Options & grammars](metadata-options.md#common-options-every-command-quiet-verbose).
+[Options & grammars](metadata-options.md#common-options-every-command-quiet-verbose-decryption-keys).
 
 ### Exit codes
 

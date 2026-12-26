@@ -172,3 +172,30 @@ TEST_CASE("an adaptive hybrid transform channel is dithered where it has no bits
     CHECK(dithered > level(false) + 10.0);
     CHECK(dithered < band_db(source[0], 8000.0, 16000.0));
 }
+
+TEST_CASE("enhanced coupling keeps the level of a loud tone in both channels",
+          "[eac3][encoder][decoder][enhanced_coupling]") {
+    // The coupling channel is the sum of the two, so near full scale it has no room for the 6 dB
+    // the encoder otherwise puts on top of it.
+    constexpr std::size_t kFrames = 12;
+    for (const double level : {0.1, 0.9}) {
+        INFO("level " << level);
+        Stereo source;
+        for (std::size_t n = 0; n < kFrames * kSamplesPerFrame; ++n) {
+            const double phase = 2.0 * std::numbers::pi * 12000.3 * static_cast<double>(n) / kRate;
+            source[0].push_back(static_cast<float>(level * std::sin(phase)));
+        }
+        source[1] = source[0];
+        const auto frames =
+            encode_stereo({.bitrate_kbps = 192, .coupling = true, .enhanced = true}, source);
+        iclforge::ac3::Eac3Decoder decoder;
+        const Stereo decoded = decode_stereo(decoder, frames);
+        for (std::size_t ch = 0; ch < decoded.size(); ++ch) {
+            INFO("channel " << ch);
+            const auto settled = std::span{decoded[ch]}.subspan(kSamplesPerFrame);
+            const auto expected = std::span{source[ch]}.subspan(kSamplesPerFrame);
+            CHECK(band_db(settled, 11500.0, 12500.0) ==
+                  Catch::Approx(band_db(expected, 11500.0, 12500.0)).margin(0.5));
+        }
+    }
+}

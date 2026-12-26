@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <expected>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -13,6 +14,9 @@
 #include <utility>
 #include <vector>
 
+#include "cenc/sample_cipher.hpp"
+#include "cenc/track_encryption.hpp"
+#include "iclforge/base/crypto/decryption_keys.hpp"
 #include "isobmff_writer.hpp"
 #include "obu_io.hpp"
 #include "sequence_detail.hpp"
@@ -27,6 +31,7 @@ namespace {
 
 using detail::Cursor;
 using detail::Out;
+namespace cenc = containers::detail::cenc;
 
 // --- Writing -----------------------------------------------------------------------------------
 
@@ -649,6 +654,7 @@ struct SampleRange {
     std::uint32_t size = 0;
     std::uint32_t duration = 0;
     bool non_sync = false;
+    std::uint32_t protection = cenc::TrackDecryptor::kClear;  // what `decryptor` gave it
 };
 
 struct TrackTables {
@@ -662,7 +668,73 @@ struct TrackTables {
     std::uint32_t trex_duration = 0;
     std::uint32_t trex_size = 0;
     std::uint32_t trex_flags = 0;
+    std::uint32_t trex_description = 1;
+    // The stsd's entries, and for a track that has a protected one, the protection of its samples
+    // (Common Encryption, ISO/IEC 23001-7). `track_boxes` and the two after it are what the stbl
+    // says of the samples in it: their protection boxes, their entries and where the chunks start.
+    std::vector<cenc::EntryEncryption> entries;
+    bool has_clear_entry = false;  // of the IA ones
+    std::optional<cenc::TrackDecryptor> decryptor;
+    cenc::ScopeBoxes track_boxes;
+    std::vector<std::uint32_t> descriptions;
+    std::vector<std::size_t> chunk_starts;
 };
+
+[[nodiscard]] Error error_of(cenc::Status status) {
+    switch (status) {
+        case cenc::Status::kOk:
+        case cenc::Status::kMalformed:
+            return Error::kBadBox;
+        case cenc::Status::kUnsupported:
+        case cenc::Status::kLimit:
+            return Error::kUnsupported;
+        case cenc::Status::kMissingKey:
+            return Error::kMissingKey;
+    }
+    return Error::kUnsupported;
+}
+
+// Whether a track is refused for its protection, and not because it is damaged.
+[[nodiscard]] bool is_refusal(Error error) {
+    return error == Error::kProtected || error == Error::kMissingKey || error == Error::kWrongKey ||
+           error == Error::kUnsupported;
+}
+
+// Gives the protection boxes among `boxes` to `scope`.
+void take_protection_boxes(std::span<const std::byte> data, const std::vector<BoxView>& boxes,
+                           cenc::ScopeBoxes& scope) {
+    for (const BoxView& box : boxes) {
+        const std::uint32_t type = be32(data, box.start + 4);
+        if (cenc::ScopeBoxes::wants(type)) {
+            scope.take(type, data.subspan(box.body, box.end - box.body));
+        }
+    }
+}
+
+// Settles how the samples from `first` on are protected, once their scope's boxes are read. The
+// auxiliary information can be anywhere in the file, which is all here.
+[[nodiscard]] std::expected<void, Error> resolve_protection(
+    std::span<const std::byte> data, TrackTables& tables, std::size_t first,
+    const cenc::ScopeBoxes& boxes, const cenc::TrackDecryptor::ScopeSamples& scope,
+    bool whole_track) {
+    std::vector<std::uint32_t> records(tables.samples.size() - first);
+    cenc::TrackDecryptor& decryptor = *tables.decryptor;
+    const cenc::Status status = whole_track ? decryptor.add_track(boxes, scope, records)
+                                            : decryptor.add_fragment(boxes, scope, records);
+    if (status != cenc::Status::kOk) {
+        return std::unexpected(error_of(status));
+    }
+    while (const cenc::TrackDecryptor::Fetch* fetch = decryptor.next_fetch()) {
+        if (fetch->offset > data.size() || fetch->bytes > data.size() - fetch->offset) {
+            return std::unexpected(Error::kBadBox);
+        }
+        decryptor.fetched(data.subspan(static_cast<std::size_t>(fetch->offset), fetch->bytes));
+    }
+    for (std::size_t i = 0; i < records.size(); ++i) {
+        tables.samples[first + i].protection = records[i];
+    }
+    return {};
+}
 
 // Adds a sample that lies inside the file. A track's samples together are no larger than the file,
 // so a table of a few bytes that states a huge number of them, or many that name the same bytes,
@@ -694,30 +766,66 @@ struct FullHeader {
 }
 
 // 6.3: a protected IA track keeps its sample entry's original format ("iamf") in the frma box of
-// the sinf box of an `enca` entry. Its samples are encrypted, so this reader only notes it.
-[[nodiscard]] std::expected<bool, Error> is_protected_iamf_entry(std::span<const std::byte> data, const BoxView& entry) {
-    constexpr std::size_t kAudioSampleEntryBytes = 28;
-    if (entry.type != "enca" || entry.end - entry.body < kAudioSampleEntryBytes) {
-        return false;
-    }
-    auto children = list_boxes(data, entry.body + kAudioSampleEntryBytes, entry.end);
-    if (!children.has_value()) {
-        return std::unexpected(children.error());
-    }
-    const BoxView* sinf = find_box(*children, "sinf");
+// the sinf box of an `enca` entry. What the sinf says of the encryption, for such an entry.
+[[nodiscard]] std::expected<std::optional<cenc::EntryEncryption>, Error> read_protected_iamf_entry(
+    std::span<const std::byte> data, const std::vector<BoxView>& children) {
+    const BoxView* sinf = find_box(children, "sinf");
     if (sinf == nullptr) {
-        return false;
+        return std::nullopt;
     }
     auto protection = list_boxes(data, sinf->body, sinf->end);
     if (!protection.has_value()) {
         return std::unexpected(protection.error());
     }
     const BoxView* frma = find_box(*protection, "frma");
-    return frma != nullptr && frma->end - frma->body >= 4 && fourcc_at(data, frma->body) == "iamf";
+    if (frma == nullptr || frma->end - frma->body < 4 || fourcc_at(data, frma->body) != "iamf") {
+        return std::nullopt;
+    }
+    cenc::EntryEncryption encryption{.is_protected = true, .defaults = cenc::read_tenc({})};
+    if (const BoxView* schm = find_box(*protection, "schm");
+        schm != nullptr && schm->end - schm->body >= 12) {
+        encryption.scheme = cenc::scheme_of(fourcc_at(data, schm->body + 4));
+    }
+    if (const BoxView* schi = find_box(*protection, "schi"); schi != nullptr) {
+        auto information = list_boxes(data, schi->body, schi->end);
+        if (!information.has_value()) {
+            return std::unexpected(information.error());
+        }
+        if (const BoxView* tenc = find_box(*information, "tenc"); tenc != nullptr) {
+            encryption.defaults = cenc::read_tenc(data.subspan(tenc->body, tenc->end - tenc->body));
+        }
+    }
+    return encryption;
 }
 
-[[nodiscard]] std::expected<void, Error> read_sample_entry(std::span<const std::byte> data, const BoxView& stsd,
-                                                           TrackTables& tables, bool& is_iamf, bool& is_protected) {
+[[nodiscard]] std::expected<Bytes, Error> read_iacb(std::span<const std::byte> data,
+                                                    const std::vector<BoxView>& children) {
+    const BoxView* iacb = find_box(children, "iacb");
+    if (iacb == nullptr) {
+        return std::unexpected(Error::kNotIamf);
+    }
+    Cursor in(data.subspan(iacb->body, iacb->end - iacb->body));
+    auto version = in.u8();
+    auto size = in.leb128();
+    if (!version.has_value() || !size.has_value()) {
+        return std::unexpected(Error::kBadBox);
+    }
+    if (*version != 1) {
+        return std::unexpected(Error::kNotIamf);  // a configurationVersion this reader ignores
+    }
+    auto bytes = in.bytes(*size);
+    if (!bytes.has_value()) {
+        return std::unexpected(Error::kBadBox);
+    }
+    return Bytes(bytes->begin(), bytes->end());
+}
+
+// The entries of the stsd. The first IA one gives the Descriptor OBUs; a track that is clear at
+// first and then protected has two with the same.
+[[nodiscard]] std::expected<void, Error> read_sample_entries(std::span<const std::byte> data,
+                                                             const BoxView& stsd,
+                                                             TrackTables& tables, bool& is_iamf) {
+    constexpr std::size_t kAudioSampleEntryBytes = 28;
     auto header = full_header(data, stsd);
     if (!header.has_value() || stsd.end - header->body < 4) {
         return std::unexpected(Error::kBadBox);
@@ -727,58 +835,55 @@ struct FullHeader {
         return std::unexpected(entries.error());
     }
     for (const BoxView& entry : *entries) {
-        if (entry.type == "enca") {
-            auto protected_entry = is_protected_iamf_entry(data, entry);
-            if (!protected_entry.has_value()) {
-                return std::unexpected(protected_entry.error());
-            }
-            is_protected = is_protected || *protected_entry;
+        tables.entries.emplace_back();
+        const bool is_protected = entry.type == "enca";
+        if (entry.type != "iamf" && !is_protected) {
             continue;
         }
-        if (entry.type != "iamf") {
-            continue;
-        }
-        is_iamf = true;
-        constexpr std::size_t kAudioSampleEntryBytes = 28;
         if (entry.end - entry.body < kAudioSampleEntryBytes) {
+            if (is_protected) {
+                continue;
+            }
             return std::unexpected(Error::kBadBox);
         }
         auto children = list_boxes(data, entry.body + kAudioSampleEntryBytes, entry.end);
         if (!children.has_value()) {
             return std::unexpected(children.error());
         }
-        const BoxView* iacb = find_box(*children, "iacb");
-        if (iacb == nullptr) {
-            return std::unexpected(Error::kNotIamf);
+        if (is_protected) {
+            auto encryption = read_protected_iamf_entry(data, *children);
+            if (!encryption.has_value()) {
+                return std::unexpected(encryption.error());
+            }
+            if (!encryption->has_value()) {
+                continue;  // another codec's
+            }
+            tables.entries.back() = **encryption;
         }
-        Cursor in(data.subspan(iacb->body, iacb->end - iacb->body));
-        auto version = in.u8();
-        auto size = in.leb128();
-        if (!version.has_value() || !size.has_value()) {
-            return std::unexpected(Error::kBadBox);
+        tables.has_clear_entry = tables.has_clear_entry || !is_protected;
+        is_iamf = true;
+        // A protected entry without its Descriptor OBUs still says that the track is protected.
+        if (tables.config_obus.empty() &&
+            (!is_protected || find_box(*children, "iacb") != nullptr)) {
+            auto config = read_iacb(data, *children);
+            if (!config.has_value()) {
+                return std::unexpected(config.error());
+            }
+            tables.config_obus = std::move(*config);
         }
-        if (*version != 1) {
-            return std::unexpected(Error::kNotIamf);  // a configurationVersion this reader ignores
-        }
-        auto bytes = in.bytes(*size);
-        if (!bytes.has_value()) {
-            return std::unexpected(Error::kBadBox);
-        }
-        tables.config_obus.assign(bytes->begin(), bytes->end());
-        return {};
     }
     return {};
 }
 
 // The sample tables of a trak into byte ranges.
 [[nodiscard]] std::expected<void, Error> read_stbl(std::span<const std::byte> data, const BoxView& stbl,
-                                                   TrackTables& tables, bool& is_iamf, bool& is_protected) {
+                                                   TrackTables& tables, bool& is_iamf) {
     auto children = list_boxes(data, stbl.body, stbl.end);
     if (!children.has_value()) {
         return std::unexpected(children.error());
     }
     if (const BoxView* stsd = find_box(*children, "stsd"); stsd != nullptr) {
-        if (auto status = read_sample_entry(data, *stsd, tables, is_iamf, is_protected); !status.has_value()) {
+        if (auto status = read_sample_entries(data, *stsd, tables, is_iamf); !status.has_value()) {
             return std::unexpected(status.error());
         }
     }
@@ -847,6 +952,7 @@ struct FullHeader {
     struct StscEntry {
         std::uint32_t first_chunk;
         std::uint32_t samples_per_chunk;
+        std::uint32_t description;
     };
     std::vector<StscEntry> stsc_entries;
     if (const BoxView* stsc = find_box(*children, "stsc"); stsc != nullptr) {
@@ -860,7 +966,7 @@ struct FullHeader {
         }
         for (std::uint32_t i = 0; i < entries; ++i) {
             const std::size_t at = header->body + 4 + static_cast<std::size_t>(i) * 12;
-            stsc_entries.push_back({be32(data, at), be32(data, at + 4)});
+            stsc_entries.push_back({be32(data, at), be32(data, at + 4), be32(data, at + 8)});
         }
     }
 
@@ -887,11 +993,14 @@ struct FullHeader {
     std::size_t sample = 0;
     for (std::size_t chunk = 0; chunk < chunk_offsets.size() && sample < sizes.size(); ++chunk) {
         std::uint32_t per_chunk = 1;
+        std::uint32_t description = 1;
         for (const auto& entry : stsc_entries) {
             if (entry.first_chunk <= chunk + 1) {
                 per_chunk = entry.samples_per_chunk;
+                description = entry.description;
             }
         }
+        tables.chunk_starts.push_back(sample);
         std::uint64_t offset = chunk_offsets[chunk];
         for (std::uint32_t j = 0; j < per_chunk && sample < sizes.size(); ++j, ++sample) {
             if (!add_sample(data, tables,
@@ -899,14 +1008,16 @@ struct FullHeader {
                              sample < durations.size() ? durations[sample] : 0, !sync[sample]})) {
                 return std::unexpected(Error::kBadBox);
             }
+            tables.descriptions.push_back(description);
             offset += sizes[sample];
         }
     }
+    take_protection_boxes(data, *children, tables.track_boxes);
     return {};
 }
 
 [[nodiscard]] std::expected<void, Error> read_trak(std::span<const std::byte> data, const BoxView& trak,
-                                                   TrackTables& tables, bool& is_iamf, bool& is_protected) {
+                                                   TrackTables& tables, bool& is_iamf) {
     auto children = list_boxes(data, trak.body, trak.end);
     if (!children.has_value()) {
         return std::unexpected(children.error());
@@ -933,18 +1044,15 @@ struct FullHeader {
     }
     TrackTables local;
     bool local_iamf = false;
-    bool local_protected = false;
-    if (auto status = read_stbl(data, *stbl, local, local_iamf, local_protected); !status.has_value()) {
+    if (auto status = read_stbl(data, *stbl, local, local_iamf); !status.has_value()) {
         return std::unexpected(status.error());
-    }
-    if (local_protected) {
-        is_protected = true;
     }
     if (!local_iamf) {
         return {};
     }
     is_iamf = true;
     tables = std::move(local);
+    take_protection_boxes(data, *children, tables.track_boxes);  // GPAC puts a senc here
 
     if (const BoxView* tkhd = find_box(*children, "tkhd"); tkhd != nullptr) {
         auto header = full_header(data, *tkhd);
@@ -1030,6 +1138,7 @@ struct FullHeader {
         std::uint32_t default_duration = tables.trex_duration;
         std::uint32_t default_size = tables.trex_size;
         std::uint32_t default_flags = tables.trex_flags;
+        std::uint32_t description = tables.trex_description;
         if (const BoxView* tfhd = find_box(*parts, "tfhd"); tfhd != nullptr) {
             auto header = full_header(data, *tfhd);
             if (!header.has_value() || tfhd->end - header->body < 4) {
@@ -1052,9 +1161,11 @@ struct FullHeader {
                 base = *v;
             }
             if ((header->flags & 0x02U) != 0) {
-                if (auto v = take(4); !v.has_value()) {
+                auto v = take(4);
+                if (!v.has_value()) {
                     return std::unexpected(v.error());
                 }
+                description = static_cast<std::uint32_t>(*v);
             }
             if ((header->flags & 0x08U) != 0) {
                 auto v = take(4);
@@ -1078,6 +1189,8 @@ struct FullHeader {
                 default_flags = static_cast<std::uint32_t>(*v);
             }
         }
+        const std::size_t first_sample = tables.samples.size();
+        std::vector<std::size_t> run_starts;
         std::uint64_t next_offset = base;
         for (const BoxView& trun : *parts) {
             if (trun.type != "trun") {
@@ -1087,6 +1200,7 @@ struct FullHeader {
             if (!header.has_value() || trun.end - header->body < 4) {
                 return std::unexpected(Error::kBadBox);
             }
+            run_starts.push_back(tables.samples.size() - first_sample);
             const std::uint32_t count = be32(data, header->body);
             std::size_t at = header->body + 4;
             const auto need = [&](std::size_t width) { return trun.end - at >= width; };
@@ -1152,6 +1266,18 @@ struct FullHeader {
                 }
             }
         }
+        if (tables.decryptor.has_value()) {
+            cenc::ScopeBoxes boxes;
+            take_protection_boxes(data, *parts, boxes);
+            const std::vector<std::uint32_t> descriptions(tables.samples.size() - first_sample,
+                                                          description);
+            if (auto status = resolve_protection(
+                    data, tables, first_sample, boxes,
+                    {.entries = descriptions, .run_starts = run_starts, .base = base}, false);
+                !status.has_value()) {
+                return status;
+            }
+        }
     }
     return {};
 }
@@ -1165,14 +1291,99 @@ struct TrackDefaults {
     std::uint32_t duration = 0;
     std::uint32_t size = 0;
     std::uint32_t flags = 0;
+    std::uint32_t description = 1;
 };
 
 // 6.2.1 stores an IA Sequence as one track; a file with more than a few is not a real one, and each
 // track is matched against every movie fragment.
 constexpr std::size_t kMaxIaTracks = 64;
 
-[[nodiscard]] std::expected<std::vector<IsobmffFile>, Error> read_tracks(std::span<const std::byte> file,
-                                                                         bool first_only) {
+void set_defaults(TrackTables& tables, const TrackDefaults& defaults) {
+    tables.trex_duration = defaults.duration;
+    tables.trex_size = defaults.size;
+    tables.trex_flags = defaults.flags;
+    tables.trex_description = defaults.description;
+}
+
+[[nodiscard]] bool has_protected_entry(const TrackTables& tables) {
+    return std::ranges::any_of(tables.entries, &cenc::EntryEncryption::is_protected);
+}
+
+// One IA track, once the moov is read: its fragments, its descriptors and its Temporal Units.
+[[nodiscard]] std::expected<IsobmffFile, Error> read_track(std::span<const std::byte> file,
+                                                           const std::vector<BoxView>& top,
+                                                           TrackTables& tables,
+                                                           const IsobmffInfo& shared,
+                                                           const IsobmffReadOptions& options) {
+    const bool has_keys = options.keys != nullptr;
+    if (!has_keys && !tables.has_clear_entry) {
+        return std::unexpected(Error::kProtected);
+    }
+    if (has_protected_entry(tables)) {
+        tables.decryptor.emplace(
+            has_keys ? options.keys : std::make_shared<const base::crypto::DecryptionKeys>(),
+            tables.entries);
+        if (auto status = resolve_protection(file, tables, 0, tables.track_boxes,
+                                             {.entries = tables.descriptions,
+                                              .run_starts = tables.chunk_starts,
+                                              .base = 0},
+                                             true);
+            !status.has_value()) {
+            return std::unexpected(status.error());
+        }
+    }
+    for (const BoxView& b : top) {
+        if (b.type == "moof") {
+            if (auto status = read_moof(file, b, tables); !status.has_value()) {
+                return std::unexpected(status.error());
+            }
+        }
+    }
+
+    auto descriptors = read_descriptors(tables.config_obus);
+    if (!descriptors.has_value()) {
+        return std::unexpected(descriptors.error());
+    }
+    IsobmffFile track;
+    track.sequence = std::move(*descriptors);
+    track.info = shared;
+    track.info.track_id = tables.track_id;
+    track.info.timescale = tables.timescale;
+    track.info.edit = tables.edit;
+    Bytes decrypted;
+    for (const SampleRange& sample : tables.samples) {
+        // add_sample() has held it to the file.
+        auto bytes = file.subspan(static_cast<std::size_t>(sample.offset), sample.size);
+        bool shows_key = false;
+        if (sample.protection != cenc::TrackDecryptor::kClear) {
+            decrypted.assign(bytes.begin(), bytes.end());
+            if (const auto status = tables.decryptor->decrypt(sample.protection, decrypted);
+                status != cenc::Status::kOk) {
+                return std::unexpected(status == cenc::Status::kMissingKey && !has_keys
+                                           ? Error::kProtected
+                                           : error_of(status));
+            }
+            shows_key = tables.decryptor->place_in_its_key() == 0;
+            bytes = decrypted;
+        }
+        auto unit = read_temporal_unit(track.sequence, bytes);
+        // The OBUs of a sample that a wrong key decrypted do not add up to a Temporal Unit.
+        if (shows_key && (!unit.has_value() || unit->audio_frames.empty())) {
+            return std::unexpected(Error::kWrongKey);
+        }
+        if (!unit.has_value()) {
+            return std::unexpected(unit.error());
+        }
+        unit->is_not_key_frame = sample.non_sync;
+        track.sequence.temporal_units.push_back(std::move(*unit));
+        track.info.sample_durations.push_back(sample.duration);
+        track.info.duration += sample.duration;
+    }
+    return track;
+}
+
+[[nodiscard]] std::expected<std::vector<IsobmffFile>, Error> read_tracks(
+    std::span<const std::byte> file, bool first_only, const IsobmffReadOptions& options) {
     auto top = list_boxes(file, 0, file.size());
     if (!top.has_value() || top->empty() || (*top)[0].type != "ftyp") {
         return std::unexpected(top.has_value() ? Error::kNotIsobmff : top.error());
@@ -1190,7 +1401,6 @@ constexpr std::size_t kMaxIaTracks = 64;
     std::vector<TrackTables> tracks;
     std::map<std::uint32_t, TrackDefaults> defaults;
     bool have_moov = false;
-    bool any_protected = false;
     for (const BoxView& b : *top) {
         if (b.type != "moov") {
             continue;
@@ -1201,12 +1411,14 @@ constexpr std::size_t kMaxIaTracks = 64;
             return std::unexpected(children.error());
         }
         for (const BoxView& child : *children) {
-            if (child.type != "trak" || (first_only && !tracks.empty())) {
+            // A protected track may be passed over, and then the next one is the first.
+            if (child.type != "trak" ||
+                (first_only && !tracks.empty() && !has_protected_entry(tracks.back()))) {
                 continue;
             }
             TrackTables tables;
             bool is_iamf = false;
-            if (auto status = read_trak(file, child, tables, is_iamf, any_protected); !status.has_value()) {
+            if (auto status = read_trak(file, child, tables, is_iamf); !status.has_value()) {
                 return std::unexpected(status.error());
             }
             if (is_iamf) {
@@ -1225,82 +1437,60 @@ constexpr std::size_t kMaxIaTracks = 64;
             for (const BoxView& trex : *entries) {
                 if (trex.type == "trex" && trex.end - trex.body >= 24) {
                     defaults[be32(file, trex.body + 4)] = {be32(file, trex.body + 12), be32(file, trex.body + 16),
-                                                           be32(file, trex.body + 20)};
+                                                           be32(file, trex.body + 20), be32(file, trex.body + 8)};
                 }
             }
         }
     }
     if (!have_moov || tracks.empty()) {
-        // A file whose IA tracks are all protected is not "not IAMF": it needs a key this reader
-        // does not take (Common Encryption is not implemented).
-        return std::unexpected(any_protected && have_moov ? Error::kUnsupported : Error::kNotIamf);
+        return std::unexpected(Error::kNotIamf);
     }
     if (std::find(shared.brands.begin(), shared.brands.end(), "iamf") == shared.brands.end()) {
         return std::unexpected(Error::kNotIamf);
     }
 
     std::vector<IsobmffFile> result;
+    std::optional<Error> refused;
     for (TrackTables& tables : tracks) {
         if (const auto it = defaults.find(tables.track_id); it != defaults.end()) {
-            tables.trex_duration = it->second.duration;
-            tables.trex_size = it->second.size;
-            tables.trex_flags = it->second.flags;
+            set_defaults(tables, it->second);
         } else if (defaults.size() == 1 && tables.track_id == 0) {
-            const TrackDefaults& only = defaults.begin()->second;
-            tables.trex_duration = only.duration;
-            tables.trex_size = only.size;
-            tables.trex_flags = only.flags;
+            set_defaults(tables, defaults.begin()->second);
         }
-        for (const BoxView& b : *top) {
-            if (b.type == "moof") {
-                if (auto status = read_moof(file, b, tables); !status.has_value()) {
-                    return std::unexpected(status.error());
-                }
+        auto track = read_track(file, *top, tables, shared, options);
+        if (!track.has_value()) {
+            // A protected track that cannot be read is passed over for one that can.
+            if (!has_protected_entry(tables) || !is_refusal(track.error())) {
+                return std::unexpected(track.error());
             }
+            refused = refused.value_or(track.error());
+            continue;
         }
-
-        auto descriptors = read_descriptors(tables.config_obus);
-        if (!descriptors.has_value()) {
-            return std::unexpected(descriptors.error());
-        }
-        IsobmffFile track;
-        track.sequence = std::move(*descriptors);
-        track.info = shared;
-        track.info.track_id = tables.track_id;
-        track.info.timescale = tables.timescale;
-        track.info.edit = tables.edit;
-        for (const SampleRange& sample : tables.samples) {
-            // add_sample() has held it to the file.
-            auto unit = read_temporal_unit(track.sequence,
-                                           file.subspan(static_cast<std::size_t>(sample.offset), sample.size));
-            if (!unit.has_value()) {
-                return std::unexpected(unit.error());
-            }
-            unit->is_not_key_frame = sample.non_sync;
-            track.sequence.temporal_units.push_back(std::move(*unit));
-            track.info.sample_durations.push_back(sample.duration);
-            track.info.duration += sample.duration;
-        }
-        result.push_back(std::move(track));
+        result.push_back(std::move(*track));
         if (first_only) {
             break;
         }
+    }
+    if (result.empty()) {
+        return std::unexpected(refused.value_or(Error::kNotIamf));
     }
     return result;
 }
 
 }  // namespace
 
-std::expected<IsobmffFile, Error> read_isobmff(std::span<const std::byte> file) {
-    auto tracks = read_tracks(file, true);
+std::expected<IsobmffFile, Error> read_isobmff(std::span<const std::byte> file,
+                                              const IsobmffReadOptions& options) {
+    auto tracks = read_tracks(file, true, options);
     if (!tracks.has_value()) {
         return std::unexpected(tracks.error());
     }
     return std::move(tracks->front());
 }
 
-std::expected<std::vector<IsobmffFile>, Error> read_isobmff_tracks(std::span<const std::byte> file) {
-    return read_tracks(file, false);
+std::expected<std::vector<IsobmffFile>, Error> read_isobmff_tracks(
+    std::span<const std::byte> file, const IsobmffReadOptions& options) {
+    return read_tracks(file, false, options);
 }
 
 }  // namespace iclforge::containers::iamf

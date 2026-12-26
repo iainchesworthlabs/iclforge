@@ -1,8 +1,8 @@
-# Host tests of the ESP-IDF component's (../esp-idf/iclforge) TrueHD path (a directory of its own, outside firmware/esp-idf, which ESP-IDF scans for components, and so that the
-# component archive tools/packaging/pack_esp_component.py makes carries none of it): burst_player.cpp and truehd_stream.cpp compiled
+# Host tests of the ESP-IDF component's (../esp-idf/iclforge) AC-4 and TrueHD paths (a directory of its own, outside firmware/esp-idf, which ESP-IDF scans for components, and so that the
+# component archive tools/packaging/pack_esp_component.py makes carries none of it): burst_player.cpp, ac4_stream.cpp and truehd_stream.cpp compiled
 # for the host over stand-ins for the part's kernel, heap and clock (shims/*.shim, shim_runtime.cpp), and
 # run as the Sendspin session drives them - chunks into the player's ring, a decode task, a sink that
-# keeps what it is written. Off unless ICLFORGE_BUILD_FIRMWARE_HOST_TESTS is on (Hearth, TrueHD and
+# keeps what it is written. Off unless ICLFORGE_BUILD_FIRMWARE_HOST_TESTS is on (Hearth, AC-4, TrueHD and
 # the tests are needed, and it is one more leg of the build to hold).
 #
 #   iclforge-fw-host-tests    the Catch2 tests: batched blocks equal one unit a block, bit for bit
@@ -36,13 +36,13 @@ function(iclforge_fw_host_player target root)
     add_library(${target} STATIC
         "${root}/src/burst_player.cpp"
         "${root}/src/truehd_stream.cpp"
-        "${root}/src/ac4_stream_none.cpp"
+        "${root}/src/ac4_stream.cpp"
         "${root}/src/opus_stream_none.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/shim_runtime.cpp")
     target_include_directories(${target}
         PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/shims" "${CMAKE_CURRENT_LIST_DIR}" "${root}/include" "${root}/src")
     target_link_libraries(${target}
-        PUBLIC iclforge::device iclforge::render iclforge::ac3 iclforge::truehd iclforge::sendspin iclforge::base
+        PUBLIC iclforge::device iclforge::render iclforge::ac3 iclforge::ac4 iclforge::truehd iclforge::sendspin iclforge::base
                iclforge::objects)
     target_compile_features(${target} PUBLIC cxx_std_23)
     find_package(Threads REQUIRED)
@@ -51,7 +51,7 @@ endfunction()
 
 iclforge_fw_host_player(iclforge_fw_host_player "${CMAKE_CURRENT_LIST_DIR}/../esp-idf/iclforge")
 
-iclforge_add_test_binary(iclforge-fw-host-tests PROJECT firmware SOURCES test_block_buffers.cpp test_truehd_block_path.cpp)
+iclforge_add_test_binary(iclforge-fw-host-tests PROJECT firmware SOURCES test_ac4_read_ahead.cpp test_block_buffers.cpp test_truehd_block_path.cpp)
 target_link_libraries(iclforge-fw-host-tests PRIVATE iclforge_fw_host_player)
 target_compile_definitions(iclforge-fw-host-tests PRIVATE "ICLFORGE_TESTDATA_DIR=\"${CMAKE_SOURCE_DIR}/testdata\"")
 
@@ -72,7 +72,7 @@ endif()
 
 if(ICLFORGE_FW_HOST_ALT_ROOT)
     iclforge_fw_host_player(iclforge_fw_host_player_alt "${ICLFORGE_FW_HOST_ALT_ROOT}")
-    iclforge_add_test_binary(iclforge-fw-host-tests-alt PROJECT firmware SOURCES test_block_buffers.cpp test_truehd_block_path.cpp)
+    iclforge_add_test_binary(iclforge-fw-host-tests-alt PROJECT firmware SOURCES test_ac4_read_ahead.cpp test_block_buffers.cpp test_truehd_block_path.cpp)
     target_link_libraries(iclforge-fw-host-tests-alt PRIVATE iclforge_fw_host_player_alt)
     target_compile_definitions(iclforge-fw-host-tests-alt PRIVATE "ICLFORGE_TESTDATA_DIR=\"${CMAKE_SOURCE_DIR}/testdata\"")
 endif()
