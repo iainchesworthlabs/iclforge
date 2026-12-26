@@ -48,7 +48,7 @@ Use one of these methods:
   clone of this repository:
 
     ```powershell
-    winget install --manifest packaging/winget/manifests/i/iainchesworthlabs/iclforge/0.12.0-beta.1
+    winget install --manifest packaging/winget/manifests/i/iainchesworthlabs/iclforge/0.13.0-beta.1
     ```
 
     See [winget manifest](../releasing.md#winget-manifest).

@@ -12,6 +12,49 @@ See [README.md](README.md) for the project overview and
 
 Changes pending release are one file each in [`changelog.d/`](changelog.d/README.md); a release moves them into the section below.
 
+## [0.14.0-beta.1] - 2026-12-26
+
+Fourteenth tagged release. Forge, Hearth, the C++ library and the Python package read protected files, if you supply the keys. E-AC-3 streams with enhanced coupling now have the correct level, and three faults in the decoding of Dolby E-AC-3 streams are corrected. AC-4 takes less time on a processor with two cores, which includes the ESP32-P4 and the ESP32-S3. An ESPHome play that cannot go on ends with an error, and does not restart the board.
+
+Before you upgrade: encode each E-AC-3 stream that you made with `cpl+ecpl` again. If you test ESP32 boards with the streams of `firmware/hearth-sink/www/`, update the firmware and the streams together, because `51-ecpl.ec3` and `714-ecpl.ec3` are made again with the correct level. In the C++ library, `DemuxError` and `iamf::Error` have new values.
+
+### Added
+
+- **Open stream in Forge plays AC-3, E-AC-3 and AC-4 from a container.** The dialog read only a TrueHD track from a Matroska, MP4 or MPEG-TS file, and said that any other one was not a valid E-AC-3 stream.
+
+- **Protected files are read with your own keys.** If you have the keys, `forge`, Forge, Hearth, the C++ library and the Python package read Common Encryption (`cenc`, `cbc1`, `cens` and `cbcs`) in MP4, encrypted WebM and Matroska, and HLS SAMPLE-AES and DVB-CISSA in a transport stream. Give a file of keys with `decryption-keys=` or `ICLFORGE_DECRYPTION_KEYS_FILE`, or select it in the settings of the two windows. Without the correct key, the track is refused as before, and the error names the key ID. No key is written to a log, a report or an output file, and nothing connects to a licence server. In C++, `DemuxError` of the three readers and `iamf::Error` have new values, and the texts of the refusals changed. See [Protected files](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/concepts/protected-files.md).
+
+### Changed
+
+- **An AC-4 decode does less work on a processor with two cores.** The modules of A-CPL now run at the same time on the two cores. Before, only a part of each module did. The decoder also clears and copies less memory: 160 to 330 KB less for each 5.1.4 frame. The PCM is the same. In a simulation of two cores on a PC, a 5.1.4 stream with A-CPL takes 18 % less time, and a 5.1 stream with A-CPL mode 2 takes 13 % less. On an ESP32-P4, a file with A-CPL takes 5 % less time.
+
+- **The Sendspin player of the ESP32-P4 and the ESP32-S3 uses the second core more for AC-4.** The second core now reads the syntax of the next frame while the first core decodes the current one. The HTTP player did this before. There is no more latency, because the player reads only a frame that it already has. With the change to the A-CPL modules, a stream from a server takes 1 % to 7 % less time on an ESP32-P4, and 2 % to 3 % less on an ESP32-S3.
+
+### Fixed
+
+- **The Debian packages of the libraries can be installed together.** `libiclforge-dev` and `libiclforge0` had the same licence file, and so did `iclforge`. `dpkg` refuses a package that has a file of another package, so it was not possible to install `libiclforge-dev`, which needs `libiclforge0`. Each library package now keeps its licence in a directory with its own name.
+
+- **E-AC-3 streams with enhanced coupling have the correct level.** The decoder left the coupled band
+  6 dB too quiet, and the encoder made it 6 dB too loud, so a stream that Forge encoded and decoded was
+  right and every other combination was wrong. A Dolby stream now decodes within 0.4 dB of the same
+  song coded with standard coupling. Encode a stream made with `cpl+ecpl` again, or it plays with its
+  coupled band 6 dB too loud. The encoder also no longer clips the shared channel when loud channels are
+  in phase, which made them up to 9 dB too quiet.
+
+- **E-AC-3 streams whose enhanced coupling starts at a low frequency decode in full.** The bit
+  allocation did not apply the low-frequency compensation to a coupling channel that starts below bin
+  22, or stopped it one band late in the channels under it. The decoder then lost its position in the
+  frame. On a Dolby stereo stream at 88 kbit/s, more than half of the frames were wrong or refused.
+
+- **E-AC-3 tools that change inside a frame decode correctly.** When a frame turned spectral extension
+  off and on again, the decoder read a bit that the stream does not have and refused the frame: 16 of
+  3,745 frames of a Dolby stereo stream at 96 kbit/s, which stopped `forge decode`. A strategy for
+  coupling or spectral extension that is sent again now keeps the coordinates that the stream uses
+  again, and a region that moves keeps its band structure. The reader for object metadata has the same
+  correction.
+
+- **An ESPHome play that cannot go on ends with an error.** On an ESP32-C6, an Atmos file restarted the board, and a speaker without memory for its buffer left the player in the state "playing". Now the decoder shares the processor with the main loop of ESPHome. A play ends with the reason in the log when the chip cannot decode in time, when the stream can need more memory than is free, or when the speaker takes no sound for 10 s.
+
 ## [0.13.0-beta.1] - 2026-12-26
 
 Thirteenth tagged release. The network sinks take more formats and more speakers: `hearth-player` runs on Windows, Linux and macOS, decodes AC-4 and TrueHD, and renders to more speakers than stereo. Hearth for Android decodes what a receiver does not take. The ESP32-P4 and ESP32-S3 images decode TrueHD, and an ESPHome component plays AC-3 and E-AC-3. Many corrections keep the ESP32 boards playing on a slow or broken network link. `forge` writes MLP, and the readers open more Matroska and MP4 files.

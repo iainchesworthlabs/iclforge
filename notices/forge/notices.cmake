@@ -207,9 +207,10 @@ message(STATUS "Forge notices  : ${ICLFORGE_NOTICES_PLATFORM} build, sections: $
 # this block exists to close, appearing to be closed. The names come from
 # cmake/Packaging.cmake's CPACK_DEBIAN_<COMPONENT>_PACKAGE_NAME.
 #
-# LICENSE.txt is a different matter: it is for a person who unpacked an
-# archive, so it goes where they will look, and one shared directory is
-# right for it.
+# LICENSE.txt is for a person who unpacked an archive. On Linux it goes under
+# the same package name: dpkg refuses to install a package that has a file of
+# another installed package, so one shared directory made libiclforge-dev
+# impossible to install beside the libiclforge0 that it depends on.
 foreach(_iclforge_lib_component library libruntime)
     if(_iclforge_lib_component STREQUAL "library")
         set(_iclforge_lib_package "libiclforge-dev")
@@ -221,8 +222,8 @@ foreach(_iclforge_lib_component library libruntime)
             DESTINATION "." RENAME "LICENSE.txt" COMPONENT ${_iclforge_lib_component})
     else()
         install(FILES "${CMAKE_SOURCE_DIR}/LICENSE"
-            DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/iclforge" RENAME "LICENSE.txt"
-            COMPONENT ${_iclforge_lib_component})
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/${_iclforge_lib_package}"
+            RENAME "LICENSE.txt" COMPONENT ${_iclforge_lib_component})
         install(FILES "${CMAKE_SOURCE_DIR}/LICENSE"
             DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/${_iclforge_lib_package}"
             RENAME "copyright" COMPONENT ${_iclforge_lib_component})

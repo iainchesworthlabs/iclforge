@@ -20,10 +20,10 @@ This table shows the published packages on 2026-12-24, from GitHub and from each
 
 | Registry | State |
 |---|---|
-| GitHub Releases | Twelve prereleases, from `v0.2.0-beta.1` to `v0.12.0-beta.1`. There is no stable release. |
-| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.12.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
-| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v0.12.0-beta.1`. |
-| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has `0.12.0-beta.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
+| GitHub Releases | Thirteen prereleases, from `v0.2.0-beta.1` to `v0.13.0-beta.1`. There is no stable release. |
+| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.13.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
+| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v0.13.0-beta.1`. |
+| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has `0.12.0-beta.1` and `0.13.0-beta.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
 | winget | Not published. A bot closed pull request #419594 on `microsoft/winget-pkgs` (see [winget manifest](#winget-manifest)). |
 | ConanCenter | Not published. There is no pull request. |
 | npm | Not published |
@@ -41,6 +41,7 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.10.0-beta.1` | 127 | The Windows installer, the Windows arm64 packages, the AppImage and the conformance vectors. The macOS `.zip` of the programs is not there. |
 | `v0.11.0-beta.1` | 246 | The new names, the packages of Hearth and Crucible, and the sink firmware for five boards |
 | `v0.12.0-beta.1` | 254 | The macOS packages of Hearth and Crucible |
+| `v0.13.0-beta.1` | 302 | The packages of `hearth-player`, and Hearth for Android |
 
 ## Versioning
 
