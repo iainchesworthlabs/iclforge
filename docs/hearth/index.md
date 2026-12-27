@@ -544,7 +544,7 @@ The passthrough of the desktop player uses the same code as `forge play`. With t
 
 ## Hearth for Android
 
-Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop player and sends the stream that it gets to the AV receiver on its HDMI output. If the receiver does not accept the format, the app decodes the stream. It also shows the lyrics of a karaoke item in time. No release contains it at this time. For the build, the pairing, the screens and the tests, see [Hearth for Android](android.md).
+Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop player and sends the stream that it gets to the AV receiver on its HDMI output. If the receiver does not accept the format, the app decodes the stream. It also shows the lyrics of a karaoke item in time. Each release from v0.13.0-beta.1 has its APK. For the build, the pairing, the screens and the tests, see [Hearth for Android](android.md).
 
 ## What it does not do
 

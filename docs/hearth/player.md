@@ -7,7 +7,7 @@
 
 The player uses the same sink code as Hearth for Android and `hearth-testsink` (`libs/sink`, with the pairing, the stores, the decoder and the timing). The output of `hearth-testsink` is a WAV file. It is a development tool.
 
-!!! note "Status on 2026-12-24"
+!!! note "Status on 2026-12-27"
     The tests run the player on Linux, with a model of a sound device and with the null device. There is no run on a Mac. There is no recorded run of a wide layout through a multichannel receiver.
 
 ## Install
@@ -15,10 +15,11 @@ The player uses the same sink code as Hearth for Android and `hearth-testsink` (
 | System | Package |
 |---|---|
 | Windows x64 | `iclforge-hearth-player-<version>-win64.zip` |
+| Windows ARM64 | `iclforge-hearth-player-<version>-win-arm64.zip` |
 | Linux x86_64 and aarch64 | `iclforge-hearth-player_<version>_<arch>.deb`, an `.rpm`, or `iclforge-hearth-player-<version>-Linux-<arch>.tar.gz` |
 | macOS, Apple Silicon and Intel | `iclforge-hearth-player-<version>-Darwin.zip` |
 
-The release workflow makes these packages, but no release has them at this time. Until then, build the target `hearth-player` from the source with `ICLFORGE_BUILD_HEARTH` on ([Building](../building.md)). The macOS program has no Developer ID signature. Thus macOS asks you before it runs a copy that you downloaded.
+Each release from v0.13.0-beta.1 has these packages on the [releases page](https://github.com/iainchesworthlabs/iclforge/releases). To build the target `hearth-player` from the source, set `ICLFORGE_BUILD_HEARTH` on ([Building](../building.md)). The macOS program has no Developer ID signature. Thus macOS asks you before it runs a copy that you downloaded.
 
 ## Run it
 

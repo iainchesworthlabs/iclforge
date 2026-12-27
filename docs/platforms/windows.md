@@ -219,7 +219,7 @@ CI packages `windows-msvc` in each run that builds it, as a test of the packagin
 
 **The x64 installer** (`iclforge-<version>-win64.exe`) contains `forge`, `forge-gui` and `hearth`. The Start Menu folder has an entry for `forge-gui`, an entry for `hearth`, and a "forge command prompt" with the `bin` folder on `PATH`. Crucible is not in the installer, because its driver has a test signature only (`cmake/CPackProjectConfig.cmake`).
 
-**The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*` and `iclforge-crucible-*`. v0.11.0-beta.1 has all four for x64.
+**The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*`, `iclforge-hearth-player-*` and `iclforge-crucible-*`. Each release from v0.13.0-beta.1 has all five for x64.
 
 **File types.** The installer registers `.ac3` and `.ec3` as `IclForge.Stream`, and opens them with `hearth.exe`. In a build without Hearth, it uses `forge-gui.exe`. The uninstaller removes the two keys. The commands are in `cmake/Packaging.cmake`. Nothing registers `.ac4`.
 

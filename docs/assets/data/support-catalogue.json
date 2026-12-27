@@ -266,14 +266,14 @@
           "iclforge_wasm_ac4 module and a demo page"
         ],
         "android": [
-          "source",
-          "build",
-          "the NDK build compiles it; the Shield demo links none of it"
+          "published",
+          "ci",
+          "Hearth for Android decodes it; no run on a TV box; the Shield demo links none of it"
         ],
         "esp32": [
           "limited",
           "hardware",
-          "P4 and S3, behind a build option; real time to 5.1 on the P4 and at 2.0 on the S3"
+          "P4 and S3, in the published images; real time to 5.1 on the P4 and at 2.0 on the S3"
         ],
         "bare-metal": [
           "source",
@@ -348,14 +348,14 @@
           "iclforge_truehd module and a demo page"
         ],
         "android": [
-          "unavailable",
-          "not-applicable",
-          "Hearth for Android sends TrueHD to the receiver and does not decode it"
+          "published",
+          "ci",
+          "Hearth for Android decodes TrueHD if the receiver refuses it; no run on a TV box"
         ],
         "esp32": [
           "limited",
           "hardware",
-          "P4 and S3, with a build option that the published images do not set; 2.0 on the S3"
+          "P4 to 5.1 and S3 at 2.0, in the published images"
         ],
         "bare-metal": [
           "unavailable",
@@ -594,7 +594,7 @@
           ""
         ],
         "android": [
-          "development",
+          "published",
           "hardware",
           "Hearth for Android, one Shield and one receiver"
         ],
@@ -789,7 +789,7 @@
           "Hearth engine, Network page, hearth-player and test tools"
         ],
         "macos": [
-          "development",
+          "published",
           "ci",
           "Hearth engine, Network page, hearth-player and test tools"
         ],
@@ -799,14 +799,14 @@
           ""
         ],
         "android": [
-          "configured",
+          "published",
           "hardware",
           "Hearth for Android sink: passed to the receiver, or decoded on the device"
         ],
         "esp32": [
-          "source",
+          "published",
           "hardware",
-          "S3 network sink; C6 and P4 stereo"
+          "S3 and P4 sinks; C6 sink in stereo"
         ],
         "bare-metal": [
           "unavailable",
@@ -955,9 +955,9 @@
           "x86_64 and aarch64"
         ],
         "macos": [
-          "development",
+          "published",
           "ci",
-          "builds; application and audio untested"
+          "universal ZIP; application and audio untested"
         ],
         "browser": [
           "unavailable",
@@ -996,9 +996,9 @@
           "Qt/QML window with seven pages, built in CI; TGZ, DEB and RPM"
         ],
         "macos": [
-          "development",
+          "published",
           "ci",
-          "Qt/QML window with seven pages, built in CI; no macOS release package"
+          "Qt/QML window with seven pages; universal ZIP; no recorded use on a Mac"
         ],
         "browser": [
           "unavailable",
@@ -1027,17 +1027,17 @@
       "page": "hearth/sink-esp32-s3.md",
       "cells": {
         "windows": [
-          "configured",
+          "published",
           "ci",
-          "hearth-player: every format Hearth sends, to a chosen layout, words in the terminal; package from the next release"
+          "hearth-player: every format Hearth sends, to a chosen layout, words in the terminal"
         ],
         "linux": [
-          "configured",
+          "published",
           "ci",
-          "hearth-player: every format Hearth sends, to a chosen layout, words in the terminal; package from the next release"
+          "hearth-player: every format Hearth sends, to a chosen layout, words in the terminal"
         ],
         "macos": [
-          "configured",
+          "published",
           "ci",
           "hearth-player, as on Windows and Linux; no project maintainer has run it on a Mac"
         ],
@@ -1047,14 +1047,14 @@
           ""
         ],
         "android": [
-          "configured",
+          "published",
           "hardware",
-          "Hearth for Android, an Android TV sink. It sends AC-3, E-AC-3 and TrueHD to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke, and shows the lyrics. One recorded Shield run, with no decode. APK from the next release."
+          "Hearth for Android, an Android TV sink. It sends AC-3, E-AC-3 and TrueHD to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke, and shows the lyrics. One recorded Shield run, with no decode. Release APK."
         ],
         "esp32": [
-          "source",
+          "published",
           "hardware",
-          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. P4 plays a paired 2.0 stream. AC-4 in a build with the decoder (P4 to 5.1, S3 at 2.0)."
+          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. P4 plays a paired 2.0 stream. The images decode AC-4 and TrueHD on the P4 (to 5.1) and the S3 (at 2.0)."
         ],
         "bare-metal": [
           "unavailable",
@@ -1211,7 +1211,7 @@
           [
             "published",
             "hardware",
-            "Qt/QML window with six pages, built and run; ZIP and installer"
+            "Qt/QML window with seven pages, built and run; ZIP and installer"
           ],
           [
             "unavailable",
@@ -1222,14 +1222,14 @@
         [
           "hearth-player (Sendspin sink)",
           [
-            "configured",
+            "published",
             "ci",
             "network sink with no window; ZIP"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            ""
+            "published",
+            "experimental-ci",
+            "network sink with no window; ZIP"
           ]
         ],
         [
@@ -1402,23 +1402,23 @@
           [
             "published",
             "ci",
-            "Qt/QML window with six pages, built in CI; TGZ, DEB and RPM"
+            "Qt/QML window with seven pages, built in CI; TGZ, DEB and RPM"
           ],
           [
             "published",
             "ci",
-            "Qt/QML window with six pages, built in CI; TGZ, DEB and RPM"
+            "Qt/QML window with seven pages, built in CI; TGZ, DEB and RPM"
           ]
         ],
         [
           "hearth-player (Sendspin sink)",
           [
-            "configured",
+            "published",
             "ci",
             "network sink with no window; TGZ, DEB and RPM"
           ],
           [
-            "configured",
+            "published",
             "ci",
             "network sink with no window; TGZ, DEB and RPM"
           ]
@@ -1591,9 +1591,9 @@
             "builds and tests"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            "no package"
+            "published",
+            "ci",
+            "one universal ZIP; no recorded run on a Mac"
           ]
         ],
         [
@@ -1601,33 +1601,33 @@
           [
             "development",
             "ci",
-            "Qt/QML window with six pages, built in CI; no macOS release package"
+            "Qt/QML window with seven pages, built in CI"
           ],
           [
             "development",
             "ci",
-            "Qt/QML window with six pages, built in CI; no macOS release package"
+            "Qt/QML window with seven pages, built in CI"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            "no package"
+            "published",
+            "ci",
+            "one universal ZIP; no recorded use on a Mac"
           ]
         ],
         [
           "hearth-player (Sendspin sink)",
           [
-            "configured",
+            "source",
             "ci",
             "network sink with no window; tests run in CI, not run on a Mac"
           ],
           [
-            "configured",
+            "source",
             "ci",
             "network sink with no window; tests run in CI, not run on a Mac"
           ],
           [
-            "configured",
+            "published",
             "ci",
             "one universal ZIP"
           ]
@@ -1801,9 +1801,9 @@
         [
           "Hearth for Android (Sendspin sink)",
           [
-            "configured",
+            "published",
             "hardware",
-            "Sends AC-3, E-AC-3 and TrueHD from a Hearth server to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke. There is no run of the decode on a TV box. APK from the next release."
+            "Sends AC-3, E-AC-3 and TrueHD from a Hearth server to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke. There is no run of the decode on a TV box. Release APK; install it with adb."
           ]
         ],
         [
@@ -1817,17 +1817,17 @@
         [
           "AC-4 decode and encode",
           [
-            "source",
-            "build",
-            "the NDK build compiles the AC-4 library; the Shield demo links none of it"
+            "limited",
+            "ci",
+            "Hearth for Android decodes AC-4; no run on a TV box; no application encodes it"
           ]
         ],
         [
           "TrueHD and MLP decode and encode",
           [
-            "unavailable",
-            "not-applicable",
-            "Hearth for Android sends TrueHD to the receiver and does not decode it"
+            "limited",
+            "ci",
+            "Hearth for Android decodes TrueHD if the receiver refuses it; no run on a TV box; no application encodes it"
           ]
         ],
         [
@@ -2138,7 +2138,7 @@
             "2.0 from a Sendspin group; 5.1 is too slow"
           ],
           [
-            "source",
+            "published",
             "hardware",
             "to 5.1 from a Sendspin group"
           ],
@@ -2232,14 +2232,14 @@
             ""
           ],
           [
-            "source",
+            "published",
             "hardware",
-            "two-board group run; no DAC connected; AC-3 and E-AC-3, and 2.0 AC-4 in a build with the decoder"
+            "two-board group run; no DAC connected; AC-3 and E-AC-3, and AC-4 and TrueHD at 2.0"
           ],
           [
             "limited",
             "hardware",
-            "Paired 2.0 stream over Wi-Fi through the onboard C6. No recorded test of TDM on v1.3 silicon. No DAC. AC-4 to 5.1."
+            "Paired 2.0 stream over Wi-Fi through the onboard C6. No recorded test of TDM on v1.3 silicon. No DAC. AC-4 and TrueHD to 5.1."
           ],
           [
             "unavailable",
@@ -2548,12 +2548,12 @@
     {
       "product": "Crucible",
       "platform": "macOS",
-      "variant": "Apple Silicon or Intel",
-      "state": "development",
-      "artifact": "No package",
-      "action": "Read macOS status",
-      "url": "platforms/macos/",
-      "note": "The code builds and tests in CI; the application and audio path have not been used on a Mac."
+      "variant": "Universal (Apple Silicon + Intel)",
+      "state": "published",
+      "artifact": "ZIP (iclforge-crucible)",
+      "action": "Open GitHub releases",
+      "url": "https://github.com/iainchesworthlabs/iclforge/releases",
+      "note": "Release v0.12.0-beta.1 is the first with this package. There is no recorded run on a Mac, and Crucible does not capture applications there with its default setting."
     },
     {
       "product": "Hearth",
@@ -2588,52 +2588,62 @@
     {
       "product": "Hearth",
       "platform": "macOS",
-      "variant": "Apple Silicon or Intel",
-      "state": "development",
-      "artifact": "No desktop package",
+      "variant": "Universal (Apple Silicon + Intel)",
+      "state": "published",
+      "artifact": "ZIP (iclforge-hearth)",
       "action": "Read Hearth status",
       "url": "hearth/",
-      "note": "The Qt/QML window has seven pages and builds in CI. The release DMG has only forge and forge-gui. There is no recorded use of the window on a Mac."
+      "note": "Release v0.12.0-beta.1 is the first with this package. The window has seven pages. There is no recorded use of it on a Mac."
     },
     {
       "product": "hearth-player",
       "platform": "Windows",
       "variant": "x64",
-      "state": "configured",
+      "state": "published",
       "artifact": "ZIP (iclforge-hearth-player)",
       "action": "Read hearth-player",
       "url": "hearth/player/",
-      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet."
+      "note": "A network sink with no window. Release v0.13.0-beta.1 is the first with this package."
+    },
+    {
+      "product": "hearth-player",
+      "platform": "Windows",
+      "variant": "ARM64",
+      "state": "published",
+      "artifact": "ZIP (iclforge-hearth-player)",
+      "action": "Read hearth-player",
+      "url": "hearth/player/",
+      "note": "A network sink with no window. Release v0.13.0-beta.1 is the first with this package."
     },
     {
       "product": "hearth-player",
       "platform": "Linux",
       "variant": "x86_64",
-      "state": "configured",
+      "state": "published",
       "artifact": "TGZ, DEB or RPM (iclforge-hearth-player)",
       "action": "Read hearth-player",
       "url": "hearth/player/",
-      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet."
+      "note": "A network sink with no window. Release v0.13.0-beta.1 is the first with this package."
     },
     {
       "product": "hearth-player",
       "platform": "Linux",
       "variant": "aarch64",
-      "state": "configured",
+      "state": "published",
       "artifact": "TGZ, DEB or RPM (iclforge-hearth-player)",
       "action": "Read hearth-player",
       "url": "hearth/player/",
-      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet."
+      "note": "A network sink with no window. Release v0.13.0-beta.1 is the first with this package."
     },
     {
       "product": "hearth-player",
       "platform": "macOS",
       "variant": "Universal (Apple Silicon + Intel)",
-      "state": "configured",
+      "state": "published",
       "artifact": "ZIP (iclforge-hearth-player)",
       "action": "Read hearth-player",
       "url": "hearth/player/",
-      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet. No project maintainer has run it on a Mac."
+      "note": "A network sink with no window. Release v0.13.0-beta.1 is the first with this package. No project maintainer has run it on a Mac."
     },
     {
       "product": "Hearth",
@@ -2799,11 +2809,11 @@
       "product": "Hearth",
       "platform": "Android",
       "variant": "Android TV arm64 (NVIDIA Shield)",
-      "state": "configured",
+      "state": "published",
       "artifact": "APK (iclforge-hearth-android)",
       "action": "Read Hearth for Android",
       "url": "hearth/android/",
-      "note": "Hearth for Android is a Sendspin sink. A Hearth server sends it a stream. It sends the stream to the receiver, or decodes it, and shows karaoke lyrics. No release has the APK at this time. Install it with adb."
+      "note": "Hearth for Android is a Sendspin sink. A Hearth server sends it a stream. It sends the stream to the receiver, or decodes it, and shows karaoke lyrics. Release v0.13.0-beta.1 is the first with the APK. Install it with adb."
     },
     {
       "product": "Shield Atmos Demo",

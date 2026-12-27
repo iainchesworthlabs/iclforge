@@ -598,7 +598,7 @@ There are separate packages for the programs (`runtime`) and for the libraries (
 
 **CI** makes the package of `windows-msvc` in each run that builds it, and the packages of macOS each night. A push of a `vX.Y.Z` tag starts `release.yml`, which builds, signs and publishes the packages. These are for Windows and Linux (x64 and arm64), with one universal `.dmg` for macOS.
 
-Eleven beta releases used this procedure, from v0.2.0-beta.1 to v0.11.0-beta.1. See [Releasing](releasing.md).
+Each beta release from v0.2.0-beta.1 used this procedure. See [Releasing](releasing.md).
 
 **The vcpkg port** is in `packaging/vcpkg-port/iclforge/`. It is not in the registry of Microsoft: pull request #53470 is a draft.
 
