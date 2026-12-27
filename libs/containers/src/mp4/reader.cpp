@@ -939,18 +939,19 @@ enum class ProtectedTrack : std::uint8_t {
 // silently producing no samples instead of an explanation.
 std::expected<void, DemuxError> close_finished(ReaderState& s, const ReadOptions& options) {
     while (!s.open.empty()) {
-        const auto top = s.open.back();
+        const auto& top = s.open.back();
         if (top.to_eof || s.parse_pos < top.end) {
             return {};
         }
+        const auto type = top.type;
         s.open.pop_back();
         std::expected<void, DemuxError> closed{};
-        if (top.type == kTrak && s.in_trak) {
+        if (type == kTrak && s.in_trak) {
             s.in_trak = false;
             closed = close_track(s, options);
-        } else if (top.type == kMoov) {
+        } else if (type == kMoov) {
             closed = close_movie(s, options);
-        } else if (top.type == kTraf) {
+        } else if (type == kTraf) {
             closed = close_fragment(s);
         }
         if (!closed.has_value()) {
