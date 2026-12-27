@@ -8,9 +8,9 @@
 | Shield Atmos Demo | **Published**<br>confirmed on hardware<br>release APK; sideload with adb |
 | Forge CLI and GUI | **Unavailable**<br>not ported |
 | Crucible | **Unavailable** |
-| Hearth for Android (Sendspin sink) | **Next release**<br>confirmed on hardware<br>Sends AC-3, E-AC-3 and TrueHD from a Hearth server to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke. There is no run of the decode on a TV box. APK from the next release. |
+| Hearth for Android (Sendspin sink) | **Published**<br>confirmed on hardware<br>Sends AC-3, E-AC-3 and TrueHD from a Hearth server to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke. There is no run of the decode on a TV box. Release APK; install it with adb. |
 | Atmos encode and HDMI output | **Source**<br>confirmed on hardware<br>confirmed through an AV receiver |
-| AC-4 decode and encode | **Source**<br>build only<br>the NDK build compiles the AC-4 library; the Shield demo links none of it |
-| TrueHD and MLP decode and encode | **Unavailable**<br>Hearth for Android sends TrueHD to the receiver and does not decode it |
+| AC-4 decode and encode | **Limited**<br>built and tested in CI<br>Hearth for Android decodes AC-4; no run on a TV box; no application encodes it |
+| TrueHD and MLP decode and encode | **Limited**<br>built and tested in CI<br>Hearth for Android decodes TrueHD if the receiver refuses it; no run on a TV box; no application encodes it |
 | AC-4 IEC 61937 output | **Source**<br>build only<br>ENCODING_IEC61937; the demo never sends AC-4; no receiver accepts AC-4 |
 | Audio capture | **Unavailable**<br>playback-only demo |

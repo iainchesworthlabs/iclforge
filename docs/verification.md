@@ -654,7 +654,7 @@ These streams found one error: the decoder did not read the `channel_mode` 0b111
 
 **No signature and no protection.** None of the streams has a content signature after its last frame. None of the 538 DASH, HLS and MP4 files of the kit has a protection box. Thus these files do not test the verifier or the encryption.
 
-**The containers.** `forge` decodes the DASH, HLS and MP4 versions of each stream to the same samples as the elementary stream. It cannot read the 12 HLS packed-audio files (`HLS/Audio_ID3/*_sub.ac4`), because it does not ignore their ID3v2 tags. Without the tags, the frames are the same.
+**The containers.** `forge` decodes the DASH, HLS and MP4 versions of each stream to the same samples as the elementary stream. The 12 HLS packed-audio files (`HLS/Audio_ID3/*_sub.ac4`) have ID3v2 tags. Without the tags, the frames are the same. Since v0.12.0-beta.1, `forge decode` and `probe` remove the tags.
 
 **A second source: the Spott files of Dolby.** These are 13 MP4 files from a public test application of Dolby. They are not in the repository:
 

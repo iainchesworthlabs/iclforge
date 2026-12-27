@@ -8,7 +8,7 @@ three applications that use it.
 AC-4 is in these parts of the project:
 
 - the library, `forge` and the Forge GUI
-- the Hearth desktop player
+- the Hearth desktop player, `hearth-player` and Hearth for Android
 - the C, Python, Rust and WebAssembly bindings.
 
 Crucible does not use AC-4. The published ESP32-S3 and ESP32-P4 sink images decode AC-4 in a Sendspin
@@ -17,11 +17,12 @@ group. The ESP32-C6 does not have sufficient memory for the decoder, so its serv
 TrueHD is in these parts of the project:
 
 - the library, `forge` and the Forge GUI
-- the Hearth desktop player
+- the Hearth desktop player, `hearth-player` and Hearth for Android
 - the C, Python, Rust and JavaScript interfaces
 - Crucible, as an output mode that you select.
 
-The published sink images do not include the TrueHD decoder.
+The published ESP32-S3 and ESP32-P4 sink images decode TrueHD in a Sendspin group: the S3 at 2.0, and the
+P4 to 5.1. The ESP32-C6 does not have sufficient memory for the decoder.
 
 ## Choose what you need
 

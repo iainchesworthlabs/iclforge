@@ -2,10 +2,8 @@
 
 Hearth for Android is a Sendspin sink for Android TV. It pairs with the [desktop player](desktop-player.md) and gets a stream from it. If the AV receiver on the HDMI output accepts the format, the app sends it the AC-3, E-AC-3 or TrueHD stream as a bitstream. If not, the app decodes the stream. If the item is a karaoke stream with a lyrics file, the app shows the words in time on the TV.
 
-!!! note "Status on 2026-12-24: no release has the app"
-    We tested the bitstream output on a Shield. There is no test on a TV box of the decode on the device, or of PCM, FLAC and Opus. On an emulator, the app decoded an AC-3 stream and played PCM. CI builds the app and runs its tests on an emulator. The release workflow makes an APK, but no release has one at this time. The app is not in an app store.
-
-    The app has no decoder. If a stream comes as PCM, FLAC or Opus, the app accepts it, but there is no sound. The app does not list AC-4.
+!!! note "Status on 2026-12-27"
+    We tested the bitstream output on a Shield. There is no test on a TV box of the decode on the device, or of PCM, FLAC and Opus. On an emulator, the app decoded an AC-3 stream and played PCM. CI builds the app and runs its tests on an emulator. Each release from v0.13.0-beta.1 has the APK. The app is not in an app store.
 
     The app lists TrueHD if the HDMI output accepts the eight-channel track. It then sends the access units to the receiver as MAT. In one test, on 2026-11-04, a Shield sent a stereo 48 kHz stream, and an Onkyo TX-RZ740 showed TrueHD.
 
@@ -19,8 +17,7 @@ The tests of the app made the pictures on this page at 1080p. They are not photo
 
 ## Build and install
 
-A release that carries the app has it as `iclforge-hearth-android-<version>.apk`. Install it with
-`adb install -r`. To build it:
+Download `iclforge-hearth-android-v<version>.apk` from the [releases page](https://github.com/iainchesworthlabs/iclforge/releases), and install it with `adb install -r`. To build it:
 
 ```sh
 export VCPKG_ROOT=/path/to/vcpkg

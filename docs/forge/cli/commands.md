@@ -962,7 +962,7 @@ These commands read a TrueHD or MLP elementary stream (`.thd`, `.mlp`), from a f
 | [`cut`, `cat`](#containers-cut-cat-and-record) | Cut or join streams at access units |
 | [`record`](#containers-cut-cat-and-record) | Records a lossless stream, with `codec=truehd` |
 | [`monitor`](#playback-and-transcode) | Plays the decoded stream |
-| [`transcode`](#playback-and-transcode) | Writes AC-3 or E-AC-3 |
+| [`transcode`](#playback-and-transcode) | Writes AC-3, E-AC-3 or AC-4 |
 | [`truehd-encode`](#truehd-encode) | Encodes PCM |
 | [`truehd-atmos`](#truehd-atmos) | Encodes objects (provisional) |
 | [`metadata`, `normalize`](#metadata-and-normalize-of-truehd) | Change the channel meaning fields |
