@@ -38,6 +38,8 @@ A Linux gate cannot see a different compiler, operating system or architecture. 
 
 `pr-gate.yml` makes the mandatory checks `Branch Name` and `CI Status`. `CI Status` fails if a job in the plan does not pass. A job that is in the plan but did not run is also a failure.
 
+GitHub does not start `pr-gate.yml` for a pull request that a workflow opened with `GITHUB_TOKEN`. Thus `manifest-bump.yml` starts it, with the number of the pull request in the input `pull_request`. The planner then reads the files of that pull request. The run fails if its commit is not the head of the pull request, or if the pull request is not for `main`.
+
 The planner ([`tools/ci/plan_gate.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/plan_gate.py)) reads the changed files:
 
 | Change | Result |
