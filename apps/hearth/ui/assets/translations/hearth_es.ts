@@ -6372,12 +6372,12 @@ Suelta aquí archivos AC-3, E-AC-3, AC-4, TrueHD o MLP (sin procesar, MP4, Matro
         <translation>Esta compilación no lleva ningún archivo de avisos incrustado (:/notices/NOTICES.txt no se compiló); el NOTICES.txt que está junto a la aplicación y el LICENSE del repositorio indican lo que se distribuye.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3062"/>
+        <location filename="../../src/hearth_controller.cpp" line="3047"/>
         <source>saved to %1</source>
         <translation>guardado en %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3065"/>
+        <location filename="../../src/hearth_controller.cpp" line="3050"/>
         <source>could not write %1: %2</source>
         <translation>no se pudo escribir %1: %2</translation>
     </message>
@@ -6428,12 +6428,12 @@ Suelta aquí archivos AC-3, E-AC-3, AC-4, TrueHD o MLP (sin procesar, MP4, Matro
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1014"/>
+        <location filename="../../src/network_controller.cpp" line="1035"/>
         <source>it could not be read: %1</source>
         <translation>no se pudo leer: %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1017"/>
+        <location filename="../../src/network_controller.cpp" line="1038"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>tiene %1 bytes, más de lo que cabe en la ranura de aplicación de cualquier reproductor</translation>
     </message>

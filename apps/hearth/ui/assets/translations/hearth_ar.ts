@@ -6432,12 +6432,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         <translation>لا يحمل هذا البناء ملف إشعارات مضمَّنًا (لم يُصرَّف :/notices/NOTICES.txt ضمنه)؛ وملف NOTICES.txt المجاور للتطبيق وملف LICENSE في المستودع يوضّحان ما يشحنه.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3062"/>
+        <location filename="../../src/hearth_controller.cpp" line="3047"/>
         <source>saved to %1</source>
         <translation>حُفظ في %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3065"/>
+        <location filename="../../src/hearth_controller.cpp" line="3050"/>
         <source>could not write %1: %2</source>
         <translation>تعذّرت كتابة %1: %2</translation>
     </message>
@@ -6488,12 +6488,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1014"/>
+        <location filename="../../src/network_controller.cpp" line="1035"/>
         <source>it could not be read: %1</source>
         <translation>تعذّرت قراءته: %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1017"/>
+        <location filename="../../src/network_controller.cpp" line="1038"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>حجمه %1 بايت، أكبر مما تتّسع له فتحة التطبيق في أي مشغّل</translation>
     </message>

@@ -268,6 +268,10 @@ class ServerHost {
     // Approves a client for unpaired access, or withdraws the approval.
     bool approve(const std::string& client_id, bool approved);
     bool unpair(const std::string& client_id);
+
+    // Ends the connection to a client. It keeps its pairing, and nothing here dials it again. False
+    // for a client that is not connected.
+    bool disconnect(const std::string& client_id);
     // Lets a client that lists source@v1 have the role, which the host activates for no client
     // without this, paired or not (roles/source/v1.md, Unpaired access), or withdraws it.
     bool allow_source(const std::string& client_id, bool allowed);

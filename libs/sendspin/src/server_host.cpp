@@ -1028,6 +1028,15 @@ bool ServerHost::unpair(const std::string& client_id) {
     return true;
 }
 
+bool ServerHost::disconnect(const std::string& client_id) {
+    const std::shared_ptr<HostConnection> connection = state_->find(client_id);
+    if (!connection) {
+        return false;
+    }
+    connection->driver().close();
+    return true;
+}
+
 bool ServerHost::allow_source(const std::string& client_id, bool allowed) {
     const std::shared_ptr<HostConnection> connection = state_->find(client_id);
     if (!connection) {

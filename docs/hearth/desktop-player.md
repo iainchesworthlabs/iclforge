@@ -178,6 +178,8 @@ The **Karaoke page** button at the top right opens the controls for the karaoke 
 
 The Network page lists the Sendspin players that Hearth finds on the network. A Hearth sink gets the coded stream. All other Sendspin players get PCM that Hearth decoded. A phone or a tablet can also play, with [a web page](web-player.md).
 
+If you clear **Look for Sendspin players on this network** in the settings, Hearth does not use mDNS. The list then has only the paired players, and Hearth connects to each at its last address. If a player gets a new address, select the setting again to find it.
+
 To play to a sink:
 
 1. Find the sink in the list. If it is not there, click **Look again**.

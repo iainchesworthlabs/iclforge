@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -7,6 +8,8 @@
 
 #include "iclforge/audio/passthrough.hpp"
 #include "iclforge/render/layout.hpp"
+#include "iclforge/sendspin/base64url.hpp"
+#include "iclforge/sendspin/discovery.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "network_sinks.hpp"
@@ -242,6 +245,93 @@ TEST_CASE("network sinks rows: a sink renamed while it is connected keeps its ro
     CHECK(status.sinks.front().name == "Larder");
     rig.sinks->on_lost("Larder");
     CHECK(rig.sinks->status().sinks.empty());
+}
+
+// The Settings page's "Look for Sendspin players on this network", with a browser that counts.
+TEST_CASE("network sinks rows: players are looked for only while the setting is on",
+          "[hearth][network-sinks]") {
+    class CountedBrowser final : public ss::discovery::Browser {
+       public:
+        explicit CountedBrowser(int& live) : live_(&live) { ++*live_; }
+        ~CountedBrowser() override { --*live_; }
+        CountedBrowser(const CountedBrowser&) = delete;
+        CountedBrowser& operator=(const CountedBrowser&) = delete;
+        CountedBrowser(CountedBrowser&&) = delete;
+        CountedBrowser& operator=(CountedBrowser&&) = delete;
+        void refresh() override {}
+
+       private:
+        int* live_;
+    };
+    int live = 0;
+    const auto options = [&](bool look) {
+        return iclforge::hearth::NetworkSinksOptions{
+            .look_for_players = look, .make_browser = [&live](ss::discovery::BrowseListener&) {
+                return std::make_unique<CountedBrowser>(live);
+            }};
+    };
+    const auto identity = ss::noise::KeyPair::generate();
+    REQUIRE(identity.has_value());
+    MemorySettingsStore settings;
+    PairingStore store{settings, today};
+    ss::crypto::Key32 key{};
+    key[0] = 0x33;
+    REQUIRE(store.store_record(key, key));
+    const auto kitchen = service_named("Kitchen", 1);
+    {
+        NetworkSinks sinks(*identity, "Test Hearth", store, options(true));
+        CHECK(live == 1);
+        sinks.on_found(kitchen);
+        auto client = connected(kitchen, ss::base64url::encode(key));
+        client.client_key = key;
+        client.psk = ss::handshake::PskCategory::kLongTerm;
+        sinks.on_client(client);
+        const auto porch = service_named("Porch", 2);
+        sinks.on_found(porch);
+        sinks.on_client(connected(porch, "client-porch"));
+        REQUIRE(sinks.status().sinks.size() == 2);
+
+        // Off: the search stops, and the player that is not paired goes with its connection.
+        sinks.look_for_players(false);
+        CHECK(live == 0);
+        sinks.on_client_gone("client-porch");
+        REQUIRE(sinks.status().sinks.size() == 1);
+        CHECK(sinks.status().sinks.front().id == "Kitchen");
+        // The paired one stays, and is dialled again when its connection ends.
+        sinks.on_client_gone(client.client_id);
+        REQUIRE(sinks.status().sinks.size() == 1);
+        CHECK(sinks.status().sinks.front().link == iclforge::hearth::SinkLink::kRetrying);
+
+        // On: what mDNS does not list is not there.
+        sinks.look_for_players(true);
+        CHECK(live == 1);
+        CHECK(sinks.status().sinks.empty());
+    }
+    CHECK(live == 0);
+
+    // The next run, with the setting off: the paired player is there at its last address.
+    NetworkSinks sinks(*identity, "Test Hearth", store, options(false));
+    CHECK(live == 0);
+    const auto status = sinks.status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().id == "Kitchen");
+    CHECK(status.sinks.front().name == "Kitchen");
+    CHECK(status.sinks.front().address == "127.0.0.1");
+    CHECK(status.sinks.front().pair_state == PairState::kPaired);
+    CHECK(status.sinks.front().link != iclforge::hearth::SinkLink::kIdle);
+
+    // Found again, it is the same row.
+    sinks.look_for_players(true);
+    CHECK(live == 1);
+    sinks.on_found(kitchen);
+    CHECK(sinks.status().sinks.size() == 1);
+
+    // Off once more, and forgotten: nothing keeps it.
+    sinks.look_for_players(false);
+    REQUIRE(sinks.status().sinks.size() == 1);
+    sinks.forget_pairing("Kitchen");
+    CHECK(store.records().empty());
+    CHECK(sinks.status().sinks.empty());
 }
 
 TEST_CASE("network sinks rows: a client the host never dialled is not given a row", "[hearth][network-sinks]") {

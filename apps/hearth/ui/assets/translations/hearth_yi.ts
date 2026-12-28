@@ -6372,12 +6372,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         <translation>דער דאָזיקער בוי טראָגט נישט קיין אײַנגעבויטע נאָטיצן־טעקע (:/notices/NOTICES.txt איז נישט אַרײַנקאָמפּילירט געוואָרן); די NOTICES.txt לעבן דער אַפּליקאַציע און דער LICENSE פֿון דעם רעפּאָזיטאָריע זאָגן וואָס עס קומט מיט.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3062"/>
+        <location filename="../../src/hearth_controller.cpp" line="3047"/>
         <source>saved to %1</source>
         <translation>אָפּגעהיט אין %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3065"/>
+        <location filename="../../src/hearth_controller.cpp" line="3050"/>
         <source>could not write %1: %2</source>
         <translation>האָט נישט געקענט שרײַבן %1: %2</translation>
     </message>
@@ -6428,12 +6428,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1014"/>
+        <location filename="../../src/network_controller.cpp" line="1035"/>
         <source>it could not be read: %1</source>
         <translation>ער האָט נישט געקענט ווערן געלייענט: %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1017"/>
+        <location filename="../../src/network_controller.cpp" line="1038"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>ער איז %1 בײַטן, מער ווי עס האַלט דער אַפּליקאַציע־שטעל פֿון יעדן שפּילער</translation>
     </message>

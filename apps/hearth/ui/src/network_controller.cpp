@@ -648,6 +648,7 @@ void NetworkController::start() {
         *settings_store_, QSysInfo::machineHostName().toStdString());
     const iclforge::hearth::NetworkSinksOptions options{
         .browse = g_network_discovery,
+        .look_for_players = settings.network.discover,
         .listen_address = g_network_discovery ? "0.0.0.0" : "127.0.0.1"};
     sinks_engine_ = std::make_unique<iclforge::hearth::NetworkSinks>(*identity, settings.network.name, *pairing_store_,
                                                                 options);
@@ -673,6 +674,8 @@ void NetworkController::start() {
         NetworkOutputStatus::instance().push_request(
             {.group_id = request.group_id, .sink_name = request.sink_name, .request = request.request});
     });
+    look_for_players_ = settings.network.discover;
+    emit lookForPlayersChanged();
     web_players_ = settings.network.web_players;
     apply_web_players();
     poll_timer_.start();
@@ -683,18 +686,36 @@ int NetworkController::webPlayerPort() const {
     return iclforge::sendspin::transport::websocket::kServerPort;
 }
 
+void NetworkController::save_network(
+    const std::function<void(iclforge::hearth::NetworkSettings&)>& change) {
+    iclforge::hearth::EngineSettings settings = iclforge::hearth::load_settings(
+        *settings_store_, QSysInfo::machineHostName().toStdString());
+    change(settings.network);
+    iclforge::hearth::save_settings(settings, *settings_store_);
+    if (!settings_store_->sync()) {
+        qWarning() << "settings: could not save to disk";
+    }
+}
+
+void NetworkController::setLookForPlayers(bool on) {
+    if (look_for_players_ == on) {
+        return;
+    }
+    look_for_players_ = on;
+    save_network([on](iclforge::hearth::NetworkSettings& network) { network.discover = on; });
+    if (sinks_engine_) {
+        sinks_engine_->look_for_players(on);
+        poll();
+    }
+    emit lookForPlayersChanged();
+}
+
 void NetworkController::setWebPlayers(bool on) {
     if (web_players_ == on) {
         return;
     }
     web_players_ = on;
-    iclforge::hearth::EngineSettings settings = iclforge::hearth::load_settings(
-        *settings_store_, QSysInfo::machineHostName().toStdString());
-    settings.network.web_players = on;
-    iclforge::hearth::save_settings(settings, *settings_store_);
-    if (!settings_store_->sync()) {
-        qWarning() << "settings: could not save to disk";
-    }
+    save_network([on](iclforge::hearth::NetworkSettings& network) { network.web_players = on; });
     apply_web_players();
 }
 

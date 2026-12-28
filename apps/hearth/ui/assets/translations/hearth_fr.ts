@@ -6372,12 +6372,12 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
         <translation>Cette version ne porte pas de fichier de notices intégré (:/notices/NOTICES.txt n&apos;a pas été compilé dedans)&#xa0;; le NOTICES.txt à côté de l&apos;application et le LICENSE du dépôt disent ce qu&apos;elle livre.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3062"/>
+        <location filename="../../src/hearth_controller.cpp" line="3047"/>
         <source>saved to %1</source>
         <translation>enregistré dans&#xa0;%1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3065"/>
+        <location filename="../../src/hearth_controller.cpp" line="3050"/>
         <source>could not write %1: %2</source>
         <translation>impossible d&apos;écrire&#xa0;%1&#xa0;:&#xa0;%2</translation>
     </message>
@@ -6428,12 +6428,12 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1014"/>
+        <location filename="../../src/network_controller.cpp" line="1035"/>
         <source>it could not be read: %1</source>
         <translation>il n&apos;a pas pu être lu&#xa0;:&#xa0;%1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1017"/>
+        <location filename="../../src/network_controller.cpp" line="1038"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>il fait&#xa0;%1 octets, plus que ce que contient l&apos;emplacement d&apos;application de n&apos;importe quel lecteur</translation>
     </message>

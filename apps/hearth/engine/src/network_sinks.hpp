@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -125,6 +126,12 @@ struct NetworkSinksOptions {
     // of its own to finish the elevated relaunch the request makes, such as
     // iclforge-tests' live test. With browse off there is no socket to ask for.
     bool request_firewall_exception = true;
+    // The person's setting to start with: look_for_players().
+    bool look_for_players = true;
+    // Makes the browser in place of mDNS, whatever `browse` says: for a test.
+    std::function<std::unique_ptr<sendspin::discovery::Browser>(
+        sendspin::discovery::BrowseListener&)>
+        make_browser{};
     // The interface let_browsers_play() listens on: every one for the window,
     // loopback for a test.
     std::string listen_address = "0.0.0.0";
@@ -161,6 +168,12 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     // players that connect there, or stops both, which ends the connections of
     // those players. False when the port cannot be had: another program has it.
     bool let_browsers_play(std::optional<std::uint16_t> port);
+
+    // Whether to look for players over mDNS: the Settings page's switch. Off, there is no mDNS
+    // socket, the rows are the paired players alone, each at the address it last had, and the
+    // connections to the others end. A paired player that has moved to another address since is not
+    // found again until this is on.
+    void look_for_players(bool look);
 
     // Dials what is due: the sinks whose back-off has run out. The owner calls
     // it often - the window on its status poll - since nothing else here has
@@ -366,6 +379,9 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
         // The player dialled Hearth (this file's header comment): never listed,
         // and with no address to dial.
         bool dialled_in = false;
+        // Has a pairing record, and is kept at its last address while Hearth does not look for
+        // players (look_for_players()): not listed.
+        bool remembered = false;
         // keep_sink(): the owner is following a firmware update on the sink,
         // which takes it off mDNS and ends its connection until it restarts.
         bool kept = false;
@@ -456,9 +472,12 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     // After a failed dial or a connection that ended: the next dial after the
     // back-off, or none for a row held elsewhere.
     void schedule_retry_locked(Entry& entry, Clock::time_point now);
+    // Adds a row for each paired player that has an address and no row, and dials what is idle.
+    void remember_players_locked(std::vector<Dial>& dials);
     // Removes a row mDNS no longer lists, nothing is connected to and
     // keep_sink() does not keep, with its indices; true when it did. The row
-    // of a player that dialled in also stays while it is paired.
+    // of a player that dialled in also stays while it is paired, and one that is remembered while
+    // it is.
     bool forget_if_unlisted_locked(std::map<std::string, Entry>::iterator it);
     void dial(const std::vector<Dial>& dials);
     void publish_locked();
@@ -467,6 +486,9 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     mutable std::mutex mutex_;
     std::unique_ptr<sendspin::ServerHost> host_;
     std::unique_ptr<sendspin::discovery::Browser> browser_;
+    const NetworkSinksOptions options_;
+    // look_for_players().
+    bool looking_ = false;
 
     // NetworkStatus::browser_port. A copy: asking host_ for it takes a lock that is held while the
     // connections of those players end, which come here for mutex_.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -23,7 +24,8 @@
 // writes an array: "pairing/size", then "pairing/1/client", "pairing/1/psk",
 // "pairing/1/name" and "pairing/1/paired", with the keys in hex, and
 // "pairing/1/opus" as "true" for a client the person chose Opus for (set_opus(),
-// written only then). The diagnostics file withholds everything under
+// written only then). Where Hearth last connected to the client is "pairing/1/instance", "address",
+// "port" and "path" (set_address()). The diagnostics file withholds everything under
 // "pairing/".
 //
 // What pairing.md does not keep beyond a session is kept in memory only, as
@@ -36,6 +38,17 @@
 
 namespace iclforge::hearth {
 
+// Where a paired player listens, as mDNS last gave it: what Hearth connects to while it does not
+// look for players.
+struct PlayerAddress {
+    std::string instance{};
+    std::string address{};
+    std::uint16_t port = 0;
+    std::string path{};
+
+    friend bool operator==(const PlayerAddress&, const PlayerAddress&) = default;
+};
+
 // A record as the Settings page lists it.
 struct PairingRecordView {
     sendspin::crypto::Key32 client_key{};
@@ -43,6 +56,8 @@ struct PairingRecordView {
     std::string name{};
     // When it paired, as `today` gave it.
     std::string paired_on{};
+    // Nothing for a client that Hearth never connected to: a player in a web browser.
+    std::optional<PlayerAddress> address{};
 
     friend bool operator==(const PairingRecordView&, const PairingRecordView&) = default;
 };
@@ -89,6 +104,10 @@ public:
     [[nodiscard]] bool opus(const sendspin::crypto::Key32& client_key) const;
     void set_opus(const sendspin::crypto::Key32& client_key, bool opus);
 
+    // Where Hearth is connected to the client: kept with its record. Nothing for a client with
+    // none.
+    void set_address(const sendspin::crypto::Key32& client_key, const PlayerAddress& address);
+
     // The records, in the order they were made.
     [[nodiscard]] std::vector<PairingRecordView> records() const;
 
@@ -102,6 +121,7 @@ private:
         std::string name;
         std::string paired_on;
         bool opus = false;
+        std::optional<PlayerAddress> address{};
     };
 
     // Writes every record; false when the store did not take them.

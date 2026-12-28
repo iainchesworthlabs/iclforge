@@ -11,6 +11,7 @@
 #include <QtQmlIntegration>
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -29,6 +30,7 @@ class NetworkSinks;
 class PairingStore;
 class SinkFirmware;
 struct FirmwareFile;
+struct NetworkSettings;
 struct NetworkStatus;
 }
 
@@ -75,6 +77,11 @@ class NetworkController : public QObject {
     Q_PROPERTY(bool canCreateGroups READ canCreateGroups CONSTANT)
     Q_PROPERTY(int pairingDigitCount READ pairingDigitCount CONSTANT)
     Q_PROPERTY(QString pairingError READ pairingError NOTIFY sinksChanged)
+
+    // Whether Hearth looks for players over mDNS (NetworkSinks::look_for_players()): kept in the
+    // settings, on at first.
+    Q_PROPERTY(bool lookForPlayers READ lookForPlayers WRITE setLookForPlayers NOTIFY
+                   lookForPlayersChanged)
 
     // --- players in a web browser ----------------------------------------
     // Whether browsers on this network may open the player page and play
@@ -185,6 +192,8 @@ public:
     [[nodiscard]] bool canCreateGroups() const { return true; }
     [[nodiscard]] int pairingDigitCount() const { return 6; }
     [[nodiscard]] QString pairingError() const { return pairing_error_; }
+    [[nodiscard]] bool lookForPlayers() const { return look_for_players_; }
+    void setLookForPlayers(bool on);
     [[nodiscard]] bool webPlayers() const { return web_players_; }
     void setWebPlayers(bool on);
     [[nodiscard]] QStringList webPlayerUrls() const { return web_player_urls_; }
@@ -300,10 +309,13 @@ public:
 signals:
     void sinksChanged();
     void sinkFirmwareChanged();
+    void lookForPlayersChanged();
     void webPlayersChanged();
 
    private:
     void poll();
+    // Changes the network settings in the store.
+    void save_network(const std::function<void(iclforge::hearth::NetworkSettings&)>& change);
     // Serves the player page, or stops, as web_players_ says.
     void apply_web_players();
     // The Firmware tab's half of poll(): a client for the sink it is open
@@ -330,6 +342,7 @@ signals:
     std::unique_ptr<iclforge::hearth::NetworkSinks> sinks_engine_;
     QTimer poll_timer_;
 
+    bool look_for_players_ = true;
     bool web_players_ = false;
     QStringList web_player_urls_;
 

@@ -234,6 +234,42 @@ TEST_CASE("pairing store: a client's name reaches its record", "[hearth][pairing
     CHECK(store.records()[1].name == "hearth-testsink-1");
 }
 
+TEST_CASE("pairing store: where a player was is kept with its record", "[hearth][pairing-store]") {
+    const iclforge::hearth::PlayerAddress where{
+        .instance = "Kitchen", .address = "192.168.1.7", .port = 8928, .path = "/sendspin"};
+    MemorySettingsStore settings;
+    PairingStore store{settings, today};
+    store.set_address(key(1), where);  // no record: nothing to keep it with
+    REQUIRE(store.store_record(key(1), key(101)));
+    CHECK_FALSE(store.records().front().address.has_value());
+    store.set_address(key(1), where);
+    REQUIRE(store.store_record(key(1), key(102)));  // paired again
+    REQUIRE(store.store_record(key(2), key(103)));
+
+    MemorySettingsStore reopened{settings.synced()};
+    const PairingStore again{reopened, today};
+    REQUIRE(again.records().size() == 2);
+    CHECK(again.records()[0].paired_on == today());
+    for (const PairingRecordView& record : again.records()) {
+        CHECK(record.address ==
+              (record.client_key == key(1) ? std::optional(where) : std::nullopt));
+    }
+
+    // A damaged port is no address, and the pairing stands.
+    auto damaged = settings.synced();
+    for (auto& [name, value] : damaged) {
+        if (name.ends_with("/port")) {
+            value = "70000";
+        }
+    }
+    MemorySettingsStore broken{damaged};
+    const PairingStore read{broken, today};
+    CHECK(read.paired(key(1)));
+    for (const PairingRecordView& record : read.records()) {
+        CHECK_FALSE(record.address.has_value());
+    }
+}
+
 TEST_CASE("pairing store: the Opus choice is kept with the record, and goes with it",
           "[hearth][pairing-store]") {
     MemorySettingsStore settings;

@@ -368,8 +368,8 @@ ScrollView {
                         Layout.fillWidth: true
                         text: qsTr("Look for Sendspin players on this network")
                         note: qsTr("Over mDNS. Off, the Network page lists only players already paired.")
-                        checked: HearthController.networkDiscover
-                        onToggled: function(on) { HearthController.networkDiscover = on; }
+                        checked: NetworkController.lookForPlayers
+                        onToggled: function(on) { NetworkController.lookForPlayers = on; }
                     }
 
                     AppCheckBox {

@@ -2871,21 +2871,6 @@ void HearthController::setNetworkName(const QString& name) {
     emit settingsChanged();
 }
 
-bool HearthController::networkDiscover() const {
-    return current_settings(*store_).network.discover;
-}
-
-void HearthController::setNetworkDiscover(bool on) {
-    iclforge::hearth::EngineSettings settings = current_settings(*store_);
-    if (settings.network.discover == on) {
-        return;
-    }
-    settings.network.discover = on;
-    iclforge::hearth::save_settings(settings, *store_);
-    sync_store(*store_, log_);
-    emit settingsChanged();
-}
-
 QVariantList HearthController::pairingRecords() const {
     QVariantList rows;
     if (!pairing_) {

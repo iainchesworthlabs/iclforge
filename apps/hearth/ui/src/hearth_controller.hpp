@@ -309,7 +309,6 @@ class HearthController : public QObject {
     // "skip" or "stop" (iclforge::hearth::FailurePolicy).
     Q_PROPERTY(QString onFailure READ onFailure WRITE setOnFailure NOTIFY settingsChanged)
     Q_PROPERTY(QString networkName READ networkName WRITE setNetworkName NOTIFY settingsChanged)
-    Q_PROPERTY(bool networkDiscover READ networkDiscover WRITE setNetworkDiscover NOTIFY settingsChanged)
     // Each entry: id (the pairing record's client key, in hex - what
     // forgetPairing() takes back), name, pairedOn. Empty until a Sendspin
     // server actually pairs a client (A6); the store and this page are real
@@ -549,8 +548,6 @@ public:
     void setOnFailure(const QString& policy);
     [[nodiscard]] QString networkName() const;
     void setNetworkName(const QString& name);
-    [[nodiscard]] bool networkDiscover() const;
-    void setNetworkDiscover(bool on);
     [[nodiscard]] QVariantList pairingRecords() const;
     // Forgets the pairing record whose id is `id` (pairingRecords()' own
     // "id" field): the sink or player has to pair again, with a new code.
