@@ -252,19 +252,40 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
         // Pseudocode 86: cov[i][j] for i < 3 and 0 < j < 3, over every second
         // slot, at lags of two slots.
         std::array<std::array<Complex, 3>, 3> cov{};
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 1; j < 3; ++j) {
-                if constexpr (dsp::tiered::kFixed<Real>) {
+        if constexpr (dsp::tiered::kFixed<Real>) {
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 1; j < 3; ++j) {
                     cov[at(i)][at(j)] = covariance(q_low_ext, sb, i, j, num_ts_ext);
-                } else {
-                    Complex sum{};
-                    for (int ts = kTsOffsetHfadj; ts < num_ts_ext; ts += 2) {
-                        sum += q_low_ext[at(ts - 2 * i) * kSubbands + at(sb)] *
-                               conj(q_low_ext[at(ts - 2 * j) * kSubbands + at(sb)]);
-                    }
-                    cov[at(i)][at(j)] = sum;
                 }
             }
+        } else {
+            // The five that Pseudocode 87 takes, in one pass; the two at i = j are real.
+            const Complex* q = q_low_ext.data() + at(sb);
+            constexpr std::size_t kLag = 2 * kSubbands;
+            Complex two_back = q[0];
+            Complex one_back = q[kLag];
+            q += 2 * kLag;
+            static_assert(kTsOffsetHfadj == 4);
+            Complex c01{};
+            Complex c02{};
+            Complex c12{};
+            Value c11{};
+            Value c22{};
+            for (int ts = kTsOffsetHfadj; ts < num_ts_ext; ts += 2, q += kLag) {
+                const Complex now = *q;
+                c01 += now * conj(one_back);
+                c02 += now * conj(two_back);
+                c12 += one_back * conj(two_back);
+                c11 += norm(one_back);
+                c22 += norm(two_back);
+                two_back = one_back;
+                one_back = now;
+            }
+            cov[0][1] = c01;
+            cov[0][2] = c02;
+            cov[1][1] = Complex{c11, Value{}};
+            cov[1][2] = c12;
+            cov[2][2] = Complex{c22, Value{}};
         }
         // Pseudocode 87. alpha0 is -(cov01 + alpha1 conj(cov12)) / cov11, the
         // solution of the normal equations that give alpha1 as printed
@@ -330,40 +351,48 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
         state.tna_mode_prev[at(sbg)] = used ? in.tna_mode[at(sbg)] : std::uint8_t{0};
     }
 
-    // Pseudocode 89. A subband no patch reaches (the last patch dropped for
-    // being under three subbands wide) stays at zero.
-    for (int ts = in.ts_begin; ts < in.ts_end; ++ts) {
-        const std::span<Complex> slot =
-            q_high.subspan(at(ts * stride + sbx - first), at(sbz - sbx));
-        std::ranges::fill(slot, Complex{});
-        int sum_sb_patches = 0;
-        int g = 0;
-        const int n = ts + kTsOffsetHfadj;
-        for (int i = 0; i < patches.num_sbg_patches; ++i) {
-            for (int sb = 0; sb < patches.sbg_patch_num_sb[at(i)]; ++sb) {
-                const int sb_high = sbx + sum_sb_patches + sb;
-                // The noise group sb_high is in; with borders that strictly
-                // increase, the pseudocode's "if (sbg_noise[g+1] == sb_high)".
-                while (g + 1 < groups.num_sbg_noise && groups.sbg_noise[at(g + 1)] <= sb_high) {
-                    ++g;
-                }
-                const int p = patches.sbg_patch_start_sb[at(i)] + sb;
-                const auto source = [&](int slot_index) {
-                    return in.q_low_ext[at(slot_index) * kSubbands + at(p)];
-                };
-                const Real c = chirp[at(g)];
-                Complex value = source(n) + c * alpha0[at(p)] * source(n - 2) +
-                                c * c * alpha1[at(p)] * source(n - 4);
-                // Pre-flattening: the gain that flattens the low band's
-                // fitted slope, where the text prints its inverse
-                // (libs/ac4/ERRATA.md, "Pre-flattening's direction").
-                if (in.preflat) {
-                    value = dsp::tiered::apply_gain<Real>(gain_vec[at(p)], value);
-                }
-                slot[at(sb_high - sbx)] = value;
+    // Pseudocode 89, whose coefficients a slot does not change. A subband no patch reaches (the
+    // last patch dropped for being under three subbands wide) stays at zero.
+    struct Source {
+        std::size_t subband = 0;
+        Complex one_back{};  // chirp alpha0
+        Complex two_back{};  // chirp^2 alpha1
+    };
+    std::array<Source, kSubbands> sources{};
+    std::size_t reached = 0;
+    int g = 0;
+    for (int i = 0; i < patches.num_sbg_patches; ++i) {
+        for (int sb = 0; sb < patches.sbg_patch_num_sb[at(i)]; ++sb) {
+            // The noise group the subband is in; with borders that strictly
+            // increase, the pseudocode's "if (sbg_noise[g+1] == sb_high)".
+            const int sb_high = sbx + static_cast<int>(reached);
+            while (g + 1 < groups.num_sbg_noise && groups.sbg_noise[at(g + 1)] <= sb_high) {
+                ++g;
             }
-            sum_sb_patches += patches.sbg_patch_num_sb[at(i)];
+            const std::size_t p = at(patches.sbg_patch_start_sb[at(i)] + sb);
+            const Real c = chirp[at(g)];
+            sources[reached++] = {
+                .subband = p, .one_back = c * alpha0[p], .two_back = c * c * alpha1[p]};
         }
+    }
+    for (int ts = in.ts_begin; ts < in.ts_end; ++ts) {
+        const std::span<Complex> slot = q_high.subspan(at(ts * stride + sbx - first), at(sbz - sbx));
+        const Complex* const now = in.q_low_ext.data() + at(ts + kTsOffsetHfadj) * kSubbands;
+        const Complex* const one_back = now - 2 * kSubbands;
+        const Complex* const two_back = now - 4 * kSubbands;
+        for (std::size_t k = 0; k < reached; ++k) {
+            const Source& from = sources[k];
+            const std::size_t p = from.subband;
+            Complex value = now[p] + from.one_back * one_back[p] + from.two_back * two_back[p];
+            // Pre-flattening: the gain that flattens the low band's
+            // fitted slope, where the text prints its inverse
+            // (libs/ac4/ERRATA.md, "Pre-flattening's direction").
+            if (in.preflat) {
+                value = dsp::tiered::apply_gain<Real>(gain_vec[p], value);
+            }
+            slot[k] = value;
+        }
+        std::fill(slot.begin() + static_cast<std::ptrdiff_t>(reached), slot.end(), Complex{});
     }
 }
 
