@@ -1129,11 +1129,11 @@ TEST_CASE("the transforms take a scratch of the caller's and give the same value
         dsp::Imdct<double> lent(n);
         std::vector<double> out_own(2 * n);
         std::vector<double> out_lent(2 * n);
-        std::vector<Complex> scratch(n);
+        std::vector<Complex> scratch(n / 2);
         own.inverse(spectrum, out_own);
         lent.inverse(spectrum, out_lent, scratch);
         CHECK(out_own == out_lent);
-        std::vector<Complex> short_scratch(n - 1);
+        std::vector<Complex> short_scratch(n / 2 - 1);
         std::vector<double> untouched(2 * n, -1.0);
         lent.inverse(spectrum, untouched, short_scratch);
         CHECK(untouched == std::vector<double>(2 * n, -1.0));
@@ -1174,5 +1174,5 @@ TEST_CASE("channels that share one transform set give what channels with their o
     // The set owns the working space: a block of the full length, and the values
     // the longest transform takes.
     CHECK(shared.block_scratch().size() == 2 * static_cast<std::size_t>(kFull));
-    CHECK(shared.transform_scratch().size() == static_cast<std::size_t>(kFull));
+    CHECK(shared.transform_scratch().size() == static_cast<std::size_t>(kFull) / 2);
 }

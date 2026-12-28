@@ -49,9 +49,10 @@ class Imdct {
 
     // `spectrum` holds length() lines and `out` 2 * length() samples. The first
     // form works in a buffer of the transform's own, made by the first call; the
-    // second in `scratch`, which must hold length() values (N/2 for Pseudocode
-    // 60's z[k] and N/2 for the transform's work) and which a caller with several
-    // transforms that never run at once can share among them.
+    // second in `scratch`, which must hold length() / 2 values (Pseudocode 60's z[k])
+    // and which a caller with several transforms that never run at once can share
+    // among them. The transform's other N/2 values of work are in `out` until the
+    // samples take their place, so `out` must not overlap `spectrum`.
     void inverse(std::span<const Real> spectrum, std::span<Real> out);
     void inverse(std::span<const Real> spectrum, std::span<Real> out, std::span<Complex> scratch);
 
@@ -73,7 +74,8 @@ class Imdct {
     // x being what inverse() gives, each product rounded and then the two added, so pcm and the
     // new overlap hold the bits that inverse() followed by the three loops of ChannelSynthesis
     // gives (libs/dsp/tests/tiered/test_dsp_exact.cpp) with no 2N-sample block in between. `kbd`
-    // holds the N values of KBD_LEFT(N), `overlap` and `pcm` N and `scratch` N, as above.
+    // holds the N values of KBD_LEFT(N), `overlap` and `pcm` N and `scratch` N / 2, and `pcm` holds
+    // the transform's other N / 2 values of work, as `out` does above.
     void inverse_overlap(std::span<const Real> spectrum, std::span<const Real> kbd,
                          std::span<Real> overlap, std::span<Real> pcm, std::span<Complex> scratch);
 
@@ -85,9 +87,10 @@ class Imdct {
 
    private:
     // Pseudocodes 60 and 61: the pre-twiddle goes into the first pass of the plan's inverse
-    // transform as it reads its input, so that no array of z[k] is made. Returns the half of
-    // `scratch` that holds the N/2 values of the transform, or null for a plan with no passes.
-    [[nodiscard]] Complex* transform(std::span<const Real> spectrum,
+    // transform as it reads its input, so that no array of z[k] is made. Returns `scratch`, which
+    // holds the N/2 values of the transform, or null for a plan with no passes. `out` has N values
+    // for the passes to work in.
+    [[nodiscard]] Complex* transform(std::span<const Real> spectrum, std::span<Real> out,
                                      std::span<Complex> scratch) const;
     [[nodiscard]] static int post_shift_of(std::size_t length) noexcept;
     [[nodiscard]] const Complex* pre() const noexcept {
