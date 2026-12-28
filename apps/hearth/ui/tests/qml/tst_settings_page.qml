@@ -115,6 +115,44 @@ TestCase {
         HearthController.networkName = before;
     }
 
+    function test_webBrowsersMayPlayOnlyWhileTheSettingIsOn() {
+        NetworkController.start();
+        const page = makePage();
+        const address = findChild(page, "settingsNetworkWebPlayerAddress");
+        verify(address !== null);
+        verify(!NetworkController.webPlayers);
+        verify(!address.visible);
+        compare(NetworkController.webPlayerUrls.length, 0);
+
+        click(findChild(page, "settingsNetworkWebPlayers"), "Let web browsers play");
+        tryCompare(NetworkController, "webPlayers", true, 5000);
+        compare(NetworkController.webPlayerUrls.length, 1);
+        verify(address.visible);
+        verify(address.text.indexOf(NetworkController.webPlayerUrls[0]) >= 0, address.text);
+
+        const url = NetworkController.webPlayerUrls[0];
+        // The address is the page's: it answers, and stops when the setting goes off.
+        const answers = function() {
+            const request = new XMLHttpRequest();
+            let status = -1;
+            request.onreadystatechange = function() {
+                if (request.readyState === XMLHttpRequest.DONE) {
+                    status = request.status;
+                }
+            };
+            request.open("GET", url);
+            request.send();
+            tryVerify(function() { return status >= 0; }, 5000);
+            return status === 200;
+        };
+        verify(answers());
+        click(findChild(page, "settingsNetworkWebPlayers"), "Let web browsers play");
+        tryCompare(NetworkController, "webPlayers", false, 5000);
+        compare(NetworkController.webPlayerUrls.length, 0);
+        verify(!address.visible);
+        verify(!answers());
+    }
+
     function test_appearanceThemePaletteAndTextSize() {
         const page = makePage();
         click(H.segment(page, "Theme", "dark"), "Dark");

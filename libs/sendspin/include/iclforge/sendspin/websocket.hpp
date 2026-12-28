@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "iclforge/sendspin/transport.hpp"
 
@@ -51,6 +52,19 @@ struct ConnectionOptions {
     std::chrono::seconds write_timeout{5};
 };
 
+// A file the Listener answers a plain GET with, beside its WebSocket path.
+struct Page {
+    std::string path;  // what follows the host, such as "/" or "/player.js"
+    std::string content_type;
+    std::string content;
+};
+
+// Whether a request with these Host and Origin headers comes from a page this computer served: the
+// two name one server, over http, by an address or by a name that only a local network resolves. A
+// page of another site fails the first test, and one whose public name was made to resolve to this
+// computer (DNS rebinding) the second.
+[[nodiscard]] bool from_own_page(std::string_view host, std::string_view origin);
+
 struct ListenerOptions {
     std::string address = "0.0.0.0";
     // 0 takes any free port, which Listener::port() then reports.
@@ -64,6 +78,9 @@ struct ListenerOptions {
     // Refuses, with 403, an upgrade that carries an Origin header, which only a web page's script
     // sends: required of a client's endpoint (connection.md, Server-initiated connections).
     bool refuse_origin = false;
+    // Pages to serve on the same port, for a player that is a web page (ServerHost::listen()). With
+    // any, an upgrade that carries an Origin header is refused with 403 unless from_own_page().
+    std::vector<Page> pages{};
     ConnectionOptions connection;
 };
 

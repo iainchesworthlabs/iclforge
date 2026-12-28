@@ -13,6 +13,7 @@
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/mdns.hpp"
 #include "sink_form.hpp"
+#include "web_player.hpp"
 
 namespace iclforge::hearth {
 
@@ -76,10 +77,10 @@ NetworkSinks::NetworkSinks(ss::noise::KeyPair identity, std::string name, Pairin
         .identity = identity,
         .name = std::move(name),
         .languages = {"en"},
-        .address = "0.0.0.0",
-        // Dial-out only: Hearth finds players over mDNS and connects to
-        // them, and nothing needs to find Hearth the other way (no
-        // _sendspin-server._tcp advertisement, no listening socket).
+        .address = options.listen_address,
+        // Hearth finds players over mDNS and connects to them. It listens only
+        // while let_browsers_play() is on, for a person who types its address
+        // (no _sendspin-server._tcp advertisement).
         .port = std::nullopt,
         .advertise = false,
         // Discovery is this class's own (below): browsing here too would
@@ -139,7 +140,7 @@ std::optional<NetworkSinks::Dial> NetworkSinks::start_dial_locked(Entry& entry) 
 }
 
 void NetworkSinks::schedule_retry_locked(Entry& entry, Clock::time_point now) {
-    if (entry.held_elsewhere) {
+    if (entry.held_elsewhere || entry.dialled_in) {
         entry.link = SinkLink::kIdle;
         return;
     }
@@ -151,6 +152,9 @@ void NetworkSinks::schedule_retry_locked(Entry& entry, Clock::time_point now) {
 bool NetworkSinks::forget_if_unlisted_locked(std::map<std::string, Entry>::iterator it) {
     const Entry& entry = it->second;
     if (entry.listed || entry.client.has_value() || entry.kept) {
+        return false;
+    }
+    if (entry.dialled_in && paired(entry.known)) {
         return false;
     }
     if (const std::optional<std::string> url = entry.service.url()) {
@@ -215,6 +219,22 @@ void NetworkSinks::dial(const std::vector<Dial>& dials) {
             host_->dial(one.url);
         }
     }
+}
+
+bool NetworkSinks::let_browsers_play(std::optional<std::uint16_t> port) {
+    if (!host_) {
+        return !port.has_value();
+    }
+    if (!port) {
+        host_->stop_listening();
+    }
+    const bool done =
+        !port || host_->port().has_value() || host_->listen(*port, web_player_pages());
+    const std::optional<std::uint16_t> listening = host_->port();
+    const std::lock_guard<std::mutex> lock(mutex_);
+    browser_port_ = listening;
+    publish_locked();
+    return done;
 }
 
 void NetworkSinks::tick(Clock::time_point now) {
@@ -294,6 +314,10 @@ void NetworkSinks::pair_sink(const std::string& id) {
         }
         if (entry.client.has_value() && entry.client->pairing && entry.client->pairing_attempt) {
             // Already running: the code boxes are the next step.
+            return;
+        }
+        if (entry.dialled_in && !entry.client.has_value()) {
+            // Only the player can connect again.
             return;
         }
         entry.pairing_requested = true;
@@ -389,6 +413,11 @@ void NetworkSinks::forget_pairing(const std::string& id) {
         entry.held_elsewhere = false;
         // The record goes, and the choice kept with it: a sink paired again starts from PCM.
         entry.opus_fallback = false;
+        // A player that dialled in and has gone was kept for its pairing alone.
+        if (entry.dialled_in && entry.known.has_value()) {
+            entry.known->psk = ss::handshake::PskCategory::kSentinel;
+        }
+        (void)forget_if_unlisted_locked(it);
         publish_locked();
     }
     if (!client_id.empty() && host_) {
@@ -705,6 +734,7 @@ NetworkStatus NetworkSinks::status() const {
     std::lock_guard<std::mutex> lock(mutex_);
     NetworkStatus status;
     status.generation = generation_;
+    status.browser_port = browser_port_;
     status.selected_id = selected_id_;
     status.pairing_error = pairing_error_;
     status.sinks.reserve(sinks_.size());
@@ -735,6 +765,7 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
     facts.id = instance;
     facts.address = entry.service.addresses.empty() ? entry.service.host : entry.service.addresses.front();
     facts.port = entry.service.port;
+    facts.dialled_in = entry.dialled_in;
     facts.path = entry.service.txt_value("path").value_or(std::string());
     // mDNS's own name until the sink says its own: the TXT record's `name`
     // (connection.md recommends one) where it has one, else the instance.
@@ -775,7 +806,11 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
                 facts.kind = SinkKind::kStandardPlayer;
             }
             for (const ss::messages::AudioFormat& format : client.player_support->supported_formats) {
-                facts.codecs.emplace_back(ss::messages::codec_name(format.codec));
+                // Once each: a player lists a codec for every rate and depth it takes.
+                if (const std::string codec{ss::messages::codec_name(format.codec)};
+                    std::ranges::find(facts.codecs, codec) == facts.codecs.end()) {
+                    facts.codecs.push_back(codec);
+                }
                 if (format.codec == ss::messages::Codec::kPcm && format.channels > 0 &&
                     format.sample_rate > 0 && format.bit_depth > 0) {
                     facts.pcm_formats.push_back(
@@ -1278,24 +1313,41 @@ void NetworkSinks::on_lost(const std::string& instance) {
     publish_locked();
 }
 
+std::map<std::string, NetworkSinks::Entry>::iterator NetworkSinks::row_for_dialled_in_locked(
+    const ss::ClientView& client) {
+    if (const auto known = instance_by_client_id_.find(client.client_id);
+        known != instance_by_client_id_.end()) {
+        if (const auto row = sinks_.find(known->second); row != sinks_.end()) {
+            return row;
+        }
+    }
+    const auto row = sinks_.try_emplace(client.client_id).first;
+    Entry& entry = row->second;
+    entry.listed = false;
+    entry.dialled_in = true;
+    entry.service.instance = client.name;
+    // The address it connected from, without the port that connection had.
+    entry.service.host = client.peer.substr(0, client.peer.rfind(':'));
+    return row;
+}
+
 void NetworkSinks::on_client(const ss::ClientView& client) {
     if (!client.hello) {
         // Not yet a client this page can say anything about.
         return;
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    auto url_it = instance_by_url_.find(client.url);
-    if (url_it == instance_by_url_.end()) {
-        // A client that dialled Hearth rather than the other way round -
-        // does not happen here (nothing listens), but the guard costs
-        // nothing.
-        return;
+    auto sink_it = sinks_.end();
+    if (client.url.empty()) {
+        sink_it = row_for_dialled_in_locked(client);
+    } else if (const auto url_it = instance_by_url_.find(client.url);
+               url_it != instance_by_url_.end()) {
+        sink_it = sinks_.find(url_it->second);
     }
-    const std::string instance = url_it->second;
-    auto sink_it = sinks_.find(instance);
     if (sink_it == sinks_.end()) {
         return;
     }
+    const std::string instance = sink_it->first;
     Entry& entry = sink_it->second;
     if (!entry.known.has_value()) {
         // The first time this run the sink says who it is: what the person chose for it before is

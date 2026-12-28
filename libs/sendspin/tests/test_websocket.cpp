@@ -539,3 +539,62 @@ TEST_CASE("websocket: a listener that refuses browsers answers an Origin header 
     CHECK(page.upgrade("https://example.test"));
     CHECK(any.pop() != nullptr);
 }
+
+TEST_CASE("websocket: only a page of this computer counts as its own",
+          "[sendspin][transport][websocket]") {
+    CHECK(websocket::from_own_page("192.168.1.20:8927", "http://192.168.1.20:8927"));
+    CHECK(websocket::from_own_page("[fd00::20]:8927", "http://[fd00::20]:8927"));
+    CHECK(websocket::from_own_page("study-pc:8927", "http://study-pc:8927"));
+    CHECK(websocket::from_own_page("study-pc.local:8927", "http://study-pc.local:8927"));
+    CHECK(websocket::from_own_page("study-pc.home.arpa:8927", "http://study-pc.home.arpa:8927"));
+
+    // Another site, another port of this computer, and pages with no address of their own.
+    CHECK_FALSE(websocket::from_own_page("192.168.1.20:8927", "https://example.com"));
+    CHECK_FALSE(websocket::from_own_page("192.168.1.20:8927", "http://192.168.1.20:3000"));
+    CHECK_FALSE(websocket::from_own_page("192.168.1.20:8927", "https://192.168.1.20:8927"));
+    CHECK_FALSE(websocket::from_own_page("192.168.1.20:8927", "null"));
+    CHECK_FALSE(websocket::from_own_page("", "http://"));
+    // A public name that its owner made resolve to this computer.
+    CHECK_FALSE(
+        websocket::from_own_page("rebind.example.com:8927", "http://rebind.example.com:8927"));
+    CHECK_FALSE(
+        websocket::from_own_page("local.example.com:8927", "http://local.example.com:8927"));
+}
+
+TEST_CASE(
+    "websocket: a listener serves its pages, and takes players from them and not from other sites",
+    "[sendspin][transport][websocket]") {
+    Accepted accepted;
+    websocket::ListenerOptions options = loopback_options();
+    options.pages = {
+        {.path = "/", .content_type = "text/html; charset=utf-8", .content = "<p>player</p>"},
+        {.path = "/player.js", .content_type = "text/javascript", .content = "start();"}};
+    const auto listener = start_listener(accepted, options);
+    REQUIRE(listener != nullptr);
+    const std::string own = "http://127.0.0.1:" + std::to_string(listener->port());
+
+    httplib::Client http(own);
+    const auto index = http.Get("/");
+    REQUIRE(index);
+    CHECK(index->status == 200);
+    CHECK(index->body == "<p>player</p>");
+    CHECK(index->get_header_value("Content-Type") == "text/html; charset=utf-8");
+    CHECK(index->get_header_value("X-Frame-Options") == "DENY");
+    const auto script = http.Get("/player.js");
+    REQUIRE(script);
+    CHECK(script->body == "start();");
+    const auto other = http.Get("/player");
+    REQUIRE(other);
+    CHECK(other->status == 404);
+
+    RawClient page(listener->port());
+    CHECK(page.upgrade(own));
+    CHECK(accepted.pop() != nullptr);
+    RawClient site(listener->port());
+    CHECK(site.status("https://example.test").starts_with("HTTP/1.1 403"));
+    CHECK(accepted.pop(100ms) == nullptr);
+    // A player that is a program sends no Origin.
+    RawClient native(listener->port());
+    CHECK(native.upgrade());
+    CHECK(accepted.pop() != nullptr);
+}

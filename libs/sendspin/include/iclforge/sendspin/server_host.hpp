@@ -198,7 +198,15 @@ class ServerHost {
     ServerHost(ServerHost&&) = delete;
     ServerHost& operator=(ServerHost&&) = delete;
 
+    // The port the host listens on for clients that dial it; nothing while it does not.
     [[nodiscard]] std::optional<std::uint16_t> port() const;
+    // Listens from now on, for a host started with no port: 0 takes any free one. `pages` are
+    // served on the same port, for a client that is a web page: only one of these pages, among a
+    // browser's, can then connect (websocket.hpp, from_own_page()). Nothing is advertised. False
+    // when the port cannot be bound, and for a host that listens already.
+    bool listen(std::uint16_t port, std::vector<transport::websocket::Page> pages = {});
+    // Stops that, and ends the connections the clients dialled.
+    void stop_listening();
     [[nodiscard]] std::string server_id() const;
 
     // Dials a client at a ws:// URL, on the host's thread.

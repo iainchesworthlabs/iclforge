@@ -341,7 +341,7 @@ For such a board, set **Audio decoded here** to Opus on the Decoder tab of its p
 
 The window has English, German, Spanish, French, Arabic, Hebrew and Yiddish. Select one in Settings. The language changes the words of each page, the typeface and the direction of the layout (Arabic, Hebrew and Yiddish go from right to left).
 
-The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1201 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
+The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1206 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
 
 ![Hearth's Karaoke page in German](screenshots/karaoke-de.png)
 
@@ -565,6 +565,7 @@ Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop 
 - [An ESP32-C6 sink](sink-esp32-c6.md): the stereo player for a part with no PSRAM
 - [An ESP32-P4 sink](sink-esp32-p4.md): the most capable board, its two images, and the lyric screen
 - [Speaker levels, distances and the test tone](sink-speakers.md): what a sink does to each speaker, and how to find which speaker an output uses
+- [Play in a web browser](web-player.md): use a phone, a tablet or a different computer as a player
 - [Sink firmware](sink-firmware.md): install an image, update a board and go back to an older image, or [install from the browser](sink-installer.md)
 - [Choosing the speaker layout of a sink](sink-layouts.md): which layouts a board accepts, and why
 - [ESP32-S3](../platforms/bare-metal/esp32-s3.md): the time and memory measurements of the decoder

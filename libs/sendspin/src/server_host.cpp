@@ -153,6 +153,9 @@ struct ServerHost::State {
     bool stopping = false;
     std::thread worker;
 
+    // Under its own mutex: listen() and stop_listening() replace it while the host runs. The lock
+    // is held while a listener stops, so its workers take only `mutex` and `posted_mutex`.
+    mutable std::mutex listener_mutex;
     std::unique_ptr<websocket::Listener> listener;
     std::unique_ptr<discovery::Advertiser> advertiser;
     std::unique_ptr<discovery::BrowseListener> browse_listener;
@@ -167,6 +170,23 @@ struct ServerHost::State {
     }
 
     void log(std::string_view line) { events->on_log(line); }
+
+    bool listen(std::uint16_t port, std::vector<websocket::Page> pages) {
+        const std::lock_guard lock(listener_mutex);
+        if (listener) {
+            return false;
+        }
+        websocket::ListenerOptions listening;
+        listening.address = options.address;
+        listening.port = port;
+        listening.max_connections = 32;
+        listening.pages = std::move(pages);
+        listener = websocket::Listener::start(
+            std::move(listening), [this](std::unique_ptr<transport::Connection> transport) {
+                accept(std::move(transport), {});
+            });
+        return listener != nullptr;
+    }
 
     void run();
     void accept(std::unique_ptr<transport::Connection> transport, std::string url);
@@ -328,9 +348,17 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
         if (!client.hello) {
             return;
         }
-        // A second connection to a client the host already holds is closed.
+        // A second connection to a client the host already holds is closed. Where the client
+        // dialled both, the first is: a client dials again because it has lost that one, which the
+        // host would otherwise hold until its pings went unanswered, a minute or more.
         for (const std::shared_ptr<HostConnection>& other : host_->all()) {
             if (other.get() != this && other->id() < id_ && other->view().client_key == client.client_key) {
+                if (url_.empty() && other->url().empty()) {
+                    host_->log(client.name + ": connected again, the first connection closed");
+                    other->driver().close();
+                    host_->remove(other->id());
+                    continue;
+                }
                 host_->log(client.name + ": a second connection, closed");
                 driver_->close();
                 return;
@@ -783,13 +811,7 @@ std::expected<std::unique_ptr<ServerHost>, std::string> ServerHost::start(Server
     raw->worker = std::thread([raw] { raw->run(); });
 
     if (raw->options.port) {
-        websocket::ListenerOptions listening;
-        listening.address = raw->options.address;
-        listening.port = *raw->options.port;
-        listening.max_connections = 32;
-        raw->listener = websocket::Listener::start(
-            listening, [raw](std::unique_ptr<transport::Connection> transport) { raw->accept(std::move(transport), {}); });
-        if (!raw->listener) {
+        if (!raw->listen(*raw->options.port, {})) {
             return std::unexpected("cannot listen on " + raw->options.address + ":" + std::to_string(*raw->options.port));
         }
         if (raw->options.advertise) {
@@ -813,9 +835,7 @@ ServerHost::~ServerHost() {
     State& state = *state_;
     state.browser.reset();
     state.advertiser.reset();
-    if (state.listener) {
-        state.listener->stop();
-    }
+    stop_listening();
     for (const std::shared_ptr<HostConnection>& connection : state.all()) {
         connection->driver().close();
     }
@@ -834,7 +854,20 @@ ServerHost::~ServerHost() {
 }
 
 std::optional<std::uint16_t> ServerHost::port() const {
+    const std::lock_guard lock(state_->listener_mutex);
     return state_->listener ? std::optional<std::uint16_t>(state_->listener->port()) : std::nullopt;
+}
+
+bool ServerHost::listen(std::uint16_t port, std::vector<websocket::Page> pages) {
+    return state_->listen(port, std::move(pages));
+}
+
+void ServerHost::stop_listening() {
+    const std::lock_guard lock(state_->listener_mutex);
+    if (state_->listener) {
+        state_->listener->stop();
+        state_->listener.reset();
+    }
 }
 
 std::string ServerHost::server_id() const {

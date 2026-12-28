@@ -77,8 +77,13 @@ TEST_CASE("network sinks rows: a standard player lists its codecs and its player
     auto client = connected(service, "client-std");
     client.name = "Living room";
     ss::messages::PlayerSupport support;
-    support.supported_formats = {{.codec = ss::messages::Codec::kFlac, .channels = 2, .sample_rate = 48000, .bit_depth = 16},
-                                 {.codec = ss::messages::Codec::kOpus, .channels = 2, .sample_rate = 48000, .bit_depth = 16}};
+    support.supported_formats = {
+        {.codec = ss::messages::Codec::kFlac, .channels = 2, .sample_rate = 48000, .bit_depth = 16},
+        {.codec = ss::messages::Codec::kFlac, .channels = 2, .sample_rate = 44100, .bit_depth = 16},
+        {.codec = ss::messages::Codec::kOpus,
+         .channels = 2,
+         .sample_rate = 48000,
+         .bit_depth = 16}};
     client.player_support = support;
     ss::messages::PlayerState state;
     state.required_lead_time_ms = 750;
@@ -226,6 +231,82 @@ TEST_CASE("network sinks rows: a client the host never dialled is not given a ro
     client.hello = true;
     rig.sinks->on_client(client);
     CHECK(rig.sinks->status().sinks.empty());
+}
+
+TEST_CASE("network sinks rows: a player that dialled in has a row while it is connected or paired",
+          "[hearth][network-sinks]") {
+    Rig rig;
+    ss::ClientView phone;
+    phone.client_id = "client-phone";
+    phone.name = "Phone";
+    phone.peer = "192.168.1.30:51234";
+    phone.psk = ss::handshake::PskCategory::kSentinel;
+    phone.hello = true;
+    phone.pair_methods = {ss::messages::PairMethod::kDynamicCode};
+    phone.client_key[0] = 0x61;
+    rig.sinks->on_client(phone);
+    auto status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().id == "client-phone");
+    CHECK(status.sinks.front().name == "Phone");
+    CHECK(status.sinks.front().address == "192.168.1.30");
+    auto detail = iclforge::hearth::to_detail(status.sinks.front());
+    CHECK(detail.dialled_in);
+    CHECK(detail.can_pair);
+    CHECK_FALSE(detail.can_connect);
+    CHECK(detail.page_url.empty());
+
+    // Not paired, it is nobody's to keep.
+    rig.sinks->on_client_gone("client-phone");
+    CHECK(rig.sinks->status().sinks.empty());
+
+    // Paired, it stays in its group until it is back, and nothing here dials it.
+    ss::crypto::Key32 psk{};
+    psk[2] = 0x07;
+    REQUIRE(rig.store.store_record(phone.client_key, psk));
+    phone.psk = ss::handshake::PskCategory::kLongTerm;
+    rig.sinks->on_client(phone);
+    const std::string group = rig.sinks->create_group("Downstairs");
+    rig.sinks->add_group_member(group, "client-phone");
+    rig.sinks->on_client_gone("client-phone");
+    status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().link == iclforge::hearth::SinkLink::kIdle);
+    CHECK_FALSE(iclforge::hearth::to_detail(status.sinks.front()).can_connect);
+    rig.sinks->pair_sink("client-phone");
+    CHECK_FALSE(rig.sinks->status().sinks.front().pairing_requested);
+    phone.peer = "192.168.1.30:51240";
+    rig.sinks->on_client(phone);
+    status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.groups.front().members.size() == 1);
+
+    // Its pairing forgotten, it goes with its connection.
+    rig.sinks->forget_pairing("client-phone");
+    CHECK(rig.sinks->status().sinks.size() == 1);
+    rig.sinks->on_client_gone("client-phone");
+    CHECK(rig.sinks->status().sinks.empty());
+}
+
+TEST_CASE("network sinks rows: a paired player that dialled in and has gone is forgotten at once",
+          "[hearth][network-sinks]") {
+    Rig rig;
+    ss::ClientView phone;
+    phone.client_id = "client-phone";
+    phone.name = "Phone";
+    phone.peer = "192.168.1.30:51234";
+    phone.psk = ss::handshake::PskCategory::kLongTerm;
+    phone.hello = true;
+    phone.client_key[0] = 0x62;
+    ss::crypto::Key32 psk{};
+    psk[2] = 0x08;
+    REQUIRE(rig.store.store_record(phone.client_key, psk));
+    rig.sinks->on_client(phone);
+    rig.sinks->on_client_gone("client-phone");
+    REQUIRE(rig.sinks->status().sinks.size() == 1);
+    rig.sinks->forget_pairing("client-phone");
+    CHECK(rig.sinks->status().sinks.empty());
+    CHECK_FALSE(rig.store.paired(phone.client_key));
 }
 
 TEST_CASE("network sinks rows: a pairing asked for before hello waits for the attempt to run",

@@ -1,0 +1,15 @@
+sendspin-js {{SENDSPIN_JS_VERSION}}
+-----------------
+
+The web page that Hearth serves to browsers, for a device that plays with no
+Hearth on it, runs the Sendspin player of the npm package
+@sendspin/sendspin-js, version {{SENDSPIN_JS_VERSION}}, under the Apache License,
+version 2.0. Its source is at github.com/Sendspin/sendspin-js. Hearth has it as
+one minified file, without the software Opus decoder.
+
+{{FILE:SENDSPIN_JS_APACHE}}
+
+The same file has the packages that sendspin-js uses: @noble/ciphers
+{{NOBLE_CIPHERS_VERSION}}, @noble/curves {{NOBLE_CURVES_VERSION}} and @noble/hashes {{NOBLE_HASHES_VERSION}}, under the MIT licence.
+
+{{FILE:NOBLE_MIT}}

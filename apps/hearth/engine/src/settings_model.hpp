@@ -29,6 +29,7 @@
 //   playback/onFailure     skip or stop
 //   network/name           how sinks and players show this computer
 //   network/discover       true or false
+//   network/webPlayers     true or false
 //   queue/...              the queue kept for the next start
 //   speakers/...           the speaker setup kept for the next start
 //   pairing/...            the pairing records (pairing_store.hpp)
@@ -106,6 +107,9 @@ struct NetworkSettings {
     // Whether to look for Sendspin players over mDNS. Off, the Network page
     // lists only the players already paired.
     bool discover = true;
+    // Whether a web browser on this network may open the player page that this computer serves and
+    // play (NetworkSinks::let_browsers_play()). Off until the person turns it on: it opens a port.
+    bool web_players = false;
 
     friend bool operator==(const NetworkSettings&, const NetworkSettings&) = default;
 };

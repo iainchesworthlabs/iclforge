@@ -50,6 +50,13 @@
 // the dial, the handshake, a connection that drops - is dialled again after a
 // back-off (1, 2, 4, 8, 15, then every 30 seconds), driven by tick().
 //
+// Players that connect here. A web page cannot listen or advertise itself, so
+// while let_browsers_play() is on, Hearth serves the player page
+// (apps/hearth/web) and listens for the pages that dial back. A player that
+// dialled has a row too, keyed by its client_id. There is no address to dial,
+// so nothing here connects to it: its row goes with its connection, or, once
+// it is paired, waits for the player to come back.
+//
 // Pairing is asked for explicitly (pair_sink()), never by selecting a row. On a
 // connection that is waiting it starts at once (ServerHost::pair()); without one
 // - the usual case for a sink another server holds - it dials to pair
@@ -94,6 +101,8 @@ struct NetworkStatus {
     // cleared by the next select_sink() or a fresh attempt.
     std::string pairing_error{};
     std::vector<GroupFacts> groups{};
+    // The port the player page is served on; nothing while browsers may not play.
+    std::optional<std::uint16_t> browser_port{};
     // Mutually exclusive with selected_id: selecting a sink clears this, and
     // selecting a group clears selected_id.
     std::string selected_group_id{};
@@ -116,6 +125,9 @@ struct NetworkSinksOptions {
     // of its own to finish the elevated relaunch the request makes, such as
     // iclforge-tests' live test. With browse off there is no socket to ask for.
     bool request_firewall_exception = true;
+    // The interface let_browsers_play() listens on: every one for the window,
+    // loopback for a test.
+    std::string listen_address = "0.0.0.0";
 };
 
 class NetworkSinks final : private sendspin::discovery::BrowseListener, private sendspin::ServerHostEvents {
@@ -144,6 +156,11 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     // the port already taken). False leaves every other method a no-op and
     // status() an empty list.
     [[nodiscard]] bool started() const { return host_ != nullptr; }
+
+    // Serves the player page on `port` (0 for any free one) and takes the
+    // players that connect there, or stops both, which ends the connections of
+    // those players. False when the port cannot be had: another program has it.
+    bool let_browsers_play(std::optional<std::uint16_t> port);
 
     // Dials what is due: the sinks whose back-off has run out. The owner calls
     // it often - the window on its status poll - since nothing else here has
@@ -346,6 +363,9 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
         // while a connection to it is live or keep_sink() keeps it, and goes
         // once neither does.
         bool listed = true;
+        // The player dialled Hearth (this file's header comment): never listed,
+        // and with no address to dial.
+        bool dialled_in = false;
         // keep_sink(): the owner is following a firmware update on the sink,
         // which takes it off mDNS and ends its connection until it restarts.
         bool kept = false;
@@ -437,7 +457,8 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     // back-off, or none for a row held elsewhere.
     void schedule_retry_locked(Entry& entry, Clock::time_point now);
     // Removes a row mDNS no longer lists, nothing is connected to and
-    // keep_sink() does not keep, with its indices; true when it did.
+    // keep_sink() does not keep, with its indices; true when it did. The row
+    // of a player that dialled in also stays while it is paired.
     bool forget_if_unlisted_locked(std::map<std::string, Entry>::iterator it);
     void dial(const std::vector<Dial>& dials);
     void publish_locked();
@@ -446,6 +467,14 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     mutable std::mutex mutex_;
     std::unique_ptr<sendspin::ServerHost> host_;
     std::unique_ptr<sendspin::discovery::Browser> browser_;
+
+    // NetworkStatus::browser_port. A copy: asking host_ for it takes a lock that is held while the
+    // connections of those players end, which come here for mutex_.
+    std::optional<std::uint16_t> browser_port_{};
+
+    // The row of a client that dialled Hearth, made if it is new.
+    [[nodiscard]] std::map<std::string, Entry>::iterator row_for_dialled_in_locked(
+        const sendspin::ClientView& client);
 
     // The id of the row `service` belongs to: its instance name, or the row a connected sink has
     // already where it has changed that name.

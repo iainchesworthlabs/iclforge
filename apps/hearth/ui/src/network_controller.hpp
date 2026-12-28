@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QUrl>
 #include <QVariantList>
@@ -74,6 +75,17 @@ class NetworkController : public QObject {
     Q_PROPERTY(bool canCreateGroups READ canCreateGroups CONSTANT)
     Q_PROPERTY(int pairingDigitCount READ pairingDigitCount CONSTANT)
     Q_PROPERTY(QString pairingError READ pairingError NOTIFY sinksChanged)
+
+    // --- players in a web browser ----------------------------------------
+    // Whether browsers on this network may open the player page and play
+    // (NetworkSinks::let_browsers_play()): kept in the settings, off at first.
+    Q_PROPERTY(bool webPlayers READ webPlayers WRITE setWebPlayers NOTIFY webPlayersChanged)
+    // The page's address on each network of this computer; empty while it is
+    // not served. With webPlayers on, that means its port was not free, which
+    // turning the setting off and on tries again.
+    Q_PROPERTY(QStringList webPlayerUrls READ webPlayerUrls NOTIFY webPlayersChanged)
+    // The port that the page is served on.
+    Q_PROPERTY(int webPlayerPort READ webPlayerPort CONSTANT)
 
     // --- a Hearth sink's own settings pages (A6's second slice) ----------
     // docs/hearth/design/screenshots/network-sink-{speakers,decoder}.png.
@@ -154,7 +166,8 @@ public:
     // would find and dial the real sinks on whatever network it runs on.
     // Off, there is no mDNS socket either, so no firewall exception is asked
     // for: hearth_qmltests has no main() of its own to finish the elevated
-    // relaunch that request makes.
+    // relaunch that request makes. The player page is then served on loopback
+    // only, on any free port.
     static void set_network_discovery(bool discovery);
 
     // Starts the Sendspin server and, unless set_network_discovery(false) came
@@ -172,6 +185,10 @@ public:
     [[nodiscard]] bool canCreateGroups() const { return true; }
     [[nodiscard]] int pairingDigitCount() const { return 6; }
     [[nodiscard]] QString pairingError() const { return pairing_error_; }
+    [[nodiscard]] bool webPlayers() const { return web_players_; }
+    void setWebPlayers(bool on);
+    [[nodiscard]] QStringList webPlayerUrls() const { return web_player_urls_; }
+    [[nodiscard]] int webPlayerPort() const;
     [[nodiscard]] QVariantList groups() const { return groups_; }
     [[nodiscard]] QString selectedGroupId() const { return selected_group_id_; }
     [[nodiscard]] QVariantMap selectedGroup() const { return selected_group_; }
@@ -283,9 +300,12 @@ public:
 signals:
     void sinksChanged();
     void sinkFirmwareChanged();
+    void webPlayersChanged();
 
-private:
+   private:
     void poll();
+    // Serves the player page, or stops, as web_players_ says.
+    void apply_web_players();
     // The Firmware tab's half of poll(): a client for the sink it is open
     // on, sinkFirmware from that client's latest snapshot, and the row of
     // each sink with an update under way, or whose finished update the tab
@@ -309,6 +329,9 @@ private:
     // regardless: its threads call into pairing_store_ until it is gone.
     std::unique_ptr<iclforge::hearth::NetworkSinks> sinks_engine_;
     QTimer poll_timer_;
+
+    bool web_players_ = false;
+    QStringList web_player_urls_;
 
     QVariantList sinks_;
     QString selected_id_;

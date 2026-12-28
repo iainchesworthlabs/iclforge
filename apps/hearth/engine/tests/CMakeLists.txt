@@ -227,6 +227,11 @@ if(NOT ICLFORGE_SENDSPIN_CORE_ONLY)
     target_link_libraries(iclforge_tests_diagnostics_server
         PRIVATE hearth_engine iclforge_sendspin_httplib iclforge::warnings iclforge::coverage Catch2::Catch2)
     target_link_libraries(iclforge-hearth-tests PRIVATE iclforge_tests_diagnostics_server)
+    # The player page, asked for over HTTP: the same again.
+    add_library(iclforge_tests_web_player OBJECT test_web_player.cpp)
+    target_link_libraries(iclforge_tests_web_player
+        PRIVATE hearth_engine iclforge::sendspin iclforge_sendspin_httplib iclforge::warnings iclforge::coverage Catch2::Catch2)
+    target_link_libraries(iclforge-hearth-tests PRIVATE iclforge_tests_web_player)
     target_link_libraries(iclforge-hearth-tests PRIVATE hearth_testsink hearth_player)
     # hearth-player's loopback case runs hearth-testserver against it: the executable and the
     # clip are named here, and built before the tests are.

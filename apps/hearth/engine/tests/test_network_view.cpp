@@ -66,6 +66,28 @@ TEST_CASE("network view: a paired Hearth sink's row", "[hearth][network-view]") 
     CHECK(mentions(row.subtitle, "ESP32-S3"));
 }
 
+TEST_CASE("network view: a player that dialled in can be paired only while it is connected",
+          "[hearth][network-view]") {
+    SinkFacts facts;
+    facts.id = "client-phone";
+    facts.name = "Phone";
+    facts.kind = SinkKind::kStandardPlayer;
+    facts.pair_state = PairState::kNotPaired;
+    facts.address = "192.168.1.30";
+    facts.dialled_in = true;
+    facts.offers_code_pairing = true;
+    facts.link = iclforge::hearth::SinkLink::kConnected;
+    auto detail = to_detail(facts);
+    CHECK(detail.dialled_in);
+    CHECK(detail.can_pair);
+    // It is a page, not a sink that has one.
+    CHECK(detail.page_url.empty());
+    facts.link = iclforge::hearth::SinkLink::kIdle;
+    detail = to_detail(facts);
+    CHECK_FALSE(detail.can_pair);
+    CHECK_FALSE(detail.can_connect);
+}
+
 TEST_CASE("network view: a paired Hearth sink's detail panel", "[hearth][network-view]") {
     const auto detail = to_detail(hearth_sink());
     CHECK(detail.badge == "paired");

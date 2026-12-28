@@ -36,6 +36,7 @@ constexpr std::string_view kResumeQueue = "playback/resumeQueue";
 constexpr std::string_view kOnFailure = "playback/onFailure";
 constexpr std::string_view kName = "network/name";
 constexpr std::string_view kDiscover = "network/discover";
+constexpr std::string_view kWebPlayers = "network/webPlayers";
 constexpr std::string_view kQueue = "queue";
 constexpr std::string_view kQueueSize = "queue/size";
 constexpr std::string_view kQueueCurrent = "queue/current";
@@ -227,6 +228,7 @@ EngineSettings load_settings(const SettingsStore& store, std::string_view host) 
         network.name = default_network_name(host);
     }
     network.discover = bool_of(store.value(kDiscover)).value_or(network.discover);
+    network.web_players = bool_of(store.value(kWebPlayers)).value_or(network.web_players);
     return out;
 }
 
@@ -243,6 +245,7 @@ std::vector<std::pair<std::string, std::string>> settings_rows(const EngineSetti
     rows.emplace_back(kOnFailure, text_of(settings.playback.on_failure));
     rows.emplace_back(kName, network_name(settings.network.name));
     rows.emplace_back(kDiscover, text_of(settings.network.discover));
+    rows.emplace_back(kWebPlayers, text_of(settings.network.web_players));
     return rows;
 }
 

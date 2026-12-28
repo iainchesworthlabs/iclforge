@@ -246,7 +246,7 @@ An attacker can only change the position, the gain and `lfe_send` of an object, 
 | Program | Port | mDNS service |
 |---|---|---|
 | A sink: `hearth-testsink` on a computer, or `hearth_sink` on an ESP32-S3, ESP32-C6 or ESP32-P4 board | 8928 (WebSocket) | `_sendspin._tcp` |
-| The server of Hearth. It also connects to the players that it finds. | 8927 | `_sendspin-server._tcp` |
+| The server of Hearth, only while the setting **Let web browsers on this network play** is on. This setting is off by default. Hearth connects to the players that it finds, and does not have to listen for them. | 8927 (HTTP and WebSocket) | None |
 
 Each person on the network can open a connection to these ports, and can send mDNS packets.
 
@@ -280,6 +280,10 @@ The test sink keeps its identity key, its pairing key and its pairing records as
 **mDNS has no authentication.** A computer on the network can announce a service at any address and port, but not at a loopback or an unspecified address. The server of Hearth then tries to connect to that address every ten seconds. The handshake fails without a correct key, but the connection occurs. The browser remembers a maximum of 64 services and computers, and reads packets of a maximum of 9,000 bytes.
 
 **A web page cannot connect to a sink.** A browser sends an `Origin` header when it opens a WebSocket, and a Sendspin server does not. A sink refuses a connection that has this header.
+
+**Only the player page of Hearth can connect to Hearth.** While the setting is on, Hearth serves the [player page](hearth/web-player.md) on port 8927. The WebSocket on this port accepts a browser only if the `Origin` header is the address of the page itself (`from_own_page()`). The address must be an IP address, or a name that only a local network has, such as `study-pc.local`. Thus a page from a different site cannot connect, also when its name resolves to this computer (DNS rebinding).
+
+The page comes through HTTP without encryption. A person who can change the traffic on the network can change the page before it arrives. That person can then get the key that the page makes. The key gives access to the audio that Hearth sends to this player, and not to the computer. The browser keeps the key in its local storage.
 
 **No fuzzer tests the mDNS reader and the WebSocket frames.** They are not in the build of `tools/fuzz/run.sh`, because that build has no vcpkg dependencies for Sendspin. The mDNS reader has unit tests with packets that stop early and names that refer to themselves. The WebSocket frames are code of cpp-httplib.
 

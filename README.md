@@ -329,7 +329,8 @@ libs/pitch/      iclforge::pitch — a singing voice's pitch, a reference melody
 libs/device/     iclforge::device — the logic of the ESP32 sinks that needs no SDK, so that the host
                 tests it; header-only, not installed
 external/       third-party code the tree carries: the Sendspin time filter, vendored unmodified
-                (external/time-filter/VENDORED.md)
+                (external/time-filter/VENDORED.md), and the Sendspin player for browsers, as one
+                file (external/sendspin-js/VENDORED.md)
 examples/       the programs docs/library/ is written from
 
 # The language bindings, each a package of its own ecosystem (wheel, crates, npm package)

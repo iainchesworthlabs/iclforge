@@ -272,7 +272,8 @@ SinkDetail to_detail(const SinkFacts& facts) {
     detail.connected = facts.link == SinkLink::kConnected;
     detail.opus_available = std::ranges::find(facts.codecs, "opus") != facts.codecs.end();
     detail.opus_fallback = facts.opus_fallback;
-    if (!facts.address.empty()) {
+    detail.dialled_in = facts.dialled_in;
+    if (!facts.address.empty() && !facts.dialled_in) {
         detail.page_url = fmt::format("http://{}/", facts.address);
     }
 
@@ -286,10 +287,11 @@ SinkDetail to_detail(const SinkFacts& facts) {
     } else {
         detail.pairing = "none";
     }
-    detail.can_pair = facts.pair_state != PairState::kPaired && facts.offers_code_pairing && !facts.pairing_active &&
-                      !facts.pairing_requested;
-    detail.can_connect = facts.pair_state == PairState::kPaired && facts.link != SinkLink::kConnected &&
-                         facts.link != SinkLink::kConnecting;
+    detail.can_pair = facts.pair_state != PairState::kPaired && facts.offers_code_pairing &&
+                      !facts.pairing_active && !facts.pairing_requested &&
+                      (!facts.dialled_in || detail.connected);
+    detail.can_connect = !facts.dialled_in && facts.pair_state == PairState::kPaired &&
+                         facts.link != SinkLink::kConnected && facts.link != SinkLink::kConnecting;
 
     return detail;
 }

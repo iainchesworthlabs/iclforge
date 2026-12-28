@@ -1,14 +1,17 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -17,12 +20,15 @@
 
 #include "platform/process.hpp"
 
+#include "iclforge/sendspin/clock_sync.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/noise.hpp"
 #include "iclforge/sendspin/pairing_messages.hpp"
+#include "iclforge/sendspin/player_session.hpp"
 #include "iclforge/sendspin/server_host.hpp"
 #include "iclforge/sendspin/server_store.hpp"
+#include "iclforge/sendspin/session_driver.hpp"
 #include "iclforge/sendspin/websocket.hpp"
 #include "sink.hpp"
 
@@ -173,6 +179,94 @@ std::unique_ptr<testsink::Sink> start_sink(const fs::path& directory, CodeLog& l
     (*sink)->open_window();
     return std::move(*sink);
 }
+
+// A player that dials the host, as Hearth's player page does: an unpaired one, which connects and
+// says hello.
+class DialInPlayer final : public ss::PlayerListener {
+   public:
+    DialInPlayer(const ss::noise::KeyPair& identity, std::uint16_t port) {
+        config_.identity = identity;
+        config_.name = "Phone";
+        config_.player_support = {.supported_formats = {{.codec = m::Codec::kPcm,
+                                                         .channels = 2,
+                                                         .sample_rate = 48000,
+                                                         .bit_depth = 16}},
+                                  .buffer_capacity = 4U << 20U};
+        config_.pair_methods = {{.method = m::PairMethod::kPairingPsk,
+                                 .locations = {},
+                                 .out_channels = {},
+                                 .formats = {}}};
+        auto connection = ss::transport::websocket::connect(
+            "ws://127.0.0.1:" + std::to_string(port) + "/sendspin");
+        REQUIRE(connection.has_value());
+        session_ = std::make_unique<ss::PlayerSession>(config_, keys_, pairing_, *this, clock_);
+        driver_ = std::make_unique<ss::SessionDriver>(
+            std::move(*connection),
+            ss::DrivenSession{
+                .receive =
+                    [this](const ss::transport::Frame& frame) { return session_->receive(frame); },
+                .tick = [this] { return session_->tick(); },
+                .next_tick_us = [this] { return session_->next_tick_us(); },
+                .ended = [this] { ended_ = true; }});
+        driver_->start(session_->open());
+    }
+    ~DialInPlayer() override {
+        driver_->close();
+        driver_->join();
+    }
+    DialInPlayer(const DialInPlayer&) = delete;
+    DialInPlayer& operator=(const DialInPlayer&) = delete;
+    DialInPlayer(DialInPlayer&&) = delete;
+    DialInPlayer& operator=(DialInPlayer&&) = delete;
+
+    // Whether the host has closed the connection, waited for.
+    [[nodiscard]] bool ended() const {
+        const auto until = std::chrono::steady_clock::now() + 15s;
+        while (!ended_ && std::chrono::steady_clock::now() < until) {
+            std::this_thread::sleep_for(10ms);
+        }
+        return ended_;
+    }
+
+    [[nodiscard]] bool on_activation(const ss::crypto::Key32& /*server_key*/,
+                                     const m::Activate& /*activate*/, bool /*first*/) override {
+        return true;
+    }
+    void on_pairing_attempt(bool /*in_progress*/) override {}
+    void on_stream_start(const m::PlayerStream& /*stream*/) override {}
+    void on_stream_clear() override {}
+    void on_stream_clear_from(std::int64_t /*local_time*/) override {}
+    void on_stream_end() override {}
+    void on_audio(std::span<const std::uint8_t> /*frame*/, std::int64_t /*local_time*/) override {}
+    void on_burst(const ss::BurstChunk& /*chunk*/, std::int64_t /*local_time*/) override {}
+    void on_command(const m::PlayerCommandMessage& /*command*/) override {}
+    void on_group(const m::GroupUpdate& /*update*/) override {}
+    void on_unpaired(const ss::crypto::Key32& /*server_key*/) override {}
+    void on_pairing_code(const ss::pairing_flow::Code& /*code*/) override {}
+    void on_pairing_held_back() override {}
+    void on_paired(const ss::crypto::Key32& /*server_key*/,
+                   const ss::crypto::Key32& /*long_term_psk*/) override {}
+    void on_pairing_ended(std::optional<ss::pairing_messages::AbortReason> /*reason*/) override {}
+
+   private:
+    class NoKeys final : public ss::handshake::ClientKeyring {
+       public:
+        [[nodiscard]] std::optional<ss::handshake::PskCandidate> find(
+            const ss::crypto::Digest32& /*id*/,
+            ss::handshake::PskCategory /*category*/) const override {
+            return std::nullopt;
+        }
+        [[nodiscard]] bool holds_record() const override { return false; }
+    };
+
+    ss::SteadyClock clock_;
+    NoKeys keys_;
+    ss::pairing_flow::ClientPairingState pairing_;
+    ss::PlayerConfig config_;
+    std::atomic<bool> ended_ = false;
+    std::unique_ptr<ss::PlayerSession> session_;
+    std::unique_ptr<ss::SessionDriver> driver_;
+};
 
 }  // namespace
 
@@ -433,4 +527,61 @@ TEST_CASE("server host: the clients can be read while connections come in", "[he
     CHECK(connected == 200);
     // None of them said hello.
     CHECK(clients == 0);
+}
+
+TEST_CASE(
+    "server host: listens and stops while it runs, and a player that connects again replaces "
+    "itself",
+    "[hearth][server-host][websocket]") {
+    ss::MemoryServerStore store;
+    Events events;
+    const std::unique_ptr<ss::ServerHost> host = start_host(store, events, "Hearth");
+    CHECK_FALSE(host->port().has_value());
+    REQUIRE(
+        host->listen(0, {{.path = "/", .content_type = "text/html", .content = "<p>player</p>"}}));
+    const std::uint16_t port = host->port().value();
+    CHECK_FALSE(host->listen(0));
+
+    // The port is taken for another host too.
+    ss::MemoryServerStore other_store;
+    Events other_events;
+    const std::unique_ptr<ss::ServerHost> other = start_host(other_store, other_events, "Other");
+    CHECK_FALSE(other->listen(port));
+    CHECK_FALSE(other->port().has_value());
+
+    const std::optional<ss::noise::KeyPair> identity = ss::noise::KeyPair::generate();
+    REQUIRE(identity.has_value());
+    const auto connections = [&](std::size_t count) {
+        return [&, count](const Events& e) {
+            return static_cast<std::size_t>(
+                       std::ranges::count_if(e.log_, [](const std::string& line) {
+                           return line.find("connected again") != std::string::npos;
+                       })) == count;
+        };
+    };
+    DialInPlayer first(*identity, port);
+    REQUIRE(events.wait([](const Events& e) { return e.clients_.size() == 1; }, 15s));
+    const std::string client_id =
+        events.read([](const Events& e) { return e.clients_.begin()->first; });
+    CHECK(host->client(client_id)->url.empty());
+
+    // The page was loaded again before the host found the first connection gone.
+    DialInPlayer second(*identity, port);
+    REQUIRE(events.wait(connections(1), 15s));
+    CHECK(first.ended());
+    std::this_thread::sleep_for(300ms);
+    CHECK(events.read([](const Events& e) { return e.gone_.empty(); }));
+    CHECK(host->clients().size() == 1);
+
+    host->stop_listening();
+    CHECK_FALSE(host->port().has_value());
+    CHECK(second.ended());
+    REQUIRE(events.wait([](const Events& e) { return !e.gone_.empty(); }, 15s));
+    CHECK(host->clients().empty());
+    CHECK_FALSE(
+        ss::transport::websocket::connect("ws://127.0.0.1:" + std::to_string(port) + "/sendspin")
+            .has_value());
+
+    // And again, on the same port.
+    CHECK(host->listen(port));
 }

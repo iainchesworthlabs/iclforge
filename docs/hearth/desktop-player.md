@@ -176,7 +176,7 @@ The **Karaoke page** button at the top right opens the controls for the karaoke 
 
 *The Network page with no sinks. The pictures on this page were made with network discovery off.*
 
-The Network page lists the Sendspin players that Hearth finds on the network. A Hearth sink gets the coded stream. All other Sendspin players get PCM that Hearth decoded.
+The Network page lists the Sendspin players that Hearth finds on the network. A Hearth sink gets the coded stream. All other Sendspin players get PCM that Hearth decoded. A phone or a tablet can also play, with [a web page](web-player.md).
 
 To play to a sink:
 
@@ -214,7 +214,7 @@ If a different server has a sink, such as Music Assistant, the sink shows as in 
 | Card | Contents |
 |---|---|
 | **Playback** | Gapless playback, whether Hearth keeps the queue and the position for the next start, what it does when an item fails, and the lyric delay. Also the file with your decryption keys for [protected files](../concepts/protected-files.md). |
-| **Network** | The name of this computer on the network, the discovery of Sendspin players, and the pairing records, each with **Forget** |
+| **Network** | The name of this computer on the network, the discovery of Sendspin players and the pairing records, each with **Forget**. It also has the switch for [players in a web browser](web-player.md) |
 | **Appearance** | The theme, the palette, the text size and the motion |
 | **Language** | English, German, Spanish, French, Arabic, Hebrew or Yiddish. A machine made the translations, and no speaker read them ([Languages](index.md#languages)). |
 | **Diagnostics** | A text report of what Hearth did, which you can save, copy or view live ([Diagnostics](index.md#diagnostics)). It contains no pairing keys, codes or file paths. |

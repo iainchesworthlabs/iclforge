@@ -173,6 +173,9 @@ THIRDPARTY_VERSIONED = (
     ("Opus", re.compile(r"Opus \d")),
 )
 TIME_FILTER_MARKER = "Sendspin time filter"
+# The page for players in a web browser, which the window serves and hearth-player does not have
+# (notices/fragments/sendspin-js.txt, its version from the package's own lockfile).
+PLAYER_PAGE_PATTERN = re.compile(r"sendspin-js \d")
 # What the ESP32 sink firmware images carry, which Hearth's releases ship and whose notices are
 # Hearth's (notices/fragments/hearth-lvgl.txt, hearth-fonts.txt and hearth-firmware.txt): LVGL, the
 # Greek and Cyrillic face with its own copyright line, and ESP-IDF with the third-party components
@@ -203,6 +206,9 @@ QT_VERSION_PATTERN = re.compile(r"Qt 6\.\d+")
 def check_notices(text: str, qt_bundled: bool, firmware: bool = True) -> list[str]:
     """One problem per rule the notices text breaks.
 
+    `firmware` is false for hearth-player, whose notices have neither the ESP32 images nor the
+    player page that the window serves.
+
     `qt_bundled` is whether this platform's package carries Qt at all
     (Windows, macOS) or not (Linux) - there is no payload to cross-check it
     against the way check_crucible_package.py cross-checks Quick 3D, because
@@ -215,6 +221,8 @@ def check_notices(text: str, qt_bundled: bool, firmware: bool = True) -> list[st
     ]
     if TIME_FILTER_MARKER not in text:
         problems.append(f"NOTICES.txt does not mention {TIME_FILTER_MARKER!r}")
+    if firmware and not PLAYER_PAGE_PATTERN.search(text):
+        problems.append("NOTICES.txt does not mention sendspin-js with a filled version")
     problems += [
         f"NOTICES.txt does not mention {marker!r}, which the ESP32 sink firmware images carry"
         for marker in FIRMWARE_MARKERS if firmware and marker not in text

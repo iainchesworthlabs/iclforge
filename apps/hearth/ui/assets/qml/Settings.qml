@@ -372,6 +372,28 @@ ScrollView {
                         onToggled: function(on) { HearthController.networkDiscover = on; }
                     }
 
+                    AppCheckBox {
+                        objectName: "settingsNetworkWebPlayers"
+                        Layout.fillWidth: true
+                        text: qsTr("Let web browsers on this network play")
+                        note: qsTr("A phone, a tablet or a computer with no Hearth can open a page and "
+                                   + "play in a group. Each one must pair first.")
+                        checked: NetworkController.webPlayers
+                        onToggled: function(on) { NetworkController.webPlayers = on; }
+                    }
+                    Text {
+                        objectName: "settingsNetworkWebPlayerAddress"
+                        Layout.fillWidth: true
+                        visible: NetworkController.webPlayers
+                        text: NetworkController.webPlayerUrls.length > 0
+                              ? qsTr("On the other device, open %1").arg(NetworkController.webPlayerUrls.join("  "))
+                              : qsTr("Hearth cannot serve the page. Another program possibly uses port %1.")
+                                    .arg(NetworkController.webPlayerPort)
+                        color: NetworkController.webPlayerUrls.length > 0 ? Theme.text : Theme.bad
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: Theme.gap

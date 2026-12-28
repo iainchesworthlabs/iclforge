@@ -3,6 +3,7 @@
 #include <httplib.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -251,6 +252,26 @@ class DialledConnection final : public Connection {
 
 }  // namespace
 
+bool from_own_page(std::string_view host, std::string_view origin) {
+    constexpr std::string_view kScheme = "http://";
+    if (host.empty() || !origin.starts_with(kScheme) || origin.substr(kScheme.size()) != host) {
+        return false;
+    }
+    if (host.front() == '[') {
+        return true;  // an IPv6 address
+    }
+    const std::string_view name = host.substr(0, host.find(':'));
+    // An IPv4 address, or a name with no dot, which no public server has.
+    if (name.find_first_not_of("0123456789.") == std::string_view::npos ||
+        name.find('.') == std::string_view::npos) {
+        return true;
+    }
+    // mDNS's names, and those a home router gives.
+    return std::ranges::any_of(
+        std::array<std::string_view, 5>{".local", ".lan", ".home", ".internal", ".home.arpa"},
+        [&](std::string_view suffix) { return name.ends_with(suffix); });
+}
+
 struct Listener::State {
     State(ListenerOptions options_in, Handler handler_in)
         : options(std::move(options_in)), handler(std::move(handler_in)) {}
@@ -321,6 +342,30 @@ std::unique_ptr<Listener> Listener::start(ListenerOptions options, Handler handl
             response.status = httplib::StatusCode::Forbidden_403;
             return httplib::Server::HandlerResponse::Handled;
         });
+    }
+    if (!shared.options.pages.empty()) {
+        // One request to a connection: a browser would otherwise keep several open, each holding a
+        // worker that a player may need.
+        server.set_keep_alive_max_count(1);
+        server.set_default_headers({{"X-Content-Type-Options", "nosniff"},
+                                    {"Referrer-Policy", "no-referrer"},
+                                    {"X-Frame-Options", "DENY"},
+                                    {"Cache-Control", "no-cache"}});
+        server.set_pre_routing_handler(
+            [](const httplib::Request& request, httplib::Response& response) {
+                if (!request.has_header("Origin") ||
+                    from_own_page(request.get_header_value("Host"),
+                                  request.get_header_value("Origin"))) {
+                    return httplib::Server::HandlerResponse::Unhandled;
+                }
+                response.status = httplib::StatusCode::Forbidden_403;
+                return httplib::Server::HandlerResponse::Handled;
+            });
+        for (const Page& page : shared.options.pages) {
+            server.Get(page.path, [&page](const httplib::Request&, httplib::Response& response) {
+                response.set_content(page.content, page.content_type);
+            });
+        }
     }
     server.WebSocket(shared.options.path, [&shared](const httplib::Request& request, ws::WebSocket& socket) {
         shared.serve(request, socket);
