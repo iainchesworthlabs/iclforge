@@ -391,6 +391,14 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
     // sfb_offsets_48()'s own entries up to there (verified against the
     // generated tables), so num_sfb_48 is also where SfData's fixed-size
     // arrays would overflow, not only where the spec's own boundary sits.
+    const std::size_t groups = at(psy.num_window_groups);
+    out.sfb_cb.reset(groups);
+    out.sect_sfb_offset.reset(groups);
+    out.max_quant_idx.reset(groups);
+    out.dpcm_sf.reset(groups);
+    out.scale_factor_present.reset(groups);
+    out.dpcm_snf.reset(groups);
+    out.snf_present.reset(groups);
     int group_offset = 0;
     int hsf_group_offset = 0;
     std::array<int, kMaxWindows> n48_of{};
