@@ -7,7 +7,7 @@
 add_executable(hearth-testserver src/main.cpp src/server_store.cpp)
 target_include_directories(hearth-testserver PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(hearth-testserver PRIVATE cxx_std_23)
-target_link_libraries(hearth-testserver PRIVATE hearth_testsink iclforge_sendspin_httplib iclforge::warnings)
+target_link_libraries(hearth-testserver PRIVATE hearth_testsink hearth_web_player iclforge_sendspin_httplib iclforge::warnings)
 if(WIN32)
     target_link_libraries(hearth-testserver PRIVATE ws2_32)
 endif()

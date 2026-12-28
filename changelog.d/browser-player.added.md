@@ -1,0 +1,1 @@
+**A web browser can play in a Hearth group.** Turn on **Let web browsers on this network play** in Settings. On a phone, a tablet or a different computer, open the address that Hearth shows. The page pairs with a code of six digits and then plays stereo PCM in time with the other players. The setting is off by default. See [Play in a web browser](docs/hearth/web-player.md).

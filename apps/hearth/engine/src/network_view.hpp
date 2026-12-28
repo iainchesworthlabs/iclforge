@@ -92,6 +92,10 @@ struct SinkFacts {
     // "192.168.1.52" or "hearth-s3-kitchen.local" - whichever mDNS answered.
     std::string address{};
     std::uint16_t port = 0;
+    // The player connected to this computer, as a web page does, rather than
+    // being found and dialled: there is no page of its own to point at, and
+    // nothing here can reconnect it.
+    bool dialled_in = false;
     // mDNS TXT `path`, e.g. "/sendspin".
     std::string path{};
     // DeviceInfo::product_name, e.g. "ESP32-S3"; empty when the sink has not
@@ -255,8 +259,11 @@ struct SinkDetail {
     std::string link_text{};
     bool connected = false;
     // "http://192.168.1.52/" - a Hearth sink's own page, where it shows its
-    // pairing code; empty without an address.
+    // pairing code; empty without an address, and for a player that connected
+    // to this computer.
     std::string page_url{};
+    // SinkFacts::dialled_in.
+    bool dialled_in = false;
     // "none" | "requested" | "waiting" | "code" | "active" - where pairing
     // stands, as the pairing view switches on it (QML's own key, never
     // translated): not asked for, asked for and waiting for a connection, the

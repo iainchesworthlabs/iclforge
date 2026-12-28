@@ -3,7 +3,9 @@
 #include <httplib.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -17,6 +19,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -251,6 +254,61 @@ class DialledConnection final : public Connection {
 
 }  // namespace
 
+bool from_own_page(std::string_view host, std::string_view origin) {
+    constexpr std::string_view kScheme = "http://";
+    if (host.empty() || !origin.starts_with(kScheme) || origin.substr(kScheme.size()) != host) {
+        return false;
+    }
+    if (host.front() == '[') {
+        return true;  // an IPv6 address
+    }
+    const std::string_view name = host.substr(0, host.find(':'));
+    // An IPv4 address, or a name with no dot, which no public server has.
+    if (name.find_first_not_of("0123456789.") == std::string_view::npos ||
+        name.find('.') == std::string_view::npos) {
+        return true;
+    }
+    // mDNS's names, and those a home router gives.
+    return std::ranges::any_of(
+        std::array<std::string_view, 5>{".local", ".lan", ".home", ".internal", ".home.arpa"},
+        [&](std::string_view suffix) { return name.ends_with(suffix); });
+}
+
+namespace {
+
+[[nodiscard]] std::optional<std::array<unsigned, 4>> ipv4_of(std::string_view address) {
+    std::array<unsigned, 4> parts{};
+    const char* at = address.data();
+    const char* const end = at + address.size();
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        if (i > 0 && (at == end || *at++ != '.')) {
+            return std::nullopt;
+        }
+        const auto [next, error] = std::from_chars(at, end, parts[i]);
+        if (error != std::errc{} || parts[i] > 255) {
+            return std::nullopt;
+        }
+        at = next;
+    }
+    return at == end ? std::optional(parts) : std::nullopt;
+}
+
+}  // namespace
+
+bool on_local_network(std::string_view client, std::string_view own) {
+    const auto from = ipv4_of(client);
+    if (!from) {
+        return false;
+    }
+    const auto& [a, b, c, d] = *from;
+    if (a == 127 || a == 10 || (a == 172 && b / 16 == 1) || (a == 192 && b == 168) ||
+        (a == 169 && b == 254) || (a == 100 && b / 64 == 1)) {
+        return true;
+    }
+    const auto to = ipv4_of(own);
+    return to && std::equal(from->begin(), from->begin() + 3, to->begin());
+}
+
 struct Listener::State {
     State(ListenerOptions options_in, Handler handler_in)
         : options(std::move(options_in)), handler(std::move(handler_in)) {}
@@ -321,6 +379,31 @@ std::unique_ptr<Listener> Listener::start(ListenerOptions options, Handler handl
             response.status = httplib::StatusCode::Forbidden_403;
             return httplib::Server::HandlerResponse::Handled;
         });
+    }
+    if (!shared.options.pages.empty()) {
+        // One request to a connection: a browser would otherwise keep several open, each holding a
+        // worker that a player may need.
+        server.set_keep_alive_max_count(1);
+        server.set_default_headers({{"X-Content-Type-Options", "nosniff"},
+                                    {"Referrer-Policy", "no-referrer"},
+                                    {"X-Frame-Options", "DENY"},
+                                    {"Cache-Control", "no-cache"}});
+        server.set_pre_routing_handler(
+            [](const httplib::Request& request, httplib::Response& response) {
+                if (on_local_network(request.remote_addr, request.local_addr) &&
+                    (!request.has_header("Origin") ||
+                     from_own_page(request.get_header_value("Host"),
+                                   request.get_header_value("Origin")))) {
+                    return httplib::Server::HandlerResponse::Unhandled;
+                }
+                response.status = httplib::StatusCode::Forbidden_403;
+                return httplib::Server::HandlerResponse::Handled;
+            });
+        for (const Page& page : shared.options.pages) {
+            server.Get(page.path, [&page](const httplib::Request&, httplib::Response& response) {
+                response.set_content(page.content, page.content_type);
+            });
+        }
     }
     server.WebSocket(shared.options.path, [&shared](const httplib::Request& request, ws::WebSocket& socket) {
         shared.serve(request, socket);

@@ -839,6 +839,30 @@ jobs:
           "$py" tools/sendspin/ma_role_harness.py \
             --testsink ./build/config-linux-gcc/bin/hearth-testsink
 
+      # The player page (apps/hearth/web) in Chromium, with hearth-testserver, which the hearth
+      # tests above are built with: it pairs, plays in time with the server's clock, and connects
+      # again. Before that, that external/sendspin-js/sendspin.js is what its packages make.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            external/sendspin-js/package-lock.json
+            apps/demos/wasm/tests/package-lock.json
+
+      - name: The player page in a browser
+        shell: bash
+        env:
+          HEARTH_TESTSERVER: ${{ github.workspace }}/build/config-linux-gcc/bin/hearth-testserver
+          CI: "1"
+        run: |
+          set -eu
+          (cd external/sendspin-js && npm ci && npm run check)
+          cd apps/demos/wasm/tests
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:hearth-player
+
       # AC-4's output level, downmixes and dialogue enhancement held to
       # Part 1's formulas through Hearth's engine - the player, session and stream decoder the
       # window plays with (apps/hearth/render) - with each of forge's options as the Decoder

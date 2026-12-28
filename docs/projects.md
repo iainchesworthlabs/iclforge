@@ -51,6 +51,7 @@ The tests of a project are in its directory. To run them, use `ctest -L <project
 
 | Project | Path | What it is | Uses | Used by | CI lanes |
 |---|---|---|---|---|---|
+| `sendspin-js` | `external/sendspin-js/` | The vendored Sendspin player for browsers, as one JavaScript file. The page that Hearth serves for players in a web browser loads it. | nothing | `hearth` | core |
 | `time-filter` | `external/time-filter/` | The vendored clock-synchronisation filter that Sendspin keeps its players in time with. | nothing | `sendspin` | core |
 
 ## Shared code of the programs
@@ -72,7 +73,7 @@ The tests of a project are in its directory. To run them, use `ctest -L <project
 | `demo-android` | `apps/demos/android/` | The Android (Shield) demo application. | `ac3`, `audio`, `base`, `containers` | nothing | android |
 | `demo-wasm` | `apps/demos/wasm/` | The browser demos, built with Emscripten. | `ac3`, `ac4`, `lyrics`, `objects`, `pitch`, `truehd` | nothing | wasm |
 | `forge` | `apps/forge/` | Forge: the command-line tool (forge) and the desktop application (forge-gui) for encoding, decoding, analysis and QC of AC-3, E-AC-3, AC-4 and TrueHD. | `ac3`, `ac4`, `adm`, `audio`, `base`, `containers`, `dsp`, `iab`, `lyrics`, `objects`, `render`, `truehd`, `app-cdg-picture`, `app-media`, `app-preferences`, `app-project`, `app-text-encoding`, `app-theme` | nothing | windows, linux, macos |
-| `hearth` | `apps/hearth/` | Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, hearth-player (the sink with no window), and the test sink and test server. | `ac3`, `ac4`, `audio`, `base`, `containers`, `device`, `dsp`, `lyrics`, `objects`, `pitch`, `render`, `sendspin`, `sink`, `truehd`, `app-cdg-picture`, `app-media`, `app-preferences`, `app-theme` | nothing | windows, linux, macos |
+| `hearth` | `apps/hearth/` | Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, hearth-player (the sink with no window), the player page for browsers, and the test sink and test server. | `ac3`, `ac4`, `audio`, `base`, `containers`, `device`, `dsp`, `lyrics`, `objects`, `pitch`, `render`, `sendspin`, `sendspin-js`, `sink`, `truehd`, `app-cdg-picture`, `app-media`, `app-preferences`, `app-theme` | nothing | windows, linux, macos |
 | `hearth-android` | `apps/hearth/android/` | Hearth for Android: a Sendspin sink for Android TV, advertised on the network, paired with from Hearth and playing what it sends. A foreground service owns one iclforge::sink; the screens are platform Views over JNI. | `audio`, `lyrics`, `render`, `sendspin`, `sink` | nothing | android |
 
 ## Bindings
@@ -131,6 +132,7 @@ flowchart LR
     pitch(["pitch"])
     render["render"]
     sendspin(["sendspin"])
+    sendspin_js["sendspin-js"]
     sink(["sink"])
     time_filter["time-filter"]
     truehd["truehd"]

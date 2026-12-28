@@ -3,6 +3,8 @@
 #include <QDebug>
 #include <QFile>
 #include <QFileInfo>
+#include <QHostAddress>
+#include <QNetworkInterface>
 #include <QSysInfo>
 
 #include <algorithm>
@@ -29,6 +31,7 @@
 #include "iclforge/render/layout.hpp"
 #include "iclforge/render/routing.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
+#include "iclforge/sendspin/websocket.hpp"
 #include "iclforge/ac3/version.hpp"
 #include "network_output_status.hpp"
 #include "network_sinks.hpp"
@@ -64,6 +67,26 @@ constexpr int kPollMs = 60;
 // NetworkController::set_network_discovery(); read by start() on the GUI
 // thread only.
 bool g_network_discovery = true;
+
+// The player page's address on each network that this computer is on. IPv4: an
+// IPv6 address is not one to type on a phone.
+[[nodiscard]] QStringList web_player_urls_on(std::uint16_t port) {
+    QStringList urls;
+    const auto add = [&](const QHostAddress& address) {
+        urls.push_back(QStringLiteral("http://%1:%2").arg(address.toString()).arg(port));
+    };
+    if (!g_network_discovery) {
+        add(QHostAddress(QHostAddress::LocalHost));
+        return urls;
+    }
+    for (const QHostAddress& address : QNetworkInterface::allAddresses()) {
+        if (address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback() &&
+            !address.isLinkLocal()) {
+            add(address);
+        }
+    }
+    return urls;
+}
 
 // --- a Hearth sink's own settings pages ---------------------------------
 // Field names and the "whole struct, apply what changed" idiom deliberately
@@ -465,6 +488,7 @@ struct LayoutFields {
     map[QStringLiteral("linkText")] = QString::fromStdString(detail.link_text);
     map[QStringLiteral("connected")] = detail.connected;
     map[QStringLiteral("pageUrl")] = QString::fromStdString(detail.page_url);
+    map[QStringLiteral("dialledIn")] = detail.dialled_in;
     map[QStringLiteral("pairing")] = QString::fromStdString(detail.pairing);
     map[QStringLiteral("pairingMessage")] = QString::fromStdString(detail.pairing_message);
     map[QStringLiteral("canPair")] = detail.can_pair;
@@ -619,7 +643,10 @@ void NetworkController::start() {
     // "Hearth on <host>" until the person gives one.
     const iclforge::hearth::EngineSettings settings = iclforge::hearth::load_settings(
         *settings_store_, QSysInfo::machineHostName().toStdString());
-    const iclforge::hearth::NetworkSinksOptions options{.browse = g_network_discovery};
+    const iclforge::hearth::NetworkSinksOptions options{
+        .browse = g_network_discovery,
+        .look_for_players = settings.network.discover,
+        .listen_address = g_network_discovery ? "0.0.0.0" : "127.0.0.1"};
     sinks_engine_ = std::make_unique<iclforge::hearth::NetworkSinks>(*identity, settings.network.name, *pairing_store_,
                                                                 options);
     // What the engine's group sink asks as a group opens: each member's form for the item.
@@ -644,8 +671,63 @@ void NetworkController::start() {
         NetworkOutputStatus::instance().push_request(
             {.group_id = request.group_id, .sink_name = request.sink_name, .request = request.request});
     });
+    look_for_players_ = settings.network.discover;
+    emit lookForPlayersChanged();
+    web_players_ = settings.network.web_players;
+    apply_web_players();
     poll_timer_.start();
     poll();
+}
+
+int NetworkController::webPlayerPort() const {
+    return iclforge::sendspin::transport::websocket::kServerPort;
+}
+
+void NetworkController::save_network(
+    const std::function<void(iclforge::hearth::NetworkSettings&)>& change) {
+    iclforge::hearth::EngineSettings settings = iclforge::hearth::load_settings(
+        *settings_store_, QSysInfo::machineHostName().toStdString());
+    change(settings.network);
+    iclforge::hearth::save_settings(settings, *settings_store_);
+    if (!settings_store_->sync()) {
+        qWarning() << "settings: could not save to disk";
+    }
+}
+
+void NetworkController::setLookForPlayers(bool on) {
+    if (look_for_players_ == on) {
+        return;
+    }
+    look_for_players_ = on;
+    save_network([on](iclforge::hearth::NetworkSettings& network) { network.discover = on; });
+    if (sinks_engine_) {
+        sinks_engine_->look_for_players(on);
+        poll();
+    }
+    emit lookForPlayersChanged();
+}
+
+void NetworkController::setWebPlayers(bool on) {
+    if (web_players_ == on) {
+        return;
+    }
+    web_players_ = on;
+    save_network([on](iclforge::hearth::NetworkSettings& network) { network.web_players = on; });
+    apply_web_players();
+}
+
+void NetworkController::apply_web_players() {
+    web_player_urls_.clear();
+    if (sinks_engine_) {
+        const std::uint16_t port =
+            g_network_discovery ? static_cast<std::uint16_t>(webPlayerPort()) : std::uint16_t{0};
+        (void)sinks_engine_->let_browsers_play(web_players_ ? std::optional<std::uint16_t>(port)
+                                                            : std::nullopt);
+        if (const std::optional<std::uint16_t> serving = sinks_engine_->status().browser_port) {
+            web_player_urls_ = web_player_urls_on(*serving);
+        }
+    }
+    emit webPlayersChanged();
 }
 
 void NetworkController::rescan() {

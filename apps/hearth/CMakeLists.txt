@@ -11,6 +11,9 @@
 # leaves all three out, along with the notices for what they link, and
 # hearth-render with them: it needs only the engine, but it is a tool for
 # the checks, which a fuzz build does not run.
+if(NOT ICLFORGE_SENDSPIN_CORE_ONLY)
+    add_subdirectory(web)
+endif()
 add_subdirectory(engine)
 
 if(NOT ICLFORGE_SENDSPIN_CORE_ONLY)

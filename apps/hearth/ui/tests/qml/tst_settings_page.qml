@@ -93,7 +93,7 @@ TestCase {
         tryCompare(HearthController, "onFailure", "skip", 5000);
     }
 
-    function test_networkNameAndDiscovery() {
+    function test_networkName() {
         const page = makePage();
         const before = HearthController.networkName;
         const field = findChild(page, "settingsNetworkName");
@@ -107,12 +107,62 @@ TestCase {
         keyClick(Qt.Key_Return);
         tryCompare(HearthController, "networkName", "Den", 5000);
 
-        const discoverBefore = HearthController.networkDiscover;
-        click(findChild(page, "settingsNetworkDiscover"), "Look for Sendspin players");
-        tryCompare(HearthController, "networkDiscover", !discoverBefore, 5000);
-        click(findChild(page, "settingsNetworkDiscover"), "Look for Sendspin players");
-        tryCompare(HearthController, "networkDiscover", discoverBefore, 5000);
         HearthController.networkName = before;
+    }
+
+    // Off, the players that are not paired go, and their connections with them.
+    function test_theSearchForPlayersFollowsItsSetting() {
+        compare(TestServices.startTestSink("Porch"), "");
+        tryCompare(NetworkController, "discoveredCount", 1, 5000);
+        tryVerify(function() { return NetworkController.sinks[0].connected; }, 15000);
+        const page = makePage();
+        const box = findChild(page, "settingsNetworkDiscover");
+        verify(box.checked);
+        click(box, "Look for Sendspin players");
+        tryCompare(NetworkController, "lookForPlayers", false, 5000);
+        verify(!box.checked);
+        tryCompare(NetworkController, "discoveredCount", 0, 5000);
+        click(box, "Look for Sendspin players");
+        tryCompare(NetworkController, "lookForPlayers", true, 5000);
+        verify(box.checked);
+    }
+
+    function test_webBrowsersMayPlayOnlyWhileTheSettingIsOn() {
+        NetworkController.start();
+        const page = makePage();
+        const address = findChild(page, "settingsNetworkWebPlayerAddress");
+        verify(address !== null);
+        verify(!NetworkController.webPlayers);
+        verify(!address.visible);
+        compare(NetworkController.webPlayerUrls.length, 0);
+
+        click(findChild(page, "settingsNetworkWebPlayers"), "Let web browsers play");
+        tryCompare(NetworkController, "webPlayers", true, 5000);
+        compare(NetworkController.webPlayerUrls.length, 1);
+        verify(address.visible);
+        verify(address.text.indexOf(NetworkController.webPlayerUrls[0]) >= 0, address.text);
+
+        const url = NetworkController.webPlayerUrls[0];
+        // The address is the page's: it answers, and stops when the setting goes off.
+        const answers = function() {
+            const request = new XMLHttpRequest();
+            let status = -1;
+            request.onreadystatechange = function() {
+                if (request.readyState === XMLHttpRequest.DONE) {
+                    status = request.status;
+                }
+            };
+            request.open("GET", url);
+            request.send();
+            tryVerify(function() { return status >= 0; }, 5000);
+            return status === 200;
+        };
+        verify(answers());
+        click(findChild(page, "settingsNetworkWebPlayers"), "Let web browsers play");
+        tryCompare(NetworkController, "webPlayers", false, 5000);
+        compare(NetworkController.webPlayerUrls.length, 0);
+        verify(!address.visible);
+        verify(!answers());
     }
 
     function test_appearanceThemePaletteAndTextSize() {

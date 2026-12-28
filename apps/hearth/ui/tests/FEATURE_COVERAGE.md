@@ -107,8 +107,8 @@ Status:
 | 78 | Settings | Gapless checkbox | none | UI | SettingsPage::test_playbackCheckboxesAndFailurePolicy |
 | 79 | Settings | Resume queue checkbox | none | UI | SettingsPage::test_playbackCheckboxesAndFailurePolicy |
 | 80 | Settings | When an item fails (skip / stop) | none | UI | SettingsPage::test_playbackCheckboxesAndFailurePolicy |
-| 81 | Settings | Network name field | none | UI | SettingsPage::test_networkNameAndDiscovery |
-| 82 | Settings | Look for Sendspin players checkbox | none | UI | SettingsPage::test_networkNameAndDiscovery |
+| 81 | Settings | Network name field | none | UI | SettingsPage::test_networkName |
+| 82 | Settings | Look for Sendspin players checkbox | none | UI | SettingsPage::test_theSearchForPlayersFollowsItsSetting |
 | 83 | Settings | Pairing records list and Forget | none | UI | NetworkPairing::test_pairingRecordShowsInSettingsAndForgetRemovesIt (after a real pairing) |
 | 84 | Settings | Theme / palette / text size | none | UI | SettingsPage::test_appearanceThemePaletteAndTextSize |
 | 84a | Settings | Motion (System / Reduced / Full): stored, an unknown value reads as System, applied to Theme at start and on change | none | UI | SettingsPage::test_appearanceMotion, Shell::test_motionFollowsTheSetting |
@@ -158,12 +158,13 @@ Status:
 | 124 | Karaoke | Save a take as a karaoke stream: the reason if it cannot, the progress, Cancel, Play it | none | UI | MicrophoneCard::test_a_take_is_saved_as_a_karaoke_stream_in_one_press |
 | 125 | Network | Pairing waits, with the sink's own words, until a person allows it on the sink | none | UI | NetworkPairing::test_aSinkWaitsUntilPairingIsAllowedOnIt |
 | 126 | Network | Paired sink's Name field: a new name reaches the sink and comes back; an empty field changes nothing | none | UI | NetworkPairing::test_pairedSinkIsRenamedFromItsPage |
+| 127 | Settings | Let web browsers on this network play: the address of the page, which answers only while the setting is on | none | UI | SettingsPage::test_webBrowsersMayPlayOnlyWhileTheSettingIsOn (`apps/demos/wasm/tests/hearth-player/` plays through the page) |
 
 ### Totals
 
-| | Before (4 suites, 18 cases) | After (23 suites, 238 cases) |
+| | Before (4 suites, 18 cases) | After (23 suites, 239 cases) |
 |---|---|---|
-| UI | 5 | 127 |
+| UI | 5 | 128 |
 | logic only | 16 | 1 (row 93: nothing to select) |
 | none | 110 | 3 (rows 105 to 107) |
 

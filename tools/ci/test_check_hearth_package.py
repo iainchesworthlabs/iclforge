@@ -65,6 +65,7 @@ THIRDPARTY_SECTIONS = (
     "ESP-IDF 6.1\n"
     "FreeRTOS kernel 10.5.1\n"
     "picolibc 1.8.10\n"
+    "sendspin-js 6.1.0\n"
 )
 WINDOWS_NOTICES = (
     "Hearth 0.10.0 - third-party notices\n" + QT_SECTION + THIRDPARTY_SECTIONS
@@ -194,6 +195,13 @@ class NoticesContentTest(unittest.TestCase):
             code, out = run(windows_zip(directory, without))
             self.assertEqual(code, 1)
             self.assertIn("Sendspin time filter", out)
+
+    def test_missing_player_page_version_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            without = WINDOWS_NOTICES.replace("sendspin-js 6.1.0", "sendspin-js ")
+            code, out = run(windows_zip(directory, without))
+            self.assertEqual(code, 1)
+            self.assertIn("sendspin-js", out)
 
     def test_missing_firmware_sections_fail(self):
         # The ESP32 sink images carry ESP-IDF and what it links, and the P4's screen LVGL and a Noto

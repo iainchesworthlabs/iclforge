@@ -78,27 +78,31 @@ TEST_CASE("settings: what is missing or cannot be read is the default", "[hearth
     CHECK(defaults.playback.on_failure == FailurePolicy::kSkip);
     CHECK(defaults.network.name == "Hearth on DESKTOP-7KQ2");
     CHECK(defaults.network.discover);
+    CHECK_FALSE(defaults.network.web_players);
 
-    // Each a value a lenient reader would take for "off": every switch here
-    // is on by default, so only a reading that differs from the default shows.
+    // Each a value a lenient reader would take for the opposite of the default,
+    // so only a reading that differs from the default shows.
     const MemorySettingsStore damaged{{{"playback/gapless", "no"},
                                        {"playback/resumeQueue", "0"},
                                        {"playback/onFailure", "Stop"},
                                        {"network/name", " \t\n "},
-                                       {"network/discover", "False"}}};
+                                       {"network/discover", "False"},
+                                       {"network/webPlayers", "1"}}};
     CHECK(iclforge::hearth::load_settings(damaged, "DESKTOP-7KQ2") == defaults);
 
     const MemorySettingsStore set{{{"playback/gapless", "false"},
                                    {"playback/resumeQueue", "false"},
                                    {"playback/onFailure", "stop"},
                                    {"network/name", "  Living room  "},
-                                   {"network/discover", "false"}}};
+                                   {"network/discover", "false"},
+                                   {"network/webPlayers", "true"}}};
     const EngineSettings read = iclforge::hearth::load_settings(set, "DESKTOP-7KQ2");
     CHECK_FALSE(read.playback.gapless);
     CHECK_FALSE(read.playback.resume_queue);
     CHECK(read.playback.on_failure == FailurePolicy::kStop);
     CHECK(read.network.name == "Living room");
     CHECK_FALSE(read.network.discover);
+    CHECK(read.network.web_players);
 }
 
 TEST_CASE("settings: what is saved reads back, and is what the diagnostics file lists",
@@ -108,14 +112,15 @@ TEST_CASE("settings: what is saved reads back, and is what the diagnostics file 
     settings.playback.on_failure = FailurePolicy::kStop;
     settings.network.name = "Study";
     settings.network.discover = false;
+    settings.network.web_players = true;
     MemorySettingsStore store;
     iclforge::hearth::save_settings(settings, store);
     CHECK(iclforge::hearth::load_settings(store, "elsewhere") == settings);
 
     const std::vector<std::pair<std::string, std::string>> rows{
-        {"playback/gapless", "false"},    {"playback/resumeQueue", "true"},
-        {"playback/onFailure", "stop"},   {"network/name", "Study"},
-        {"network/discover", "false"},
+        {"playback/gapless", "false"},  {"playback/resumeQueue", "true"},
+        {"playback/onFailure", "stop"}, {"network/name", "Study"},
+        {"network/discover", "false"},  {"network/webPlayers", "true"},
     };
     CHECK(iclforge::hearth::settings_rows(settings) == rows);
     for (const auto& [key, value] : rows) {
