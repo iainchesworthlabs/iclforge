@@ -81,7 +81,10 @@ bool g_network_discovery = true;
     }
     for (const QHostAddress& address : QNetworkInterface::allAddresses()) {
         if (address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback() &&
-            !address.isLinkLocal()) {
+            !address.isLinkLocal() &&
+            // The page refuses the internet's addresses.
+            iclforge::sendspin::transport::websocket::is_local_address(
+                address.toString().toStdString())) {
             add(address);
         }
     }

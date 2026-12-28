@@ -130,7 +130,7 @@
 <context>
     <name>QObject</name>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="403"/>
+        <location filename="../../src/network_controller.cpp" line="406"/>
         <source>%1 · %2%3 · %n substreams</source>
         <translation>
             <numerusform>%1 · %2%3 · %n substream</numerusform>
@@ -138,7 +138,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="421"/>
+        <location filename="../../src/network_controller.cpp" line="424"/>
         <source>%n bursts</source>
         <translation>
             <numerusform>%n burst</numerusform>

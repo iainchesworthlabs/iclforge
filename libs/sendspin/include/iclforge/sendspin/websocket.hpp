@@ -65,6 +65,11 @@ struct Page {
 // computer (DNS rebinding) the second.
 [[nodiscard]] bool from_own_page(std::string_view host, std::string_view origin);
 
+// Whether an IPv4 address, dotted decimal, is one that the internet does not route: this computer's
+// own (127/8), a private network's (10/8, 172.16/12, 192.168/16), link-local (169.254/16), or the
+// shared range that overlay networks such as Tailscale use (100.64/10).
+[[nodiscard]] bool is_local_address(std::string_view address);
+
 struct ListenerOptions {
     std::string address = "0.0.0.0";
     // 0 takes any free port, which Listener::port() then reports.
@@ -79,7 +84,8 @@ struct ListenerOptions {
     // sends: required of a client's endpoint (connection.md, Server-initiated connections).
     bool refuse_origin = false;
     // Pages to serve on the same port, for a player that is a web page (ServerHost::listen()). With
-    // any, an upgrade that carries an Origin header is refused with 403 unless from_own_page().
+    // any, an upgrade that carries an Origin header is refused with 403 unless from_own_page(), and
+    // so is every request from an address that is not is_local_address().
     std::vector<Page> pages{};
     ConnectionOptions connection;
 };

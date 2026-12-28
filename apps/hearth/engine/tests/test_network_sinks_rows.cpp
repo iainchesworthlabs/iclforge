@@ -130,6 +130,27 @@ TEST_CASE("network sinks rows: a Hearth sink's own lead time wins over its playe
     CHECK(row.required_lead_time_ms == 300U);
 }
 
+TEST_CASE("network sinks rows: what a device says about itself is never markup",
+          "[hearth][network-sinks]") {
+    Rig rig;
+    auto service = service_named("bench");
+    service.txt.push_back({.key = "name", .value = "<img src=a>"});
+    rig.sinks->on_found(service);
+    CHECK(rig.sinks->status().sinks.front().name == "\u2039img src=a>");
+
+    auto client = connected(service, "client-markup");
+    client.name = "<b>Kitchen</b>";
+    client.device_info.product_name = "<i>board";
+    client.device_info.software_version = "<u>1";
+    client.pairing_message = "<a>code";
+    rig.sinks->on_client(client);
+    const auto row = rig.sinks->status().sinks.front();
+    CHECK(row.name == "\u2039b>Kitchen\u2039/b>");
+    CHECK(row.hardware == "\u2039i>board");
+    CHECK(row.firmware == "\u2039u>1");
+    CHECK(row.pairing_message == "\u2039a>code");
+}
+
 TEST_CASE("network sinks rows: a paired sink shows the day it paired on", "[hearth][network-sinks]") {
     Rig rig;
     ss::crypto::Key32 key{};

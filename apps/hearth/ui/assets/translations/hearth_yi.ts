@@ -5337,61 +5337,61 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="376"/>
+        <location filename="../../src/network_controller.cpp" line="379"/>
         <source>not sent: the sink refused the settings.</source>
         <translation>נישט געשיקט: דער שפּילער האָט אָפּגעזאָגט די אײַנשטעלונגען.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="377"/>
+        <location filename="../../src/network_controller.cpp" line="380"/>
         <source>not sent: the sink does not take settings from Hearth.</source>
         <translation>נישט געשיקט: דער שפּילער נעמט נישט אָן קיין אײַנשטעלונגען פֿון Hearth.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="379"/>
+        <location filename="../../src/network_controller.cpp" line="382"/>
         <source>The sink does not take settings from Hearth.</source>
         <translation>דער שפּילער נעמט נישט אָן קיין אײַנשטעלונגען פֿון Hearth.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="383"/>
+        <location filename="../../src/network_controller.cpp" line="386"/>
         <source>revision %1 sent, not reported yet</source>
         <translation>רעוויזיע %1 געשיקט, נאָך נישט געמעלדט</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="385"/>
+        <location filename="../../src/network_controller.cpp" line="388"/>
         <source>revision %1 refused: %2</source>
         <translation>רעוויזיע %1 אָפּגעזאָגט: %2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="389"/>
+        <location filename="../../src/network_controller.cpp" line="392"/>
         <source>revision %1 · applied</source>
         <translation>רעוויזיע %1 · אָנגעווענדט</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="391"/>
+        <location filename="../../src/network_controller.cpp" line="394"/>
         <source>revision %1 sent · sink on %2</source>
         <translation>רעוויזיע %1 געשיקט · שפּילער אויף %2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="396"/>
+        <location filename="../../src/network_controller.cpp" line="399"/>
         <source>Nothing playing.</source>
         <translation>גאָרנישט שפּילט ניט.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="397"/>
-        <location filename="../../src/network_controller.cpp" line="408"/>
+        <location filename="../../src/network_controller.cpp" line="400"/>
+        <location filename="../../src/network_controller.cpp" line="411"/>
         <source>none</source>
         <translation>קיינע</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="398"/>
-        <location filename="../../src/network_controller.cpp" line="439"/>
-        <location filename="../../src/network_controller.cpp" line="445"/>
-        <location filename="../../src/network_controller.cpp" line="447"/>
+        <location filename="../../src/network_controller.cpp" line="401"/>
+        <location filename="../../src/network_controller.cpp" line="442"/>
+        <location filename="../../src/network_controller.cpp" line="448"/>
+        <location filename="../../src/network_controller.cpp" line="450"/>
         <source>not reported</source>
         <translation>נישט געמעלדט</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="403"/>
+        <location filename="../../src/network_controller.cpp" line="406"/>
         <source>%1 · %2%3 · %n substreams</source>
         <translation>
             <numerusform>%1 · %2%3 · %n סאַבסטרים</numerusform>
@@ -5399,7 +5399,7 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="421"/>
+        <location filename="../../src/network_controller.cpp" line="424"/>
         <source>%n bursts</source>
         <translation>
             <numerusform>%n בורסט</numerusform>
@@ -5407,32 +5407,32 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         </translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="409"/>
+        <location filename="../../src/network_controller.cpp" line="412"/>
         <source>%1 carried · %2</source>
         <translation>געטראָגן: %1 · %2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="410"/>
+        <location filename="../../src/network_controller.cpp" line="413"/>
         <source>placed</source>
         <translation>געשטעלט</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="411"/>
+        <location filename="../../src/network_controller.cpp" line="414"/>
         <source>not placed</source>
         <translation>נישט געשטעלט</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="412"/>
+        <location filename="../../src/network_controller.cpp" line="415"/>
         <source>dialnorm %1</source>
         <translation>dialnorm %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="422"/>
+        <location filename="../../src/network_controller.cpp" line="425"/>
         <source>%1 underruns · %2 late · %3 dropped · %4 invalid</source>
         <translation>underruns: %1 · שפּעט: %2 · אַראָפּגעלאָזט: %3 · אומגילטיק: %4</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="438"/>
+        <location filename="../../src/network_controller.cpp" line="441"/>
         <source>%1-bit · %2 slots</source>
         <translation>%1־ביט · שטעלן: %2</translation>
     </message>
@@ -6428,12 +6428,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1011"/>
+        <location filename="../../src/network_controller.cpp" line="1014"/>
         <source>it could not be read: %1</source>
         <translation>ער האָט נישט געקענט ווערן געלייענט: %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1014"/>
+        <location filename="../../src/network_controller.cpp" line="1017"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>ער איז %1 בײַטן, מער ווי עס האַלט דער אַפּליקאַציע־שטעל פֿון יעדן שפּילער</translation>
     </message>

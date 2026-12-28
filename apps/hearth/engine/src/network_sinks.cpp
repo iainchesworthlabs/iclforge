@@ -68,6 +68,15 @@ constexpr std::uint32_t kPairingDialsBeforeError = 3;
            view->pair_methods.end();
 }
 
+// Text a device gave about itself, for the window to show. Qt's Text reads one with a tag in it as
+// HTML, and fetches the images that HTML names; a device needs no pairing to be listed.
+[[nodiscard]] std::string shown(std::string text) {
+    for (std::size_t at = text.find('<'); at != std::string::npos; at = text.find('<', at)) {
+        text.replace(at, 1, "\u2039");
+    }
+    return text;
+}
+
 }  // namespace
 
 NetworkSinks::NetworkSinks(ss::noise::KeyPair identity, std::string name, PairingStore& store,
@@ -769,7 +778,7 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
     facts.path = entry.service.txt_value("path").value_or(std::string());
     // mDNS's own name until the sink says its own: the TXT record's `name`
     // (connection.md recommends one) where it has one, else the instance.
-    facts.name = entry.service.txt_value("name").value_or(entry.service.instance);
+    facts.name = shown(entry.service.txt_value("name").value_or(entry.service.instance));
 
     facts.link = entry.link;
     facts.failed_dials = entry.failed_dials;
@@ -783,14 +792,14 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
     if (entry.known.has_value()) {
         const ss::ClientView& client = *entry.known;
         if (!client.name.empty()) {
-            facts.name = client.name;
+            facts.name = shown(client.name);
         }
         facts.pair_state =
             client.psk == ss::handshake::PskCategory::kLongTerm ? PairState::kPaired : PairState::kNotPaired;
         facts.lost_pairing = client.credential_mismatch;
         facts.roles = client.supported_roles;
-        facts.hardware = client.device_info.product_name;
-        facts.firmware = client.device_info.software_version;
+        facts.hardware = shown(client.device_info.product_name);
+        facts.firmware = shown(client.device_info.software_version);
         facts.iclforge_support = client.iclforge_support;
 
         if (client.iclforge_support.has_value()) {
@@ -846,7 +855,7 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
         facts.pairing_active = client.pairing && client.pairing_attempt;
         facts.wants_code = client.wants_code;
         facts.pairing_waits = client.pairing_held_back;
-        facts.pairing_message = client.pairing_message.value_or(std::string());
+        facts.pairing_message = shown(client.pairing_message.value_or(std::string()));
     }
 
     if (entry.held_elsewhere) {

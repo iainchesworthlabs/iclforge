@@ -281,7 +281,11 @@ The test sink keeps its identity key, its pairing key and its pairing records as
 
 **A web page cannot connect to a sink.** A browser sends an `Origin` header when it opens a WebSocket, and a Sendspin server does not. A sink refuses a connection that has this header.
 
-**Only the player page of Hearth can connect to Hearth.** While the setting is on, Hearth serves the [player page](hearth/web-player.md) on port 8927. The WebSocket on this port accepts a browser only if the `Origin` header is the address of the page itself (`from_own_page()`). The address must be an IP address, or a name that only a local network has, such as `study-pc.local`. Thus a page from a different site cannot connect, also when its name resolves to this computer (DNS rebinding).
+**A web page of a different site cannot connect to Hearth.** While the setting is on, Hearth serves the [player page](hearth/web-player.md) on port 8927 of each IPv4 network of the computer. It refuses each request from an address of the internet (`is_local_address()`). The WebSocket on this port accepts a browser only if the `Origin` header is the address of the page itself (`from_own_page()`). The address must be an IP address, or a name that only a local network has, such as `study-pc.local`. Thus a page from a different site cannot connect, also when its name resolves to this computer (DNS rebinding).
+
+**A device that is not paired gets no audio.** The page, or a program that connects to the same port, does not have to pair before it connects. It gets the name and the public key of Hearth, and the time of its clock. It shows as a player that is not paired, with the name that it gives. It gets no titles and it cannot control the playback.
+
+Hearth starts a pairing only when a person selects **Pair with this computer**. Hearth shows the name as plain text, and does not get images from it. Devices that are not paired can use all of the 32 connections, and then a different web player cannot connect. The players that Hearth connects to are not affected.
 
 The page comes through HTTP without encryption. A person who can change the traffic on the network can change the page before it arrives. That person can then get the key that the page makes. The key gives access to the audio that Hearth sends to this player, and not to the computer. The browser keeps the key in its local storage.
 

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -18,6 +19,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -272,6 +274,28 @@ bool from_own_page(std::string_view host, std::string_view origin) {
         [&](std::string_view suffix) { return name.ends_with(suffix); });
 }
 
+bool is_local_address(std::string_view address) {
+    std::array<unsigned, 4> parts{};
+    const char* at = address.data();
+    const char* const end = at + address.size();
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        if (i > 0 && (at == end || *at++ != '.')) {
+            return false;
+        }
+        const auto [next, error] = std::from_chars(at, end, parts[i]);
+        if (error != std::errc{} || parts[i] > 255) {
+            return false;
+        }
+        at = next;
+    }
+    if (at != end) {
+        return false;
+    }
+    return parts[0] == 127 || parts[0] == 10 || (parts[0] == 172 && parts[1] / 16 == 1) ||
+           (parts[0] == 192 && parts[1] == 168) || (parts[0] == 169 && parts[1] == 254) ||
+           (parts[0] == 100 && parts[1] / 64 == 1);
+}
+
 struct Listener::State {
     State(ListenerOptions options_in, Handler handler_in)
         : options(std::move(options_in)), handler(std::move(handler_in)) {}
@@ -353,9 +377,10 @@ std::unique_ptr<Listener> Listener::start(ListenerOptions options, Handler handl
                                     {"Cache-Control", "no-cache"}});
         server.set_pre_routing_handler(
             [](const httplib::Request& request, httplib::Response& response) {
-                if (!request.has_header("Origin") ||
-                    from_own_page(request.get_header_value("Host"),
-                                  request.get_header_value("Origin"))) {
+                if (is_local_address(request.remote_addr) &&
+                    (!request.has_header("Origin") ||
+                     from_own_page(request.get_header_value("Host"),
+                                   request.get_header_value("Origin")))) {
                     return httplib::Server::HandlerResponse::Unhandled;
                 }
                 response.status = httplib::StatusCode::Forbidden_403;
