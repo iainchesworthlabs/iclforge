@@ -107,7 +107,7 @@ Status:
 | 78 | Settings | Gapless checkbox | none | UI | SettingsPage::test_playbackCheckboxesAndFailurePolicy |
 | 79 | Settings | Resume queue checkbox | none | UI | SettingsPage::test_playbackCheckboxesAndFailurePolicy |
 | 80 | Settings | When an item fails (skip / stop) | none | UI | SettingsPage::test_playbackCheckboxesAndFailurePolicy |
-| 81 | Settings | Network name field | none | UI | SettingsPage::test_networkNameAndDiscovery |
+| 81 | Settings | Network name field | none | UI | SettingsPage::test_networkName |
 | 82 | Settings | Look for Sendspin players checkbox | none | UI | SettingsPage::test_theSearchForPlayersFollowsItsSetting |
 | 83 | Settings | Pairing records list and Forget | none | UI | NetworkPairing::test_pairingRecordShowsInSettingsAndForgetRemovesIt (after a real pairing) |
 | 84 | Settings | Theme / palette / text size | none | UI | SettingsPage::test_appearanceThemePaletteAndTextSize |

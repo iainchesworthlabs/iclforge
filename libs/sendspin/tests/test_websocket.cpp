@@ -561,19 +561,23 @@ TEST_CASE("websocket: only a page of this computer counts as its own",
         websocket::from_own_page("local.example.com:8927", "http://local.example.com:8927"));
 }
 
-TEST_CASE("websocket: an address of the internet is not a local one",
+TEST_CASE("websocket: a client is on a local network by its address",
           "[sendspin][transport][websocket]") {
     for (const char* const local : {"127.0.0.1", "10.0.0.1", "172.16.0.1", "172.31.255.255",
                                     "192.168.1.20", "169.254.3.4", "100.64.0.1", "100.127.0.1"}) {
         INFO(local);
-        CHECK(websocket::is_local_address(local));
+        CHECK(websocket::on_local_network(local, "192.168.1.20"));
     }
     for (const char* const other : {"8.8.8.8", "172.15.0.1", "172.32.0.1", "192.169.0.1",
                                     "100.63.0.1", "100.128.0.1", "0.0.0.0", "", "10", "10.0.0",
                                     "10.0.0.1.2", "10.0.0.256", "10.0.0.1 ", "10..0.1", "::1"}) {
         INFO(other);
-        CHECK_FALSE(websocket::is_local_address(other));
+        CHECK_FALSE(websocket::on_local_network(other, "192.168.1.20"));
     }
+    // A local network that has public addresses.
+    CHECK(websocket::on_local_network("192.0.2.9", "192.0.2.2"));
+    CHECK_FALSE(websocket::on_local_network("192.0.3.9", "192.0.2.2"));
+    CHECK_FALSE(websocket::on_local_network("192.0.2.9", ""));
 }
 
 TEST_CASE(

@@ -274,26 +274,39 @@ bool from_own_page(std::string_view host, std::string_view origin) {
         [&](std::string_view suffix) { return name.ends_with(suffix); });
 }
 
-bool is_local_address(std::string_view address) {
+namespace {
+
+[[nodiscard]] std::optional<std::array<unsigned, 4>> ipv4_of(std::string_view address) {
     std::array<unsigned, 4> parts{};
     const char* at = address.data();
     const char* const end = at + address.size();
     for (std::size_t i = 0; i < parts.size(); ++i) {
         if (i > 0 && (at == end || *at++ != '.')) {
-            return false;
+            return std::nullopt;
         }
         const auto [next, error] = std::from_chars(at, end, parts[i]);
         if (error != std::errc{} || parts[i] > 255) {
-            return false;
+            return std::nullopt;
         }
         at = next;
     }
-    if (at != end) {
+    return at == end ? std::optional(parts) : std::nullopt;
+}
+
+}  // namespace
+
+bool on_local_network(std::string_view client, std::string_view own) {
+    const auto from = ipv4_of(client);
+    if (!from) {
         return false;
     }
-    return parts[0] == 127 || parts[0] == 10 || (parts[0] == 172 && parts[1] / 16 == 1) ||
-           (parts[0] == 192 && parts[1] == 168) || (parts[0] == 169 && parts[1] == 254) ||
-           (parts[0] == 100 && parts[1] / 64 == 1);
+    const auto& [a, b, c, d] = *from;
+    if (a == 127 || a == 10 || (a == 172 && b / 16 == 1) || (a == 192 && b == 168) ||
+        (a == 169 && b == 254) || (a == 100 && b / 64 == 1)) {
+        return true;
+    }
+    const auto to = ipv4_of(own);
+    return to && std::equal(from->begin(), from->begin() + 3, to->begin());
 }
 
 struct Listener::State {
@@ -377,7 +390,7 @@ std::unique_ptr<Listener> Listener::start(ListenerOptions options, Handler handl
                                     {"Cache-Control", "no-cache"}});
         server.set_pre_routing_handler(
             [](const httplib::Request& request, httplib::Response& response) {
-                if (is_local_address(request.remote_addr) &&
+                if (on_local_network(request.remote_addr, request.local_addr) &&
                     (!request.has_header("Origin") ||
                      from_own_page(request.get_header_value("Host"),
                                    request.get_header_value("Origin")))) {

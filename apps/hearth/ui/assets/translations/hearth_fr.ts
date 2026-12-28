@@ -5337,61 +5337,61 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="379"/>
+        <location filename="../../src/network_controller.cpp" line="376"/>
         <source>not sent: the sink refused the settings.</source>
         <translation>non envoyé&#xa0;: le lecteur a refusé les réglages.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="380"/>
+        <location filename="../../src/network_controller.cpp" line="377"/>
         <source>not sent: the sink does not take settings from Hearth.</source>
         <translation>non envoyé&#xa0;: le lecteur ne reçoit pas de réglages de Hearth.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="382"/>
+        <location filename="../../src/network_controller.cpp" line="379"/>
         <source>The sink does not take settings from Hearth.</source>
         <translation>Le lecteur ne reçoit pas de réglages de Hearth.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="386"/>
+        <location filename="../../src/network_controller.cpp" line="383"/>
         <source>revision %1 sent, not reported yet</source>
         <translation>révision&#xa0;%1 envoyée, pas encore signalée</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="388"/>
+        <location filename="../../src/network_controller.cpp" line="385"/>
         <source>revision %1 refused: %2</source>
         <translation>révision&#xa0;%1 refusée&#xa0;:&#xa0;%2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="392"/>
+        <location filename="../../src/network_controller.cpp" line="389"/>
         <source>revision %1 · applied</source>
         <translation>révision&#xa0;%1 · appliquée</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="394"/>
+        <location filename="../../src/network_controller.cpp" line="391"/>
         <source>revision %1 sent · sink on %2</source>
         <translation>révision&#xa0;%1 envoyée · lecteur sur&#xa0;%2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="399"/>
+        <location filename="../../src/network_controller.cpp" line="396"/>
         <source>Nothing playing.</source>
         <translation>Rien en cours de lecture.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="400"/>
-        <location filename="../../src/network_controller.cpp" line="411"/>
+        <location filename="../../src/network_controller.cpp" line="397"/>
+        <location filename="../../src/network_controller.cpp" line="408"/>
         <source>none</source>
         <translation>aucun</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="401"/>
-        <location filename="../../src/network_controller.cpp" line="442"/>
-        <location filename="../../src/network_controller.cpp" line="448"/>
-        <location filename="../../src/network_controller.cpp" line="450"/>
+        <location filename="../../src/network_controller.cpp" line="398"/>
+        <location filename="../../src/network_controller.cpp" line="439"/>
+        <location filename="../../src/network_controller.cpp" line="445"/>
+        <location filename="../../src/network_controller.cpp" line="447"/>
         <source>not reported</source>
         <translation>non signalé</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="406"/>
+        <location filename="../../src/network_controller.cpp" line="403"/>
         <source>%1 · %2%3 · %n substreams</source>
         <translation>
             <numerusform>%1 ·&#xa0;%2%3 · %n sous-flux</numerusform>
@@ -5399,7 +5399,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="424"/>
+        <location filename="../../src/network_controller.cpp" line="421"/>
         <source>%n bursts</source>
         <translation>
             <numerusform>%n burst</numerusform>
@@ -5407,32 +5407,32 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
         </translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="412"/>
+        <location filename="../../src/network_controller.cpp" line="409"/>
         <source>%1 carried · %2</source>
         <translation>%1 portés ·&#xa0;%2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="413"/>
+        <location filename="../../src/network_controller.cpp" line="410"/>
         <source>placed</source>
         <translation>placés</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="414"/>
+        <location filename="../../src/network_controller.cpp" line="411"/>
         <source>not placed</source>
         <translation>non placés</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="415"/>
+        <location filename="../../src/network_controller.cpp" line="412"/>
         <source>dialnorm %1</source>
         <translation>dialnorm %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="425"/>
+        <location filename="../../src/network_controller.cpp" line="422"/>
         <source>%1 underruns · %2 late · %3 dropped · %4 invalid</source>
         <translation>%1 underruns ·&#xa0;%2 en retard ·&#xa0;%3 perdus ·&#xa0;%4 invalides</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="441"/>
+        <location filename="../../src/network_controller.cpp" line="438"/>
         <source>%1-bit · %2 slots</source>
         <translation>%1 bits ·&#xa0;%2 emplacements</translation>
     </message>
@@ -6428,12 +6428,12 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1035"/>
+        <location filename="../../src/network_controller.cpp" line="1032"/>
         <source>it could not be read: %1</source>
         <translation>il n&apos;a pas pu être lu&#xa0;:&#xa0;%1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="1038"/>
+        <location filename="../../src/network_controller.cpp" line="1035"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>il fait&#xa0;%1 octets, plus que ce que contient l&apos;emplacement d&apos;application de n&apos;importe quel lecteur</translation>
     </message>
