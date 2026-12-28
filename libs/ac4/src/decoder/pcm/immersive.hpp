@@ -18,6 +18,9 @@
 
 namespace iclforge::ac4::detail {
 
+// Whether `codec_mode`, an immersive_mode, has the simple coupling that apply_scpl() applies.
+[[nodiscard]] bool couples_in_time(int codec_mode) noexcept;
+
 // Clause 5.3.3 on one frame of the IMDCT's output, in place, for an immersive
 // element in `codec_mode` (an immersive_mode value), with b_5fronts where
 // `fronts`: time[c] is the channel speakers[c] names. In full decoding (Table 23)

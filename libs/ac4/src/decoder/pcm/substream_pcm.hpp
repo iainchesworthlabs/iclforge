@@ -205,6 +205,11 @@ class SubstreamPcm {
         // the previous frames' processed QMF matrix, then this frame's.
         std::vector<QmfValue> ext;
         std::size_t out_count = 0;  // out()'s values
+        // Whether the last good frame codes the channel in the QMF domain alone, with silence for
+        // its spectrum, and the samples of such silence since its last coded block, as far as
+        // front_end() counts them.
+        bool silent = false;
+        int silent_samples = 0;
         AspxChannelState aspx;
     };
 
@@ -295,7 +300,8 @@ class SubstreamPcm {
     // element's presence flags and the output the system asks for, rebuilt
     // only where one of them changes.
     void configure_outputs(const SubstreamContext& ctx, const OutputConfig& output);
-    [[nodiscard]] ParseResult check_control(const SubstreamContext& ctx, const ChannelElement& element) const;
+    [[nodiscard]] ParseResult check_control(const SubstreamContext& ctx,
+                                            const ChannelElement& element);
     [[nodiscard]] UnitIo unit_io(const AspxUnit& unit, const Control& control, bool master_reset);
     [[nodiscard]] int channel_of(Speaker speaker) const noexcept;
     [[nodiscard]] ParseResult matrix(const SubstreamContext& ctx, const ChannelElement& element);
@@ -303,15 +309,17 @@ class SubstreamPcm {
     // A-JOC on the downmix (pcm/ajoc.hpp), after A-SPX: the upmix objects in
     // full decoding, dialogue enhancement in core decoding.
     void apply_ajoc(const AjocFrameValues& values, double dialogue_db);
-    // The object audio substream's objects' matrices in object order
-    // (object_matrices_), and their PCM into `channels`.
-    void collect_objects();
-    void synthesise_objects(const FrameInputs& frame_inputs, const DrcFrameValues& drc,
-                            std::vector<std::vector<float>>& channels);
-    // The immersive element's A-SPX gains and core decoding's gain in place of
-    // A-CPL (pcm/immersive.hpp), after A-SPX made `units`.
-    void apply_immersive_gains(const Control& control, std::span<const UnitIo> units,
-                               std::span<const aspx::SubbandGroups> groups);
+    // Where the object audio substream's objects come from, in object order (object_channels_),
+    // and what put_object() takes of the frame.
+    void prepare_objects(const FrameInputs& frame_inputs, const DrcFrameValues& drc,
+                         std::vector<std::vector<float>>& channels);
+    // Object `o`'s matrix to its PCM: the synthesis, the converter and the output level.
+    void put_object(std::size_t o, std::span<const QmfValue> matrix, std::size_t lane);
+    // Every object that is not made yet.
+    void finish_objects();
+    // The immersive element's A-SPX gain and core decoding's gain in place of A-CPL
+    // (pcm/immersive.hpp) for one channel, after A-SPX made it with the crossover `sbx`.
+    void apply_immersive_gain(int codec_mode, std::size_t channel, int sbx);
     // Core decoding's dialogue enhancement for the 9.X.4 modes' ASPX_AJCC and ASPX_ACPL_2 (clauses
     // 5.8.2.1 and 5.8.2.2): the increment of the frame `control` holds, from the core's inputs and
     // the A-JCC or A-CPL data's coefficients, into de_core_delta_.
@@ -323,8 +331,29 @@ class SubstreamPcm {
     void pass_through();
     void pass_through(Channel& channel) const;
     void materialize_out();
-    // The last slots of `ext` become the next frame's history.
-    void shift_history();
+    // Channel `c`'s way into the QMF domain, in lane `lane`'s space: the last slots of its `ext`
+    // become the history, and the frame's spectrum goes through the inverse transform, the frame
+    // alignment and the analysis into the slots after it. `overwritten` says that the caller writes
+    // the whole of out() without reading any of `ext`.
+    // Does nothing once front_ends_pending_ is false.
+    void front_end(std::size_t c, std::size_t lane, bool overwritten = false);
+    // Every channel's front_end(), where the stage that follows takes them all at once.
+    void finish_front_ends();
+    [[nodiscard]] dsp::tiered::QmfScratch<Real>& lane_qmf(std::size_t lane) noexcept {
+        return lane == 0 ? qmf_scratch_ : lanes_[lane - 1].qmf;
+    }
+    // What put_out() takes of the frame: the channels it writes to, the converters' grid, and the
+    // channel each output takes alone.
+    void prepare_outputs(const FrameInputs& frame_inputs, const DrcFrameValues& drc,
+                         std::vector<std::vector<float>>& channels);
+    // Output `o` from the QMF domain's `matrices` to its PCM: the downmix, the synthesis and the
+    // converter.
+    void put_out(std::size_t o, std::span<const QmfMatrix> matrices, std::size_t lane);
+    // `pcm` through `output`'s converter, if it has one.
+    [[nodiscard]] std::span<const Real> convert(Output& output, std::span<const Real> pcm,
+                                                std::size_t lane);
+    // The outputs, or the objects, that take channel `c` alone.
+    void put_out_channel(std::size_t c, std::size_t lane);
 
     int full_length_ =
         0;  // the frame's samples at the internal rate: 96 and 192 kHz's are 2 and 4 times
@@ -378,22 +407,22 @@ class SubstreamPcm {
     std::unique_ptr<AjccStage> ajcc_;
     AjccQuantHistory ajcc_history_;
     // A-JOC's stage, its quantised values DIFF_TIME refers to (and a copy to
-    // decode a frame against), and the upmix objects' matrices of the frame;
-    // whether this frame's control applied A-JOC.
+    // decode a frame against).
     AjocStage ajoc_;
     AjocQuantHistory ajoc_history_;
     AjocQuantHistory ajoc_history_next_;
-    std::vector<std::vector<QmfValue>> objects_;
-    bool ajoc_applied_ = false;
     // Every channel's matrix of this frame is the window of its `ext` (pass_through()), `out`
     // stale.
     bool out_in_ext_ = false;
     std::vector<QmfMatrix> ajoc_inputs_;
     std::vector<QmfMatrix> ajoc_inputs_in_place_;
-    // The objects' matrices in object order, and each object's synthesis bank
-    // and converter.
-    std::vector<QmfMatrix> object_matrices_;
+    // Each object's channel in object order, or -1 for an upmix object of A-JOC's, and its
+    // synthesis bank and converter; the frame's output level gain; and the matrix of the upmix
+    // objects until A-JOC's first control data arrive, made if they are asked for.
+    std::vector<int> object_channels_;
     std::vector<Output> object_outputs_;
+    Real object_gain_{1};
+    std::vector<QmfValue> silent_matrix_;
     std::optional<int> decoded_mode_;
     std::optional<int> applied_mode_;
     // The sample rate converter's filter, which every channel's converter
@@ -435,8 +464,6 @@ class SubstreamPcm {
     DownmixValues last_downmix_;
     MixValues last_mix_;
     int losses_ = 0;
-    std::vector<std::vector<QmfValue>> mixed_;  // the downmix's matrices
-    std::vector<QmfMatrix> mixed_matrices_;
     // The matrices before dialogue enhancement, DRC's side chain, where both act.
     std::vector<std::vector<QmfValue>> side_;
     std::vector<QmfMatrix> side_matrices_;
@@ -446,8 +473,7 @@ class SubstreamPcm {
     // more than one: the first lane uses the members below, a lane after it has one of these
     // (lanes_[lane - 1]).
     struct Lane {
-        std::vector<Real> time;       // one channel's inverse transform
-        std::vector<Real> aligned;    // and its alignment
+        std::vector<Real> time;       // one channel's inverse transform and alignment
         std::vector<Real> pcm;        // an output's synthesis
         std::vector<Real> converted;  // and its converter's output
         dsp::tiered::QmfScratch<Real> qmf{};
@@ -455,6 +481,19 @@ class SubstreamPcm {
         std::unique_ptr<AspxScratch> aspx;  // made by the first A-SPX frame a lane takes a unit of
     };
     std::vector<Lane> lanes_;
+    // The frame being rendered: whether its channels' front_end()s are still to be run, whether
+    // S-CPL has their samples (coupled_time_), whether an output may be made before the other
+    // channels are (put_out_channel()), and what put_out() takes.
+    bool front_ends_pending_ = false;
+    bool scpl_ = false;
+    bool direct_outputs_ = false;
+    bool objects_wanted_ = false;  // FrameInputs::objects
+    std::vector<std::vector<Real>> coupled_time_;
+    std::span<std::vector<float>> pcm_channels_;
+    std::vector<std::uint8_t> output_made_;
+    std::vector<int> output_source_;
+    std::int64_t converter_grid_ = 0;
+    bool converter_jumped_ = false;
     // The executor of the frame being rendered (FrameInputs::executor), for the stages apply()
     // runs, which reach it from the control and not from the frame's inputs.
     Executor* executor_ = nullptr;
@@ -466,6 +505,8 @@ class SubstreamPcm {
     // A-SPX's per-channel matrices (16 KB at double), made by the first frame that
     // decodes A-SPX.
     std::unique_ptr<AspxScratch> aspx_scratch_;
+    AspxTableCache aspx_tables_;                                // kMaxAspxElements entries
+    std::vector<std::array<AspxEnvelopes, 2>> aspx_envelopes_;  // of each unit of the frame
     ElementRoute route_;
     std::vector<StereoParameters> parameters_;  // one channel data element's, 16 or 32 KiB each
     std::vector<std::vector<Real>> scaled_;     // per track, in bitstream order
@@ -489,14 +530,14 @@ class SubstreamPcm {
     std::vector<std::vector<Real>> hsf_aligned_;
     std::vector<std::vector<Real>> hsf_mixed_;
     std::vector<std::optional<dsp::tiered::Resampler<Real>>> hsf_converters_;
-    std::vector<std::vector<Real>> spectra_;  // per channel, in window order
+    std::vector<std::vector<Real>> spectra_;  // per channel, in window order; empty for silence
+    std::vector<Real> no_lines_;              // a frame of silence, for those
     std::vector<int> track_of_;               // per channel, the track its lines are in
     std::vector<Real> pcm_;
     // The inverse transform's frame: every channel's in a frame with S-CPL, else one channel's
     // at a time (render()).
     std::vector<std::vector<Real>> time_;
     std::vector<Real> converted_;
-    std::vector<Real> aligned_;
     std::vector<std::vector<int>> lengths_;  // per channel, its blocks' lengths
     std::vector<QmfMatrix> matrices_;  // per channel, its `out`, for A-CPL
 };

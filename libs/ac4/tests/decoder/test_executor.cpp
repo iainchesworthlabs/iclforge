@@ -294,6 +294,30 @@ bool same_frame(const std::optional<iclforge::ac4::DecodedFrame>& a,
             return false;
         }
     }
+    if (a->object_common.has_value() != b->object_common.has_value()) {
+        return false;
+    }
+    const auto same_properties = [](const iclforge::ac4::ObjectProperties& one,
+                                    const iclforge::ac4::ObjectProperties& two) {
+        return one.active == two.active && one.gain_db == two.gain_db &&
+               one.position == two.position;
+    };
+    for (std::size_t o = 0; o < a->objects.size(); ++o) {
+        const iclforge::ac4::DecodedObject& one = a->objects[o];
+        const iclforge::ac4::DecodedObject& two = b->objects[o];
+        if (one.kind != two.kind || one.lfe != two.lfe || one.speaker != two.speaker ||
+            !same_properties(one.properties, two.properties) ||
+            !std::ranges::equal(
+                one.updates, two.updates,
+                [&](const iclforge::ac4::ObjectUpdate& u, const iclforge::ac4::ObjectUpdate& v) {
+                    return u.sample == v.sample && u.ramp_samples == v.ramp_samples &&
+                           same_properties(u.properties, v.properties);
+                }) ||
+            !std::ranges::equal(one.samples, two.samples, {}, std::bit_cast<std::uint32_t, float>,
+                                std::bit_cast<std::uint32_t, float>)) {
+            return false;
+        }
+    }
     return true;
 }
 
@@ -349,6 +373,32 @@ TEST_CASE("a frame read ahead on the second lane gives what it gives read where 
     CHECK(compared > 0);
     // Frames really were read on the second lane.
     CHECK(lanes.async_runs > 0);
+}
+
+TEST_CASE("object audio with damaged frames gives with a frame read ahead what it gives without",
+          "[ac4][decoder][executor][ahead][objects]") {
+    TwoLanes lanes;
+    const std::size_t limit = iclforge::test::kSanitized ? iclforge::test::kSanitizedFrames : 40;
+    std::size_t compared = 0;
+    std::size_t streams = 0;
+    for (const fs::path& path : committed_streams()) {
+        if (path.parent_path().filename() != "objects") {
+            continue;
+        }
+        ++streams;
+        INFO("stream " << path.string());
+        std::vector<std::vector<std::byte>> frames = frames_of(path);
+        // The second half of every fifth frame from the fourth on, so that its table of contents
+        // reads and its substreams do not, or do and mean something else.
+        for (std::size_t f = 3; f < frames.size(); f += 5) {
+            for (std::size_t i = frames[f].size() / 2; i < frames[f].size(); ++i) {
+                frames[f][i] ^= std::byte{0x5A};
+            }
+        }
+        compared += compare_ahead(frames, iclforge::ac4::OutputConfig{}, lanes, limit);
+    }
+    CHECK(streams > 0);
+    CHECK(compared > 0);
 }
 
 TEST_CASE("a frame read ahead that is not the frame given is a change of source",

@@ -81,12 +81,15 @@ struct HfGeneratorInput {
 
 // Pseudocodes 85 to 89. Writes Q_high for subbands sbx to sbz - 1 and slots
 // ts_begin to ts_end - 1 into q_high, laid out like Q_low (slot ts at
-// [ts * 64]); nothing else of q_high is touched. Moves `state` on to this
+// [ts * 64]), or, with `first` = sbx and `stride` = the subbands of the range, with those
+// subbands alone (subband sb of slot ts at [ts * stride + sb - first]); nothing else of q_high
+// is touched. Moves `state` on to this
 // interval's chirp factors and aspx_tna_mode.
 template <typename Real>
 void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
                         const HfGeneratorInput<Real>& in, HfGeneratorState<Real>& state,
-                        std::span<dsp::tiered::Complex<Real>> q_high);
+                        std::span<dsp::tiered::Complex<Real>> q_high, int stride = 64,
+                        int first = 0);
 
 // Pseudocode 85's gain vector, gain_vec[sb] for sb < sbx: 10^((mean - fit[sb]) / 20),
 // with fit the least squares cubic through the low band's energies in dB. The gains are
@@ -112,7 +115,7 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
 extern template void generate_high_band<Real>(const SubbandGroups&, const PatchTables&,
                                               const HfGeneratorInput<Real>&,
                                               HfGeneratorState<Real>&,
-                                              std::span<dsp::tiered::Complex<Real>>);
+                                              std::span<dsp::tiered::Complex<Real>>, int, int);
 extern template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int,
                                                int, int, std::span<dsp::tiered::Energy<Real>>);
 extern template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int,

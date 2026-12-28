@@ -45,9 +45,13 @@ void scale(std::vector<Real>& samples, Real gain) noexcept {
 
 }  // namespace
 
+bool couples_in_time(int codec_mode) noexcept {
+    return codec_mode == immersive_mode::kScpl || codec_mode == immersive_mode::kAspxScpl;
+}
+
 void apply_scpl(int codec_mode, DecodingMode decoding, bool fronts,
                 std::span<const Speaker> speakers, std::span<std::vector<Real>> time) {
-    if (codec_mode != immersive_mode::kScpl && codec_mode != immersive_mode::kAspxScpl) {
+    if (!couples_in_time(codec_mode)) {
         return;
     }
     const bool scpl = codec_mode == immersive_mode::kScpl;

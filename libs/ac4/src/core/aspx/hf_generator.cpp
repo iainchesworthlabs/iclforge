@@ -295,7 +295,7 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
 template <typename Real>
 void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
                         const HfGeneratorInput<Real>& in, HfGeneratorState<Real>& state,
-                        std::span<dsp::tiered::Complex<Real>> q_high) {
+                        std::span<dsp::tiered::Complex<Real>> q_high, int stride, int first) {
     using Complex = dsp::tiered::Complex<Real>;
     const int sbx = groups.sbx;
     const int sbz = groups.sbx + groups.num_sb_aspx;
@@ -333,8 +333,9 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
     // Pseudocode 89. A subband no patch reaches (the last patch dropped for
     // being under three subbands wide) stays at zero.
     for (int ts = in.ts_begin; ts < in.ts_end; ++ts) {
-        std::span<Complex> slot = q_high.subspan(at(ts) * kSubbands, kSubbands);
-        std::fill(slot.begin() + sbx, slot.begin() + sbz, Complex{});
+        const std::span<Complex> slot =
+            q_high.subspan(at(ts * stride + sbx - first), at(sbz - sbx));
+        std::ranges::fill(slot, Complex{});
         int sum_sb_patches = 0;
         int g = 0;
         const int n = ts + kTsOffsetHfadj;
@@ -359,7 +360,7 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
                 if (in.preflat) {
                     value = dsp::tiered::apply_gain<Real>(gain_vec[at(p)], value);
                 }
-                slot[at(sb_high)] = value;
+                slot[at(sb_high - sbx)] = value;
             }
             sum_sb_patches += patches.sbg_patch_num_sb[at(i)];
         }
@@ -368,7 +369,7 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
 
 template void generate_high_band<Real>(const SubbandGroups&, const PatchTables&,
                                        const HfGeneratorInput<Real>&, HfGeneratorState<Real>&,
-                                       std::span<dsp::tiered::Complex<Real>>);
+                                       std::span<dsp::tiered::Complex<Real>>, int, int);
 template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int, int, int,
                                         std::span<dsp::tiered::Energy<Real>>);
 template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int, int, int,
@@ -386,7 +387,7 @@ ICLFORGE_AC4_ALSO_AT_DOUBLE(
     template void generate_high_band<double>(const SubbandGroups&, const PatchTables&,
                                              const HfGeneratorInput<double>&,
                                              HfGeneratorState<double>&,
-                                             std::span<dsp::tiered::Complex<double>>);
+                                             std::span<dsp::tiered::Complex<double>>, int, int);
     template void preflattening_gains<double>(std::span<const dsp::tiered::Complex<double>>, int,
                                               int, int, std::span<double>);
     template void preflattening_gains<double>(std::span<const dsp::tiered::Complex<double>>, int,

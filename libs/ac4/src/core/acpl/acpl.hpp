@@ -203,8 +203,10 @@ class Decorrelator {
     void reset() noexcept;
 
     // Filters `num_ts` slots of `in` into `out`, which must not overlap;
-    // nothing for more than kMaxSlots.
-    void process(std::span<const Complex> in, std::span<Complex> out, int num_ts) noexcept;
+    // nothing for more than kMaxSlots. The input is `gain` times `in`, for a caller that would
+    // otherwise make a scaled copy of it.
+    void process(std::span<const Complex> in, std::span<Complex> out, int num_ts,
+                 Real gain = Real{1}) noexcept;
 
    private:
     // The longest delay plus filter length (14 in every region), and the
