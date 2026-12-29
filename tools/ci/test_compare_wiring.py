@@ -181,7 +181,7 @@ class TheOldCopiesAreGone(unittest.TestCase):
 
 
 class TheManifestBumpStartsTheGate(unittest.TestCase):
-    """A pull request that GITHUB_TOKEN opened starts no run, so manifest-bump.yml dispatches one."""
+    """GITHUB_TOKEN's pull requests start no run, so manifest-bump.yml dispatches one."""
 
     def test_the_dispatch_names_the_pull_request_it_opened(self):
         gate = job("manifest-bump.yml", "gate")
@@ -197,7 +197,10 @@ class TheManifestBumpStartsTheGate(unittest.TestCase):
         plan = job("pr-gate.yml", "plan")
         self.assertIn("INPUT_PULL_REQUEST: ${{ inputs.pull_request }}", plan)
         self.assertIn("HEAD_SHA: ${{ github.sha }}", plan)
-        for refusal in ('if [ "$pr_base" != main ]; then', 'if [ "$pr_head" != "$HEAD_SHA" ]; then'):
+        for refusal in (
+            'if [ "$pr_base" != main ]; then',
+            'if [ "$pr_head" != "$HEAD_SHA" ]; then',
+        ):
             self.assertLess(plan.index(refusal), plan.index('PR_NUMBER="$INPUT_PULL_REQUEST"'))
 
 
