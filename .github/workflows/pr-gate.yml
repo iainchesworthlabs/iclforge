@@ -41,6 +41,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
     inputs:
+      pull_request:
+        description: "The number of the pull request whose head this branch is: plan from its files, as its own run would. Empty plans a full run."
+        type: string
+        default: ""
       windows:
         description: "Also run the Windows MSVC job (it runs in the merge queue and on main by default)."
         type: boolean
@@ -104,6 +108,11 @@ jobs:
       # diff its merge group adds to the base, and everything else (a push to
       # main, a dispatch) as a full run. An API hiccup leaves the list empty,
       # which plans a full build: same rule as tools/ci/classify_changes.py.
+      # A dispatch that names a pull request is planned as that pull request is:
+      # one that GITHUB_TOKEN opened starts no run of its own, and manifest-bump.yml
+      # starts this one. The result is reported on the commit and the plan is from the
+      # files of the pull request, so the commit must be its head and main must be its
+      # base: against another branch, the same commit can have a shorter list of files.
       - name: Plan the gate
         id: plan
         shell: bash
@@ -115,6 +124,8 @@ jobs:
           MG_BASE: ${{ github.event.merge_group.base_sha }}
           MG_HEAD: ${{ github.event.merge_group.head_sha }}
           MG_REF: ${{ github.ref_name }}
+          HEAD_SHA: ${{ github.sha }}
+          INPUT_PULL_REQUEST: ${{ inputs.pull_request }}
           WANT_WINDOWS: ${{ inputs.windows }}
           WANT_COMPARE: ${{ inputs.compare }}
           INPUT_COMPARE_BASE: ${{ inputs.compare_base }}
@@ -123,12 +134,35 @@ jobs:
           set -euo pipefail
           files=""
           args=()
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ -n "$INPUT_PULL_REQUEST" ]; then
+            if ! [[ "$INPUT_PULL_REQUEST" =~ ^[0-9]+$ ]]; then
+              echo "::error::'$INPUT_PULL_REQUEST' is not the number of a pull request"
+              exit 1
+            fi
+            pr="$(gh api "repos/$REPO/pulls/$INPUT_PULL_REQUEST" --jq '.head.sha + " " + .base.ref')"
+            read -r pr_head pr_base <<<"$pr"
+            if [ "$pr_base" != main ]; then
+              echo "::error::pull request $INPUT_PULL_REQUEST is against '$pr_base', and this gate is for main"
+              exit 1
+            fi
+            if [ "$pr_head" != "$HEAD_SHA" ]; then
+              echo "::error::this run is for $HEAD_SHA, and the head of pull request $INPUT_PULL_REQUEST is $pr_head"
+              exit 1
+            fi
+            PR_NUMBER="$INPUT_PULL_REQUEST"
+          fi
           case "$EVENT_NAME" in
             pull_request)
               files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)" ;;
             merge_group)
               files="$(gh api --paginate "repos/$REPO/compare/$MG_BASE...$MG_HEAD" --jq '.files[].filename' || true)"
               args=(--gui-on-build) ;;
+            workflow_dispatch)
+              if [ -n "$INPUT_PULL_REQUEST" ]; then
+                files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' || true)"
+              else
+                args=(--force-all)
+              fi ;;
             *)
               args=(--force-all) ;;
           esac

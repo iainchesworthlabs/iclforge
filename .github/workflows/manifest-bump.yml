@@ -56,6 +56,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      branch: ${{ steps.pr.outputs.branch }}
+      pull_request: ${{ steps.pr.outputs.pull_request }}
     env:
       VERSION_TAG: ${{ inputs.version_tag }}
       REPO: ${{ github.repository }}
@@ -191,6 +194,7 @@ jobs:
       # step below) and when there is nothing to bump at all (every manifest already
       # matched - the idempotent-skip case bump_manifests.py's own docstring describes).
       - name: Open the manifest-bump PR
+        id: pr
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -244,8 +248,13 @@ jobs:
                 echo "docs/releasing.md#homebrew-formula-and-cask)."
               fi
             } > pr-body.md
-            gh pr create --repo "$REPO" --base main --head "$branch" \
-              --title "packaging: bump manifests to ${VERSION_TAG}" --body-file pr-body.md
+            url="$(gh pr create --repo "$REPO" --base main --head "$branch" \
+              --title "packaging: bump manifests to ${VERSION_TAG}" --body-file pr-body.md)"
+            echo "$url"
+            {
+              echo "branch=$branch"
+              echo "pull_request=${url##*/}"
+            } >> "$GITHUB_OUTPUT"
           else
             echo "a PR for $branch is already open - not opening a second one"
           fi
@@ -324,3 +333,29 @@ jobs:
             --body "Automated bump for [\`${VERSION_TAG}\`](https://github.com/${REPO}/releases/tag/${VERSION_TAG}), copied from that release run's own staged manifests.
 
           Needs a human: \`brew audit\`, \`brew install --build-from-source\` and \`brew test\` (plus the cask equivalents) from a real macOS machine. There is no Homebrew on any of this project's CI runners, so nothing here validates the formula."
+
+  # GitHub starts no pull_request run for a pull request that GITHUB_TOKEN opened, so these got no
+  # checks at all, and Scorecard's CI-Tests alert counted each one that was merged. A dispatch is the
+  # exception to that rule. The gate plans from the files of the pull request, and nothing it builds
+  # reads packaging/, so only the static checks run. A job of its own, so that the one that downloads
+  # and pushes cannot start workflows. A warning and no failure: the release is already published.
+  gate:
+    name: Start the gate on the pull request
+    needs: bump
+    if: ${{ !cancelled() && needs.bump.outputs.pull_request != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch pr-gate.yml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.bump.outputs.branch }}
+          PULL_REQUEST: ${{ needs.bump.outputs.pull_request }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run pr-gate.yml --repo "$REPO" --ref "$BRANCH" -f pull_request="$PULL_REQUEST" \
+            || echo "::warning::the gate did not start on pull request $PULL_REQUEST: run pr-gate.yml on $BRANCH by hand"

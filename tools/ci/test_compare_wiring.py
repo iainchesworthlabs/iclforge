@@ -180,5 +180,26 @@ class TheOldCopiesAreGone(unittest.TestCase):
         self.assertNotIn("R_MEM_GATE", ci)
 
 
+class TheManifestBumpStartsTheGate(unittest.TestCase):
+    """A pull request that GITHUB_TOKEN opened starts no run, so manifest-bump.yml dispatches one."""
+
+    def test_the_dispatch_names_the_pull_request_it_opened(self):
+        gate = job("manifest-bump.yml", "gate")
+        self.assertIn('--ref "$BRANCH" -f pull_request="$PULL_REQUEST"', gate)
+        self.assertRegex(gate, r"permissions:\n\s+actions: write\n\s+steps:")
+        self.assertIn("needs.bump.outputs.pull_request != ''", gate)
+
+    def test_the_release_grants_what_that_job_asks_for(self):
+        # A called workflow that asks for more than its caller grants does not start at all.
+        self.assertIn("actions: write", job("release.yml", "manifest-bump"))
+
+    def test_the_gate_plans_it_as_a_pull_request_and_only_for_its_own_head_against_main(self):
+        plan = job("pr-gate.yml", "plan")
+        self.assertIn("INPUT_PULL_REQUEST: ${{ inputs.pull_request }}", plan)
+        self.assertIn("HEAD_SHA: ${{ github.sha }}", plan)
+        for refusal in ('if [ "$pr_base" != main ]; then', 'if [ "$pr_head" != "$HEAD_SHA" ]; then'):
+            self.assertLess(plan.index(refusal), plan.index('PR_NUMBER="$INPUT_PULL_REQUEST"'))
+
+
 if __name__ == "__main__":
     unittest.main()
