@@ -148,17 +148,18 @@ void build_cubic_basis(std::size_t n, CubicBasis& cubic, bool by_products) {
 
 // fit_cubic() at float. Its sums are doubles, which a part with a single-precision FPU takes from
 // the compiler's library, one call for each multiply, add and conversion: 4 % to 6 % of an A-SPX
-// frame on the P4. Those of unpacked_double.hpp give the same values.
+// frame on the P4. Those of unpacked_double.hpp give the same values. Only a build whose energies
+// are floats uses these two.
 
-void unpack_cubic_basis(CubicBasis& cubic) {
+[[maybe_unused]] void unpack_cubic_basis(CubicBasis& cubic) {
     for (std::size_t k = 0; k < cubic.basis.size(); ++k) {
         cubic.parts[k].resize(cubic.n);
         std::ranges::transform(cubic.basis[k], cubic.parts[k].begin(), unpack);
     }
 }
 
-void fit_cubic_unpacked(std::span<const float> y, std::span<float> fitted,
-                        const CubicBasis& cubic) {
+[[maybe_unused]] void fit_cubic_unpacked(std::span<const float> y, std::span<float> fitted,
+                                         const CubicBasis& cubic) {
     std::ranges::fill(fitted, 0.0F);
     for (std::size_t k = 0; k < cubic.parts.size(); ++k) {
         if (cubic.empty[k]) {
