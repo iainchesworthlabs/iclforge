@@ -46,6 +46,7 @@
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "server_store.hpp"
 #include "sink.hpp"
+#include "web_player.hpp"
 
 // Last: on Windows it brings windows.h, whose macros (small, among others) would break the
 // headers above.
@@ -71,6 +72,10 @@ _iclforge_player@v1, and writes a report of what each said about it.
 
   --player URL         a player to dial, such as ws://192.168.1.40:8928/sendspin;
                        the options below apply to the last one given
+  --web PORT           serve Hearth's player page on this port of every interface, 0
+                       for any free one, and play to the page that connects: a
+                       player like the last one, for which --code-log and --pcm
+                       are meant
     --label TEXT       what the report calls it (default: the name it gives)
     --token SP:0...    its pairing token, from its console
     --code-log FILE    pair by the code it shows once a pairing window is
@@ -178,6 +183,7 @@ void note(std::string_view text) {
 }
 
 struct PlayerSpec {
+    // Empty for the player page (--web), which dials this server.
     std::string url{};
     std::string label{};
     std::optional<std::string> token{};
@@ -790,7 +796,11 @@ class Ac4BurstSource {
         const std::uintmax_t from = size_of(*run.spec.code_log);
         // main() asked for this pairing at the dial (dial_to_pair), so that it is the connection's
         // first activation. Asking again here would leave a request behind that the host honours
-        // once the player is paired, and sends it back to pair a second time.
+        // once the player is paired, and sends it back to pair a second time. A page is not
+        // dialled.
+        if (run.spec.url.empty()) {
+            (void)host.pair(run.client_id, m::PairMethod::kDynamicCode, m::CodeFormat::kDigits);
+        }
         run.paired_by = "code";
         note(run.spec.label + ": asked to show a code; reading " + run.spec.code_log->string());
         std::optional<std::string> code;
@@ -1151,6 +1161,7 @@ int main(int argc, char** argv) {
     std::optional<long> keep_for;
     bool pause_while_away = false;
     std::optional<fs::path> report_path;
+    std::optional<long> web_port;
 
     const std::vector<std::string_view> arguments(argv + 1, argv + argc);
     for (std::size_t i = 0; i < arguments.size(); ++i) {
@@ -1213,6 +1224,13 @@ int main(int argc, char** argv) {
         };
         if (argument == "--player") {
             players.push_back({.url = value});
+        } else if (argument == "--web") {
+            web_port = parse_number(value);
+            if (!web_port || *web_port > 65535) {
+                std::cerr << "--web takes a port\n";
+                return kExitUsage;
+            }
+            players.push_back({.label = "player page"});
         } else if (argument == "--title") {
             meta_title = value;
         } else if (argument == "--artist") {
@@ -1223,7 +1241,8 @@ int main(int argc, char** argv) {
             then_title = value;
         } else if (argument == "--then-artist") {
             then_artist = value;
-        } else if (argument == "--year" || argument == "--track-seconds" || argument == "--then-after") {
+        } else if (argument == "--year" || argument == "--track-seconds" ||
+                   argument == "--then-after") {
             const std::optional<long> number = parse_number(value);
             if (!number || *number < 0) {
                 std::cerr << argument << " takes a whole number\n";
@@ -1433,7 +1452,7 @@ int main(int argc, char** argv) {
     auto host = ss::ServerHost::start({.identity = (*store)->identity(),
                                        .name = server_name,
                                        .languages = {"en"},
-                                       .address = "127.0.0.1",
+                                       .address = web_port ? "0.0.0.0" : "127.0.0.1",
                                        .port = std::nullopt,
                                        .advertise = false,
                                        .browse = false,
@@ -1444,6 +1463,15 @@ int main(int argc, char** argv) {
         return kExitUsage;
     }
     note("server " + (*host)->server_id().substr(0, 8) + " (\"" + server_name + "\")");
+
+    if (web_port) {
+        if (!(*host)->listen(static_cast<std::uint16_t>(*web_port),
+                             iclforge::hearth::web_player_pages())) {
+            std::cerr << "hearth-testserver: cannot listen on port " << *web_port << "\n";
+            return kExitUsage;
+        }
+        note("player page on port " + std::to_string(*(*host)->port()));
+    }
 
     // A test sink in this process, as the reference the boards' levels are held to.
     SinkLog sink_log;
@@ -1484,7 +1512,9 @@ int main(int argc, char** argv) {
             return kExitUsage;
         }
         runs.push_back({.spec = spec});
-        if (spec.code_log && !spec.token) {
+        if (spec.url.empty()) {
+            // The page dials.
+        } else if (spec.code_log && !spec.token) {
             // The connection's first activation is the pairing, which a board another server
             // holds (Music Assistant, attached and idle) admits beside it; asked after the first
             // activation of "nothing", the board refuses it with the rest.
@@ -1749,7 +1779,7 @@ int main(int argc, char** argv) {
             run.dialling = false;
             run.next_dial = now + redial_after(run.dials);
         }
-        if (!run.dialling && now >= run.next_dial) {
+        if (!run.spec.url.empty() && !run.dialling && now >= run.next_dial) {
             run.dialling = true;
             ++run.dials;
             (*host)->dial(run.spec.url);

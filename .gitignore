@@ -40,6 +40,7 @@ apps/demos/wasm/tests/playwright-report/
 # convention as apps/demos/wasm/tests above; bindings/js/dist/ is also covered by the
 # blanket dist/ rule below but named here for the same reason bindings/python/dist/ is.
 bindings/js/node_modules/
+external/sendspin-js/node_modules/
 bindings/js/dist/
 # What scripts/embed-wasm.mjs puts into the package.
 bindings/js/wasm/

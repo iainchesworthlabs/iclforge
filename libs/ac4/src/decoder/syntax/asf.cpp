@@ -391,6 +391,14 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
     // sfb_offsets_48()'s own entries up to there (verified against the
     // generated tables), so num_sfb_48 is also where SfData's fixed-size
     // arrays would overflow, not only where the spec's own boundary sits.
+    const std::size_t groups = at(psy.num_window_groups);
+    out.sfb_cb.reset(groups);
+    out.sect_sfb_offset.reset(groups);
+    out.max_quant_idx.reset(groups);
+    out.dpcm_sf.reset(groups);
+    out.scale_factor_present.reset(groups);
+    out.dpcm_snf.reset(groups);
+    out.snf_present.reset(groups);
     int group_offset = 0;
     int hsf_group_offset = 0;
     std::array<int, kMaxWindows> n48_of{};
@@ -588,13 +596,14 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
 
     // max_quant_idx[g][sfb], the note under Table 41.
     for (int g = 0; g < psy.num_window_groups; ++g) {
+        const auto& offsets = out.sect_sfb_offset[at(g)];
+        auto& peaks = out.max_quant_idx[at(g)];
         for (int sfb = 0; sfb < out.max_sfb[at(g)]; ++sfb) {
             std::int32_t peak = 0;
-            for (int k = out.sect_sfb_offset[at(g)][at(sfb)]; k < out.sect_sfb_offset[at(g)][at(sfb + 1)]; ++k) {
-                peak = std::max<std::int32_t>(peak, std::abs(out.quant_spec[at(k)]));
+            for (std::size_t k = offsets[at(sfb)]; k < offsets[at(sfb + 1)]; ++k) {
+                peak = std::max<std::int32_t>(peak, std::abs(out.quant_spec[k]));
             }
-            out.max_quant_idx[at(g)][at(sfb)] =
-                static_cast<std::uint16_t>(std::min<std::int32_t>(peak, 65535));
+            peaks[at(sfb)] = static_cast<std::uint16_t>(std::min<std::int32_t>(peak, 65535));
         }
     }
 

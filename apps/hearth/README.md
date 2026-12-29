@@ -2,11 +2,11 @@
 
 # hearth
 
-Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, hearth-player (the sink with no window), and the test sink and test server.
+Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, hearth-player (the sink with no window), the player page for browsers, and the test sink and test server.
 
 A app.
 
-- **Uses:** `ac3`, `ac4`, `audio`, `base`, `containers`, `device`, `dsp`, `lyrics`, `objects`, `pitch`, `render`, `sendspin`, `sink`, `truehd`, `app-cdg-picture`, `app-media`, `app-preferences`, `app-theme`
+- **Uses:** `ac3`, `ac4`, `audio`, `base`, `containers`, `device`, `dsp`, `lyrics`, `objects`, `pitch`, `render`, `sendspin`, `sendspin-js`, `sink`, `truehd`, `app-cdg-picture`, `app-media`, `app-preferences`, `app-theme`
 - **Used by:** nothing
 - **CI lanes:** windows, linux, macos
 

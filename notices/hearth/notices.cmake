@@ -85,7 +85,17 @@ string(REGEX MATCH "^[0-9]+\\.[0-9]+" ICLFORGE_HEARTH_QT_SERIES "${ICLFORGE_HEAR
 set(ICLFORGE_HEARTH_NOTICE_TOKENS "VERSION=${PROJECT_VERSION_FULL}" ${ICLFORGE_HEARTH_COMMON_TOKENS})
 set(ICLFORGE_HEARTH_NOTICE_FILES ${ICLFORGE_HEARTH_COMMON_FILES})
 list(APPEND ICLFORGE_HEARTH_NOTICE_FRAGMENTS hearth-fonts hearth-lvgl
-       hearth-firmware material-symbols trademarks)
+       hearth-firmware material-symbols sendspin-js trademarks)
+# The player page that hearth_engine has compiled in (apps/hearth/web), so in this file and not in
+# common.cmake: hearth-player and Hearth for Android do not link the engine.
+file(READ "${CMAKE_SOURCE_DIR}/external/sendspin-js/package-lock.json" ICLFORGE_HEARTH_SENDSPIN_JS_LOCK)
+foreach(package sendspin/sendspin-js noble/ciphers noble/curves noble/hashes)
+    string(JSON version GET "${ICLFORGE_HEARTH_SENDSPIN_JS_LOCK}" packages "node_modules/@${package}" version)
+    string(REGEX REPLACE "^sendspin/" "" key "${package}")
+    string(REGEX REPLACE "[-/]" "_" key "${key}")
+    string(TOUPPER "${key}_VERSION" key)
+    list(APPEND ICLFORGE_HEARTH_NOTICE_TOKENS "${key}=${version}")
+endforeach()
 # Tracy's client library: hearth_engine (engine/CMakeLists.txt) links iclforge::tracy
 # unconditionally, which only pulls in Tracy::TracyClient - and so is only worth
 # disclosing - when ICLFORGE_ENABLE_TRACY is on (cmake/Tracy.cmake). Same fact,
@@ -123,6 +133,8 @@ list(APPEND ICLFORGE_HEARTH_NOTICE_FILES
     "LVGL_MIT=${CMAKE_SOURCE_DIR}/notices/licences/MIT-lvgl.txt"
     "ESP_IDF_COMPONENTS=${CMAKE_SOURCE_DIR}/notices/licences/ESP-IDF-components.txt"
     "MATERIAL_SYMBOLS_LICENSE=${CMAKE_SOURCE_DIR}/apps/shared/theme/assets/fonts/MaterialSymbolsSharp-Apache-2.0.txt"
+    "SENDSPIN_JS_APACHE=${CMAKE_SOURCE_DIR}/external/sendspin-js/LICENSE"
+    "NOBLE_MIT=${CMAKE_SOURCE_DIR}/notices/licences/MIT-noble.txt"
     "TRACY_BSD=${CMAKE_SOURCE_DIR}/notices/licences/BSD-3-Clause-Tracy.txt")
 
 if(NOT ICLFORGE_HEARTH_NOTICES_FILE)

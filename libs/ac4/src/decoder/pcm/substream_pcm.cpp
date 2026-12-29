@@ -112,6 +112,8 @@ void align_exponents(std::span<std::vector<R>* const> tracks, std::span<int* con
 }
 
 constexpr std::size_t kSubbands = dsp::tiered::kQmfSubbands;
+// The slots the downmix gives an output's synthesis at a time: 1 KB of stack at float.
+constexpr std::size_t kMixedSlots = 2;
 
 // The most channels an element here has (22.2's 24), and aspx_data elements
 // (22.2's eleven).
@@ -228,12 +230,13 @@ void SubstreamPcm::reset() {
         channel.synthesis.reset();
         std::ranges::fill(channel.delay, Real{});
         channel.analysis.reset();
-        std::ranges::fill(channel.ext, QmfValue{});
+        std::ranges::fill(channel.own, QmfValue{});
         channel.aspx = AspxChannelState{};
     }
     for (Ghost& ghost : ghosts_) {
         ghost.aspx = AspxChannelState{};
     }
+    std::ranges::fill(history_, QmfValue{});
     scpl_mode_.reset();
     for (Output& output : outputs_) {
         output.synthesis.reset();
@@ -352,7 +355,8 @@ ParseResult SubstreamPcm::configure(const SubstreamContext& ctx, DecodingMode de
     object_lfe_ = ctx.b_lfe;
     ajoc_.reset();
     ajoc_history_ = {};
-    objects_.clear();
+    object_channels_.clear();
+    silent_matrix_.clear();
     object_outputs_.clear();
     transforms_.emplace(ctx.frame_len_base, 1);
     if (!transforms_->valid() || ctx.frame_len_base % dsp::tiered::kQmfSubbands != 0) {
@@ -381,9 +385,11 @@ ParseResult SubstreamPcm::configure(const SubstreamContext& ctx, DecodingMode de
     channels_.clear();
     for (std::size_t c = 0; c < speakers_.size(); ++c) {
         channels_.emplace_back(full_length_, static_cast<std::size_t>(delay_),
-                               at(ext_slots) * kSubbands, at(slots_) * kSubbands);
+                               at(slots_) * kSubbands);
     }
     time_.clear();
+    matrix_space_ = {};
+    history_.clear();
     // Core decoding's ASPX_SCPL takes the first channel of four of its six
     // aspx_data elements; the second's state and matrices are kept here.
     ghosts_.clear();
@@ -428,7 +434,8 @@ ParseResult SubstreamPcm::configure(const SubstreamContext& ctx, DecodingMode de
 // checked now, before anything moves on: that the element carries the
 // aspx_data elements and companding_control() Tables 212 and 213 give its
 // codec mode, and each one's tables and interval.
-ParseResult SubstreamPcm::check_control(const SubstreamContext& ctx, const ChannelElement& element) const {
+ParseResult SubstreamPcm::check_control(const SubstreamContext& ctx,
+                                        const ChannelElement& element) {
     if (!uses_aspx(element.kind, element.codec_mode)) {
         return {};
     }
@@ -462,7 +469,10 @@ ParseResult SubstreamPcm::check_control(const SubstreamContext& ctx, const Chann
             frame.xover_subband_offset = one.xover_subband_offset;
             data[0] = &one.channel;
         }
-        if (auto ok = check_aspx(frame, std::span<const AspxChannel* const>(data).first(unit.pair ? 2 : 1)); !ok) {
+        if (auto ok = check_aspx(frame,
+                                 std::span<const AspxChannel* const>(data).first(unit.pair ? 2 : 1),
+                                 aspx_tables_);
+            !ok) {
             return ok;
         }
     }
@@ -473,8 +483,8 @@ ParseResult SubstreamPcm::check_control(const SubstreamContext& ctx, const Chann
 // ts_offset_hfgen slots, the history the synthesis works behind (5.7.1).
 void SubstreamPcm::pass_through(Channel& channel) const {
     // Towards the front of the same buffer, which std::copy allows.
-    const auto first = channel.ext.begin() + static_cast<std::ptrdiff_t>(at(aspx::kTsOffsetHfadj) * kSubbands);
-    std::copy(first, first + static_cast<std::ptrdiff_t>(at(slots_) * kSubbands), channel.out().begin());
+    const QmfMatrix window = channel.window();
+    std::copy(window.begin(), window.end(), channel.out().begin());
     channel.aspx.y_prev_slots = 0;
 }
 
@@ -482,7 +492,7 @@ void SubstreamPcm::pass_through() {
     for (Channel& channel : channels_) {
         channel.aspx.y_prev_slots = 0;
     }
-    out_in_ext_ = true;
+    out_in_ext_ = !lane_matrices_;
 }
 
 void SubstreamPcm::materialize_out() {
@@ -492,22 +502,122 @@ void SubstreamPcm::materialize_out() {
     ICLFORGE_ZONE_SCOPED_N("ac4_materialise");
     // A copy of 16 KB a channel at 2048 samples, each channel's its own: on the second lane too.
     run_lanes(executor_, channels_.size(), [this](std::size_t c, std::size_t) {
-        Channel& channel = channels_[c];
-        const auto first =
-            channel.ext.begin() + static_cast<std::ptrdiff_t>(at(aspx::kTsOffsetHfadj) * kSubbands);
-        std::copy(first, first + static_cast<std::ptrdiff_t>(at(slots_) * kSubbands), channel.out().begin());
+        const QmfMatrix window = channels_[c].window();
+        std::copy(window.begin(), window.end(), channels_[c].out().begin());
     });
     out_in_ext_ = false;
 }
 
-void SubstreamPcm::shift_history() {
-    ICLFORGE_ZONE_SCOPED_N("ac4_history");
-    const std::size_t history = at(aspx::kTsOffsetHfadj + hfgen_) * kSubbands;
-    run_lanes(executor_, channels_.size(), [this, history](std::size_t c, std::size_t) {
-        Channel& channel = channels_[c];
-        std::copy(channel.ext.end() - static_cast<std::ptrdiff_t>(history), channel.ext.end(),
-                  channel.ext.begin());
+std::size_t SubstreamPcm::history_values() const noexcept {
+    return at(aspx::kTsOffsetHfadj + hfgen_) * kSubbands;
+}
+
+std::size_t SubstreamPcm::ext_values() const noexcept {
+    return history_values() + at(slots_) * kSubbands;
+}
+
+bool SubstreamPcm::one_task_each(const Control* control) const {
+    if (!direct_outputs_) {
+        return false;
+    }
+    const std::vector<int>& sources = objects_wanted_ ? object_channels_ : output_source_;
+    if (std::ranges::any_of(sources, [](int source) { return source < 0; })) {
+        return false;
+    }
+    if (control == nullptr) {
+        return true;
+    }
+    if (control->ajoc ||
+        (control->companding && !companded_speakers(ch_mode_, control->codec_mode).empty())) {
+        return false;
+    }
+    if (control->kind == ElementKind::kImmersive) {
+        return !control->ajcc;
+    }
+    return !control->acpl;
+}
+
+std::span<Real> SubstreamPcm::channel_time(std::size_t c, std::vector<Real>& time,
+                                           std::size_t lane) {
+    const std::size_t delay = channels_[c].delay.size();
+    time.resize(delay + at(full_length_));
+    const std::span<Real> samples = std::span<Real>(time).subspan(delay);
+    transform_channel(c, samples, lane == 0 ? nullptr : &lanes_[lane - 1].transform);
+    return samples;
+}
+
+void SubstreamPcm::front_end(std::size_t c, std::size_t lane, std::size_t slot, bool overwritten) {
+    if (!front_ends_pending_) {
+        return;
+    }
+    Channel& channel = channels_[c];
+    if (lane_matrices_) {
+        std::vector<QmfValue>& space =
+            lane == 0 ? matrix_space_[slot] : lanes_[lane - 1].matrices[slot];
+        space.resize(ext_values());
+        channel.ext = space;
+    }
+    const std::span<Real> held = channel.delay;
+    const std::size_t delay = held.size();
+    const std::size_t history = history_values();
+    const int enough =
+        2 * full_length_ + static_cast<int>(delay + history) + dsp::tiered::kQmfWindowLength;
+    channel.silent_samples =
+        channel.silent ? std::min(channel.silent_samples + full_length_, enough + 1) : 0;
+    // A channel that the codec mode codes in the QMF domain alone has silence for its spectrum.
+    // Once the overlap, the alignment and the filter bank hold nothing but silence as well, the
+    // matrix is silence too, with nothing to compute. The history is silence already.
+    if (!scpl_ && channel.silent_samples > enough) {
+        if (!overwritten) {
+            std::ranges::fill(channel.ext, QmfValue{});
+        }
+        return;
+    }
+    // The last frame's last slots become this frame's history. Here and not at the last frame's
+    // end: each channel's matrix is the front of its ext (Channel::out()), which the last frame's
+    // stages, and the decode of a substream that mixed it in, read to the end of that frame.
+    const std::span<QmfValue> apart =
+        history_.empty() ? std::span<QmfValue>{}
+                         : std::span<QmfValue>(history_).subspan(c * history, history);
+    if (channel.history_apart) {
+        std::ranges::copy(apart, channel.ext.begin());
+    } else if (!channel.own.empty()) {
+        const std::span<const QmfValue> last = std::span<const QmfValue>(channel.own).last(history);
+        std::ranges::copy(last, channel.ext.begin());
+    } else {
+        std::ranges::fill(channel.ext.first(history), QmfValue{});
+    }
+    // Clause 5.6.2: out[n] = in[n - d_pcm]. d_pcm exceeds the frame at some rates (1 312 at 100
+    // fps, whose frame is 512). The held samples and the frame's are one queue, whose front is the
+    // frame's alignment and whose last samples are held for the next.
+    std::vector<Real>& queue = scpl_ ? coupled_time_[c] : lane == 0 ? time_ : lanes_[lane - 1].time;
+    if (!scpl_) {
+        channel_time(c, queue, lane);
+    }
+    const std::span<Real> time = queue;
+    std::ranges::copy(held, time.begin());
+    std::ranges::copy(time.last(delay), held.begin());
+    // Clause 5.7.3: this frame's slots after the history.
+    channel.analysis.process(std::span<const Real>(time).first(at(full_length_)),
+                             channel.ext.subspan(history), lane_qmf(lane));
+    channel.history_apart = lane_matrices_;
+    if (lane_matrices_) {
+        std::ranges::copy(channel.ext.last(history), apart.begin());
+    }
+}
+
+void SubstreamPcm::finish_front_ends(bool put) {
+    if (!front_ends_pending_) {
+        return;
+    }
+    run_lanes(executor_, channels_.size(), [&](std::size_t c, std::size_t lane) {
+        ICLFORGE_ZONE_SCOPED_N("ac4_channel");
+        front_end(c, lane);
+        if (put) {
+            put_out_channel(c, channels_[c].window(), lane);
+        }
     });
+    front_ends_pending_ = false;
 }
 
 SubstreamPcm::UnitIo SubstreamPcm::unit_io(const AspxUnit& unit, const Control& control, bool master_reset) {
@@ -569,6 +679,7 @@ void SubstreamPcm::apply(const Control& control) {
         }
     }
     if (!uses_aspx(control.kind, control.codec_mode) || !control.aspx_config) {
+        finish_front_ends(direct_outputs_ && !control.ajoc);
         pass_through();
         applied_mode_ = control.codec_mode;
         if (control.ajoc) {
@@ -590,13 +701,14 @@ void SubstreamPcm::apply(const Control& control) {
     master_ = master;
 
     std::array<UnitIo, kMaxUnits> units{};
-    std::array<aspx::SubbandGroups, kMaxUnits> groups{};
-    std::array<aspx::PatchTables, kMaxUnits> patches{};
+    std::array<const AspxTables*, kMaxUnits> tables{};
     {
         ICLFORGE_ZONE_SCOPED_N("ac4_aspx_tables");
         for (std::size_t u = 0; u < units_.size(); ++u) {
             units[u] = unit_io(units_[u], control, master_reset);
-            if (!aspx_tables(units[u].frame, groups[u], patches[u])) {
+            tables[u] = aspx_tables_.find(units[u].frame);
+            if (tables[u] == nullptr) {
+                finish_front_ends(direct_outputs_ && !control.ajoc);
                 pass_through();  // check_control() refused this a frame ago
                 return;
             }
@@ -606,16 +718,17 @@ void SubstreamPcm::apply(const Control& control) {
     // Companding first (Figure 6), over each channel's own crossover and
     // interval, in companding_control()'s order (Table 212).
     if (control.companding && !companded_.empty()) {
+        finish_front_ends();
         ICLFORGE_ZONE_SCOPED_N("ac4_companding");
         std::array<CompandingChannel, 5> companded{};
         for (std::size_t k = 0; k < companded_.size(); ++k) {
             for (std::size_t u = 0; u < units_.size(); ++u) {
                 for (std::size_t c = 0; c < units[u].count; ++c) {
                     if (units[u].channels[c] == companded_[k]) {
-                        companded[k] =
-                            CompandingChannel{.ext = channels_[at(companded_[k])].ext,
-                                              .sb1 = groups[u].sbx,
-                                              .interval = aspx_interval(units[u].io[c].data->framing, ts_in_ats_)};
+                        companded[k] = CompandingChannel{
+                            .ext = channels_[at(companded_[k])].ext,
+                            .sb1 = tables[u]->groups.sbx,
+                            .interval = aspx_interval(units[u].io[c].data->framing, ts_in_ats_)};
                     }
                 }
             }
@@ -632,58 +745,10 @@ void SubstreamPcm::apply(const Control& control) {
                          std::span<const CompandingChannel>(companded).first(companded_.size()));
     }
 
-    // A-SPX for each aspx_data element's channels; what none carries (the
-    // LFE, and the immersive element's residuals in ASPX_ACPL_1) passes
-    // through.
-    std::array<bool, kMaxChannels> carried{};
-    if (!aspx_scratch_) {
-        aspx_scratch_ = std::make_unique<AspxScratch>();
-    }
-    // The units are the aspx_data elements, each of one or two channels of its own (a ghost's
-    // included) and none shared: with an executor that has a second lane they run on both, a
-    // lane after the first in a scratch of its own.
-    const std::size_t aspx_lanes = executor_ != nullptr && units_.size() > 1
-                                       ? std::max<std::size_t>(executor_->lanes(), 1)
-                                       : 1;
-    prepare_lanes(aspx_lanes, at(full_length_));
-    for (std::size_t lane = 1; lane < aspx_lanes; ++lane) {
-        if (!lanes_[lane - 1].aspx) {
-            lanes_[lane - 1].aspx = std::make_unique<AspxScratch>();
-        }
-    }
-    run_lanes(executor_, units_.size(), [&](std::size_t u, std::size_t lane) {
-        UnitIo& unit = units[u];
-        AspxScratch& scratch = lane == 0 ? *aspx_scratch_ : *lanes_[lane - 1].aspx;
-        const bool decoded = static_cast<bool>(
-            decode_aspx(unit.frame, std::span<AspxChannelIo>(unit.io).first(unit.count), scratch));
-        for (std::size_t c = 0; c < unit.count; ++c) {
-            if (unit.channels[c] < 0) {
-                continue;  // a ghost
-            }
-            carried[at(unit.channels[c])] = true;
-            if (!decoded) {
-                pass_through(channels_[at(unit.channels[c])]);
-            }
-        }
-    });
-    // What no aspx_data element carries is a copy of 16 KB a channel, each its own.
-    run_lanes(executor_, channels_.size(), [&](std::size_t c, std::size_t) {
-        if (!carried[c]) {
-            pass_through(channels_[c]);
-        }
-    });
-    if (control.kind == ElementKind::kImmersive) {
-        apply_immersive_gains(control, std::span<const UnitIo>(units).first(units_.size()),
-                              std::span<const aspx::SubbandGroups>(groups).first(units_.size()));
-    }
-    // Core decoding's A-JCC and A-CPL replacement have taken nothing yet: the dialogue
-    // enhancement tool of clauses 5.8.2.1 and 5.8.2.2 reads their inputs.
-    if (uses_core_de(control.kind, control.codec_mode, decoding_, ch_mode_)) {
-        core_dialogue_enhancement(control);
-    }
-
-    // A-CPL on what A-SPX made (Figure 6, Table 214; Part 2 Table 12).
-    if (uses_acpl(control.kind, control.codec_mode, decoding_) && control.acpl) {
+    // A-CPL on what A-SPX makes (Figure 6, Table 214; Part 2 Table 12).
+    const bool coupled =
+        uses_acpl(control.kind, control.codec_mode, decoding_) && control.acpl.has_value();
+    if (coupled) {
         if (!acpl_) {
             acpl_ = std::make_unique<AcplStage>();
         } else if (applied_mode_ != control.codec_mode) {
@@ -694,8 +759,152 @@ void SubstreamPcm::apply(const Control& control) {
         for (Channel& channel : channels_) {
             matrices_.push_back(channel.out());
         }
+    }
+    const AcplChannels acpl_channels{.speakers = speakers_, .matrices = matrices_};
+    // The immersive element's modules each take one channel that A-SPX makes and one that it does
+    // not, so that they run in the task of the A-SPX unit whose channel they take.
+    const std::span<const AcplStage::ImmersiveTask> modules =
+        coupled && control.kind == ElementKind::kImmersive
+            ? acpl_->begin_immersive(*control.acpl, speakers_)
+            : std::span<const AcplStage::ImmersiveTask>{};
+    const bool residuals = control.codec_mode == immersive_mode::kAspxAcpl1;
+    // The channels are what the output stages take once these tasks are over, unless something
+    // below still works on them.
+    const bool direct = direct_outputs_ && (!coupled || !modules.empty()) && !control.ajoc &&
+                        !(control.kind == ElementKind::kImmersive && control.ajcc);
+
+    // A-SPX for each aspx_data element's channels; what none carries (the
+    // LFE, and the immersive element's residuals in ASPX_ACPL_1) passes
+    // through.
+    if (!aspx_scratch_) {
+        aspx_scratch_ = std::make_unique<AspxScratch>();
+    }
+    for (Lane& lane : lanes_) {
+        if (!lane.aspx) {
+            lane.aspx = std::make_unique<AspxScratch>();
+        }
+    }
+    aspx_envelopes_.resize(units_.size());
+    run_lanes(executor_, units_.size(), [&](std::size_t u, std::size_t) {
+        aspx_envelopes(units[u].frame, *tables[u],
+                       std::span<const AspxChannelIo>(units[u].io).first(units[u].count),
+                       aspx_envelopes_[u]);
+    });
+    // The tasks, a channel each, or the two channels of an A-CPL module. A task
+    // takes its channel from the spectrum to the last of these stages, and to the output where
+    // nothing else is left to do, while the matrix is in the cache. The tasks of two channels go
+    // first, so that two lanes finish together.
+    struct Task {
+        std::int8_t channel = -1;  // -1 a ghost, whose unit `ghost` is
+        std::int8_t partner = -1;
+        std::int8_t module = -1;
+        std::uint8_t ghost = 0;
+    };
+    std::array<Task, kMaxUnits + kMaxChannels> tasks{};
+    std::size_t task_count = 0;
+    // Each channel's A-SPX unit, or -1, and its place in it.
+    std::array<std::int8_t, kMaxChannels> unit_of{};
+    std::array<std::uint8_t, kMaxChannels> place_of{};
+    unit_of.fill(-1);
+    std::array<bool, kMaxChannels> taken{};
+    const auto add = [&](int channel, int partner, int module) {
+        tasks[task_count++] = Task{.channel = static_cast<std::int8_t>(channel),
+                                   .partner = static_cast<std::int8_t>(partner),
+                                   .module = static_cast<std::int8_t>(module)};
+        taken[at(channel)] = true;
+        if (partner >= 0) {
+            taken[at(partner)] = true;
+        }
+    };
+    for (std::size_t m = 0; m < modules.size(); ++m) {
+        add(modules[m].channel, modules[m].partner, static_cast<int>(m));
+    }
+    for (std::size_t c = 0; c < channels_.size(); ++c) {
+        if (!taken[c]) {
+            add(static_cast<int>(c), -1, -1);
+        }
+    }
+    for (std::size_t u = 0; u < units_.size(); ++u) {
+        for (std::size_t c = 0; c < units[u].count; ++c) {
+            if (units[u].channels[c] < 0) {
+                tasks[task_count++].ghost = static_cast<std::uint8_t>(u);
+            } else {
+                unit_of[at(units[u].channels[c])] = static_cast<std::int8_t>(u);
+                place_of[at(units[u].channels[c])] = static_cast<std::uint8_t>(c);
+            }
+        }
+    }
+    const auto assemble = [&](std::size_t u, std::size_t place, std::size_t lane) {
+        AspxScratch& scratch = lane == 0 ? *aspx_scratch_ : *lanes_[lane - 1].aspx;
+        assemble_aspx(units[u].frame, *tables[u], units[u].io[place], aspx_envelopes_[u][place],
+                      scratch);
+    };
+    // Channel `c` as far as A-SPX takes it, and to the output where `put`.
+    const auto run_channel = [&](std::size_t c, std::size_t lane, bool put) {
+        Channel& channel = channels_[c];
+        front_end(c, lane);
+        if (unit_of[c] < 0) {
+            if (put) {
+                channel.aspx.y_prev_slots = 0;
+                put_out_channel(c, channel.window(), lane);
+            } else {
+                pass_through(channel);
+            }
+            return;
+        }
+        const std::size_t u = at(unit_of[c]);
+        units[u].io[place_of[c]].ext = channel.ext;
+        units[u].io[place_of[c]].out = channel.out();
+        assemble(u, place_of[c], lane);
+        if (control.kind == ElementKind::kImmersive) {
+            apply_immersive_gain(control.codec_mode, c, tables[u]->groups.sbx);
+        }
+        if (put) {
+            put_out_channel(c, channel.out(), lane);
+        }
+    };
+    run_lanes(executor_, task_count, [&](std::size_t t, std::size_t lane) {
+        const Task& task = tasks[t];
+        if (task.channel < 0) {
+            assemble(task.ghost, 1, lane);
+            return;
+        }
+        if (task.module < 0) {
+            run_channel(at(task.channel), lane, direct);
+            return;
+        }
+        run_channel(at(task.channel), lane, false);
+        QmfMatrix second;
+        if (task.partner >= 0) {
+            Channel& partner = channels_[at(task.partner)];
+            // Without a residual the module writes the whole matrix and reads none of it.
+            front_end(at(task.partner), lane, 1, !residuals);
+            if (residuals) {
+                pass_through(partner);
+            }
+            partner.aspx.y_prev_slots = 0;
+            second = partner.out();
+        }
+        const QmfMatrix first = channels_[at(task.channel)].out();
+        acpl_->run_immersive(*control.acpl, at(task.module), residuals, slots_, first, second,
+                             lane);
+        if (direct) {
+            put_out_channel(at(task.channel), first, lane);
+            if (task.partner >= 0) {
+                put_out_channel(at(task.partner), second, lane);
+            }
+        }
+    });
+    front_ends_pending_ = false;
+    // Core decoding's A-JCC and A-CPL replacement have taken nothing yet: the dialogue
+    // enhancement tool of clauses 5.8.2.1 and 5.8.2.2 reads their inputs.
+    if (uses_core_de(control.kind, control.codec_mode, decoding_, ch_mode_)) {
+        core_dialogue_enhancement(control);
+    }
+
+    if (coupled && modules.empty()) {
         acpl_->apply(ch_mode_, control.add_ch_base, control.kind, control.codec_mode, *control.acpl,
-                     slots_, AcplChannels{.speakers = speakers_, .matrices = matrices_});
+                     slots_, acpl_channels);
     }
     // A-JOC on what A-SPX made (Part 2 clause 4.8.3.13).
     if (control.ajoc) {
@@ -738,46 +947,50 @@ void SubstreamPcm::apply_ajoc(const AjocFrameValues& values, double dialogue_db)
         ajoc_inputs_in_place_.push_back(channels_[at(channel)].out());
     }
     if (decoding_ == DecodingMode::kFull) {
-        ajoc_.reconstruct(values, dialogue_db, slots_, ajoc_inputs_, objects_);
-        ajoc_applied_ = true;
+        // Each object on to its output in the task that makes it.
+        struct Sink final : ajoc::ObjectSink<Real> {
+            explicit Sink(SubstreamPcm& substream) : pcm(substream) {}
+            void object(std::size_t index, std::span<const QmfValue> matrix,
+                        std::size_t lane) override {
+                const std::size_t o = first + index;
+                if (pcm.objects_wanted_ && o < pcm.object_channels_.size()) {
+                    pcm.put_object(o, matrix, lane);
+                    pcm.output_made_[o] = 1;
+                }
+            }
+            SubstreamPcm& pcm;
+            std::size_t first = 0;
+        } sink(*this);
+        sink.first = channel_of(Speaker::kLfe) >= 0 ? 1 : 0;
+        ajoc_.reconstruct(values, dialogue_db, slots_, ajoc_inputs_, sink, executor_);
     } else {
         ajoc_.enhance_core(values, dialogue_db, slots_, ajoc_inputs_in_place_);
     }
 }
 
-void SubstreamPcm::collect_objects() {
-    object_matrices_.clear();
-    const int lfe = channel_of(Speaker::kLfe);
-    if (lfe >= 0) {
-        object_matrices_.push_back(channels_[at(lfe)].out());
+void SubstreamPcm::prepare_objects(const FrameInputs& frame_inputs, const DrcFrameValues& drc,
+                                   std::vector<std::vector<float>>& channels) {
+    object_channels_.clear();
+    if (const int lfe = channel_of(Speaker::kLfe); lfe >= 0) {
+        object_channels_.push_back(lfe);
     }
     if (coding_ == AudioCoding::kAjoc && decoding_ == DecodingMode::kFull) {
-        for (std::vector<QmfValue>& object : objects_) {
-            object_matrices_.push_back(object);
-        }
-        return;
-    }
-    if (coding_ == AudioCoding::kAjoc && !static_dmx_) {
+        object_channels_.resize(object_channels_.size() + at(umx_signals_), -1);
+    } else if (coding_ == AudioCoding::kAjoc && !static_dmx_) {
         for (int i = 0; i < dmx_signals_; ++i) {
-            object_matrices_.push_back(
-                channels_[at(ajoc_input_channel(i, dmx_signals_, object_lfe_))].out());
+            object_channels_.push_back(ajoc_input_channel(i, dmx_signals_, object_lfe_));
         }
-        return;
-    }
-    // A static downmix's bed, and a direct-coded substream's objects: L, R, C,
-    // Ls and Rs as the layout has them.
-    for (const Speaker speaker : {Speaker::kLeft, Speaker::kRight, Speaker::kCentre,
-                                  Speaker::kLeftSurround, Speaker::kRightSurround}) {
-        if (const int channel = channel_of(speaker); channel >= 0) {
-            object_matrices_.push_back(channels_[at(channel)].out());
+    } else {
+        // A static downmix's bed, and a direct-coded substream's objects: L, R, C,
+        // Ls and Rs as the layout has them.
+        for (const Speaker speaker : {Speaker::kLeft, Speaker::kRight, Speaker::kCentre,
+                                      Speaker::kLeftSurround, Speaker::kRightSurround}) {
+            if (const int channel = channel_of(speaker); channel >= 0) {
+                object_channels_.push_back(channel);
+            }
         }
     }
-}
-
-void SubstreamPcm::synthesise_objects(const FrameInputs& frame_inputs, const DrcFrameValues& drc,
-                                      std::vector<std::vector<float>>& channels) {
-    collect_objects();
-    const std::size_t count = object_matrices_.size();
+    const std::size_t count = object_channels_.size();
     if (object_outputs_.size() != count) {
         object_outputs_.clear();
         for (std::size_t o = 0; o < count; ++o) {
@@ -794,33 +1007,41 @@ void SubstreamPcm::synthesise_objects(const FrameInputs& frame_inputs, const Drc
     if (frame_inputs.output.output_level_dbfs && drc.dialnorm) {
         gain = std::pow(2.0, (*frame_inputs.output.output_level_dbfs - *drc.dialnorm) / 6.0);
     }
-    const auto gain_real = static_cast<Real>(gain);
-    const int converter_phase = frame_inputs.converter_phase;
-    const auto grid = static_cast<std::int64_t>(converter_phase) * full_length_;
-    const bool jumped = converter_phase_ && converter_phase != (*converter_phase_ + 1) % 5;
+    object_gain_ = static_cast<Real>(gain);
     channels.resize(count);
-    pcm_.resize(at(full_length_));
-    for (std::size_t o = 0; o < count; ++o) {
-        Output& output = object_outputs_[o];
-        output.synthesis.process(object_matrices_[o], pcm_, qmf_scratch_);
-        std::span<const Real> produced = pcm_;
-        if (output.converter) {
-            if (!converter_phase_) {
-                output.converter->reset(grid);
-            } else if (jumped) {
-                output.converter->rephase(grid);
-            }
-            converted_.clear();
-            output.converter->process(pcm_, converted_);
-            produced = converted_;
-        }
-        std::vector<float>& out = channels[o];
-        out.resize(produced.size());
-        for (std::size_t n = 0; n < produced.size(); ++n) {
-            out[n] = output_sample(gain_real, produced[n]);
+    pcm_channels_ = channels;
+    output_made_.assign(count, 0);
+}
+
+void SubstreamPcm::put_object(std::size_t o, std::span<const QmfValue> matrix, std::size_t lane) {
+    ICLFORGE_ZONE_SCOPED_N("ac4_output");
+    Output& output = object_outputs_[o];
+    std::vector<Real>& pcm = lane == 0 ? pcm_ : lanes_[lane - 1].pcm;
+    output.synthesis.process(matrix, pcm, lane_qmf(lane));
+    const std::span<const Real> produced = convert(output, pcm, lane);
+    std::vector<float>& out = pcm_channels_[o];
+    out.resize(produced.size());
+    for (std::size_t n = 0; n < produced.size(); ++n) {
+        out[n] = output_sample(object_gain_, produced[n]);
+    }
+}
+
+void SubstreamPcm::finish_objects() {
+    // Until A-JOC's first control data arrive, its objects are silent.
+    for (std::size_t o = 0; o < object_channels_.size(); ++o) {
+        if (object_channels_[o] < 0 && !output_made_[o]) {
+            silent_matrix_.resize(at(slots_) * kSubbands);
         }
     }
-    converter_phase_ = converter_phase;
+    run_lanes(executor_, object_channels_.size(), [this](std::size_t o, std::size_t lane) {
+        if (!output_made_[o]) {
+            const int channel = object_channels_[o];
+            put_object(o,
+                       channel >= 0 ? std::span<const QmfValue>(channels_[at(channel)].out())
+                                    : std::span<const QmfValue>(silent_matrix_),
+                       lane);
+        }
+    });
 }
 
 void SubstreamPcm::core_dialogue_enhancement(const Control& control) {
@@ -866,24 +1087,14 @@ void SubstreamPcm::core_dialogue_enhancement(const Control& control) {
     de_core_pending_ = true;
 }
 
-void SubstreamPcm::apply_immersive_gains(const Control& control, std::span<const UnitIo> units,
-                                         std::span<const aspx::SubbandGroups> groups) {
+void SubstreamPcm::apply_immersive_gain(int codec_mode, std::size_t channel, int sbx) {
     // Every channel but the LFE comes out of A-SPX in the modes that apply a
     // gain; each takes its own unit's sbx.
-    // The units share no channel.
-    run_lanes(executor_, units.size(), [&](std::size_t u, std::size_t) {
-        for (std::size_t c = 0; c < units[u].count; ++c) {
-            const int index = units[u].channels[c];
-            if (index < 0) {
-                continue;
-            }
-            const BandGains gains = immersive_gains(control.codec_mode, decoding_,
-                                                    has_fronts(ch_mode_), speakers_[at(index)]);
-            if (gains.low != 1.0 || gains.high != 1.0) {
-                apply_band_gains(channels_[at(index)].out(), slots_, groups[u].sbx, gains);
-            }
-        }
-    });
+    const BandGains gains =
+        immersive_gains(codec_mode, decoding_, has_fronts(ch_mode_), speakers_[channel]);
+    if (gains.low != 1.0 || gains.high != 1.0) {
+        apply_band_gains(channels_[channel].out(), slots_, sbx, gains);
+    }
 }
 
 // Clause 5.3: each channel data element's matrix on its tracks, in bitstream
@@ -973,7 +1184,8 @@ ParseResult SubstreamPcm::matrix(const SubstreamContext& ctx, const ChannelEleme
     spectra_exponents_.assign(channels_.size(), 0);
     for (std::size_t c = 0; c < channels_.size(); ++c) {
         if (track_of_[c] < 0) {  // silent in this codec mode
-            spectra_[c].assign(at(full_length_), Real{});
+            spectra_[c].clear();
+            no_lines_.resize(at(full_length_));
             continue;
         }
         spectra_exponents_[c] = scaled_exponents_[at(track_of_[c])];
@@ -1008,6 +1220,11 @@ ParseResult SubstreamPcm::matrix(const SubstreamContext& ctx, const ChannelEleme
         const auto first = at(channel_of(step.first));
         const auto second = at(channel_of(step.second));
         const auto framing = at(channel_of(step.framing));
+        for (const std::size_t c : {first, second}) {
+            if (spectra_[c].empty()) {
+                spectra_[c].assign(at(full_length_), Real{});
+            }
+        }
         const SfInfo& info = element.infos[at(element.tracks[at(track_of_[framing])].info)];
         stereo_parameters(ctx, info, element.chparams[at(step.chparam)], parameters_[0],
                           step.prediction ? StereoUse::kPrediction : StereoUse::kPair);
@@ -1215,6 +1432,9 @@ ParseResult SubstreamPcm::decode(const SubstreamContext& ctx, const AudioSubstre
     // What concealment repeats: this frame's spectra and blocks, and the
     // values its output stages take.
     last_lengths_ = lengths_;
+    for (std::size_t c = 0; c < channel_count; ++c) {
+        channels_[c].silent = track_of_[c] < 0;
+    }
     last_kind_ = element.kind;
     last_drc_ = frame_inputs.drc;
     last_drc_.reset = false;
@@ -1297,11 +1517,14 @@ ParseResult SubstreamPcm::conceal(ConcealmentPolicy policy, const FrameInputs& f
 
 void SubstreamPcm::transform_channel(std::size_t c, std::span<Real> samples,
                                      dsp::tiered::TransformScratch<Real>* scratch) {
+    // A channel without a spectrum is one that the codec mode codes in the QMF domain alone.
+    const std::span<const Real> spectrum =
+        spectra_[c].empty() ? std::span<const Real>(no_lines_) : spectra_[c];
     std::size_t offset = 0;
     for (const int length : lengths_[c]) {
         const auto n = static_cast<std::size_t>(length);
         // window_lengths() allows only lengths the transform set has.
-        const std::span<const Real> lines = std::span<const Real>(spectra_[c]).subspan(offset, n);
+        const std::span<const Real> lines = spectrum.subspan(offset, n);
         if (scratch != nullptr) {
             (void)channels_[c].synthesis.block(*transforms_, lines, spectra_exponents_[c],
                                                samples.subspan(offset, n), *scratch);
@@ -1317,10 +1540,10 @@ void SubstreamPcm::prepare_lanes(std::size_t lane_count, std::size_t frame) {
     if (lane_count < 2) {
         return;
     }
-    lanes_.resize(lane_count - 1);
+    if (lanes_.size() < lane_count - 1) {
+        lanes_.resize(lane_count - 1);
+    }
     for (Lane& lane : lanes_) {
-        lane.time.resize(frame);
-        lane.aligned.resize(frame);
         lane.pcm.resize(frame);
         if (lane.transform.block.size() != 2 * static_cast<std::size_t>(full_length_)) {
             lane.transform.reserve_for(full_length_);
@@ -1354,76 +1577,137 @@ void SubstreamPcm::align_channel(std::size_t c, std::span<const Real> samples,
     }
 }
 
+void SubstreamPcm::prepare_outputs(const FrameInputs& frame_inputs, const DrcFrameValues& drc,
+                                   std::vector<std::vector<float>>& channels) {
+    // Part 2 clause 5.11: the converter's grid starts at the frame's phase,
+    // and moves where the phase jumps, so that each frame gives the count
+    // Table 47 gives its phi_t.
+    const int phase = frame_inputs.converter_phase;
+    converter_grid_ = static_cast<std::int64_t>(phase) * full_length_;
+    converter_jumped_ = converter_phase_ && phase != (*converter_phase_ + 1) % 5;
+    if (frame_inputs.objects) {
+        prepare_objects(frame_inputs, drc, channels);
+        return;
+    }
+    if (frame_inputs.qmf_only) {
+        return;
+    }
+    channels.resize(outputs_.size());
+    pcm_channels_ = channels;
+    output_made_.assign(outputs_.size(), 0);
+    // The channel that an output takes alone, or -1.
+    output_source_.assign(outputs_.size(), -1);
+    for (std::size_t o = 0; o < outputs_.size(); ++o) {
+        if (downmix_.passes_through()) {
+            output_source_[o] = static_cast<int>(o);
+            continue;
+        }
+        const std::vector<double>& row = downmix_.matrix()[o];
+        const auto used = [](double w) { return w != 0.0; };
+        if (std::ranges::count_if(row, used) == 1) {
+            output_source_[o] = static_cast<int>(std::ranges::find_if(row, used) - row.begin());
+        }
+    }
+}
+
+void SubstreamPcm::put_out_channel(std::size_t c, QmfMatrix matrix, std::size_t lane) {
+    if (objects_wanted_) {
+        for (std::size_t o = 0; o < object_channels_.size(); ++o) {
+            if (object_channels_[o] == static_cast<int>(c)) {
+                put_object(o, matrix, lane);
+                output_made_[o] = 1;
+            }
+        }
+        return;
+    }
+    for (std::size_t o = 0; o < outputs_.size(); ++o) {
+        if (output_source_[o] == static_cast<int>(c)) {
+            std::array<QmfMatrix, kMaxChannels> matrices{};
+            matrices[c] = matrix;
+            put_out(o, std::span<const QmfMatrix>(matrices).first(channels_.size()), lane);
+            output_made_[o] = 1;
+        }
+    }
+}
+
+std::span<const Real> SubstreamPcm::convert(Output& output, std::span<const Real> pcm,
+                                            std::size_t lane) {
+    if (!output.converter) {
+        return pcm;
+    }
+    if (!converter_phase_) {
+        output.converter->reset(converter_grid_);
+    } else if (converter_jumped_) {
+        output.converter->rephase(converter_grid_);
+    }
+    std::vector<Real>& converted = lane == 0 ? converted_ : lanes_[lane - 1].converted;
+    converted.clear();
+    output.converter->process(pcm, converted);
+    return converted;
+}
+
+void SubstreamPcm::put_out(std::size_t o, std::span<const QmfMatrix> matrices, std::size_t lane) {
+    ICLFORGE_ZONE_SCOPED_N("ac4_output");
+    const auto frame = static_cast<std::size_t>(full_length_);
+    Output& output = outputs_[o];
+    std::vector<Real>& pcm = lane == 0 ? pcm_ : lanes_[lane - 1].pcm;
+    // Clause 6.2.17: the downmix, and the channels that come out of it. A few slots at a time go
+    // through the two, so that the downmix's matrix, 16 KB a channel, is never in memory whole.
+    const int source = output_source_[o];
+    if (source >= 0 && (downmix_.passes_through() || downmix_.matrix()[o][at(source)] == 1.0)) {
+        output.synthesis.process(matrices[at(source)], pcm, lane_qmf(lane));
+    } else {
+        std::array<QmfValue, kMixedSlots * kSubbands> mixed;
+        for (std::size_t first = 0; first < frame; first += mixed.size()) {
+            const std::size_t count = std::min(mixed.size(), frame - first);
+            const std::span<QmfValue> slots = std::span<QmfValue>(mixed).first(count);
+            downmix_.mix_output(o, matrices, first, slots);
+            output.synthesis.process(slots, std::span<Real>(pcm).subspan(first, count),
+                                     lane_qmf(lane));
+        }
+    }
+    const std::span<const Real> produced = convert(output, pcm, lane);
+    std::vector<float>& out = pcm_channels_[o];
+    out.resize(produced.size());
+    for (std::size_t n = 0; n < produced.size(); ++n) {
+        out[n] = output_sample(produced[n]);
+    }
+}
+
 ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
                                  std::vector<std::vector<float>>& channels,
                                  std::vector<Speaker>& speakers) {
     const int converter_phase = frame_inputs.converter_phase;
     const std::size_t channel_count = channels_.size();
     const auto frame = static_cast<std::size_t>(full_length_);
-    const std::size_t history = at(aspx::kTsOffsetHfadj + hfgen_) * kSubbands;
     // A-CPL's slots and decorrelators, in apply() below, take this lane too.
     executor_ = frame_inputs.executor;
-    // The last frame's last slots become this frame's history. Here and not at the last frame's
-    // end: each channel's matrix is the front of its ext (Channel::out()), which the last frame's
-    // stages, and the decode of a substream that mixed it in, read to the end of that frame.
-    shift_history();
     pcm_.resize(frame);
-    aligned_.resize(frame);
-    // Part 2 clause 5.3's S-CPL works across the channels' inverse transforms, so a frame with
-    // it holds every channel's; any other frame takes each channel through its transform, its
-    // alignment and its analysis before the next, in one buffer. Every channel's blocks cover
-    // the frame (window_lengths()), so the buffer holds none of another channel's samples.
-    const bool across_channels = scpl_mode_.has_value();
-    time_.resize(across_channels ? channel_count : std::min<std::size_t>(channel_count, 1));
-    for (std::vector<Real>& samples : time_) {
-        samples.resize(frame);
-    }
-    // The stages below are per channel and read nothing of another's: with an executor that has
+    // The stages of a channel read nothing of another's: with an executor that has
     // a second lane they run on both, each task in the space of the lane it lands on.
     Executor* const executor = frame_inputs.executor;
-    const std::size_t lane_count =
-        executor != nullptr && channel_count > 1 ? std::max<std::size_t>(executor->lanes(), 1) : 1;
-    prepare_lanes(lane_count, frame);
-    const auto lane_time = [&](std::size_t c, std::size_t lane) -> std::vector<Real>& {
-        if (across_channels) {
-            return time_[c];
-        }
-        return lane == 0 ? time_[0] : lanes_[lane - 1].time;
-    };
-    const auto lane_aligned = [&](std::size_t lane) -> std::vector<Real>& {
-        return lane == 0 ? aligned_ : lanes_[lane - 1].aligned;
-    };
-    const auto lane_qmf = [&](std::size_t lane) -> dsp::tiered::QmfScratch<Real>& {
-        return lane == 0 ? qmf_scratch_ : lanes_[lane - 1].qmf;
-    };
-    const auto lane_transform = [&](std::size_t lane) -> dsp::tiered::TransformScratch<Real>* {
-        return lane == 0 ? nullptr : &lanes_[lane - 1].transform;
-    };
-    if (across_channels) {
-        run_lanes(executor, channel_count, [&](std::size_t c, std::size_t lane) {
-            transform_channel(c, time_[c], lane_transform(lane));
-        });
-        // S-CPL on the inverse transform's output, the frame's own, before the frame alignment
-        // and the analysis.
-        apply_scpl(*scpl_mode_, decoding_, has_fronts(ch_mode_), speakers_, time_);
-        run_lanes(executor, channel_count, [&](std::size_t c, std::size_t lane) {
-            std::vector<Real>& aligned = lane_aligned(lane);
-            align_channel(c, time_[c], aligned);
-            // Clause 5.7.3: this frame's slots after the history.
-            channels_[c].analysis.process(
-                aligned, std::span<QmfValue>(channels_[c].ext).subspan(history), lane_qmf(lane));
-        });
-    } else {
-        run_lanes(executor, channel_count, [&](std::size_t c, std::size_t lane) {
-            ICLFORGE_ZONE_SCOPED_N("ac4_channel");
-            std::vector<Real>& samples = lane_time(c, lane);
-            transform_channel(c, samples, lane_transform(lane));
-            std::vector<Real>& aligned = lane_aligned(lane);
-            align_channel(c, samples, aligned);
-            channels_[c].analysis.process(
-                aligned, std::span<QmfValue>(channels_[c].ext).subspan(history), lane_qmf(lane));
+    prepare_lanes(executor != nullptr ? std::max<std::size_t>(executor->lanes(), 1) : 1, frame);
+    // Part 2 clause 5.3's S-CPL works across the channels' inverse transforms, before the frame
+    // alignment and the analysis, so a frame with it holds every channel's samples; any other frame
+    // takes each channel through its transform, its alignment and its analysis before the next, in
+    // one buffer. Every channel's blocks cover the frame (window_lengths()), so the buffer holds
+    // none of another channel's samples.
+    scpl_ = scpl_mode_ && couples_in_time(*scpl_mode_);
+    if (scpl_) {
+        const std::vector<ScplPart> parts =
+            scpl_parts(*scpl_mode_, decoding_, has_fronts(ch_mode_), speakers_);
+        coupled_time_.resize(channel_count);
+        run_lanes(executor, parts.size(), [&](std::size_t p, std::size_t lane) {
+            const auto samples = [&](int c) {
+                return c < 0 ? std::span<Real>{} : channel_time(at(c), coupled_time_[at(c)], lane);
+            };
+            const std::span<Real> first = samples(parts[p].first);
+            apply_scpl(parts[p], first, samples(parts[p].second));
         });
     }
+    // Each channel's transform, alignment and analysis: front_end(), which apply() runs with the
+    // channel's A-SPX where it can, and finish_front_ends() where not.
+    front_ends_pending_ = true;
 
     // Clause 5.7.2: this frame's control data waits d_ctrl frames; the
     // signal now in the QMF domain is the frame's d_ctrl frames back; this frame's
@@ -1434,19 +1718,45 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
     DeFrameValues de;
     DownmixValues downmix;
     MixValues mix;
-    ajoc_applied_ = false;
     de_gain_ = frame_inputs.output.dialogue_enhancement_db;
     de_core_mode_ = false;
     de_core_pending_ = false;
-    if (held_.size() > static_cast<std::size_t>(control_delay_)) {
-        ICLFORGE_ZONE_SCOPED_N("ac4_apply");
-        apply(held_.front());
+    const bool due = held_.size() > static_cast<std::size_t>(control_delay_);
+    if (due) {
         drc = held_.front().drc;
         de = held_.front().de;
         downmix = held_.front().downmix;
         mix = held_.front().mix;
+    }
+    // The downmix stage takes this frame's values before anything asks whether it passes the
+    // channels through: the corrections of Part 2 clauses 4.8.5.4 and 4.8.5.5 scale channels that
+    // come out as coded, and a stage that is not asked to process would never see them.
+    downmix_.update(downmix);
+    objects_wanted_ = frame_inputs.objects;
+    prepare_outputs(frame_inputs, drc, channels);
+    // Where nothing but the downmix stands between the QMF domain's channels and the output, an
+    // output that takes one channel alone is made as soon as that channel is.
+    // An object takes its channel, and the output level with it.
+    direct_outputs_ = !frame_inputs.qmf_only && !mix.active &&
+                      (frame_inputs.objects || !frame_inputs.output.output_level_dbfs) &&
+                      !de_.active(frame_inputs.output.dialogue_enhancement_db, de) &&
+                      decoding_ == DecodingMode::kFull;
+    lane_matrices_ = one_task_each(due ? &held_.front() : nullptr);
+    if (lane_matrices_) {
+        history_.resize(channel_count * history_values());
+    }
+    for (Channel& channel : channels_) {
+        if (!lane_matrices_ && channel.own.empty()) {
+            channel.own.resize(ext_values());
+        }
+        channel.ext = lane_matrices_ ? QmfMatrix{} : QmfMatrix(channel.own);
+    }
+    if (due) {
+        ICLFORGE_ZONE_SCOPED_N("ac4_apply");
+        apply(held_.front());
         held_.pop_front();
     } else {
+        finish_front_ends(direct_outputs_);
         pass_through();
     }
 
@@ -1466,11 +1776,8 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
     // it where the tool changes the signal and a curve measures it, where
     // another substream's decode mixes this one in and may measure it, and
     // where others are mixed into this one and a curve measures the mix.
-    side_kept_ = (enhance && (drc.curve.has_value() || frame_inputs.qmf_only)) || (mixing && drc.curve.has_value());
-    // The downmix stage takes this frame's values before anything asks whether it passes the
-    // channels through: the corrections of Part 2 clauses 4.8.5.4 and 4.8.5.5 scale channels that
-    // come out as coded, and a stage that is not asked to process would never see them.
-    downmix_.update(downmix);
+    side_kept_ = (enhance && (drc.curve.has_value() || frame_inputs.qmf_only)) ||
+                 (mixing && drc.curve.has_value());
     // A frame that was passed through whole is read from `ext` by the synthesis where nothing else
     // changes its matrix: no dialogue enhancement, mixing, copy of the side chain, objects or DRC
     // level gain. The stages that run (DRC's bookkeeping) do not read it. A downmix only reads it,
@@ -1482,9 +1789,8 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
                                (!downmix_.passes_through() || outputs_.size() == channels_.size());
     if (read_in_place) {
         matrices_.clear();
-        for (Channel& channel : channels_) {
-            matrices_.push_back(QmfMatrix(channel.ext)
-                                    .subspan(at(aspx::kTsOffsetHfadj) * kSubbands, at(slots_) * kSubbands));
+        for (const Channel& channel : channels_) {
+            matrices_.push_back(channel.window());
         }
     } else {
         materialize_out();
@@ -1517,14 +1823,8 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
                                           : std::span<const QmfMatrix>{});
     }
     if (frame_inputs.objects) {
-        // Until A-JOC's first control data arrive, its objects are silent.
-        if (coding_ == AudioCoding::kAjoc && decoding_ == DecodingMode::kFull && !ajoc_applied_) {
-            objects_.resize(at(umx_signals_));
-            for (std::vector<QmfValue>& object : objects_) {
-                object.assign(at(slots_) * kSubbands, QmfValue{});
-            }
-        }
-        synthesise_objects(frame_inputs, drc, channels);
+        finish_objects();
+        converter_phase_ = converter_phase;
         speakers.clear();
         return {};
     }
@@ -1541,49 +1841,9 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
         drc_.process(frame_inputs.output, drc, matrices_, side);
     }
 
-    // Clause 6.2.17: the downmix, and the channels that come out of it.
-    std::span<const QmfMatrix> rendered = matrices_;
-    if (!downmix_.passes_through()) {
-        ICLFORGE_ZONE_SCOPED_N("ac4_downmix");
-        downmix_.process(downmix, matrices_, mixed_, executor_);
-        mixed_matrices_.clear();
-        for (std::vector<QmfValue>& mixed : mixed_) {
-            mixed_matrices_.push_back(mixed);
-        }
-        rendered = mixed_matrices_;
-    }
-
-    channels.resize(outputs_.size());
-    // Part 2 clause 5.11: the converter's grid starts at the frame's phase,
-    // and moves where the phase jumps, so that each frame gives the count
-    // Table 47 gives its phi_t.
-    const auto grid = static_cast<std::int64_t>(converter_phase) * full_length_;
-    const bool jumped = converter_phase_ && converter_phase != (*converter_phase_ + 1) % 5;
-    prepare_lanes(executor != nullptr && outputs_.size() > 1
-                      ? std::max<std::size_t>(executor->lanes(), 1)
-                      : 1,
-                  frame);
     run_lanes(executor, outputs_.size(), [&](std::size_t o, std::size_t lane) {
-        ICLFORGE_ZONE_SCOPED_N("ac4_output");
-        Output& output = outputs_[o];
-        std::vector<Real>& pcm = lane == 0 ? pcm_ : lanes_[lane - 1].pcm;
-        std::vector<Real>& converted = lane == 0 ? converted_ : lanes_[lane - 1].converted;
-        output.synthesis.process(rendered[o], pcm, lane_qmf(lane));
-        std::span<const Real> produced = pcm;
-        if (output.converter) {
-            if (!converter_phase_) {
-                output.converter->reset(grid);
-            } else if (jumped) {
-                output.converter->rephase(grid);
-            }
-            converted.clear();
-            output.converter->process(pcm, converted);
-            produced = converted;
-        }
-        std::vector<float>& out = channels[o];
-        out.resize(produced.size());
-        for (std::size_t n = 0; n < produced.size(); ++n) {
-            out[n] = output_sample(produced[n]);
+        if (!output_made_[o]) {
+            put_out(o, matrices_, lane);
         }
     });
     converter_phase_ = converter_phase;
@@ -1639,11 +1899,14 @@ ParseResult SubstreamPcm::configure_hsf(const SubstreamContext& ctx, DecodingMod
     channels_.clear();
     for (std::size_t c = 0; c < speakers_.size(); ++c) {
         // No QMF domain: a channel is its overlap buffer and its alignment delay.
-        channels_.emplace_back(full_length_, static_cast<std::size_t>(delay_), 0, 0);
+        channels_.emplace_back(full_length_, static_cast<std::size_t>(delay_), 0);
     }
     time_.clear();
+    matrix_space_ = {};
+    history_.clear();
     ghosts_.clear();
-    objects_.clear();
+    object_channels_.clear();
+    silent_matrix_.clear();
     object_outputs_.clear();
     outputs_.clear();
     held_.clear();
@@ -1839,14 +2102,13 @@ ParseResult SubstreamPcm::render_hsf(const FrameInputs& frame_inputs, const Down
     const int converter_phase = frame_inputs.converter_phase;
     const std::size_t channel_count = channels_.size();
     const auto frame = static_cast<std::size_t>(full_length_);
-    time_.resize(1);
-    time_[0].resize(frame);
+    time_.resize(frame);
     hsf_aligned_.resize(channel_count);
     for (std::size_t c = 0; c < channel_count; ++c) {
         hsf_aligned_[c].resize(frame);
         // Clauses 5.5 and 5.6, at the substream's rate; clause 6.2.5.2: no QMF domain follows.
-        transform_channel(c, time_[0]);
-        align_channel(c, time_[0], hsf_aligned_[c]);
+        transform_channel(c, time_);
+        align_channel(c, time_, hsf_aligned_[c]);
     }
 
     // Clause 5.7.9.3.3's output level gain, 2^((Lout - dialnorm) / 6), the part of the DRC tool

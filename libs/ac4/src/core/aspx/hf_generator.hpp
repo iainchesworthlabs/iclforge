@@ -7,6 +7,7 @@
 
 #include "iclforge/ac4/detail/real.hpp"
 #include "core/aspx/frequency_tables.hpp"
+#include "core/aspx/unpacked_double.hpp"
 #include "iclforge/dsp/detail/complex.hpp"
 #include "tiered/scalar_traits.hpp"
 
@@ -43,11 +44,13 @@ inline constexpr int kTsOffsetHfadj = 4;  // Pseudocode 86
 // takes 4 n calls of std::pow and a hundred multiplies and adds of the compiler's
 // software `double` on a part with a single-precision FPU: about 1.5 milliseconds a
 // channel on the P4, every frame (A-SPX's stage of a 5.1 frame took 7.7 ms less in its
-// five channels with them kept). A channel keeps them for the
-// number of points it last had, and the frame's own work is the projection.
+// five channels with them kept). They are made once for a configuration
+// (HfGeneratorInput::cubic), and the frame's own work is the projection.
 struct CubicBasis {
     std::size_t n = 0;  // the number of points the vectors are for; 0 when none is made
     std::array<std::vector<double>, 4> basis{};
+    // At float, `basis` in parts (UnpackedDouble).
+    std::array<std::vector<UnpackedDouble>, 4> parts{};
     // A power that adds nothing new at this n (fewer points than coefficients).
     std::array<bool, 4> empty{};
 };
@@ -57,7 +60,6 @@ template <typename Real>
 struct HfGeneratorState {
     std::array<std::uint8_t, kMaxSbgNoise> tna_mode_prev{};
     std::array<Real, kMaxSbgNoise> chirp_prev{};
-    CubicBasis cubic{};
 };
 
 // dsp::tiered::Complex<Real> here (not std::complex<Real>): a fixed-point type cannot
@@ -77,16 +79,26 @@ struct HfGeneratorInput {
     int ts_end = 0;
     bool preflat = false;                    // aspx_preflat
     std::span<const std::uint8_t> tna_mode;  // aspx_tna_mode, num_sbg_noise of them
+    // The cubic fit's vectors for sbx points (prepare_cubic_basis()), which the channels of one
+    // configuration share. Where null, the call makes its own.
+    const CubicBasis* cubic = nullptr;
 };
+
+// Makes `cubic`'s vectors for `sbx` points, unless they are.
+template <typename Real>
+void prepare_cubic_basis(int sbx, CubicBasis& cubic);
 
 // Pseudocodes 85 to 89. Writes Q_high for subbands sbx to sbz - 1 and slots
 // ts_begin to ts_end - 1 into q_high, laid out like Q_low (slot ts at
-// [ts * 64]); nothing else of q_high is touched. Moves `state` on to this
+// [ts * 64]), or, with `first` = sbx and `stride` = the subbands of the range, with those
+// subbands alone (subband sb of slot ts at [ts * stride + sb - first]); nothing else of q_high
+// is touched. Moves `state` on to this
 // interval's chirp factors and aspx_tna_mode.
 template <typename Real>
 void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
                         const HfGeneratorInput<Real>& in, HfGeneratorState<Real>& state,
-                        std::span<dsp::tiered::Complex<Real>> q_high);
+                        std::span<dsp::tiered::Complex<Real>> q_high, int stride = 64,
+                        int first = 0);
 
 // Pseudocode 85's gain vector, gain_vec[sb] for sb < sbx: 10^((mean - fit[sb]) / 20),
 // with fit the least squares cubic through the low band's energies in dB. The gains are
@@ -109,10 +121,11 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
                              int sba, std::span<dsp::tiered::Complex<Real>> alpha0,
                              std::span<dsp::tiered::Complex<Real>> alpha1);
 
+extern template void prepare_cubic_basis<Real>(int, CubicBasis&);
 extern template void generate_high_band<Real>(const SubbandGroups&, const PatchTables&,
                                               const HfGeneratorInput<Real>&,
                                               HfGeneratorState<Real>&,
-                                              std::span<dsp::tiered::Complex<Real>>);
+                                              std::span<dsp::tiered::Complex<Real>>, int, int);
 extern template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int,
                                                int, int, std::span<dsp::tiered::Energy<Real>>);
 extern template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int,

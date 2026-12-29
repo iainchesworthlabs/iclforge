@@ -51,7 +51,7 @@ ParseResult ajoc_values(const AjocData& data, const AjocDmxDeData& de, AjocQuant
                         AjocFrameValues& out) {
     const int m = data.num_dmx;
     const int n = data.num_umx;
-    ajoc::FrameParameters& p = out.params;
+    ajoc::DecodedParameters& p = out.params;
     p.resize(m, n);
     p.num_decorr = data.num_decorr;
     p.decorr_enable = data.decorr_enable;
@@ -78,6 +78,14 @@ ParseResult ajoc_values(const AjocData& data, const AjocDmxDeData& de, AjocQuant
         }
         const int quant = config.quant_select;
         const int bands = config.num_bands;
+        // Tables 29 to 32's steps are 410 and 205 parts of 2 048, so that float holds every
+        // multiple of them.
+        const float step = quant == 1 ? 0.2001953125F : 0.10009765625F;
+        const auto dequantised = [step](int from_centre) {
+            return static_cast<float>(from_centre) * step;
+        };
+        const int dry_centre = (ajoc::nquant(false, quant) - 1) / 2;
+        const int wet_centre = (ajoc::nquant(true, quant) - 1) / 2;
         // The values each coefficient differs from along time: the last data
         // point's, of this frame or the one before.
         std::array<Bands, kMaxAjocDmxSignals> dry_prev{};
@@ -113,7 +121,7 @@ ParseResult ajoc_values(const AjocData& data, const AjocDmxDeData& de, AjocQuant
                 }
                 dry_prev[at(ch)] = q;
                 for (int pb = 0; pb < bands; ++pb) {
-                    p.dry_at(o, dp, ch, pb) = ajoc::dequantise(false, quant, q[at(pb)]);
+                    p.dry_at(o, dp, ch, pb) = dequantised(q[at(pb)] - dry_centre);
                 }
             }
             for (int d = 0; d < data.num_decorr; ++d) {
@@ -131,7 +139,7 @@ ParseResult ajoc_values(const AjocData& data, const AjocDmxDeData& de, AjocQuant
                 }
                 wet_prev[at(d)] = q;
                 for (int pb = 0; pb < bands; ++pb) {
-                    p.wet_at(o, dp, d, pb) = ajoc::dequantise(true, quant, q[at(pb)]);
+                    p.wet_at(o, dp, d, pb) = dequantised(q[at(pb)] - wet_centre);
                 }
             }
             prev_ok = true;
@@ -175,20 +183,16 @@ void AjocStage::reset() {
 }
 
 void AjocStage::reconstruct(const AjocFrameValues& values, double dialogue_db, int num_ts,
-                            std::span<const QmfMatrix> inputs,
-                            std::vector<std::vector<QmfValue>>& objects) {
-    objects.resize(at(values.params.num_umx));
-    outputs_.clear();
-    for (std::vector<QmfValue>& object : objects) {
-        outputs_.push_back(&object);
-    }
+                            std::span<const QmfMatrix> inputs, ajoc::ObjectSink<Real>& objects,
+                            Executor* executor) {
     // Clause 5.8.2.3: 10^(G_DE / 20), at most 10^(G_max / 20), on the
     // dialogue objects where it is above 1.
     double de_gain = 1.0;
     if (values.de && dialogue_db > 0.0) {
         de_gain = std::pow(10.0, std::min(dialogue_db, values.gmax_db) / 20.0);
     }
-    reconstruction().reconstruct(values.params, num_ts, inputs, outputs_, de_gain, values.dialogue);
+    reconstruction().reconstruct(values.params, num_ts, inputs, {}, de_gain, values.dialogue,
+                                 executor, &objects);
 }
 
 void AjocStage::enhance_core(const AjocFrameValues& values, double dialogue_db, int num_ts,

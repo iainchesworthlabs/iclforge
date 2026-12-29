@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -7,6 +8,8 @@
 
 #include "iclforge/audio/passthrough.hpp"
 #include "iclforge/render/layout.hpp"
+#include "iclforge/sendspin/base64url.hpp"
+#include "iclforge/sendspin/discovery.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "network_sinks.hpp"
@@ -77,8 +80,13 @@ TEST_CASE("network sinks rows: a standard player lists its codecs and its player
     auto client = connected(service, "client-std");
     client.name = "Living room";
     ss::messages::PlayerSupport support;
-    support.supported_formats = {{.codec = ss::messages::Codec::kFlac, .channels = 2, .sample_rate = 48000, .bit_depth = 16},
-                                 {.codec = ss::messages::Codec::kOpus, .channels = 2, .sample_rate = 48000, .bit_depth = 16}};
+    support.supported_formats = {
+        {.codec = ss::messages::Codec::kFlac, .channels = 2, .sample_rate = 48000, .bit_depth = 16},
+        {.codec = ss::messages::Codec::kFlac, .channels = 2, .sample_rate = 44100, .bit_depth = 16},
+        {.codec = ss::messages::Codec::kOpus,
+         .channels = 2,
+         .sample_rate = 48000,
+         .bit_depth = 16}};
     client.player_support = support;
     ss::messages::PlayerState state;
     state.required_lead_time_ms = 750;
@@ -123,6 +131,27 @@ TEST_CASE("network sinks rows: a Hearth sink's own lead time wins over its playe
     CHECK(row.output_slots == 12U);
     CHECK(row.output_bit_depth == 24U);
     CHECK(row.required_lead_time_ms == 300U);
+}
+
+TEST_CASE("network sinks rows: what a device says about itself is never markup",
+          "[hearth][network-sinks]") {
+    Rig rig;
+    auto service = service_named("bench");
+    service.txt.push_back({.key = "name", .value = "<img src=a>"});
+    rig.sinks->on_found(service);
+    CHECK(rig.sinks->status().sinks.front().name == "\u2039img src=a>");
+
+    auto client = connected(service, "client-markup");
+    client.name = "<b>Kitchen</b>";
+    client.device_info.product_name = "<i>board";
+    client.device_info.software_version = "<u>1";
+    client.pairing_message = "<a>code";
+    rig.sinks->on_client(client);
+    const auto row = rig.sinks->status().sinks.front();
+    CHECK(row.name == "\u2039b>Kitchen\u2039/b>");
+    CHECK(row.hardware == "\u2039i>board");
+    CHECK(row.firmware == "\u2039u>1");
+    CHECK(row.pairing_message == "\u2039a>code");
 }
 
 TEST_CASE("network sinks rows: a paired sink shows the day it paired on", "[hearth][network-sinks]") {
@@ -218,6 +247,93 @@ TEST_CASE("network sinks rows: a sink renamed while it is connected keeps its ro
     CHECK(rig.sinks->status().sinks.empty());
 }
 
+// The Settings page's "Look for Sendspin players on this network", with a browser that counts.
+TEST_CASE("network sinks rows: players are looked for only while the setting is on",
+          "[hearth][network-sinks]") {
+    class CountedBrowser final : public ss::discovery::Browser {
+       public:
+        explicit CountedBrowser(int& live) : live_(&live) { ++*live_; }
+        ~CountedBrowser() override { --*live_; }
+        CountedBrowser(const CountedBrowser&) = delete;
+        CountedBrowser& operator=(const CountedBrowser&) = delete;
+        CountedBrowser(CountedBrowser&&) = delete;
+        CountedBrowser& operator=(CountedBrowser&&) = delete;
+        void refresh() override {}
+
+       private:
+        int* live_;
+    };
+    int live = 0;
+    const auto options = [&](bool look) {
+        return iclforge::hearth::NetworkSinksOptions{
+            .look_for_players = look, .make_browser = [&live](ss::discovery::BrowseListener&) {
+                return std::make_unique<CountedBrowser>(live);
+            }};
+    };
+    const auto identity = ss::noise::KeyPair::generate();
+    REQUIRE(identity.has_value());
+    MemorySettingsStore settings;
+    PairingStore store{settings, today};
+    ss::crypto::Key32 key{};
+    key[0] = 0x33;
+    REQUIRE(store.store_record(key, key));
+    const auto kitchen = service_named("Kitchen", 1);
+    {
+        NetworkSinks sinks(*identity, "Test Hearth", store, options(true));
+        CHECK(live == 1);
+        sinks.on_found(kitchen);
+        auto client = connected(kitchen, ss::base64url::encode(key));
+        client.client_key = key;
+        client.psk = ss::handshake::PskCategory::kLongTerm;
+        sinks.on_client(client);
+        const auto porch = service_named("Porch", 2);
+        sinks.on_found(porch);
+        sinks.on_client(connected(porch, "client-porch"));
+        REQUIRE(sinks.status().sinks.size() == 2);
+
+        // Off: the search stops, and the player that is not paired goes with its connection.
+        sinks.look_for_players(false);
+        CHECK(live == 0);
+        sinks.on_client_gone("client-porch");
+        REQUIRE(sinks.status().sinks.size() == 1);
+        CHECK(sinks.status().sinks.front().id == "Kitchen");
+        // The paired one stays, and is dialled again when its connection ends.
+        sinks.on_client_gone(client.client_id);
+        REQUIRE(sinks.status().sinks.size() == 1);
+        CHECK(sinks.status().sinks.front().link == iclforge::hearth::SinkLink::kRetrying);
+
+        // On: what mDNS does not list is not there.
+        sinks.look_for_players(true);
+        CHECK(live == 1);
+        CHECK(sinks.status().sinks.empty());
+    }
+    CHECK(live == 0);
+
+    // The next run, with the setting off: the paired player is there at its last address.
+    NetworkSinks sinks(*identity, "Test Hearth", store, options(false));
+    CHECK(live == 0);
+    const auto status = sinks.status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().id == "Kitchen");
+    CHECK(status.sinks.front().name == "Kitchen");
+    CHECK(status.sinks.front().address == "127.0.0.1");
+    CHECK(status.sinks.front().pair_state == PairState::kPaired);
+    CHECK(status.sinks.front().link != iclforge::hearth::SinkLink::kIdle);
+
+    // Found again, it is the same row.
+    sinks.look_for_players(true);
+    CHECK(live == 1);
+    sinks.on_found(kitchen);
+    CHECK(sinks.status().sinks.size() == 1);
+
+    // Off once more, and forgotten: nothing keeps it.
+    sinks.look_for_players(false);
+    REQUIRE(sinks.status().sinks.size() == 1);
+    sinks.forget_pairing("Kitchen");
+    CHECK(store.records().empty());
+    CHECK(sinks.status().sinks.empty());
+}
+
 TEST_CASE("network sinks rows: a client the host never dialled is not given a row", "[hearth][network-sinks]") {
     Rig rig;
     ss::ClientView client;
@@ -226,6 +342,82 @@ TEST_CASE("network sinks rows: a client the host never dialled is not given a ro
     client.hello = true;
     rig.sinks->on_client(client);
     CHECK(rig.sinks->status().sinks.empty());
+}
+
+TEST_CASE("network sinks rows: a player that dialled in has a row while it is connected or paired",
+          "[hearth][network-sinks]") {
+    Rig rig;
+    ss::ClientView phone;
+    phone.client_id = "client-phone";
+    phone.name = "Phone";
+    phone.peer = "192.168.1.30:51234";
+    phone.psk = ss::handshake::PskCategory::kSentinel;
+    phone.hello = true;
+    phone.pair_methods = {ss::messages::PairMethod::kDynamicCode};
+    phone.client_key[0] = 0x61;
+    rig.sinks->on_client(phone);
+    auto status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().id == "client-phone");
+    CHECK(status.sinks.front().name == "Phone");
+    CHECK(status.sinks.front().address == "192.168.1.30");
+    auto detail = iclforge::hearth::to_detail(status.sinks.front());
+    CHECK(detail.dialled_in);
+    CHECK(detail.can_pair);
+    CHECK_FALSE(detail.can_connect);
+    CHECK(detail.page_url.empty());
+
+    // Not paired, it is nobody's to keep.
+    rig.sinks->on_client_gone("client-phone");
+    CHECK(rig.sinks->status().sinks.empty());
+
+    // Paired, it stays in its group until it is back, and nothing here dials it.
+    ss::crypto::Key32 psk{};
+    psk[2] = 0x07;
+    REQUIRE(rig.store.store_record(phone.client_key, psk));
+    phone.psk = ss::handshake::PskCategory::kLongTerm;
+    rig.sinks->on_client(phone);
+    const std::string group = rig.sinks->create_group("Downstairs");
+    rig.sinks->add_group_member(group, "client-phone");
+    rig.sinks->on_client_gone("client-phone");
+    status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().link == iclforge::hearth::SinkLink::kIdle);
+    CHECK_FALSE(iclforge::hearth::to_detail(status.sinks.front()).can_connect);
+    rig.sinks->pair_sink("client-phone");
+    CHECK_FALSE(rig.sinks->status().sinks.front().pairing_requested);
+    phone.peer = "192.168.1.30:51240";
+    rig.sinks->on_client(phone);
+    status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.groups.front().members.size() == 1);
+
+    // Its pairing forgotten, it goes with its connection.
+    rig.sinks->forget_pairing("client-phone");
+    CHECK(rig.sinks->status().sinks.size() == 1);
+    rig.sinks->on_client_gone("client-phone");
+    CHECK(rig.sinks->status().sinks.empty());
+}
+
+TEST_CASE("network sinks rows: a paired player that dialled in and has gone is forgotten at once",
+          "[hearth][network-sinks]") {
+    Rig rig;
+    ss::ClientView phone;
+    phone.client_id = "client-phone";
+    phone.name = "Phone";
+    phone.peer = "192.168.1.30:51234";
+    phone.psk = ss::handshake::PskCategory::kLongTerm;
+    phone.hello = true;
+    phone.client_key[0] = 0x62;
+    ss::crypto::Key32 psk{};
+    psk[2] = 0x08;
+    REQUIRE(rig.store.store_record(phone.client_key, psk));
+    rig.sinks->on_client(phone);
+    rig.sinks->on_client_gone("client-phone");
+    REQUIRE(rig.sinks->status().sinks.size() == 1);
+    rig.sinks->forget_pairing("client-phone");
+    CHECK(rig.sinks->status().sinks.empty());
+    CHECK_FALSE(rig.store.paired(phone.client_key));
 }
 
 TEST_CASE("network sinks rows: a pairing asked for before hello waits for the attempt to run",

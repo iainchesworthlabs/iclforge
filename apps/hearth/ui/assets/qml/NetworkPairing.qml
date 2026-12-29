@@ -71,7 +71,9 @@ RowLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 objectName: "networkPairingInstruction"
-                text: (root.sink.pageUrl ?? "").length > 0
+                text: root.sink.dialledIn === true
+                      ? qsTr("Pair, and then type the six-digit code that the web page shows.")
+                      : (root.sink.pageUrl ?? "").length > 0
                       ? qsTr("First, allow pairing on the sink: on its screen, on its own page (%1) or on "
                             + "its console. Then type the six-digit code that it shows. Do not use a "
                             + "code that shows when you did not allow pairing on the sink.").arg(root.sink.pageUrl)

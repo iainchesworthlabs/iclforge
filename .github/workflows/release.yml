@@ -753,6 +753,7 @@ jobs:
     needs: [ resolve-version, github-release ]
     if: needs.resolve-version.outputs.is_dry_run != 'true'
     permissions:
+      actions: write # its `gate` job starts pr-gate.yml on the pull request
       contents: write
       pull-requests: write
     uses: ./.github/workflows/manifest-bump.yml

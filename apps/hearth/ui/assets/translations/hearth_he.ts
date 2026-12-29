@@ -3658,57 +3658,62 @@
     </message>
     <message>
         <location filename="../qml/NetworkPairing.qml" line="75"/>
+        <source>Pair, and then type the six-digit code that the web page shows.</source>
+        <translation>יש להתחיל בצימוד, ולאחר מכן להקליד את הקוד בן שש הספרות שדף האינטרנט מציג.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="77"/>
         <source>First, allow pairing on the sink: on its screen, on its own page (%1) or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
         <translation>תחילה יש לאפשר צימוד בנגן: במסך שלו, בדף שלו (%1) או במסוף שלו. לאחר מכן יש להקליד את הקוד בן שש הספרות שהוא מציג. אין להשתמש בקוד שמופיע בלי שאפשרת צימוד בנגן.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="78"/>
+        <location filename="../qml/NetworkPairing.qml" line="80"/>
         <source>First, allow pairing on the sink: on its screen, on its own page or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
         <translation>תחילה יש לאפשר צימוד בנגן: במסך שלו, בדף שלו או במסוף שלו. לאחר מכן יש להקליד את הקוד בן שש הספרות שהוא מציג. אין להשתמש בקוד שמופיע בלי שאפשרת צימוד בנגן.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="92"/>
+        <location filename="../qml/NetworkPairing.qml" line="94"/>
         <source>Pair with this computer</source>
         <translation>צימוד עם המחשב הזה</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="113"/>
+        <location filename="../qml/NetworkPairing.qml" line="115"/>
         <source>%1 waits until you allow pairing on it.</source>
         <translation>%1 ממתין עד שיאופשר בו צימוד.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="114"/>
+        <location filename="../qml/NetworkPairing.qml" line="116"/>
         <source>Asking %1 to pair…</source>
         <translation>מבקש מ-%1 לבצע צימוד…</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="131"/>
+        <location filename="../qml/NetworkPairing.qml" line="133"/>
         <source>The sink says: “%1”</source>
         <translation>הנגן אומר: &quot;%1&quot;</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="139"/>
+        <location filename="../qml/NetworkPairing.qml" line="141"/>
         <source>THE CODE THE SINK SHOWS</source>
         <translation>הקוד שהנגן מציג</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="166"/>
+        <location filename="../qml/NetworkPairing.qml" line="168"/>
         <source>Digit %1 of %2</source>
         <translation>ספרה %1 מתוך %2</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="199"/>
+        <location filename="../qml/NetworkPairing.qml" line="201"/>
         <source>Pair</source>
         <translation>צימוד</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="119"/>
-        <location filename="../qml/NetworkPairing.qml" line="205"/>
+        <location filename="../qml/NetworkPairing.qml" line="121"/>
+        <location filename="../qml/NetworkPairing.qml" line="207"/>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="214"/>
+        <location filename="../qml/NetworkPairing.qml" line="216"/>
         <source>✓ The connection to the sink is encrypted before any code is typed.</source>
         <translation>✓ החיבור לנגן מוצפן לפני שמקלידים קוד כלשהו.</translation>
     </message>
@@ -5332,61 +5337,61 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="353"/>
+        <location filename="../../src/network_controller.cpp" line="376"/>
         <source>not sent: the sink refused the settings.</source>
         <translation>לא נשלח: הנגן סירב להגדרות.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="354"/>
+        <location filename="../../src/network_controller.cpp" line="377"/>
         <source>not sent: the sink does not take settings from Hearth.</source>
         <translation>לא נשלח: הנגן אינו מקבל הגדרות מ-Hearth.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="356"/>
+        <location filename="../../src/network_controller.cpp" line="379"/>
         <source>The sink does not take settings from Hearth.</source>
         <translation>הנגן אינו מקבל הגדרות מ-Hearth.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="360"/>
+        <location filename="../../src/network_controller.cpp" line="383"/>
         <source>revision %1 sent, not reported yet</source>
         <translation>גרסה %1 נשלחה, עדיין לא דווחה</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="362"/>
+        <location filename="../../src/network_controller.cpp" line="385"/>
         <source>revision %1 refused: %2</source>
         <translation>גרסה %1 נדחתה: %2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="366"/>
+        <location filename="../../src/network_controller.cpp" line="389"/>
         <source>revision %1 · applied</source>
         <translation>גרסה %1 · הוחלה</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="368"/>
+        <location filename="../../src/network_controller.cpp" line="391"/>
         <source>revision %1 sent · sink on %2</source>
         <translation>גרסה %1 נשלחה · הנגן על %2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="373"/>
+        <location filename="../../src/network_controller.cpp" line="396"/>
         <source>Nothing playing.</source>
         <translation>שום דבר לא מושמע.</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="374"/>
-        <location filename="../../src/network_controller.cpp" line="385"/>
+        <location filename="../../src/network_controller.cpp" line="397"/>
+        <location filename="../../src/network_controller.cpp" line="408"/>
         <source>none</source>
         <translation>ללא</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="375"/>
-        <location filename="../../src/network_controller.cpp" line="416"/>
-        <location filename="../../src/network_controller.cpp" line="422"/>
-        <location filename="../../src/network_controller.cpp" line="424"/>
+        <location filename="../../src/network_controller.cpp" line="398"/>
+        <location filename="../../src/network_controller.cpp" line="439"/>
+        <location filename="../../src/network_controller.cpp" line="445"/>
+        <location filename="../../src/network_controller.cpp" line="447"/>
         <source>not reported</source>
         <translation>לא דווח</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="380"/>
+        <location filename="../../src/network_controller.cpp" line="403"/>
         <source>%1 · %2%3 · %n substreams</source>
         <translation>
             <numerusform>%1 · %2%3 · תת-זרם אחד</numerusform>
@@ -5394,7 +5399,7 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/network_controller.cpp" line="398"/>
+        <location filename="../../src/network_controller.cpp" line="421"/>
         <source>%n bursts</source>
         <translation>
             <numerusform>פרץ אחד</numerusform>
@@ -5402,32 +5407,32 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         </translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="386"/>
+        <location filename="../../src/network_controller.cpp" line="409"/>
         <source>%1 carried · %2</source>
         <translation>נישאו: %1 · %2</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="387"/>
+        <location filename="../../src/network_controller.cpp" line="410"/>
         <source>placed</source>
         <translation>ממוקמים</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="388"/>
+        <location filename="../../src/network_controller.cpp" line="411"/>
         <source>not placed</source>
         <translation>לא ממוקמים</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="389"/>
+        <location filename="../../src/network_controller.cpp" line="412"/>
         <source>dialnorm %1</source>
         <translation>dialnorm %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="399"/>
+        <location filename="../../src/network_controller.cpp" line="422"/>
         <source>%1 underruns · %2 late · %3 dropped · %4 invalid</source>
         <translation>underruns: %1 · באיחור: %2 · נזרקו: %3 · לא תקינים: %4</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="415"/>
+        <location filename="../../src/network_controller.cpp" line="438"/>
         <source>%1-bit · %2 slots</source>
         <translation>%1 סיביות · משבצות: %2</translation>
     </message>
@@ -5597,197 +5602,217 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         <translation>דרך mDNS. כשכבוי, דף הרשת מפרט רק נגנים שכבר מצומדים.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="381"/>
+        <location filename="../qml/Settings.qml" line="378"/>
+        <source>Let web browsers on this network play</source>
+        <translation>לאפשר לדפדפני אינטרנט ברשת הזו לנגן</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="379"/>
+        <source>A phone, a tablet or a computer with no Hearth can open a page and play in a group. Each one must pair first.</source>
+        <translation>טלפון, טאבלט או מחשב בלי Hearth יכולים לפתוח דף ולנגן בקבוצה. כל מכשיר חייב לעבור צימוד קודם.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="389"/>
+        <source>On the other device, open %1</source>
+        <translation>במכשיר האחר יש לפתוח את %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="390"/>
+        <source>Hearth cannot serve the page. Another program possibly uses port %1.</source>
+        <translation>Hearth לא יכול להגיש את הדף. ייתכן שתוכנה אחרת משתמשת בפורט %1.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Settings.qml" line="403"/>
         <source>PAIRING RECORDS</source>
         <translation>רשומות צימוד</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="391"/>
+        <location filename="../qml/Settings.qml" line="413"/>
         <source>There is no sink or player that is paired with this computer.</source>
         <translation>אף נגן עדיין לא צומד עם המחשב הזה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="422"/>
+        <location filename="../qml/Settings.qml" line="444"/>
         <source>SINK OR PLAYER</source>
         <translation>נגן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="430"/>
+        <location filename="../qml/Settings.qml" line="452"/>
         <source>PAIRED</source>
         <translation>מצומד</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="471"/>
+        <location filename="../qml/Settings.qml" line="493"/>
         <source>paired %1</source>
         <translation>צומד ב-%1</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="482"/>
+        <location filename="../qml/Settings.qml" line="504"/>
         <source>Forget</source>
         <extracomment>Button: forget this pairing record. The sink or player must pair again.</extracomment>
         <translation>שכחו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="483"/>
+        <location filename="../qml/Settings.qml" line="505"/>
         <source>Forgets this pairing; it has to pair again with a new code.</source>
         <translation>שוכח את הצימוד הזה; הוא יצטרך להצטמד שוב עם קוד חדש.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="500"/>
+        <location filename="../qml/Settings.qml" line="522"/>
         <source>Kept in this computer&apos;s settings folder, readable by your account only. Forgetting one means pairing again with a new code.</source>
         <translation>נשמרות בתיקיית ההגדרות של המחשב הזה, וקריאות רק מהחשבון שלכם. שכחת אחת פירושה צימוד מחדש עם קוד חדש.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="519"/>
+        <location filename="../qml/Settings.qml" line="541"/>
         <source>Appearance</source>
         <translation>מראה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="526"/>
-        <location filename="../qml/Settings.qml" line="533"/>
+        <location filename="../qml/Settings.qml" line="548"/>
+        <location filename="../qml/Settings.qml" line="555"/>
         <source>Theme</source>
         <translation>ערכת נושא</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="537"/>
-        <location filename="../qml/Settings.qml" line="564"/>
-        <location filename="../qml/Settings.qml" line="588"/>
-        <location filename="../qml/Settings.qml" line="621"/>
-        <location filename="../qml/Settings.qml" line="664"/>
+        <location filename="../qml/Settings.qml" line="559"/>
+        <location filename="../qml/Settings.qml" line="586"/>
+        <location filename="../qml/Settings.qml" line="610"/>
+        <location filename="../qml/Settings.qml" line="643"/>
+        <location filename="../qml/Settings.qml" line="686"/>
         <source>System</source>
         <extracomment>Option: follow the desktop&apos;s own setting.</extracomment>
         <translation>מערכת</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="538"/>
+        <location filename="../qml/Settings.qml" line="560"/>
         <source>Light</source>
         <translation>בהיר</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="539"/>
+        <location filename="../qml/Settings.qml" line="561"/>
         <source>Dark</source>
         <translation>כהה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="548"/>
-        <location filename="../qml/Settings.qml" line="555"/>
+        <location filename="../qml/Settings.qml" line="570"/>
+        <location filename="../qml/Settings.qml" line="577"/>
         <source>Palette</source>
         <translation>פלטה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="559"/>
+        <location filename="../qml/Settings.qml" line="581"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>אות</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="561"/>
+        <location filename="../qml/Settings.qml" line="583"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>דיו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="563"/>
+        <location filename="../qml/Settings.qml" line="585"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>קונסולה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="573"/>
-        <location filename="../qml/Settings.qml" line="581"/>
+        <location filename="../qml/Settings.qml" line="595"/>
+        <location filename="../qml/Settings.qml" line="603"/>
         <source>Text size</source>
         <translation>גודל טקסט</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="599"/>
+        <location filename="../qml/Settings.qml" line="621"/>
         <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%.</source>
         <translation>כל הגדלים בחלון עוקבים אחר ההגדרה הזו; 100 % הוא הגודל שבו הוא מצויר. ״מערכת״ לוקח את גודל הטקסט ששולחן העבודה מדווח וסופר 9 pt כ-100 %.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="610"/>
-        <location filename="../qml/Settings.qml" line="618"/>
+        <location filename="../qml/Settings.qml" line="632"/>
+        <location filename="../qml/Settings.qml" line="640"/>
         <source>Motion</source>
         <translation>תנועה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="622"/>
+        <location filename="../qml/Settings.qml" line="644"/>
         <source>Reduced</source>
         <translation>מופחתת</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="623"/>
+        <location filename="../qml/Settings.qml" line="645"/>
         <source>Full</source>
         <translation>מלאה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="634"/>
+        <location filename="../qml/Settings.qml" line="656"/>
         <source>Reduced draws the waiting mark as three still squares instead of a turning spinner. System follows the desktop&apos;s own setting for animation.</source>
         <translation>מופחתת מציירת את חיווי ההמתנה כשלושה ריבועים נייחים במקום עיגול מסתובב. מערכת עוקבת אחר הגדרת האנימציה של שולחן העבודה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="645"/>
-        <location filename="../qml/Settings.qml" line="652"/>
-        <location filename="../qml/Settings.qml" line="668"/>
+        <location filename="../qml/Settings.qml" line="667"/>
+        <location filename="../qml/Settings.qml" line="674"/>
+        <location filename="../qml/Settings.qml" line="690"/>
         <source>Language</source>
         <translation>שפה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="696"/>
+        <location filename="../qml/Settings.qml" line="718"/>
         <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made, and no speaker checked them.</source>
         <translation>מערכת עוקבת אחר השפה ששולחן העבודה מוגדר אליה. חל מיד. התרגומים נוצרו במכונה ולא נקראו בידי דובר.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="708"/>
+        <location filename="../qml/Settings.qml" line="730"/>
         <source>Diagnostics</source>
         <translation>אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="713"/>
+        <location filename="../qml/Settings.qml" line="735"/>
         <source>A text file of what Hearth did: outputs, streams, sinks found and paired, and every error. It does not contain pairing keys, codes or file paths.</source>
         <translation>קובץ טקסט של מה ש-Hearth עשה: פלטים שנפתחו, זרמים שהושמעו, נגנים שנמצאו וצומדו, וכל שגיאה. מפתחות צימוד, קודים ונתיבי קבצים אינם נכללים.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="725"/>
+        <location filename="../qml/Settings.qml" line="747"/>
         <source>Save diagnostics…</source>
         <translation>שמרו אבחון…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="726"/>
+        <location filename="../qml/Settings.qml" line="748"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>כותב קובץ תמיכה בטקסט פשוט במקום שתבחרו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="734"/>
+        <location filename="../qml/Settings.qml" line="756"/>
         <source>View live…</source>
         <translation>הציגו בזמן אמת…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="735"/>
+        <location filename="../qml/Settings.qml" line="757"/>
         <source>Opens the same report in a window that keeps itself up to date. Nothing is sent anywhere.</source>
         <translation>פותח את אותו דוח בחלון שמתעדכן מעצמו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="740"/>
+        <location filename="../qml/Settings.qml" line="762"/>
         <source>Copy diagnostics</source>
         <translation>העתיקו אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="741"/>
+        <location filename="../qml/Settings.qml" line="763"/>
         <source>Copies the same report to the clipboard. Nothing is sent anywhere.</source>
         <translation>מעתיק את אותו דוח ללוח. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="773"/>
+        <location filename="../qml/Settings.qml" line="795"/>
         <source>About</source>
         <translation>אודות</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="778"/>
+        <location filename="../qml/Settings.qml" line="800"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>מה זה, הגרסה והבנייה שממנה הגיע, והרישיונות שהוא נושא.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="785"/>
+        <location filename="../qml/Settings.qml" line="807"/>
         <source>About Hearth…</source>
         <translation>אודות Hearth…</translation>
     </message>
@@ -6347,12 +6372,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         <translation>בנייה זו אינה נושאת קובץ הודעות מוטמע (:/notices/NOTICES.txt לא הודר לתוכה); קובץ NOTICES.txt שליד היישום וקובץ LICENSE שבמאגר אומרים מה היא כוללת.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3062"/>
+        <location filename="../../src/hearth_controller.cpp" line="3047"/>
         <source>saved to %1</source>
         <translation>נשמר אל %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3065"/>
+        <location filename="../../src/hearth_controller.cpp" line="3050"/>
         <source>could not write %1: %2</source>
         <translation>לא ניתן היה לכתוב את %1: %2</translation>
     </message>
@@ -6403,12 +6428,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="950"/>
+        <location filename="../../src/network_controller.cpp" line="1032"/>
         <source>it could not be read: %1</source>
         <translation>לא ניתן היה לקרוא אותו: %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="953"/>
+        <location filename="../../src/network_controller.cpp" line="1035"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>גודלו %1 בתים, יותר ממה שמשבצת היישום של כל נגן מחזיקה</translation>
     </message>

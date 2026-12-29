@@ -73,6 +73,8 @@ if(NOT ICLFORGE_SENDSPIN_CORE_ONLY)
     # nothing new to a core-only build to leave out.
     target_sources(hearth_engine PRIVATE src/diagnostics_server.cpp)
     target_link_libraries(hearth_engine PRIVATE iclforge_sendspin_httplib)
+    # The page that NetworkSinks::let_browsers_play() serves.
+    target_link_libraries(hearth_engine PRIVATE hearth_web_player)
 endif()
 
 # From apps/shared/media/src, which has no library target: the container facts an item's

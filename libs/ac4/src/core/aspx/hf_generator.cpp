@@ -1,10 +1,12 @@
 #include "core/aspx/hf_generator.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "iclforge/base/arithmetic/scalar_math.hpp"
@@ -144,6 +146,38 @@ void build_cubic_basis(std::size_t n, CubicBasis& cubic, bool by_products) {
     }
 }
 
+// fit_cubic() at float. Its sums are doubles, which a part with a single-precision FPU takes from
+// the compiler's library, one call for each multiply, add and conversion: 4 % to 6 % of an A-SPX
+// frame on the P4. Those of unpacked_double.hpp give the same values. Only a build whose energies
+// are floats uses these two.
+
+[[maybe_unused]] void unpack_cubic_basis(CubicBasis& cubic) {
+    for (std::size_t k = 0; k < cubic.basis.size(); ++k) {
+        cubic.parts[k].resize(cubic.n);
+        std::ranges::transform(cubic.basis[k], cubic.parts[k].begin(), unpack);
+    }
+}
+
+[[maybe_unused]] void fit_cubic_unpacked(std::span<const float> y, std::span<float> fitted,
+                                         const CubicBasis& cubic) {
+    std::ranges::fill(fitted, 0.0F);
+    for (std::size_t k = 0; k < cubic.parts.size(); ++k) {
+        if (cubic.empty[k]) {
+            continue;
+        }
+        const std::span<const UnpackedDouble> parts = cubic.parts[k];
+        UnpackedDouble projection;
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            if (y[i] != 0.0F) {
+                projection = plus(projection, times(parts[i], std::bit_cast<std::uint32_t>(y[i])));
+            }
+        }
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            fitted[i] += float_product(projection, parts[i]);
+        }
+    }
+}
+
 // Value is Real at double and float and dsp::tiered::Energy (MantExp) at Fixed32.
 template <typename Value>
 void fit_cubic(std::span<const Value> y, std::span<Value> fitted, const CubicBasis& cubic) {
@@ -163,22 +197,14 @@ void fit_cubic(std::span<const Value> y, std::span<Value> fitted, const CubicBas
         }
     }
 }
-}  // namespace
-
-template <typename Real>
-void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
-                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec) {
-    CubicBasis cubic;
-    preflattening_gains<Real>(q_low, sbx, ts_begin, ts_end, gain_vec, cubic);
-}
 
 // At Fixed32 the energies are the fixed tier's QMF domain's (dsp/scalar_traits.hpp), whose
 // decibels are the double decoder's less a constant; the mean and the cubic, which has a
 // constant term, move by it alike, and the gains do not.
 template <typename Real>
-void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
-                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec,
-                         CubicBasis& cubic) {
+void flattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
+                      int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec,
+                      const CubicBasis& cubic) {
     using Energy = dsp::tiered::Energy<Real>;
     const auto n = at(sbx);
     if (ts_end <= ts_begin || n == 0) {
@@ -200,13 +226,49 @@ void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int 
     }
     mean_energy /= static_cast<Energy>(n);
     std::vector<Energy> slope(n);
-    if (cubic.n != n) {
-        build_cubic_basis(n, cubic, dsp::tiered::kFixed<Real>);
+    bool fitted = false;
+    if constexpr (std::is_same_v<Energy, float>) {
+        const auto plain = [](float x) { return x == 0.0F || std::isnormal(x); };
+        if (std::ranges::all_of(pow_env, plain)) {
+            fit_cubic_unpacked(pow_env, slope, cubic);
+            fitted = true;
+        }
     }
-    fit_cubic<Energy>(pow_env, slope, cubic);
+    if (!fitted) {
+        fit_cubic<Energy>(pow_env, slope, cubic);
+    }
     for (std::size_t sb = 0; sb < n; ++sb) {
         gain_vec[sb] = from_power_db(mean_energy - slope[sb]);
     }
+}
+
+}  // namespace
+
+template <typename Real>
+void prepare_cubic_basis(int sbx, CubicBasis& cubic) {
+    const std::size_t n = at(sbx);
+    if (cubic.n == n) {
+        return;
+    }
+    build_cubic_basis(n, cubic, dsp::tiered::kFixed<Real>);
+    if constexpr (std::is_same_v<dsp::tiered::Energy<Real>, float>) {
+        unpack_cubic_basis(cubic);
+    }
+}
+
+template <typename Real>
+void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
+                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec) {
+    CubicBasis cubic;
+    preflattening_gains<Real>(q_low, sbx, ts_begin, ts_end, gain_vec, cubic);
+}
+
+template <typename Real>
+void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
+                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec,
+                         CubicBasis& cubic) {
+    prepare_cubic_basis<Real>(sbx, cubic);
+    flattening_gains<Real>(q_low, sbx, ts_begin, ts_end, gain_vec, cubic);
 }
 
 // Pseudocode 86's sum at Fixed32: the products of the values' raw parts, each below 2^62,
@@ -252,19 +314,40 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
         // Pseudocode 86: cov[i][j] for i < 3 and 0 < j < 3, over every second
         // slot, at lags of two slots.
         std::array<std::array<Complex, 3>, 3> cov{};
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 1; j < 3; ++j) {
-                if constexpr (dsp::tiered::kFixed<Real>) {
+        if constexpr (dsp::tiered::kFixed<Real>) {
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 1; j < 3; ++j) {
                     cov[at(i)][at(j)] = covariance(q_low_ext, sb, i, j, num_ts_ext);
-                } else {
-                    Complex sum{};
-                    for (int ts = kTsOffsetHfadj; ts < num_ts_ext; ts += 2) {
-                        sum += q_low_ext[at(ts - 2 * i) * kSubbands + at(sb)] *
-                               conj(q_low_ext[at(ts - 2 * j) * kSubbands + at(sb)]);
-                    }
-                    cov[at(i)][at(j)] = sum;
                 }
             }
+        } else {
+            // The five that Pseudocode 87 takes, in one pass; the two at i = j are real.
+            const Complex* q = q_low_ext.data() + at(sb);
+            constexpr std::size_t kLag = 2 * kSubbands;
+            Complex two_back = q[0];
+            Complex one_back = q[kLag];
+            q += 2 * kLag;
+            static_assert(kTsOffsetHfadj == 4);
+            Complex c01{};
+            Complex c02{};
+            Complex c12{};
+            Value c11{};
+            Value c22{};
+            for (int ts = kTsOffsetHfadj; ts < num_ts_ext; ts += 2, q += kLag) {
+                const Complex now = *q;
+                c01 += now * conj(one_back);
+                c02 += now * conj(two_back);
+                c12 += one_back * conj(two_back);
+                c11 += norm(one_back);
+                c22 += norm(two_back);
+                two_back = one_back;
+                one_back = now;
+            }
+            cov[0][1] = c01;
+            cov[0][2] = c02;
+            cov[1][1] = Complex{c11, Value{}};
+            cov[1][2] = c12;
+            cov[2][2] = Complex{c22, Value{}};
         }
         // Pseudocode 87. alpha0 is -(cov01 + alpha1 conj(cov12)) / cov11, the
         // solution of the normal equations that give alpha1 as printed
@@ -295,7 +378,7 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
 template <typename Real>
 void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
                         const HfGeneratorInput<Real>& in, HfGeneratorState<Real>& state,
-                        std::span<dsp::tiered::Complex<Real>> q_high) {
+                        std::span<dsp::tiered::Complex<Real>> q_high, int stride, int first) {
     using Complex = dsp::tiered::Complex<Real>;
     const int sbx = groups.sbx;
     const int sbz = groups.sbx + groups.num_sb_aspx;
@@ -304,7 +387,12 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
 
     std::array<dsp::tiered::Energy<Real>, kSubbands> gain_vec{};
     if (in.preflat) {
-        preflattening_gains<Real>(q_low, sbx, in.ts_begin, in.ts_end, gain_vec, state.cubic);
+        CubicBasis own;
+        if (in.cubic == nullptr) {
+            prepare_cubic_basis<Real>(sbx, own);
+        }
+        flattening_gains<Real>(q_low, sbx, in.ts_begin, in.ts_end, gain_vec,
+                               in.cubic != nullptr ? *in.cubic : own);
     }
     std::array<Complex, kSubbands> alpha0{};
     std::array<Complex, kSubbands> alpha1{};
@@ -330,45 +418,56 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
         state.tna_mode_prev[at(sbg)] = used ? in.tna_mode[at(sbg)] : std::uint8_t{0};
     }
 
-    // Pseudocode 89. A subband no patch reaches (the last patch dropped for
-    // being under three subbands wide) stays at zero.
-    for (int ts = in.ts_begin; ts < in.ts_end; ++ts) {
-        std::span<Complex> slot = q_high.subspan(at(ts) * kSubbands, kSubbands);
-        std::fill(slot.begin() + sbx, slot.begin() + sbz, Complex{});
-        int sum_sb_patches = 0;
-        int g = 0;
-        const int n = ts + kTsOffsetHfadj;
-        for (int i = 0; i < patches.num_sbg_patches; ++i) {
-            for (int sb = 0; sb < patches.sbg_patch_num_sb[at(i)]; ++sb) {
-                const int sb_high = sbx + sum_sb_patches + sb;
-                // The noise group sb_high is in; with borders that strictly
-                // increase, the pseudocode's "if (sbg_noise[g+1] == sb_high)".
-                while (g + 1 < groups.num_sbg_noise && groups.sbg_noise[at(g + 1)] <= sb_high) {
-                    ++g;
-                }
-                const int p = patches.sbg_patch_start_sb[at(i)] + sb;
-                const auto source = [&](int slot_index) {
-                    return in.q_low_ext[at(slot_index) * kSubbands + at(p)];
-                };
-                const Real c = chirp[at(g)];
-                Complex value = source(n) + c * alpha0[at(p)] * source(n - 2) +
-                                c * c * alpha1[at(p)] * source(n - 4);
-                // Pre-flattening: the gain that flattens the low band's
-                // fitted slope, where the text prints its inverse
-                // (libs/ac4/ERRATA.md, "Pre-flattening's direction").
-                if (in.preflat) {
-                    value = dsp::tiered::apply_gain<Real>(gain_vec[at(p)], value);
-                }
-                slot[at(sb_high)] = value;
+    // Pseudocode 89, whose coefficients a slot does not change. A subband no patch reaches (the
+    // last patch dropped for being under three subbands wide) stays at zero.
+    struct Source {
+        std::size_t subband = 0;
+        Complex one_back{};  // chirp alpha0
+        Complex two_back{};  // chirp^2 alpha1
+    };
+    std::array<Source, kSubbands> sources{};
+    std::size_t reached = 0;
+    int g = 0;
+    for (int i = 0; i < patches.num_sbg_patches; ++i) {
+        for (int sb = 0; sb < patches.sbg_patch_num_sb[at(i)]; ++sb) {
+            // The noise group the subband is in; with borders that strictly
+            // increase, the pseudocode's "if (sbg_noise[g+1] == sb_high)".
+            const int sb_high = sbx + static_cast<int>(reached);
+            while (g + 1 < groups.num_sbg_noise && groups.sbg_noise[at(g + 1)] <= sb_high) {
+                ++g;
             }
-            sum_sb_patches += patches.sbg_patch_num_sb[at(i)];
+            const std::size_t p = at(patches.sbg_patch_start_sb[at(i)] + sb);
+            const Real c = chirp[at(g)];
+            sources[reached++] = {
+                .subband = p, .one_back = c * alpha0[p], .two_back = c * c * alpha1[p]};
         }
+    }
+    for (int ts = in.ts_begin; ts < in.ts_end; ++ts) {
+        const std::span<Complex> slot =
+            q_high.subspan(at(ts * stride + sbx - first), at(sbz - sbx));
+        const Complex* const now = in.q_low_ext.data() + at(ts + kTsOffsetHfadj) * kSubbands;
+        const Complex* const one_back = now - 2 * kSubbands;
+        const Complex* const two_back = now - 4 * kSubbands;
+        for (std::size_t k = 0; k < reached; ++k) {
+            const Source& from = sources[k];
+            const std::size_t p = from.subband;
+            Complex value = now[p] + from.one_back * one_back[p] + from.two_back * two_back[p];
+            // Pre-flattening: the gain that flattens the low band's
+            // fitted slope, where the text prints its inverse
+            // (libs/ac4/ERRATA.md, "Pre-flattening's direction").
+            if (in.preflat) {
+                value = dsp::tiered::apply_gain<Real>(gain_vec[p], value);
+            }
+            slot[k] = value;
+        }
+        std::fill(slot.begin() + static_cast<std::ptrdiff_t>(reached), slot.end(), Complex{});
     }
 }
 
+template void prepare_cubic_basis<Real>(int, CubicBasis&);
 template void generate_high_band<Real>(const SubbandGroups&, const PatchTables&,
                                        const HfGeneratorInput<Real>&, HfGeneratorState<Real>&,
-                                       std::span<dsp::tiered::Complex<Real>>);
+                                       std::span<dsp::tiered::Complex<Real>>, int, int);
 template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int, int, int,
                                         std::span<dsp::tiered::Energy<Real>>);
 template void preflattening_gains<Real>(std::span<const dsp::tiered::Complex<Real>>, int, int, int,
@@ -386,7 +485,7 @@ ICLFORGE_AC4_ALSO_AT_DOUBLE(
     template void generate_high_band<double>(const SubbandGroups&, const PatchTables&,
                                              const HfGeneratorInput<double>&,
                                              HfGeneratorState<double>&,
-                                             std::span<dsp::tiered::Complex<double>>);
+                                             std::span<dsp::tiered::Complex<double>>, int, int);
     template void preflattening_gains<double>(std::span<const dsp::tiered::Complex<double>>, int,
                                               int, int, std::span<double>);
     template void preflattening_gains<double>(std::span<const dsp::tiered::Complex<double>>, int,

@@ -131,6 +131,11 @@ class DownmixStage {
     void process(const DownmixValues& values, std::span<const QmfMatrix> in,
                  std::vector<std::vector<QmfValue>>& out, Executor* executor = nullptr);
 
+    // The same for output channel `o` and the values from `first` on, as many as `out` holds, at
+    // the values update() took last: for a caller that needs a few slots at a time.
+    void mix_output(std::size_t o, std::span<const QmfMatrix> in, std::size_t first,
+                    std::span<QmfValue> out) const;
+
     // The matrix in force, one row per channel out, one column per channel in.
     [[nodiscard]] const std::vector<std::vector<double>>& matrix() const noexcept {
         return matrix_;

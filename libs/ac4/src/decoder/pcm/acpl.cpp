@@ -288,14 +288,15 @@ void AcplStage::reset() {
 
 // Pseudocode 111, then Pseudocode 114 with the gains of Pseudocodes 112 and
 // 113 (libs/ac4/ERRATA.md, "The transient ducker's energy").
-void AcplStage::decorrelate(int decorrelator, std::span<const QmfValue> in, std::span<QmfValue> out, int num_ts) {
+void AcplStage::decorrelate(int decorrelator, std::span<const QmfValue> in, std::span<QmfValue> out,
+                            int num_ts, Real gain) {
     // D0, D1 and D2, then the immersive element's second D0, D1 and D2.
     static constexpr std::array<int, kDecorrelatorSlots> kIndex = {0, 1, 2, 0, 1, 2};
     std::unique_ptr<acpl::Decorrelator<Real>>& slot = decorrelators_[at(decorrelator)];
     if (slot == nullptr) {
         slot = std::make_unique<acpl::Decorrelator<Real>>(kIndex[at(decorrelator)]);
     }
-    slot->process(in, out, num_ts);
+    slot->process(in, out, num_ts, gain);
     duckers_[at(decorrelator)].process(out, num_ts);
 }
 
@@ -313,14 +314,14 @@ void AcplStage::module(const AcplModuleValues& values, int index, int decorrelat
                        double gain, std::span<QmfValue> z0, std::span<QmfValue> z1, int num_ts,
                        ModuleScratch& scratch, Executor* executor) {
     const std::size_t n = at(num_ts) * kSubbands;
-    std::vector<QmfValue>& work = scratch.work;
-    work.resize(n);
-    for (std::size_t i = 0; i < n; ++i) {
-        work[i] = Real{2} * z0[i];
+    // The decorrelator's output goes to z1's place where z1 has no residual in it to keep, and to
+    // the scratch otherwise.
+    std::span<QmfValue> y = z1;
+    if (residual) {
+        scratch.decorrelated.resize(n);
+        y = scratch.decorrelated;
     }
-    std::vector<QmfValue>& y = scratch.decorrelated;
-    y.resize(n);
-    decorrelate(decorrelator, work, y, num_ts);
+    decorrelate(decorrelator, z0, y, num_ts, Real{2});
 
     std::array<acpl::ParamPrev, 2>& prev = module_prev_[at(index)];
     const std::array<const acpl::ParamPrev*, 2> prevs = {&prev[0], &prev[1]};
@@ -346,14 +347,15 @@ void AcplStage::module(const AcplModuleValues& values, int index, int decorrelat
             const auto b = static_cast<Real>(interpolator.at(columns[at(run) * 2 + 1], ts));
             for (int sb = runs.begin(run); sb < runs.end(run); ++sb) {
                 const std::size_t i = at(ts) * kSubbands + at(sb);
-                const QmfValue x0in = work[i];
+                const QmfValue x0in = Real{2} * z0[i];
+                const QmfValue decorrelated = y[i];
                 const QmfValue x1in = residual ? Real{2} * z1[i] : QmfValue{};
                 if (sb < values.qmf_band) {
                     z0[i] = Real(0.5) * (x0in + x1in);
                     z1[i] = Real(0.5) * (x0in - x1in);
                 } else {
-                    z0[i] = Real(0.5) * (x0in * (Real{1} + a) + y[i] * b);
-                    z1[i] = Real(0.5) * (x0in * (Real{1} - a) - y[i] * b);
+                    z0[i] = Real(0.5) * (x0in * (Real{1} + a) + decorrelated * b);
+                    z1[i] = Real(0.5) * (x0in * (Real{1} - a) - decorrelated * b);
                 }
                 if (scaled) {
                     z0[i] *= g;
@@ -573,10 +575,94 @@ void AcplStage::coupling(const AcplCouplingValues& values, std::span<const QmfVa
     }
 }
 
-void AcplStage::apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec_mode, const AcplFrameValues& values,
-                      int num_ts, const AcplChannels& channels) {
+// Part 2 Pseudocode 2: modules 1 to 4 on (Ls, Lb), (Rs, Rb), (Tfl, Tbl) and (Tfr, Tbr)
+// (Table 25's x5/x7, x6/x8, x9/x11 and x10/x12), whose decorrelators are D0, D0, D1 and D1,
+// each its own instance; x7, x8, x11 and x12 are the ASPX_ACPL_1 residuals and 0 in
+// ASPX_ACPL_2. With b_5fronts modules 5 and 6 are on (L, Lscr) and (R, Rscr) (x0/x3 and
+// x1/x4, outputs z0/z1 and z2/z3), both on D2, again each its own instance. Then z4 is
+// twice C, and the outputs of modules 1 to 4 (z5 to z12) are scaled by the square root of
+// 2; without b_5fronts z0 and z2 are twice L and R, and with it the modules' outputs z0 to
+// z3 are not scaled.
+std::span<const AcplStage::ImmersiveTask> AcplStage::begin_immersive(
+    const AcplFrameValues& values, std::span<const Speaker> speakers) {
+    using S = Speaker;
+    constexpr std::array<std::array<S, 2>, kMaxAcplModules> kPairs = {
+        {{S::kLeftSurround, S::kLeftBack},
+         {S::kRightSurround, S::kRightBack},
+         {S::kTopFrontLeft, S::kTopBackLeft},
+         {S::kTopFrontRight, S::kTopBackRight},
+         {S::kLeft, S::kLeftScreen},
+         {S::kRight, S::kRightScreen}}};
+    const bool fronts = values.module_count == kMaxAcplModules;
+    const std::size_t modules = fronts ? kMaxAcplModules : kMaxAcplModules - 2;
+    if (values.module_count != modules) {
+        return {};
+    }
+    const auto channel_of = [&](S speaker) {
+        const auto it = std::ranges::find(speakers, speaker);
+        return it == speakers.end() ? -1 : static_cast<int>(it - speakers.begin());
+    };
+    immersive_count_ = 0;
+    for (std::size_t m = 0; m < modules; ++m) {
+        const ImmersiveTask task{.channel = channel_of(kPairs[m][0]),
+                                 .partner = channel_of(kPairs[m][1])};
+        if (task.channel < 0 || task.partner < 0) {
+            return {};
+        }
+        immersive_[immersive_count_++] = task;
+    }
+    constexpr std::array<S, 3> kDoubled = {S::kCentre, S::kLeft, S::kRight};
+    for (std::size_t k = 0; k < (fronts ? 1 : kDoubled.size()); ++k) {
+        const ImmersiveTask task{.channel = channel_of(kDoubled[k]), .partner = -1};
+        if (task.channel < 0) {
+            return {};
+        }
+        immersive_[immersive_count_++] = task;
+    }
+    reserve_lanes();
+    return std::span<const ImmersiveTask>(immersive_).first(immersive_count_);
+}
+
+void AcplStage::run_immersive(const AcplFrameValues& values, std::size_t index, bool residuals,
+                              int num_ts, QmfMatrix channel, QmfMatrix partner, std::size_t lane) {
     ICLFORGE_ZONE_SCOPED_N("ac4_acpl");
+    constexpr std::array<int, kMaxAcplModules> kDecorrelator = {
+        0, acpl::kDecorrelators, 1, acpl::kDecorrelators + 1, 2, acpl::kDecorrelators + 2};
     const std::size_t n = at(num_ts) * kSubbands;
+    const ImmersiveTask& task = immersive_[index];
+    const std::span<QmfValue> z0 = channel.first(n);
+    if (task.partner < 0) {
+        scale(z0, 2.0);
+        return;
+    }
+    module(values.modules[index], static_cast<int>(index), kDecorrelator[index], residuals,
+           index < kMaxAcplModules - 2 ? kSqrt2 : 1.0, z0, partner.first(n), num_ts,
+           module_scratch_[lane], nullptr);
+}
+
+void AcplStage::apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec_mode,
+                      const AcplFrameValues& values, int num_ts, const AcplChannels& channels) {
+    const std::size_t n = at(num_ts) * kSubbands;
+    if (kind == ElementKind::kImmersive) {
+        const std::span<const ImmersiveTask> tasks = begin_immersive(values, channels.speakers);
+        const auto usable = [&](int c) {
+            return c < 0 ||
+                   (at(c) < channels.matrices.size() && channels.matrices[at(c)].size() >= n);
+        };
+        if (!std::ranges::all_of(tasks, [&](const ImmersiveTask& task) {
+                return usable(task.channel) && usable(task.partner);
+            })) {
+            return;
+        }
+        for (std::size_t m = 0; m < tasks.size(); ++m) {
+            run_immersive(
+                values, m, codec_mode == immersive_mode::kAspxAcpl1, num_ts,
+                channels.matrices[at(tasks[m].channel)],
+                tasks[m].partner < 0 ? QmfMatrix{} : channels.matrices[at(tasks[m].partner)], 0);
+        }
+        return;
+    }
+    ICLFORGE_ZONE_SCOPED_N("ac4_acpl");
     const auto matrix_of = [&](Speaker speaker) -> QmfMatrix {
         for (std::size_t c = 0; c < channels.speakers.size(); ++c) {
             if (channels.speakers[c] == speaker && c < channels.matrices.size()) {
@@ -597,50 +683,6 @@ void AcplStage::apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec
     };
 
     using S = Speaker;
-    if (kind == ElementKind::kImmersive) {
-        // Part 2 Pseudocode 2: modules 1 to 4 on (Ls, Lb), (Rs, Rb), (Tfl, Tbl) and (Tfr, Tbr)
-        // (Table 25's x5/x7, x6/x8, x9/x11 and x10/x12), whose decorrelators are D0, D0, D1 and D1,
-        // each its own instance; x7, x8, x11 and x12 are the ASPX_ACPL_1 residuals and 0 in
-        // ASPX_ACPL_2. With b_5fronts modules 5 and 6 are on (L, Lscr) and (R, Rscr) (x0/x3 and
-        // x1/x4, outputs z0/z1 and z2/z3), both on D2, again each its own instance. Then z4 is
-        // twice C, and the outputs of modules 1 to 4 (z5 to z12) are scaled by the square root of
-        // 2; without b_5fronts z0 and z2 are twice L and R, and with it the modules' outputs z0 to
-        // z3 are not scaled.
-        constexpr std::array<std::array<S, 2>, kMaxAcplModules> kPairs = {
-            {{S::kLeftSurround, S::kLeftBack},
-             {S::kRightSurround, S::kRightBack},
-             {S::kTopFrontLeft, S::kTopBackLeft},
-             {S::kTopFrontRight, S::kTopBackRight},
-             {S::kLeft, S::kLeftScreen},
-             {S::kRight, S::kRightScreen}}};
-        constexpr std::array<int, kMaxAcplModules> kDecorrelator = {
-            0, acpl::kDecorrelators, 1, acpl::kDecorrelators + 1, 2, acpl::kDecorrelators + 2};
-        const bool fronts = values.module_count == kMaxAcplModules;
-        const std::size_t modules = fronts ? kMaxAcplModules : kMaxAcplModules - 2;
-        if (values.module_count != modules ||
-            !writable({S::kLeft, S::kRight, S::kCentre, S::kLeftSurround, S::kLeftBack,
-                       S::kRightSurround, S::kRightBack, S::kTopFrontLeft, S::kTopBackLeft,
-                       S::kTopFrontRight, S::kTopBackRight}) ||
-            (fronts && !writable({S::kLeftScreen, S::kRightScreen}))) {
-            return;
-        }
-        const bool residuals = codec_mode == immersive_mode::kAspxAcpl1;
-        // The modules, then the channels that only take a gain: each has channels, a decorrelator
-        // and an acpl_param_prev of its own, so each may run on either lane.
-        constexpr std::array<S, 3> kDoubled = {S::kCentre, S::kLeft, S::kRight};
-        const std::size_t doubled = fronts ? 1 : kDoubled.size();
-        reserve_lanes();
-        run_lanes(executor_, modules + doubled, [&](std::size_t task, std::size_t lane) {
-            if (task >= modules) {
-                scale(output(kDoubled[task - modules]), 2.0);
-                return;
-            }
-            module(values.modules[task], static_cast<int>(task), kDecorrelator[task], residuals,
-                   task < kMaxAcplModules - 2 ? kSqrt2 : 1.0, output(kPairs[task][0]),
-                   output(kPairs[task][1]), num_ts, module_scratch_[lane], nullptr);
-        });
-        return;
-    }
     if (codec_mode == codec_mode::kAspxAcpl3) {
         if (!values.coupling || !writable({S::kLeft, S::kRight, S::kCentre, S::kLeftSurround, S::kRightSurround})) {
             return;

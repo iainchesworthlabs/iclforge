@@ -62,7 +62,7 @@ class TransformSet {
     [[nodiscard]] std::span<const Real> kbd_left(int length) const noexcept;
 
     // The working space, valid() or not empty: the 2 * full_length() samples of
-    // the block being windowed, and the full_length() values any of the set's
+    // the block being windowed, and the full_length() / 2 values any of the set's
     // transforms takes as its scratch.
     [[nodiscard]] std::span<Real> block_scratch() noexcept { return block_; }
     [[nodiscard]] std::span<Complex> transform_scratch() noexcept { return transform_; }
@@ -96,7 +96,7 @@ struct TransformScratch {
     void reserve_for(int full_length) {
         const auto n = static_cast<std::size_t>(full_length > 0 ? full_length : 0);
         block.assign(2 * n, Real{});
-        transform.assign(n, Complex<Real>{});
+        transform.assign(n / 2, Complex<Real>{});
     }
 };
 

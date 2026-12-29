@@ -115,9 +115,25 @@ class AcplStage {
     // and every acpl_param_prev 0 (5.7.7.3).
     void reset();
 
-    // Applies one frame's parameters for an element of `kind` in `codec_mode`
-    // (an immersive_mode value for the immersive element) under channel mode
-    // `ch_mode` and, for the 7.X modes that send it, add_ch_base.
+    // The immersive element's A-CPL in parts, each on channels of its own, which a caller runs in
+    // any order and on any lane (Part 2 Pseudocode 2): a module on `channel` and `partner`, or,
+    // where `partner` is -1, a gain on `channel`. Both are places in the list of speakers.
+    struct ImmersiveTask {
+        int channel = -1;
+        int partner = -1;
+    };
+    // The parts of a frame with these values: none where `speakers` lacks a channel, and then the
+    // frame has no A-CPL.
+    [[nodiscard]] std::span<const ImmersiveTask> begin_immersive(const AcplFrameValues& values,
+                                                                 std::span<const Speaker> speakers);
+    // Runs part `index` of them on the matrices of its channels, `partner` empty where the part has
+    // none. The partner's holds its residual where `residuals` is set, and is only written
+    // otherwise.
+    void run_immersive(const AcplFrameValues& values, std::size_t index, bool residuals, int num_ts,
+                       QmfMatrix channel, QmfMatrix partner, std::size_t lane);
+
+    // Applies one frame's parameters for an element of `kind` in
+    // `codec_mode` under channel mode `ch_mode` and, for the 7.X modes that send it, add_ch_base.
     void apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec_mode, const AcplFrameValues& values,
                int num_ts, const AcplChannels& channels);
 
@@ -129,6 +145,8 @@ class AcplStage {
 
    private:
     Executor* executor_ = nullptr;
+    std::array<ImmersiveTask, kMaxAcplModules + 3> immersive_{};
+    std::size_t immersive_count_ = 0;
 
     // One interpolated parameter: its values in this frame and acpl_param_prev.
     struct Param {
@@ -138,8 +156,7 @@ class AcplStage {
 
     // What a module needs while it runs: a lane has one.
     struct ModuleScratch {
-        std::vector<QmfValue> work;          // the decorrelator's input
-        std::vector<QmfValue> decorrelated;  // its output
+        std::vector<QmfValue> decorrelated;  // the decorrelator's output, beside a residual
         // One interpolation column for each run of subbands and parameter.
         std::vector<acpl::BasicInterpolator<InterpReal>::Column> columns;
     };
@@ -163,7 +180,8 @@ class AcplStage {
     // is the same value to the bit in each, and the sums of its values that a coefficient takes
     // are formed at InterpReal and narrowed to Real there, once, where a coefficient multiplies
     // a QmfValue.
-    void decorrelate(int decorrelator, std::span<const QmfValue> in, std::span<QmfValue> out, int num_ts);
+    void decorrelate(int decorrelator, std::span<const QmfValue> in, std::span<QmfValue> out,
+                     int num_ts, Real gain = Real{1});
 
     // D0, D1 and D2, then the second instances of D0 and D1 the immersive
     // element's four modules take and of D2 its two more take with b_5fronts

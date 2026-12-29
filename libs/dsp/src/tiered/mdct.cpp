@@ -33,6 +33,15 @@ std::vector<Complex> pre_twiddles(std::size_t length) {
     return twiddle;
 }
 
+// The room of samples that are not made yet, for the passes of the transform that makes them: half
+// as many complex values, each two reals side by side.
+template <typename Real>
+[[nodiscard]] Complex<Real>* as_complex(Real* samples) noexcept {
+    static_assert(sizeof(Complex<Real>) == 2 * sizeof(Real) &&
+                  alignof(Complex<Real>) == alignof(Real));
+    return reinterpret_cast<Complex<Real>*>(samples);
+}
+
 }  // namespace
 
 template <typename Real>
@@ -92,13 +101,13 @@ void Imdct<Real>::inverse(std::span<const Real> spectrum, int exponent, std::spa
         inverse(spectrum, out, scratch);
     } else {
         const std::size_t n = length_;
-        if (!valid() || spectrum.size() != n || out.size() != 2 * n || scratch.size() < n) {
+        if (!valid() || spectrum.size() != n || out.size() != 2 * n || scratch.size() < n / 2) {
             return;
         }
         const std::size_t half = n / 2;
         const std::size_t quarter = n / 4;
         const std::span<Complex> z = scratch.first(half);
-        const std::span<Complex> work = scratch.subspan(half, half);
+        const std::span<Complex> work(as_complex(out.data()), half);
         std::uint32_t largest = 0;
         for (const Real v : spectrum) {
             const std::uint32_t magnitude =
@@ -139,17 +148,17 @@ void Imdct<Real>::inverse(std::span<const Real> spectrum, int exponent, std::spa
 
 template <typename Real>
 void Imdct<Real>::inverse(std::span<const Real> spectrum, std::span<Real> out) {
-    if (scratch_.size() != length_) {
-        scratch_.resize(length_);
+    if (scratch_.size() != length_ / 2) {
+        scratch_.resize(length_ / 2);
     }
     inverse(spectrum, out, scratch_);
 }
 
 template <typename Real>
 typename Imdct<Real>::Complex* Imdct<Real>::transform(std::span<const Real> spectrum,
+                                                      std::span<Real> out,
                                                       std::span<Complex> scratch) const {
     const std::size_t n = length_;
-    const std::size_t half = n / 2;
     const auto view = fft_.view();
     if (view.count == 0) {
         return nullptr;
@@ -161,23 +170,26 @@ typename Imdct<Real>::Complex* Imdct<Real>::transform(std::span<const Real> spec
     const auto pretwiddled = [x, tw, n](std::size_t k) noexcept {
         return Complex(x[n - 2 * k - 1], x[2 * k]) * tw[k];
     };
-    // Pseudocode 61: the unscaled N/2-point inverse transform. The first pass writes the second
-    // half of the scratch and the next the first, and so on.
-    return fft_kernels::run_stages<Real, true>(view.stages, view.count, view.twiddles, view.roots3,
-                                               view.roots5, pretwiddled, scratch.data(),
-                                               scratch.data() + half);
+    // Pseudocode 61: the unscaled N/2-point inverse transform. The first pass writes the
+    // second of the two buffers it is given, the next the first, and so on: the last is to write
+    // the scratch.
+    Complex* const spare = as_complex(out.data());
+    const bool odd = view.count % 2 != 0;
+    return fft_kernels::run_stages<Real, true>(
+        view.stages, view.count, view.twiddles, view.roots3, view.roots5, pretwiddled,
+        odd ? spare : scratch.data(), odd ? scratch.data() : spare);
 }
 
 template <typename Real>
 void Imdct<Real>::inverse(std::span<const Real> spectrum, std::span<Real> out,
                           std::span<Complex> scratch) {
     const std::size_t n = length_;
-    if (!valid() || spectrum.size() != n || out.size() != 2 * n || scratch.size() < n) {
+    if (!valid() || spectrum.size() != n || out.size() != 2 * n || scratch.size() < n / 2) {
         return;
     }
     const std::size_t half = n / 2;
     const std::size_t quarter = n / 4;
-    const Complex* const z = transform(spectrum, scratch);
+    const Complex* const z = transform(spectrum, out, scratch);
     if (z == nullptr) {
         return;
     }
@@ -208,12 +220,12 @@ void Imdct<Real>::inverse_overlap(std::span<const Real> spectrum, std::span<cons
                                   std::span<Complex> scratch) {
     const std::size_t n = length_;
     if (!valid() || spectrum.size() != n || kbd.size() != n || overlap.size() < n ||
-        pcm.size() < n || scratch.size() < n) {
+        pcm.size() < n || scratch.size() < n / 2) {
         return;
     }
     const std::size_t half = n / 2;
     const std::size_t quarter = n / 4;
-    const Complex* const z = transform(spectrum, scratch);
+    const Complex* const z = transform(spectrum, pcm, scratch);
     if (z == nullptr) {
         return;
     }

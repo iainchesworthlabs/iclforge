@@ -50,6 +50,7 @@ if(ICLFORGE_MINIMAL_HOT_O2)
         ${_dsp_tiered}/synthesis.cpp
         src/core/aspx/hf_generator.cpp
         src/core/acpl/acpl.cpp
+        src/core/ajoc/ajoc.cpp
         PROPERTIES COMPILE_OPTIONS "-O3")
     set_source_files_properties(
         src/decoder/decoder.cpp

@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -79,6 +80,21 @@ void wipe_keys(Records& records) {
     return value;
 }
 
+// Nothing unless all of it reads.
+[[nodiscard]] std::optional<PlayerAddress> address_of(const SettingsStore& store, std::size_t i) {
+    const auto instance = store.value(field(i, "instance"));
+    const auto address = store.value(field(i, "address"));
+    const auto port = count_of(store.value(field(i, "port")));
+    if (!instance || instance->empty() || !address || address->empty() || !port || *port == 0 ||
+        *port > std::numeric_limits<std::uint16_t>::max()) {
+        return std::nullopt;
+    }
+    return PlayerAddress{.instance = *instance,
+                         .address = *address,
+                         .port = static_cast<std::uint16_t>(*port),
+                         .path = store.value(field(i, "path")).value_or(std::string{})};
+}
+
 }  // namespace
 
 PairingStore::PairingStore(SettingsStore& store, std::function<std::string()> today)
@@ -99,7 +115,8 @@ PairingStore::PairingStore(SettingsStore& store, std::function<std::string()> to
                    .name = store_.value(field(i, "name")).value_or(std::string{}),
                    .paired_on = store_.value(field(i, "paired")).value_or(std::string{}),
                    // Anything but "true" is no choice.
-                   .opus = store_.value(field(i, "opus")).value_or(std::string{}) == "true"});
+                   .opus = store_.value(field(i, "opus")).value_or(std::string{}) == "true",
+                   .address = address_of(store_, i)});
     }
 }
 
@@ -131,6 +148,12 @@ bool PairingStore::save_locked() {
         if (record.opus) {
             store_.set_value(field(i, "opus"), "true");
         }
+        if (record.address) {
+            store_.set_value(field(i, "instance"), record.address->instance);
+            store_.set_value(field(i, "address"), record.address->address);
+            store_.set_value(field(i, "port"), std::to_string(record.address->port));
+            store_.set_value(field(i, "path"), record.address->path);
+        }
     }
     return store_.sync();
 }
@@ -160,6 +183,7 @@ bool PairingStore::store_record(const Key32& client_key, const Key32& long_term_
     // pairs again, or the one held for a client that had none.
     if (const auto existing = find_locked(client_key); existing != records_.end()) {
         record.opus = existing->opus;
+        record.address = existing->address;
     } else if (const auto chosen = opuses_.find(client_key); chosen != opuses_.end()) {
         record.opus = chosen->second;
     }
@@ -259,13 +283,24 @@ void PairingStore::set_opus(const Key32& client_key, bool opus) {
     opuses_[client_key] = opus;
 }
 
+void PairingStore::set_address(const Key32& client_key, const PlayerAddress& address) {
+    const std::scoped_lock lock(mutex_);
+    if (auto record = find_locked(client_key);
+        record != records_.end() && record->address != address) {
+        record->address = address;
+        static_cast<void>(save_locked());
+    }
+}
+
 std::vector<PairingRecordView> PairingStore::records() const {
     const std::scoped_lock lock(mutex_);
     std::vector<PairingRecordView> out;
     out.reserve(records_.size());
     for (const Record& record : records_) {
-        out.push_back(PairingRecordView{
-            .client_key = record.client_key, .name = record.name, .paired_on = record.paired_on});
+        out.push_back(PairingRecordView{.client_key = record.client_key,
+                                        .name = record.name,
+                                        .paired_on = record.paired_on,
+                                        .address = record.address});
     }
     return out;
 }

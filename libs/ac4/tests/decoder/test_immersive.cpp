@@ -78,6 +78,19 @@ std::vector<QmfValue> matrix(double scale, double step) {
     return out;
 }
 
+// Every part of clause 5.3.3's S-CPL on a frame, time[c] the channel speakers[c] names.
+void couple_all(int mode, iclforge::ac4::DecodingMode decoding, bool fronts,
+                std::span<const Speaker> speakers,
+                std::vector<std::vector<iclforge::ac4::detail::Real>>& time) {
+    using iclforge::ac4::detail::Real;
+    for (const auto& part : iclforge::ac4::detail::scpl_parts(mode, decoding, fronts, speakers)) {
+        iclforge::ac4::detail::apply_scpl(
+            part, time[static_cast<std::size_t>(part.first)],
+            part.second < 0 ? std::span<Real>{}
+                            : std::span<Real>(time[static_cast<std::size_t>(part.second)]));
+    }
+}
+
 }  // namespace
 
 TEST_CASE("Table 20's prediction gains are sap_gain in full SAP's coded bands and 0 elsewhere",
@@ -157,7 +170,7 @@ TEST_CASE("S-CPL makes the channels of Tables 23 and 24", "[ac4][decoder][immers
         const Real m_gain = mode == immersive::kScpl ? static_cast<Real>(kSqrt2) : Real{1};
         std::vector<std::vector<Real>> time = signals(full.size());
         const std::vector<std::vector<Real>> in = time;
-        iclforge::ac4::detail::apply_scpl(mode, DecodingMode::kFull, false, full, time);
+        couple_all(mode, DecodingMode::kFull, false, full, time);
         const auto at = [&](const std::vector<std::vector<Real>>& t, Speaker s) {
             return t[index_of(full, s)][7];
         };
@@ -180,7 +193,7 @@ TEST_CASE("S-CPL makes the channels of Tables 23 and 24", "[ac4][decoder][immers
 
         // Core decoding: c_gain on the seven core channels, the LFE as it is.
         std::vector<std::vector<Real>> core_time = signals(core.size());
-        iclforge::ac4::detail::apply_scpl(mode, DecodingMode::kCore, false, core, core_time);
+        couple_all(mode, DecodingMode::kCore, false, core, core_time);
         for (std::size_t c = 0; c < core.size(); ++c) {
             CAPTURE(c);
             const Real gain = core[c] == S::kLfe ? Real{1} : c_gain;
@@ -190,8 +203,7 @@ TEST_CASE("S-CPL makes the channels of Tables 23 and 24", "[ac4][decoder][immers
     // Nothing in the modes without S-CPL.
     std::vector<std::vector<Real>> time = signals(full.size());
     const std::vector<std::vector<Real>> in = time;
-    iclforge::ac4::detail::apply_scpl(immersive::kAspxAcpl2, DecodingMode::kFull, false, full,
-                                      time);
+    couple_all(immersive::kAspxAcpl2, DecodingMode::kFull, false, full, time);
     CHECK(time == in);
 }
 
@@ -216,7 +228,7 @@ TEST_CASE("S-CPL makes the 9.X.4 channels of Table 23's b_5fronts mapping and Ta
         const Real m_gain = mode == immersive::kScpl ? static_cast<Real>(kSqrt2) : Real{1};
         std::vector<std::vector<Real>> time = signals(full.size());
         const std::vector<std::vector<Real>> in = time;
-        iclforge::ac4::detail::apply_scpl(mode, DecodingMode::kFull, true, full, time);
+        couple_all(mode, DecodingMode::kFull, true, full, time);
         const auto at = [&](const std::vector<std::vector<Real>>& t, Speaker s) {
             return t[index_of(full, s)][7];
         };
@@ -239,7 +251,7 @@ TEST_CASE("S-CPL makes the 9.X.4 channels of Table 23's b_5fronts mapping and Ta
         }
         // Core decoding: Table 24's seven channels at c_gain, whatever b_5fronts.
         std::vector<std::vector<Real>> core_time = signals(core.size());
-        iclforge::ac4::detail::apply_scpl(mode, DecodingMode::kCore, true, core, core_time);
+        couple_all(mode, DecodingMode::kCore, true, core, core_time);
         for (std::size_t c = 0; c < core.size(); ++c) {
             CAPTURE(c);
             const Real gain = core[c] == S::kLfe ? Real{1} : c_gain;

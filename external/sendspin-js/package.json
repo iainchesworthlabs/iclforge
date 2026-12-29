@@ -1,0 +1,15 @@
+{
+  "name": "iclforge-sendspin-js-bundle",
+  "private": true,
+  "description": "Makes sendspin.js, the file that Hearth's player page loads, from the published package (VENDORED.md).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "check": "node bundle.mjs --check"
+  },
+  "devDependencies": {
+    "@sendspin/sendspin-js": "6.1.0",
+    "esbuild": "0.28.2"
+  }
+}
