@@ -267,9 +267,10 @@ TEST_CASE("output decision: a selected group is played to, and a group that is n
     CHECK(playing.group_name == "Kitchen");
     CHECK(playing.endpoint_id.empty());
     CHECK(mentions(playing.reason, "Kitchen"));
-    // What travels to a sink is the stream, not PCM - that is the whole point
-    // of the extension role, and the screen should say it.
-    CHECK(mentions(playing.reason, "not PCM"));
+    // The stream goes as it is only to a sink that can decode it (sink_form.hpp), and the screen
+    // says what the others get.
+    CHECK(mentions(playing.reason, "gets it as it is"));
+    CHECK(mentions(playing.reason, "the others get audio that is decoded here"));
 
     // Not ready: the local output takes over, with the group's state said
     // first rather than silently dropped.
@@ -651,8 +652,8 @@ TEST_CASE("output decision: a TrueHD item sent to a group goes as it is to a sin
     CHECK(mentions(choice.reason, "TrueHD"));
     CHECK(mentions(choice.reason, "goes as it is to each sink that decodes it"));
     CHECK(mentions(choice.reason, "PCM"));
-    // The sentence an item of another codec gets, that the stream travels, is not said.
-    CHECK_FALSE(mentions(choice.reason, "what travels is the stream"));
+    // The sentence an item of another codec gets is not said.
+    CHECK_FALSE(mentions(choice.reason, "the others get audio that is decoded here"));
 
     // A group that is not ready falls back to the local output, still naming TrueHD.
     request.group_ready = false;

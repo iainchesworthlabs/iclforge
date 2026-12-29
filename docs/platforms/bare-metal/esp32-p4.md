@@ -624,6 +624,8 @@ A Sendspin group can send an AC-4 stream to the board without a change, with one
 | `..._AC4_MAX_CODED_CHANNELS` | 6 | For a stream with more channels, such as 5.1.4, the server sends PCM ([why](#514-from-a-server)) |
 | `..._AC4_MAX_OBJECTS` | 5 | For a presentation with more objects, and no channels, the server sends PCM (`apps/hearth/engine/src/sink_form.cpp`) |
 
+**These AC-4 streams play in stereo from a server:** 5.1.4, and a presentation that has only objects and has 6 or more. The server decodes them and folds them to 2.0, because the board lists PCM only in stereo. The board plays the same streams on the full layout from a file or a URL, within the limits in [Objects](#objects).
+
 These are the results of 2026-10-12, with streams of 20 s from DEE and a null sink. The time includes the decode and the render, and a frame has 42.7 ms:
 
 | Stream | To | x real time | Slowest burst | Late | Underruns | Lowest free internal RAM |

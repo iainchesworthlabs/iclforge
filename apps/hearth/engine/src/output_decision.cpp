@@ -297,8 +297,9 @@ OutputChoice choose_output(const OutputRequest& request) {
                 .endpoint_id = {},
                 .endpoint_name = {},
                 .group_name = request.group_name,
-                .reason = fmt::format("Playing to the group \"{}\". Each sink decodes for "
-                                      "itself, so what travels is the stream, not PCM.",
+                .reason = fmt::format("Playing to the group \"{}\". A sink that can decode "
+                                      "the stream gets it as it is, and the others get "
+                                      "audio that is decoded here.",
                                       request.group_name)};
         }
         if (request.group_name.empty()) {
