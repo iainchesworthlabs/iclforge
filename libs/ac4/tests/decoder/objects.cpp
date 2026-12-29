@@ -41,7 +41,10 @@ using iclforge::ac4::detail::TocObjectAssignment;
 using iclforge::ac4::detail::TocObjectSubstream;
 using Lines = std::vector<double>;
 
-constexpr int kFrameLength = 2048;
+// The case's frame at the internal rate: Table 83's for frame_rate_index 13, or for 24 fps.
+[[nodiscard]] int frame_length_of(const ObjectCase& c) {
+    return c.film ? 1920 : 2048;
+}
 constexpr int kRate = 48000;
 constexpr double kAmplitude = 0.1;  // -20 dBFS
 // The coded band: every line below 6 kHz, 512 lines of 11.7 Hz.
@@ -400,15 +403,15 @@ void add_extras(ObjectInfoBlockFields& block, int object, bool dynamic) {
 
 // A track's lines: `hz` at kAmplitude, continuous from frame to frame.
 [[nodiscard]] Lines tone_lines(iclforge::ac4::detail::Analysis& analysis, const FrameLayout& layout,
-                               double hz, int frame) {
-    std::vector<double> samples(2 * kFrameLength);
+                               double hz, int frame, int length) {
+    std::vector<double> samples(2 * static_cast<std::size_t>(length));
     const double w = 2.0 * std::numbers::pi * hz / kRate;
     for (std::size_t n = 0; n < samples.size(); ++n) {
-        const auto t = static_cast<double>(static_cast<std::size_t>(frame) * kFrameLength + n);
+        const auto t = static_cast<double>(static_cast<std::size_t>(frame * length) + n);
         samples[n] = kAmplitude * std::sin(w * t);
     }
     Lines lines;
-    analysis.transform(samples, layout, kFrameLength, kFrameLength, lines);
+    analysis.transform(samples, layout, length, length, lines);
     return lines;
 }
 
@@ -436,12 +439,13 @@ void add_extras(ObjectInfoBlockFields& block, int object, bool dynamic) {
 // (three_channel_data() of chel_matsel 0 and sap_mode 0).
 class TrackWriter {
    public:
-    TrackWriter(BitWriter& w, iclforge::ac4::detail::Analysis& analysis, int frame)
+    TrackWriter(BitWriter& w, iclforge::ac4::detail::Analysis& analysis, int frame, int length)
         : w_(w),
           analysis_(analysis),
           frame_(frame),
-          layout_(iclforge::ac4::detail::long_layout(kFrameLength)) {
-        const auto offsets = iclforge::ac4::detail::band_offsets(kFrameLength);
+          length_(length),
+          layout_(iclforge::ac4::detail::long_layout(length)) {
+        const auto offsets = iclforge::ac4::detail::band_offsets(length);
         while (max_sfb_ + 1 < static_cast<int>(offsets.size()) &&
                offsets[at(max_sfb_)] < kTopLine) {
             ++max_sfb_;
@@ -500,12 +504,14 @@ class TrackWriter {
 
     void data(double hz, int max_sfb) {
         iclforge::ac4::detail::write_sf_data(
-            w_, code(tone_lines(analysis_, layout_, hz, frame_), layout_, max_sfb), layout_);
+            w_, code(tone_lines(analysis_, layout_, hz, frame_, length_), layout_, max_sfb),
+            layout_);
     }
 
     BitWriter& w_;
     iclforge::ac4::detail::Analysis& analysis_;
     int frame_ = 0;
+    int length_ = 0;
     FrameLayout layout_;
     int max_sfb_ = 0;
 };
@@ -841,7 +847,7 @@ void build_ajoc_frame(const ObjectCase& c, int frame, int frames, bool iframe,
     const std::vector<OamdObject> dmx_objects = portion(m, c.lfe);
     const std::vector<OamdObject> umx_objects = portion(c.umx, c.lfe);
     BitWriter audio = BitWriter::buffered();
-    TrackWriter tracks(audio, analysis, frame);
+    TrackWriter tracks(audio, analysis, frame, frame_length_of(c));
     std::optional<iclforge::ac4::detail::AltFields> alternative;
     if (c.alternative) {
         alternative = c.alternative->fields(frame, 0);
@@ -1061,7 +1067,7 @@ void build_direct_frame(const ObjectCase& c, int frame, int frames, bool iframe,
     std::size_t first = 0;  // of the substream's objects in the group's
     for (DirectSubstream& s : direct_substreams(c)) {
         BitWriter audio = BitWriter::buffered();
-        TrackWriter tracks(audio, analysis, frame);
+        TrackWriter tracks(audio, analysis, frame, frame_length_of(c));
         // audio_data_objs(n_objects, b_lfe): the LFE's mono_data(1), then the
         // element.
         if (s.lfe) {
@@ -1207,9 +1213,9 @@ BuiltObjectStream build_objects(const ObjectCase& c, int frames) {
     if (!setup) {
         throw std::runtime_error("no A-SPX configuration at 48 kHz");
     }
-    iclforge::ac4::detail::Analysis analysis(kFrameLength, 1);
+    iclforge::ac4::detail::Analysis analysis(frame_length_of(c), 1);
     // The bed's own analysis: its tracks are not the objects'.
-    iclforge::ac4::detail::Analysis bed_analysis(kFrameLength, 1);
+    iclforge::ac4::detail::Analysis bed_analysis(frame_length_of(c), 1);
     std::optional<OamdTimingFields> carried;
     for (int f = 0; f < frames; ++f) {
         const bool iframe = f % 4 == 0;
@@ -1226,6 +1232,7 @@ BuiltObjectStream build_objects(const ObjectCase& c, int frames) {
         iclforge::ac4::detail::TocLayout layout;
         layout.sequence_counter = f + 1;
         layout.iframe_global = iframe;
+        layout.frame_rate_index = c.film ? 1 : 13;
         iclforge::ac4::detail::TocPresentation p;
         p.groups = {0};
         p.md_compat = 3;
@@ -1236,7 +1243,7 @@ BuiltObjectStream build_objects(const ObjectCase& c, int frames) {
             // The bed's substream after the presentation's, its group first, and the
             // presentation substream of a channel-based presentation of two groups.
             BitWriter bed = BitWriter::buffered();
-            TrackWriter bed_tracks(bed, bed_analysis, f);
+            TrackWriter bed_tracks(bed, bed_analysis, f, frame_length_of(c));
             write_element(bed, bed_tracks, 5, 0, true);
             const int bed_index = static_cast<int>(frame.substreams.size());
             frame.traces.emplace_back();

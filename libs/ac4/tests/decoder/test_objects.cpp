@@ -243,7 +243,14 @@ TEST_CASE("A-JOC downmixes of one to seven signals read in both codec modes",
 TEST_CASE("the committed object streams are the builder's", "[ac4][decoder][objects]") {
     const fs::path committed = fs::path{AC4_GOLDEN_DIR} / "objects";
     const char* write_to = std::getenv("AC4_DECODER_WRITE_OBJECTS");
-    for (const ObjectCase& c : ac4_decoder_test::committed_object_cases()) {
+    std::vector<ObjectCase> cases = ac4_decoder_test::committed_object_cases();
+    // Objects beside a 5.1 bed, for the players' tests (firmware/esp-idf-host-tests). It has no
+    // syntax digest: skip_objects' tests build such streams of every kind.
+    ObjectCase beside = cases.front();
+    beside.name = "bed-ajoc-2to4";
+    beside.channels = true;
+    cases.push_back(beside);
+    for (const ObjectCase& c : cases) {
         CAPTURE(c.name);
         const BuiltObjectStream stream =
             ac4_decoder_test::build_objects(c, ac4_decoder_test::kCommittedObjectFrames);

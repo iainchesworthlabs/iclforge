@@ -1181,7 +1181,24 @@ void speakers_into(int ch_mode, bool backs, int tops, std::vector<Speaker>& out)
 // decode_by_block()'s blocks: the samples a frame leaves over, held for the
 // next, and the position of the next sample handed over.
 struct BlockQueue {
+    // An object's part of what is held, and what a block says of it but its samples.
+    struct Object {
+        ObjectKind kind = ObjectKind::kDyn;
+        bool lfe = false;
+        std::optional<Speaker> speaker;
+        std::vector<float> samples;         // kBlockSamples
+        ObjectProperties properties;        // in force at the next block's first sample
+        std::vector<ObjectUpdate> updates;  // in the held samples, counted from their first
+
+        [[nodiscard]] bool is(const DecodedObject& object) const {
+            return kind == object.kind && lfe == object.lfe && speaker == object.speaker;
+        }
+    };
+
     std::vector<std::vector<float>> held;  // per channel, kBlockSamples each
+    std::vector<Object> objects;
+    std::vector<BlockObject> object_views;  // a block's objects, for the sink
+    std::vector<std::size_t> updates_used;  // per object, of the frame being handed over
     std::size_t count = 0;                 // samples held in each
     std::vector<Speaker> speakers;
     int rate = 0;
@@ -1521,11 +1538,16 @@ struct Decoder::Impl {
     ICLFORGE_AC4_NO_EXPORT void report_metadata();
 
     // decode_by_block()'s queue: hands `frame` to `sink` in blocks, holding
-    // what is left over; returns the blocks handed over.
-    ICLFORGE_AC4_NO_EXPORT std::size_t queue(const DecodedFrame& frame, const BlockSink& sink);
+    // what is left over; returns the blocks handed over. The samples of
+    // the frame's object updates are counted afresh from their blocks' starts.
+    ICLFORGE_AC4_NO_EXPORT std::size_t queue(DecodedFrame& frame, const BlockSink& sink);
     // Hands over what the queue holds as one shorter block; returns its
     // samples.
     ICLFORGE_AC4_NO_EXPORT std::size_t drain(const BlockSink& sink);
+    // Hands `sink` the block the queue's views show, and moves the position
+    // and the objects' properties on past it.
+    ICLFORGE_AC4_NO_EXPORT void hand_over(const BlockSink& sink, std::size_t samples,
+                                          bool concealed);
 };
 
 std::expected<bool, DecodeError> Decoder::Impl::conceal_or(DecodeError error, DecodedFrame& frame) {
@@ -1636,25 +1658,14 @@ bool Decoder::Impl::drain_into(DecodedFrame& frame) {
     return frame.samples > 0;
 }
 
-std::size_t Decoder::Impl::queue(const DecodedFrame& frame, const BlockSink& sink) {
+std::size_t Decoder::Impl::queue(DecodedFrame& frame, const BlockSink& sink) {
     BlockQueue& q = blocks;
     const std::size_t channels = frame.channels.size();
-    const auto hand_over = [&](std::size_t samples, bool concealed, const auto& channel_at) {
-        q.spans.resize(channels);
-        for (std::size_t c = 0; c < channels; ++c) {
-            q.spans[c] = channel_at(c);
-        }
-        sink(PcmBlock{.channels = q.spans,
-                      .speakers = q.speakers,
-                      .samples = samples,
-                      .sample_rate_hz = q.rate,
-                      .position = q.position,
-                      .concealed = concealed});
-        q.position += samples;
-    };
-    // A block never spans two layouts or rates: what is held goes first.
+    const std::size_t objects = frame.objects.size();
+    // A block never spans two layouts, two sets of objects or two rates: what is held goes first.
     if (q.speakers.size() != frame.speakers.size() ||
-        !std::ranges::equal(q.speakers, frame.speakers) || q.rate != frame.sample_rate_hz) {
+        !std::ranges::equal(q.speakers, frame.speakers) || q.rate != frame.sample_rate_hz ||
+        !std::ranges::equal(q.objects, frame.objects, &BlockQueue::Object::is)) {
         drain(sink);
         q.speakers.assign(frame.speakers.begin(), frame.speakers.end());
         q.rate = frame.sample_rate_hz;
@@ -1662,41 +1673,88 @@ std::size_t Decoder::Impl::queue(const DecodedFrame& frame, const BlockSink& sin
         for (std::vector<float>& held : q.held) {
             held.resize(kBlockSamples);
         }
+        q.objects.resize(objects);
+        for (std::size_t o = 0; o < objects; ++o) {
+            BlockQueue::Object& held = q.objects[o];
+            held.kind = frame.objects[o].kind;
+            held.lfe = frame.objects[o].lfe;
+            held.speaker = frame.objects[o].speaker;
+            held.samples.resize(kBlockSamples);
+            held.updates.clear();
+        }
     }
+    // Substreams of different sampling frequencies can differ in length; the frame's is what plays.
+    for (DecodedObject& object : frame.objects) {
+        object.samples.resize(frame.samples);
+    }
+    q.updates_used.assign(objects, 0);
+    if (q.count == 0) {
+        for (std::size_t o = 0; o < objects; ++o) {
+            q.objects[o].properties = frame.objects[o].properties;
+        }
+    }
+    // The updates of the frame's object `o` before its sample `end`, that have not been taken yet,
+    // counted from `start` and moved on by `base`.
+    const auto take_updates = [&](std::size_t o, std::size_t start, std::size_t end,
+                                  std::size_t base) {
+        std::vector<ObjectUpdate>& updates = frame.objects[o].updates;
+        const std::size_t first = q.updates_used[o];
+        std::size_t last = first;
+        while (last < updates.size() && updates[last].sample < end) {
+            updates[last].sample = updates[last].sample - start + base;
+            ++last;
+        }
+        q.updates_used[o] = last;
+        return std::span<const ObjectUpdate>(updates).subspan(first, last - first);
+    };
     const bool concealed = frame.concealed.has_value();
     std::size_t handed = 0;
     std::size_t at = 0;
-    if (q.count > 0) {
-        const std::size_t take = std::min(kBlockSamples - q.count, frame.samples);
+    // The `count` samples of the frame from `at` on, after what is held.
+    const auto hold = [&](std::size_t count) {
         for (std::size_t c = 0; c < channels; ++c) {
-            std::copy_n(frame.channels[c].begin(), take,
+            std::copy_n(frame.channels[c].begin() + static_cast<std::ptrdiff_t>(at), count,
                         q.held[c].begin() + static_cast<std::ptrdiff_t>(q.count));
         }
-        q.count += take;
+        for (std::size_t o = 0; o < objects; ++o) {
+            BlockQueue::Object& held = q.objects[o];
+            std::copy_n(frame.objects[o].samples.begin() + static_cast<std::ptrdiff_t>(at), count,
+                        held.samples.begin() + static_cast<std::ptrdiff_t>(q.count));
+            const std::span<const ObjectUpdate> updates = take_updates(o, at, at + count, q.count);
+            held.updates.insert(held.updates.end(), updates.begin(), updates.end());
+        }
+        q.count += count;
         q.concealed = q.concealed || concealed;
-        at = take;
+        at += count;
+    };
+    if (q.count > 0) {
+        hold(std::min(kBlockSamples - q.count, frame.samples));
         if (q.count == kBlockSamples) {
-            hand_over(kBlockSamples, q.concealed,
-                      [&q](std::size_t c) { return std::span<const float>(q.held[c]); });
-            q.count = 0;
-            q.concealed = false;
+            drain(sink);
             ++handed;
         }
     }
     for (; frame.samples - at >= kBlockSamples; at += kBlockSamples) {
-        hand_over(kBlockSamples, concealed, [&frame, at](std::size_t c) {
-            return std::span<const float>(frame.channels[c]).subspan(at, kBlockSamples);
-        });
+        q.spans.resize(channels);
+        for (std::size_t c = 0; c < channels; ++c) {
+            q.spans[c] = std::span<const float>(frame.channels[c]).subspan(at, kBlockSamples);
+        }
+        q.object_views.resize(objects);
+        for (std::size_t o = 0; o < objects; ++o) {
+            q.object_views[o] = BlockObject{
+                .kind = q.objects[o].kind,
+                .lfe = q.objects[o].lfe,
+                .speaker = q.objects[o].speaker,
+                .samples =
+                    std::span<const float>(frame.objects[o].samples).subspan(at, kBlockSamples),
+                .properties = &q.objects[o].properties,
+                .updates = take_updates(o, at, at + kBlockSamples, 0)};
+        }
+        hand_over(sink, kBlockSamples, concealed);
         ++handed;
     }
     if (at < frame.samples) {
-        const std::size_t rest = frame.samples - at;
-        for (std::size_t c = 0; c < channels; ++c) {
-            std::copy_n(frame.channels[c].begin() + static_cast<std::ptrdiff_t>(at), rest,
-                        q.held[c].begin());
-        }
-        q.count = rest;
-        q.concealed = concealed;
+        hold(frame.samples - at);
     }
     return handed;
 }
@@ -1711,16 +1769,42 @@ std::size_t Decoder::Impl::drain(const BlockSink& sink) {
     for (std::size_t c = 0; c < q.held.size(); ++c) {
         q.spans[c] = std::span<const float>(q.held[c]).first(samples);
     }
+    q.object_views.resize(q.objects.size());
+    for (std::size_t o = 0; o < q.objects.size(); ++o) {
+        const BlockQueue::Object& held = q.objects[o];
+        q.object_views[o] =
+            BlockObject{.kind = held.kind,
+                        .lfe = held.lfe,
+                        .speaker = held.speaker,
+                        .samples = std::span<const float>(held.samples).first(samples),
+                        .properties = &held.properties,
+                        .updates = held.updates};
+    }
+    hand_over(sink, samples, q.concealed);
+    for (BlockQueue::Object& held : q.objects) {
+        held.updates.clear();
+    }
+    q.count = 0;
+    q.concealed = false;
+    return samples;
+}
+
+void Decoder::Impl::hand_over(const BlockSink& sink, std::size_t samples, bool concealed) {
+    BlockQueue& q = blocks;
     sink(PcmBlock{.channels = q.spans,
                   .speakers = q.speakers,
                   .samples = samples,
                   .sample_rate_hz = q.rate,
                   .position = q.position,
-                  .concealed = q.concealed});
+                  .concealed = concealed,
+                  .objects = q.object_views});
     q.position += samples;
-    q.count = 0;
-    q.concealed = false;
-    return samples;
+    // The next block starts with what this one's last updates set.
+    for (std::size_t o = 0; o < q.objects.size(); ++o) {
+        if (!q.object_views[o].updates.empty()) {
+            q.objects[o].properties = q.object_views[o].updates.back().properties;
+        }
+    }
 }
 
 const detail::PresentationTarget* Decoder::Impl::active_target(
@@ -2007,6 +2091,9 @@ void Decoder::reset() {
     impl_->ahead.ready = false;
     impl_->ahead.report.reset();
     impl_->blocks.count = 0;
+    for (BlockQueue::Object& object : impl_->blocks.objects) {
+        object.updates.clear();
+    }
     impl_->blocks.concealed = false;
     impl_->blocks.position = 0;
     impl_->latency = 0;
