@@ -392,7 +392,8 @@ void Decorrelator<Real>::reset() noexcept {
 }
 
 template <typename Real>
-void Decorrelator<Real>::process(std::span<const Complex> in, std::span<Complex> out, int num_ts) noexcept {
+void Decorrelator<Real>::process(std::span<const Complex> in, std::span<Complex> out, int num_ts,
+                                 Real gain) noexcept {
     const std::size_t n = at(num_ts);
     if (num_ts <= 0 || num_ts > kMaxSlots || in.size() < n * kSubbands || out.size() < n * kSubbands) {
         return;
@@ -400,6 +401,7 @@ void Decorrelator<Real>::process(std::span<const Complex> in, std::span<Complex>
     // Per subband: x[ts - k] for k up to kInputHistory, and y[ts - i] for i
     // up to kOutputHistory, from the history before slot 0 (Pseudocode 111's
     // NOTE: negative indices reach the frames before).
+    const bool scaled = gain != Real{1};
     constexpr auto kIn = static_cast<std::size_t>(kInputHistory);
     constexpr auto kOut = static_cast<std::size_t>(kOutputHistory);
     std::array<Complex, kIn + static_cast<std::size_t>(kMaxSlots)> x{};
@@ -417,7 +419,7 @@ void Decorrelator<Real>::process(std::span<const Complex> in, std::span<Complex>
             y[k] = y_history_[k * kSubbands + s];
         }
         for (std::size_t ts = 0; ts < n; ++ts) {
-            x[kIn + ts] = in[ts * kSubbands + s];
+            x[kIn + ts] = scaled ? gain * in[ts * kSubbands + s] : in[ts * kSubbands + s];
         }
         if constexpr (dsp::tiered::kFixed<Real>) {
             // a[0] is 1 in every table, so there is nothing to divide by.

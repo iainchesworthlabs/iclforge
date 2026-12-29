@@ -84,15 +84,9 @@ template <typename R>
     }
 }
 
-using SigQscf = std::array<std::array<int, aspx::kMaxSbgMaster>, kMaxEnv>;
-using NoiseQscf = std::array<std::array<int, aspx::kMaxSbgNoise>, kMaxNoiseEnv>;
-
-struct Envelopes {
-    SigQscf qscf_sig{};
-    NoiseQscf qscf_noise{};
-    std::array<std::array<Energy, aspx::kMaxSbgMaster>, kMaxEnv> scf_sig{};
-    std::array<std::array<Energy, aspx::kMaxSbgNoise>, kMaxNoiseEnv> scf_noise{};
-};
+using SigQscf = decltype(AspxEnvelopes::qscf_sig);
+using NoiseQscf = decltype(AspxEnvelopes::qscf_noise);
+using Envelopes = AspxEnvelopes;
 
 // A value of aspx_data_sig or aspx_data_noise: huff_decode() for the first
 // value of an envelope coded along frequency, huff_decode_diff() for the
@@ -265,12 +259,12 @@ using EnvelopeMatrix = AspxScratch::EnvelopeMatrix;
 // envelopes are decoded.
 class ChannelAssembly {
    public:
-    ChannelAssembly(const AspxFrame& frame, const aspx::SubbandGroups& groups,
-                    const aspx::PatchTables& patches, AspxChannelIo& io, const Envelopes& envelopes,
-                    AspxScratch& scratch)
+    ChannelAssembly(const AspxFrame& frame, const AspxTables& tables, AspxChannelIo& io,
+                    const Envelopes& envelopes, AspxScratch& scratch)
         : frame_(frame),
-          g_(groups),
-          p_(patches),
+          g_(tables.groups),
+          p_(tables.patches),
+          cubic_(tables.cubic),
           io_(io),
           c_(*io.data),
           f_(io.data->framing),
@@ -318,6 +312,7 @@ class ChannelAssembly {
     const AspxFrame& frame_;
     const aspx::SubbandGroups& g_;
     const aspx::PatchTables& p_;
+    const aspx::CubicBasis& cubic_;
     AspxChannelIo& io_;
     const AspxChannel& c_;
     const AspxFraming& f_;
@@ -339,7 +334,9 @@ class ChannelAssembly {
 void ChannelAssembly::run(std::vector<QmfValue>& q_high) {
     ICLFORGE_ZONE_SCOPED_N("ac4_aspx");
     const int q_low_slots = frame_.num_qmf_timeslots + frame_.ts_offset_hfgen;
-    q_high.assign(at(q_low_slots) * kSubbands, QmfValue{});
+    // The A-SPX range's subbands of each slot alone, every one of which is written: a slot of the
+    // interval by the generator and the others by assemble().
+    q_high.resize(at(q_low_slots) * at(g_.num_sb_aspx));
     const aspx::HfGeneratorInput<Real> in{
         .q_low_ext = io_.ext,
         .num_qmf_timeslots = frame_.num_qmf_timeslots,
@@ -348,8 +345,9 @@ void ChannelAssembly::run(std::vector<QmfValue>& q_high) {
         .ts_end = ts_end(),
         .preflat = frame_.config->preflat,
         .tna_mode = std::span<const std::uint8_t>(c_.tna_mode).first(at(g_.num_sbg_noise)),
+        .cubic = &cubic_,
     };
-    aspx::generate_high_band<Real>(g_, p_, in, st_.hf, q_high);
+    aspx::generate_high_band<Real>(g_, p_, in, st_.hf, q_high, g_.num_sb_aspx, g_.sbx);
     p_sine_at_end_ = st_.tsg_ptr_prev == st_.num_atsg_sig_prev ? 0 : -1;
     estimate(q_high);
     map_scale_factors();
@@ -368,6 +366,7 @@ void ChannelAssembly::run(std::vector<QmfValue>& q_high) {
 // (libs/ac4/ERRATA.md, "The estimated envelope's time divisor").
 void ChannelAssembly::estimate(std::span<const QmfValue> q_high) {
     const int sbx = g_.sbx;
+    const std::size_t nsb = at(g_.num_sb_aspx);
     for (int atsg = 0; atsg < f_.num_env; ++atsg) {
         const std::span<const std::uint8_t> table = signal_table(g_, f_.atsg_freqres[at(atsg)]);
         const int tsa = f_.atsg_sig[at(atsg)] * frame_.num_ts_in_ats;
@@ -385,13 +384,13 @@ void ChannelAssembly::estimate(std::span<const QmfValue> q_high) {
                 const int hi = table[at(sbg + 1)];
                 for (int ts = tsa; ts < tsz; ++ts) {
                     for (int j = lo; j < hi; ++j) {
-                        est += dsp::tiered::energy_of(q_high[at(ts) * kSubbands + at(j)]);
+                        est += dsp::tiered::energy_of(q_high[at(ts) * nsb + at(j - sbx)]);
                     }
                 }
                 est /= static_cast<Energy>(hi - lo);
             } else {
                 for (int ts = tsa; ts < tsz; ++ts) {
-                    est += dsp::tiered::energy_of(q_high[at(ts) * kSubbands + at(sb + sbx)]);
+                    est += dsp::tiered::energy_of(q_high[at(ts) * nsb + at(sb)]);
                 }
             }
             est_sig_[at(atsg)][at(sb)] = est / length;
@@ -557,26 +556,28 @@ void ChannelAssembly::limit() {
 // ones the previous interval used, whatever its borders, and time counts from
 // the interval's first QMF slot (libs/ac4/ERRATA.md, "The noise and tone
 // generators' indices").
-// In place: `buffer` holds the high band and leaves holding Y, which is zero wherever
-// Pseudocode 106 writes nothing (each assembled value reads the high band only where it is
+// In place: `buffer` holds the high band and leaves holding Y, which is zero in every slot
+// Pseudocode 106 does not write (each assembled value reads the high band only where it is
 // written, and nothing reads the high band after this).
 void ChannelAssembly::assemble(std::span<QmfValue> buffer) {
     const int sbx = g_.sbx;
     const int nsb = g_.num_sb_aspx;
     const int first = ts_begin();
     const int last = ts_end();
-    const auto slot_of = [buffer](int ts) { return buffer.subspan(at(ts) * kSubbands, kSubbands); };
+    const auto slot_of = [buffer, nsb](int ts) { return buffer.subspan(at(ts * nsb), at(nsb)); };
     // Pseudocode 106: the slots before this interval are the last one's.
     for (int ts = 0; ts < first; ++ts) {
         const std::span<QmfValue> slot = slot_of(ts);
         if (ts < st_.y_prev_slots) {
-            std::copy_n(st_.y_prev.begin() + static_cast<std::ptrdiff_t>(at(ts) * kSubbands),
-                        kSubbands, slot.begin());
+            std::copy_n(
+                st_.y_prev.begin() + static_cast<std::ptrdiff_t>(at(ts) * kSubbands + at(sbx)), nsb,
+                slot.begin());
         } else {
             std::ranges::fill(slot, QmfValue{});
         }
     }
-    for (int ts = std::max(first, last); ts < static_cast<int>(buffer.size() / kSubbands); ++ts) {
+    for (int ts = std::max(first, last); ts < frame_.num_qmf_timeslots + frame_.ts_offset_hfgen;
+         ++ts) {
         std::ranges::fill(slot_of(ts), QmfValue{});
     }
     const int noise_base = frame_.master_reset ? 0 : st_.noise_index;
@@ -593,12 +594,10 @@ void ChannelAssembly::assemble(std::span<QmfValue> buffer) {
         for (int sb = 0; sb < nsb; ++sb) {
             noise_index = (noise_base + nsb * (ts - first) + sb + 1) % 512;
             const Real sign = (sb + sbx) % 2 == 0 ? Real{1} : Real{-1};
-            slot[at(sb + sbx)] = assembled<Real>(sig_gain_[at(atsg)][at(sb)], slot[at(sb + sbx)],
-                                                 noise_lev_[at(atsg)][at(sb)], noise_index,
-                                                 sine_lev_[at(atsg)][at(sb)], sign, sine_index);
+            slot[at(sb)] = assembled<Real>(sig_gain_[at(atsg)][at(sb)], slot[at(sb)],
+                                           noise_lev_[at(atsg)][at(sb)], noise_index,
+                                           sine_lev_[at(atsg)][at(sb)], sign, sine_index);
         }
-        std::fill_n(slot.begin(), sbx, QmfValue{});
-        std::fill(slot.begin() + sbx + nsb, slot.end(), QmfValue{});
     }
     if (last > first) {
         st_.noise_index = noise_index;
@@ -626,7 +625,7 @@ void ChannelAssembly::interleave(std::span<const QmfValue> y) {
     for (int ts = 0; ts < frame_.num_qmf_timeslots; ++ts) {
         const std::span<const QmfValue> delayed =
             io_.ext.subspan(at(ts + aspx::kTsOffsetHfadj) * kSubbands, kSubbands);
-        const std::span<const QmfValue> extension = y.subspan(at(ts) * kSubbands, kSubbands);
+        const std::span<const QmfValue> extension = y.subspan(at(ts * (sbz - sbx)), at(sbz - sbx));
         const std::span<QmfValue> out = io_.out.subspan(at(ts) * kSubbands, kSubbands);
         const bool tic = c_.tic_used_in_slot[at(ts / frame_.num_ts_in_ats)];
         for (int sb = 0; sb < static_cast<int>(kSubbands); ++sb) {
@@ -634,8 +633,8 @@ void ChannelAssembly::interleave(std::span<const QmfValue> y) {
                 out[at(sb)] = delayed[at(sb)];
             } else if (sb < sbz) {
                 out[at(sb)] = c_.fic_used_in_sfb[at(high_group[at(sb)])]
-                                  ? delayed[at(sb)] + extension[at(sb)]
-                                  : extension[at(sb)];
+                                  ? delayed[at(sb)] + extension[at(sb - sbx)]
+                                  : extension[at(sb - sbx)];
             } else {
                 out[at(sb)] = QmfValue{};
             }
@@ -645,9 +644,12 @@ void ChannelAssembly::interleave(std::span<const QmfValue> y) {
 
 void ChannelAssembly::keep(std::span<const QmfValue> y) {
     const int past = std::max(0, ts_end() - frame_.num_qmf_timeslots);
-    const auto from = static_cast<std::ptrdiff_t>(at(frame_.num_qmf_timeslots) * kSubbands);
-    const auto count = static_cast<std::ptrdiff_t>(at(past) * kSubbands);
-    st_.y_prev.assign(y.begin() + from, y.begin() + from + count);
+    st_.y_prev.assign(at(past) * kSubbands, QmfValue{});
+    for (int ts = 0; ts < past; ++ts) {
+        std::ranges::copy(
+            y.subspan(at((frame_.num_qmf_timeslots + ts) * g_.num_sb_aspx), at(g_.num_sb_aspx)),
+            st_.y_prev.begin() + static_cast<std::ptrdiff_t>(at(ts) * kSubbands + at(g_.sbx)));
+    }
     st_.y_prev_slots = past;
     st_.tsg_ptr_prev = f_.tsg_ptr;
     st_.num_atsg_sig_prev = f_.num_env;
@@ -680,8 +682,11 @@ AspxInterval aspx_interval(const AspxFraming& framing, int num_ts_in_ats) noexce
             .last = framing.atsg_sig[at(framing.num_env)] * num_ts_in_ats};
 }
 
-ParseResult aspx_tables(const AspxFrame& frame, aspx::SubbandGroups& groups,
-                        aspx::PatchTables& patches) {
+namespace {
+
+// The subband group tables for `frame`, as Pseudocodes 67 to 74 derive them.
+[[nodiscard]] ParseResult aspx_tables(const AspxFrame& frame, aspx::SubbandGroups& groups,
+                                      aspx::PatchTables& patches) {
     const AspxConfig& config = *frame.config;
     const aspx::FrequencyConfig frequency{.master_freq_scale = config.master_freq_scale,
                                           .start_freq = config.start_freq,
@@ -699,15 +704,43 @@ ParseResult aspx_tables(const AspxFrame& frame, aspx::SubbandGroups& groups,
     return {};
 }
 
-ParseResult check_aspx(const AspxFrame& frame, std::span<const AspxChannel* const> channels) {
+}  // namespace
+
+const AspxTables* AspxTableCache::find(const AspxFrame& frame) {
+    const AspxConfig& config = *frame.config;
+    const Key key = {config.master_freq_scale, config.start_freq,          config.stop_freq,
+                     config.noise_sbg,         frame.xover_subband_offset, frame.base_48k ? 1 : 0};
+    if (entries_.empty()) {
+        entries_.resize(kEntries);
+    }
+    const auto known = std::ranges::find(entries_, std::optional<Key>(key), &Entry::key);
+    const auto with_cubic = [&](Entry& entry) {
+        entry.used = ++uses_;
+        if (config.preflat) {
+            aspx::prepare_cubic_basis<Real>(entry.tables.groups.sbx, entry.tables.cubic);
+        }
+        return &entry.tables;
+    };
+    if (known != entries_.end()) {
+        return with_cubic(*known);
+    }
+    Entry& entry = *std::ranges::min_element(entries_, {}, &Entry::used);
+    entry.key.reset();
+    if (!aspx_tables(frame, entry.tables.groups, entry.tables.patches)) {
+        return nullptr;
+    }
+    entry.key = key;
+    return with_cubic(entry);
+}
+
+ParseResult check_aspx(const AspxFrame& frame, std::span<const AspxChannel* const> channels,
+                       AspxTableCache& tables) {
     if (channels.empty() || channels.size() > 2 || frame.config == nullptr) {
         return fail(DecodeError::kInvalidStream,
                     "an A-SPX element of neither one nor two channels");
     }
-    aspx::SubbandGroups groups;
-    aspx::PatchTables patches;
-    if (auto ok = aspx_tables(frame, groups, patches); !ok) {
-        return ok;
+    if (tables.find(frame) == nullptr) {
+        return fail(DecodeError::kInvalidStream, "an A-SPX configuration with no tables");
     }
     const int q_low_slots = frame.num_qmf_timeslots + frame.ts_offset_hfgen;
     for (const AspxChannel* data : channels) {
@@ -720,49 +753,54 @@ ParseResult check_aspx(const AspxFrame& frame, std::span<const AspxChannel* cons
 }
 
 ParseResult decode_aspx(const AspxFrame& frame, std::span<AspxChannelIo> channels) {
-    const auto scratch = std::make_unique<AspxScratch>();
-    return decode_aspx(frame, channels, *scratch);
-}
-
-ParseResult decode_aspx(const AspxFrame& frame, std::span<AspxChannelIo> channels,
-                        AspxScratch& scratch) {
     std::array<const AspxChannel*, 2> parsed{};
     for (std::size_t c = 0; c < channels.size() && c < parsed.size(); ++c) {
         parsed[c] = channels[c].data;
     }
-    if (auto ok = check_aspx(frame, std::span<const AspxChannel* const>(parsed).first(
-                                        std::min(channels.size(), parsed.size())));
+    AspxTableCache cache;
+    if (auto ok = check_aspx(frame,
+                             std::span<const AspxChannel* const>(parsed).first(
+                                 std::min(channels.size(), parsed.size())),
+                             cache);
         !ok) {
         return ok;
     }
-    aspx::SubbandGroups groups;
-    aspx::PatchTables patches;
-    (void)aspx_tables(frame, groups, patches);
+    const AspxTables& tables = *cache.find(frame);
+    std::array<AspxEnvelopes, 2> envelopes{};
+    aspx_envelopes(frame, tables, channels, envelopes);
+    const auto scratch = std::make_unique<AspxScratch>();
+    for (std::size_t c = 0; c < channels.size(); ++c) {
+        assemble_aspx(frame, tables, channels[c], envelopes[c], *scratch);
+    }
+    return {};
+}
+
+void aspx_envelopes(const AspxFrame& frame, const AspxTables& tables,
+                    std::span<const AspxChannelIo> channels, std::span<AspxEnvelopes> envelopes) {
     // Pseudocodes 80 to 84 for every channel first: a balanced pair's scale
     // factors come from both.
-    std::array<Envelopes, 2> envelopes{};
     for (std::size_t c = 0; c < channels.size(); ++c) {
         const AspxChannel& data = *channels[c].data;
         const int delta = c == 1 && frame.balance ? 2 : 1;
-        signal_qscf(data, groups, delta, *channels[c].state, envelopes[c].qscf_sig);
-        noise_qscf(data, groups, delta, *channels[c].state, envelopes[c].qscf_noise);
+        envelopes[c] = {};
+        signal_qscf(data, tables.groups, delta, *channels[c].state, envelopes[c].qscf_sig);
+        noise_qscf(data, tables.groups, delta, *channels[c].state, envelopes[c].qscf_noise);
     }
     if (channels.size() == 2 && frame.balance) {
-        dequantise_balance(*channels[0].data, groups, envelopes[0], envelopes[1]);
+        dequantise_balance(*channels[0].data, tables.groups, envelopes[0], envelopes[1]);
     } else {
         for (std::size_t c = 0; c < channels.size(); ++c) {
-            dequantise(*channels[c].data, groups, envelopes[c]);
+            dequantise(*channels[c].data, tables.groups, envelopes[c]);
         }
     }
+}
+
+void assemble_aspx(const AspxFrame& frame, const AspxTables& tables, AspxChannelIo& channel,
+                   const AspxEnvelopes& envelopes, AspxScratch& scratch) {
     // The high band of Q_low's slots, generated and then assembled in place into Y (Pseudocode
-    // 106 reads each value only where it writes it): 19 KB at a 2048-sample frame at the float
-    // and fixed tiers, one buffer for the element's channels, freed when they are done.
-    std::vector<QmfValue> high;
-    for (std::size_t c = 0; c < channels.size(); ++c) {
-        ChannelAssembly(frame, groups, patches, channels[c], envelopes[c], scratch).run(high);
-        keep_envelopes(*channels[c].data, groups, envelopes[c], *channels[c].state);
-    }
-    return {};
+    // 106 reads each value only where it writes it).
+    ChannelAssembly(frame, tables, channel, envelopes, scratch).run(scratch.high);
+    keep_envelopes(*channel.data, tables.groups, envelopes, *channel.state);
 }
 
 }  // namespace iclforge::ac4::detail

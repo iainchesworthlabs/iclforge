@@ -26,75 +26,75 @@ constexpr std::array<std::array<S, 2>, 4> kCoupled = {{{S::kLeftSurround, S::kLe
                                                        {S::kTopFrontLeft, S::kTopBackLeft},
                                                        {S::kTopFrontRight, S::kTopBackRight}}};
 
-[[nodiscard]] std::vector<Real>* channel(std::span<const Speaker> speakers,
-                                         std::span<std::vector<Real>> time,
-                                         Speaker speaker) noexcept {
-    for (std::size_t c = 0; c < speakers.size() && c < time.size(); ++c) {
-        if (speakers[c] == speaker) {
-            return &time[c];
-        }
-    }
-    return nullptr;
-}
-
-void scale(std::vector<Real>& samples, Real gain) noexcept {
-    for (Real& x : samples) {
-        x *= gain;
-    }
-}
-
 }  // namespace
 
-void apply_scpl(int codec_mode, DecodingMode decoding, bool fronts,
-                std::span<const Speaker> speakers, std::span<std::vector<Real>> time) {
-    if (codec_mode != immersive_mode::kScpl && codec_mode != immersive_mode::kAspxScpl) {
-        return;
+bool couples_in_time(int codec_mode) noexcept {
+    return codec_mode == immersive_mode::kScpl || codec_mode == immersive_mode::kAspxScpl;
+}
+
+std::vector<ScplPart> scpl_parts(int codec_mode, DecodingMode decoding, bool fronts,
+                                 std::span<const Speaker> speakers) {
+    std::vector<ScplPart> parts;
+    if (!couples_in_time(codec_mode)) {
+        return parts;
     }
     const bool scpl = codec_mode == immersive_mode::kScpl;
     const Real c_gain = scpl ? Real{2} : Real{1};
-    if (decoding == DecodingMode::kCore) {
-        for (std::size_t c = 0; c < speakers.size() && c < time.size(); ++c) {
-            if (speakers[c] != S::kLfe) {
-                scale(time[c], c_gain);
+    const Real m_gain = scpl ? kSqrt2Real : Real{1};
+    const auto place = [&](Speaker speaker) {
+        const auto it = std::ranges::find(speakers, speaker);
+        return it == speakers.end() ? -1 : static_cast<int>(it - speakers.begin());
+    };
+    std::vector<bool> paired(speakers.size(), false);
+    // gain x 2 x (1/2, 1/2; 1/2, -1/2).
+    const auto couple = [&](Speaker first, Speaker second, Real gain) {
+        const ScplPart part{.first = place(first), .second = place(second), .gain = gain};
+        if (part.first >= 0 && part.second >= 0) {
+            parts.push_back(part);
+            paired[static_cast<std::size_t>(part.first)] = true;
+            paired[static_cast<std::size_t>(part.second)] = true;
+        }
+    };
+    const bool full = decoding == DecodingMode::kFull;
+    if (full) {
+        if (fronts) {
+            couple(S::kLeft, S::kLeftScreen, Real{1});
+            couple(S::kRight, S::kRightScreen, Real{1});
+        }
+        for (const auto& [first, second] : kCoupled) {
+            couple(first, second, m_gain);
+        }
+    }
+    for (std::size_t c = 0; c < speakers.size(); ++c) {
+        if (paired[c]) {
+            continue;
+        }
+        // Table 23, b_5fronts 0: L and R are c_gain times A'' and B''; with b_5fronts only C is
+        // c_gain times its signal, and the pairs above carry no c_gain. Table 24: all but the LFE.
+        const Speaker speaker = speakers[c];
+        const bool front =
+            speaker == S::kCentre || (!fronts && (speaker == S::kLeft || speaker == S::kRight));
+        const bool gained = full ? front : speaker != S::kLfe;
+        parts.push_back({.first = static_cast<int>(c), .gain = gained ? c_gain : Real{1}});
+    }
+    return parts;
+}
+
+void apply_scpl(const ScplPart& part, std::span<Real> first, std::span<Real> second) noexcept {
+    if (part.second < 0) {
+        if (part.gain != Real{1}) {
+            for (Real& x : first) {
+                x *= part.gain;
             }
         }
         return;
     }
-    // Table 23, b_5fronts 0: L and R are c_gain times A'' and B''; with b_5fronts only C is c_gain
-    // times its signal, and L, Lscr, R and Rscr come of the pairs (A'', L'') and (B'', M'')
-    // below, which carry no c_gain.
-    const auto scale_front = [&](Speaker speaker) {
-        if (std::vector<Real>* samples = channel(speakers, time, speaker)) {
-            scale(*samples, c_gain);
-        }
-    };
-    if (!fronts) {
-        scale_front(S::kLeft);
-        scale_front(S::kRight);
-    }
-    scale_front(S::kCentre);
-    // gain x 2 x (1/2, 1/2; 1/2, -1/2).
-    const auto couple = [&](Speaker first, Speaker second, Real gain) {
-        std::vector<Real>* x = channel(speakers, time, first);
-        std::vector<Real>* y = channel(speakers, time, second);
-        if (x == nullptr || y == nullptr) {
-            return;
-        }
-        const std::size_t n = std::min(x->size(), y->size());
-        for (std::size_t i = 0; i < n; ++i) {
-            const Real sum = (*x)[i] + (*y)[i];
-            const Real difference = (*x)[i] - (*y)[i];
-            (*x)[i] = gain * sum;
-            (*y)[i] = gain * difference;
-        }
-    };
-    if (fronts) {
-        couple(S::kLeft, S::kLeftScreen, Real{1});
-        couple(S::kRight, S::kRightScreen, Real{1});
-    }
-    const Real m_gain = scpl ? kSqrt2Real : Real{1};
-    for (const auto& [first, second] : kCoupled) {
-        couple(first, second, m_gain);
+    const std::size_t n = std::min(first.size(), second.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        const Real sum = first[i] + second[i];
+        const Real difference = first[i] - second[i];
+        first[i] = part.gain * sum;
+        second[i] = part.gain * difference;
     }
 }
 

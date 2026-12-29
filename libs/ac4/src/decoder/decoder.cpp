@@ -1209,6 +1209,9 @@ struct Decoder::Impl {
         std::optional<detail::OamdCommonData> common;
     };
     std::map<int, OamdGroupState> oamd;
+    // Of the frame being decoded, the state of each object substream's OAMD substream by its
+    // place in the capture.
+    std::vector<std::pair<std::size_t, OamdGroupState>> object_groups;
     // decode()'s reconstruction state, keyed as `audio` is.
     std::map<int, detail::SubstreamPcm> pcm;
     std::optional<int> previous_sequence_counter;
@@ -1327,10 +1330,20 @@ struct Decoder::Impl {
     // The objects of one object audio member of the presentation, decoded,
     // their metadata applied, into `frame`. With `drain`, a frame of silence
     // in place of the member's own content, and no metadata of the frame's.
-    // `use` is what the target of an alternative presentation says of it.
+    // `use` is what the target of an alternative presentation says of it, and `group` what its
+    // OAMD substream has sent up to this frame (group_of()), or null.
     [[nodiscard]] ICLFORGE_AC4_NO_EXPORT detail::ParseResult decode_objects(
         const CapturedAudio& member, const detail::FrameInputs& base, const detail::TargetUse& use,
-        DecodedFrame& frame, bool drain = false);
+        const OamdGroupState* group, DecodedFrame& frame, bool drain = false);
+
+    // The state of the OAMD substream that `member`'s objects belong to, or null.
+    [[nodiscard]] const OamdGroupState* group_of(const CapturedAudio& member) const {
+        if (!member.oamd_key) {
+            return nullptr;
+        }
+        const auto group = oamd.find(*member.oamd_key);
+        return group != oamd.end() ? &group->second : nullptr;
+    }
 
     // The target of the captured frame's presentation, an alternative one,
     // for the device the output plays on; null for any other presentation.
@@ -1599,7 +1612,7 @@ bool Decoder::Impl::drain_into(DecodedFrame& frame) {
         if (std::ranges::find(last_objects, member.state_key) == last_objects.end()) {
             continue;
         }
-        if (!decode_objects(member, inputs, {}, frame, /*drain=*/true)) {
+        if (!decode_objects(member, inputs, {}, group_of(member), frame, /*drain=*/true)) {
             return false;
         }
     }
@@ -1734,7 +1747,8 @@ const detail::PresentationTarget* Decoder::Impl::active_target(
 
 detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
                                                   const detail::FrameInputs& base,
-                                                  const detail::TargetUse& use, DecodedFrame& frame,
+                                                  const detail::TargetUse& use,
+                                                  const OamdGroupState* group, DecodedFrame& frame,
                                                   bool drain) {
     // The objects' PCM: the substream's element, then A-JOC in full
     // decoding, with the output level gain alone (SubstreamPcm).
@@ -1801,12 +1815,10 @@ detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
     if (member.object_common) {
         frame.object_common = member.object_common;
     }
-    if (member.oamd_key) {
-        if (const auto group = oamd.find(*member.oamd_key); group != oamd.end()) {
-            group_timing = group->second.timing;
-            if (group->second.common && !member.object_common) {
-                frame.object_common = group->second.common->data;
-            }
+    if (group != nullptr) {
+        group_timing = group->timing;
+        if (group->common && !member.object_common) {
+            frame.object_common = group->common->data;
         }
     }
     const detail::OamdDynData* dyn = nullptr;
@@ -2730,6 +2742,36 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
         }
     }
     inputs.drc = detail::drc_frame_values(d.config.output, dialnorm, drc_state, drc_frame);
+    // What the OAMD substreams have sent up to this frame, which the next frame's syntax writes to.
+    d.object_groups.clear();
+    for (std::size_t m = 0; m < capture.audio.size(); ++m) {
+        if (const Impl::OamdGroupState* const group =
+                is_object(m) ? d.group_of(capture.audio[m]) : nullptr) {
+            d.object_groups.emplace_back(m, *group);
+        }
+    }
+    // The next frame's syntax, read on the executor's other lane while this frame is
+    // reconstructed (D14i). Everything this frame takes from what the stream carries is in
+    // `inputs`, `capture`, `plan`, d.object_groups and the substreams' own state by now, and in the
+    // mixing states, which no syntax writes. Concealment reads the rest, so that a frame that ends
+    // in it joins the other lane first.
+    struct AheadJoin {
+        Impl& d;
+        bool active = false;
+        void finish() {
+            if (std::exchange(active, false)) {
+                d.finish_ahead();
+            }
+        }
+        ~AheadJoin() { finish(); }
+    } join{d};
+    if (!next.empty()) {
+        join.active = d.start_ahead(next);
+    }
+    const auto conceal = [&](DecodeError error) {
+        join.finish();
+        return d.conceal_or(error, frame);
+    };
     // The presentation's object audio substreams, each decoded apart.
     const detail::PresentationTarget* const target = d.active_target(plan, channel_anchor);
     frame.object_common.reset();
@@ -2751,11 +2793,15 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
                 continue;
             }
         }
+        const auto sent = std::ranges::find(d.object_groups, m,
+                                            &std::pair<std::size_t, Impl::OamdGroupState>::first);
+        const Impl::OamdGroupState* const group =
+            sent != d.object_groups.end() ? &sent->second : nullptr;
         if (const detail::ParseResult decoded =
-                d.decode_objects(capture.audio[m], inputs, detail::use_of(target, m), frame);
+                d.decode_objects(capture.audio[m], inputs, detail::use_of(target, m), group, frame);
             !decoded) {
             d.refusal = decoded.error().reason;
-            return d.conceal_or(decoded.error().error, frame);
+            return conceal(decoded.error().error);
         }
         d.last_objects.push_back(capture.audio[m].state_key);
         d.latency = d.pcm[capture.audio[m].state_key].output_delay_samples();
@@ -2765,7 +2811,7 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
         // A presentation of object audio alone, which this decoder was told to leave undecoded:
         // there is nothing in it to play.
         d.refusal = "a presentation of object audio alone, which this decoder is set not to decode";
-        return d.conceal_or(DecodeError::kUnsupported, frame);
+        return conceal(DecodeError::kUnsupported);
     }
     if (!channel_anchor) {
         // A presentation of object audio alone: no channels, but an
@@ -2774,7 +2820,7 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
         frame.speakers.clear();
         if (const detail::ParseResult rendered = d.render_isf(frame); !rendered) {
             d.refusal = rendered.error().reason;
-            return d.conceal_or(rendered.error().error, frame);
+            return conceal(rendered.error().error);
         }
         frame.samples = d.object_samples;
         d.last_key.reset();
@@ -2793,23 +2839,6 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
         detail::downmix_values(capture.presentation_read ? &capture.presentation : nullptr, main.content.metadata);
     inputs.downmix.device = d.config.output.target_device;
     inputs.mix = d.mix_values(plan, anchor, dialnorm);
-    // The next frame's syntax, read on the executor's other lane while this frame is
-    // reconstructed (D14i): where this frame has no object audio, whose reconstruction reads
-    // what a later frame's syntax writes. Everything this frame takes from what the stream
-    // carries is in `inputs`, `capture`, `plan` and the substreams' own state by now.
-    struct AheadJoin {
-        Impl& d;
-        bool active = false;
-        ~AheadJoin() {
-            if (active) {
-                d.finish_ahead();
-            }
-        }
-    } join{d};
-    if (!next.empty() && capture.oamd.empty() &&
-        std::ranges::none_of(std::views::iota(std::size_t{0}, capture.audio.size()), is_object)) {
-        join.active = d.start_ahead(next);
-    }
     // The presentation's other substreams, each as far as the QMF domain,
     // after its own dialogue enhancement; the dialogue enhancement substream
     // is the waveform of the main substream's hybrid method.
@@ -2839,7 +2868,7 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
                                   d.scratch_speakers);
             !decoded) {
             d.refusal = decoded.error().reason;
-            return d.conceal_or(decoded.error().error, frame);
+            return conceal(decoded.error().error);
         }
         const detail::MixSource out = member_pcm.qmf_output(member.state_key);
         if (plan.members[m].role == Role::kDialogueEnhancement) {
@@ -2855,11 +2884,11 @@ std::expected<bool, DecodeError> Decoder::Impl::decode_into(
         d.pcm[main.state_key].decode(main.context, main.content, inputs, frame.channels, frame.speakers);
     if (!decoded) {
         d.refusal = decoded.error().reason;
-        return d.conceal_or(decoded.error().error, frame);
+        return conceal(decoded.error().error);
     }
     if (const detail::ParseResult rendered = d.render_isf(frame); !rendered) {
         d.refusal = rendered.error().reason;
-        return d.conceal_or(rendered.error().error, frame);
+        return conceal(rendered.error().error);
     }
     frame.samples = frame.channels.empty() ? 0 : frame.channels.front().size();
     d.latency = d.pcm[main.state_key].output_delay_samples();

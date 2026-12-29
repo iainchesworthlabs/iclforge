@@ -47,7 +47,7 @@ struct AjocQuantHistory {
 // de_max_gain) x 3 dB (Part 1 clause 4.3.14.3.2), where a configuration is in
 // force.
 struct AjocFrameValues {
-    ajoc::FrameParameters params;
+    ajoc::DecodedParameters params;
     bool de = false;
     std::vector<std::uint8_t> dialogue;
     std::vector<double> coeff;
@@ -63,20 +63,19 @@ struct AjocFrameValues {
                                       AjocQuantHistory& history, AjocFrameValues& out);
 
 // What A-JOC carries from frame to frame: the core's reconstruction state,
-// held on the heap for its decorrelators' history (seven of them), and the
-// objects' matrices.
+// held on the heap for its decorrelators' history (seven of them).
 class AjocStage {
    public:
     AjocStage();
 
     void reset();
 
-    // Full decoding: the upmix objects from `inputs` (QinAJOC's order) into
-    // `objects`, sized here, with dialogue enhancement at G_DE `dialogue_db`
-    // (clause 5.8.2.3).
+    // Full decoding: the upmix objects from `inputs` (QinAJOC's order), each
+    // given to `objects` when it is made, with dialogue enhancement at G_DE
+    // `dialogue_db` (clause 5.8.2.3), on `executor`'s lanes where it has them.
     void reconstruct(const AjocFrameValues& values, double dialogue_db, int num_ts,
-                     std::span<const QmfMatrix> inputs,
-                     std::vector<std::vector<QmfValue>>& objects);
+                     std::span<const QmfMatrix> inputs, ajoc::ObjectSink<Real>& objects,
+                     Executor* executor);
 
     // Core decoding: dialogue enhancement on `inputs` in place (clause
     // 5.8.2.4), where G_DE is above 0 dB and the stream names dialogue
@@ -93,7 +92,6 @@ class AjocStage {
     // A-JOC holds none, and one just made is in the first frame's state.
     [[nodiscard]] ajoc::Reconstruction<Real>& reconstruction();
     std::unique_ptr<ajoc::Reconstruction<Real>> reconstruction_;
-    std::vector<std::vector<QmfValue>*> outputs_;
 };
 
 }  // namespace iclforge::ac4::detail

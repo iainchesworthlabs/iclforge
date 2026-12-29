@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -19,6 +20,7 @@
 
 #include "core/aspx/frequency_tables.hpp"
 #include "core/aspx/hf_generator.hpp"
+#include "core/aspx/unpacked_double.hpp"
 #include "iclforge/dsp/detail/complex.hpp"
 
 namespace {
@@ -373,4 +375,47 @@ TEST_CASE("the chirp factors follow Table 195 and Pseudocode 88's smoothing", "[
     run(0);  // 0.013876953125, under 1/64: 0
     CHECK(state.chirp_prev[0] == 0.0);
     CHECK(state.chirp_prev[2] == 0.0);  // past num_sbg_noise
+}
+
+TEST_CASE("the unpacked doubles of the cubic fit give the values that a double gives",
+          "[ac4][core][aspx]") {
+    const auto packed = [](const aspx::UnpackedDouble& value) {
+        const double magnitude = std::ldexp(static_cast<double>(value.mantissa), value.exponent);
+        return value.negative ? -magnitude : magnitude;
+    };
+    std::mt19937 random(20261229);
+    std::uniform_real_distribution<double> fraction(-1.0, 1.0);
+    std::uniform_int_distribution<int> power(-70, 20);
+    // Few bits make sums and products that lie halfway between two values.
+    std::uniform_int_distribution<int> coarse(-64, 64);
+    std::size_t differences = 0;
+    double sum = 0.0;
+    aspx::UnpackedDouble unpacked_sum;
+    for (int i = 0; i < 200000; ++i) {
+        const bool few_bits = i % 3 == 0;
+        const double a =
+            few_bits ? coarse(random) / 64.0 : std::ldexp(fraction(random), power(random));
+        const double b = few_bits ? 1.0 + std::ldexp(1.0, -power(random) % 53) : fraction(random);
+        const float y = few_bits ? static_cast<float>(coarse(random)) * 0.5F + 100.0F
+                                 : static_cast<float>(100.0 * fraction(random));
+        if (i % 24 == 0) {
+            sum = 0.0;
+            unpacked_sum = {};
+        }
+        if (y != 0.0F) {
+            const double term = a * static_cast<double>(y);
+            sum += term;
+            const auto unpacked_term =
+                aspx::times(aspx::unpack(a), std::bit_cast<std::uint32_t>(y));
+            unpacked_sum = aspx::plus(unpacked_sum, unpacked_term);
+            differences += packed(unpacked_term) != term ? 1U : 0U;
+        }
+        differences += packed(unpacked_sum) != sum ? 1U : 0U;
+        const float product = aspx::float_product(aspx::unpack(a), aspx::unpack(b));
+        differences += product != static_cast<float>(a * b) ? 1U : 0U;
+        differences += packed(aspx::unpack(a)) != a ? 1U : 0U;
+    }
+    CHECK(differences == 0);
+    CHECK(aspx::float_product(aspx::unpack(1e-30), aspx::unpack(1e-10)) ==
+          static_cast<float>(1e-40));
 }

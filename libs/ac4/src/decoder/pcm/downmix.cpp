@@ -539,42 +539,48 @@ void DownmixStage::update(const DownmixValues& values) {
     }
 }
 
+void DownmixStage::mix_output(std::size_t o, std::span<const QmfMatrix> in, std::size_t first,
+                              std::span<QmfValue> out) const {
+    // The first channel that contributes writes the values, and the others add to them: to
+    // clear the values before that would only move memory.
+    bool written = false;
+    const std::vector<double>& row = matrix_[o];
+    for (std::size_t c = 0; c < in.size() && c < row.size(); ++c) {
+        const double w = row[c];
+        if (w == 0.0) {
+            continue;
+        }
+        // matrix_ stays double: the downmix rebuilds it only on a
+        // configuration or gain change, not per QMF value, so it is
+        // narrowed once here rather than held at Real precision - the
+        // same shape a DRC gain matrix keeps.
+        const auto weight = static_cast<Real>(w);
+        const std::span<const QmfValue> source = in[c].subspan(first, out.size());
+        if (written) {
+            for (std::size_t i = 0; i < out.size(); ++i) {
+                out[i] += weight * source[i];
+            }
+            continue;
+        }
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            // The sum starts at zero, which makes a negative zero positive.
+            out[i] = QmfValue{} + weight * source[i];
+        }
+        written = true;
+    }
+    if (!written) {
+        std::ranges::fill(out, QmfValue{});
+    }
+}
+
 void DownmixStage::process(const DownmixValues& values, std::span<const QmfMatrix> in,
                            std::vector<std::vector<QmfValue>>& out, Executor* executor) {
     update(values);
     const std::size_t length = in.empty() ? 0 : in.front().size();
     out.resize(matrix_.size());
     run_lanes(executor, matrix_.size(), [&](std::size_t o, std::size_t) {
-        // The first channel that contributes writes the values, and the others add to them: to
-        // clear the 16 KB of a frame before that would only move memory.
         out[o].resize(length);
-        bool written = false;
-        for (std::size_t c = 0; c < in.size() && c < matrix_[o].size(); ++c) {
-            const double w = matrix_[o][c];
-            if (w == 0.0) {
-                continue;
-            }
-            // matrix_ stays double: the downmix rebuilds it only on a
-            // configuration or gain change, not per QMF value, so it is
-            // narrowed once here rather than held at Real precision - the
-            // same shape a DRC gain matrix keeps.
-            const auto weight = static_cast<Real>(w);
-            const QmfMatrix source = in[c];
-            if (written) {
-                for (std::size_t i = 0; i < length; ++i) {
-                    out[o][i] += weight * source[i];
-                }
-                continue;
-            }
-            for (std::size_t i = 0; i < length; ++i) {
-                // The sum starts at zero, which makes a negative zero positive.
-                out[o][i] = QmfValue{} + weight * source[i];
-            }
-            written = true;
-        }
-        if (!written) {
-            std::ranges::fill(out[o], QmfValue{});
-        }
+        mix_output(o, in, 0, out[o]);
     });
 }
 

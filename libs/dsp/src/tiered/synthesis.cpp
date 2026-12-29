@@ -50,7 +50,7 @@ TransformSet<Real>::TransformSet(int full_length, int rate_multiplier) : full_le
     valid_ = !imdct_.empty();
     if (valid_) {
         block_.assign(2 * static_cast<std::size_t>(full_length), Real{});
-        transform_.assign(static_cast<std::size_t>(full_length), Complex{});
+        transform_.assign(static_cast<std::size_t>(full_length) / 2, Complex{});
     }
 }
 
@@ -149,14 +149,14 @@ bool ChannelSynthesis<Real>::block_in(TransformSet<Real>& transforms,
     // window and overlap-add are one pass over the samples (Imdct::inverse_overlap). At Fixed32
     // every block takes the inverse that carries its exponent.
     if (std::is_floating_point_v<Real> && n == full && n_prev == full) {
-        imdct->inverse_overlap(spectrum, kbd, overlap_, pcm, transform_scratch.first(n));
+        imdct->inverse_overlap(spectrum, kbd, overlap_, pcm, transform_scratch.first(n / 2));
         previous_length_ = n_int;
         return true;
     }
 
     // Steps 1 to 4 and Pseudocode 63's unfolding, into the set's block scratch.
     const std::span<Real> x = block_scratch.first(2 * n);
-    imdct->inverse(spectrum, exponent, x, transform_scratch.first(n));
+    imdct->inverse(spectrum, exponent, x, transform_scratch.first(n / 2));
 
     // Pseudocode 63's window over the first half.
     const std::size_t skip_left = (n - nw) / 2;

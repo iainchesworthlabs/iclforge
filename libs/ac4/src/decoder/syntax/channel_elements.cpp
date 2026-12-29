@@ -186,7 +186,7 @@ ParseResult ElementParser::add_info(int spec_frontend, bool dual_maxsfb, bool si
 }
 
 ParseResult ElementParser::add_track(int info, bool side_channel, bool lfe) {
-    // The track is built where it will stay: a Track is 15 KB, too much for the stack.
+    // The track is built where it will stay: a Track is over 2 KB.
     Track& track = out_.tracks.emplace_back();
     track.info = info;
     track.side_channel = side_channel;
@@ -233,7 +233,7 @@ ParseResult ElementParser::add_track(int info, bool side_channel, bool lfe) {
 
 ParseResult ElementParser::chparam_infos(int count, int info) {
     for (int i = 0; i < count; ++i) {
-        // In place, as add_track's: a ChparamInfo is 4 KB.
+        // In place, as add_track's.
         ChparamInfo& chparam = out_.chparams.emplace_back();
         if (auto ok = parse_chparam_info(r_, ctx_, out_.infos[static_cast<size_t>(info)], chparam); !ok) {
             out_.chparams.pop_back();

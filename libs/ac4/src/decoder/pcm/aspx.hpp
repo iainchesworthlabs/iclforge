@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -111,15 +112,53 @@ struct AspxInterval {
 };
 [[nodiscard]] AspxInterval aspx_interval(const AspxFraming& framing, int num_ts_in_ats) noexcept;
 
-// The subband group tables for `frame`, as Pseudocodes 67 to 74 derive them.
-[[nodiscard]] ParseResult aspx_tables(const AspxFrame& frame, aspx::SubbandGroups& groups,
-                                      aspx::PatchTables& patches);
+// An aspx_data element's subband group tables (Pseudocodes 67 to 74).
+struct AspxTables {
+    aspx::SubbandGroups groups;
+    aspx::PatchTables patches;
+    aspx::CubicBasis cubic;  // where the configuration has aspx_preflat
+};
 
-// What decode_aspx() would refuse, found without decoding: tables no
-// stream can use, and interval borders that do not increase or that run past
-// Q_low.
+// The tables of the last few configurations. A stream keeps its configuration from frame to frame
+// and its elements mostly share one, while deriving the tables takes logarithms and powers in
+// double, which is software on a small target.
+class AspxTableCache {
+   public:
+    // The tables for `frame`, which stay where they are while a frame's other elements, eleven at
+    // most, look up theirs; null where the configuration gives none.
+    [[nodiscard]] const AspxTables* find(const AspxFrame& frame);
+
+   private:
+    // What the derivation reads: the master table's scale, start and stop, noise_sbg, the
+    // crossover's offset and the base rate.
+    using Key = std::array<int, 6>;
+    struct Entry {
+        std::optional<Key> key;
+        std::uint64_t used = 0;  // the last look-up, by uses_
+        AspxTables tables;
+    };
+    static constexpr std::size_t kEntries = 11;
+    std::vector<Entry> entries_;  // kEntries from the first look-up on
+    std::uint64_t uses_ = 0;
+};
+
+// What the A-SPX of an element of `frame` and `channels` would fail on, found without decoding:
+// tables no stream can use, and interval borders that do not increase or that run past Q_low.
 [[nodiscard]] ParseResult check_aspx(const AspxFrame& frame,
-                                     std::span<const AspxChannel* const> channels);
+                                     std::span<const AspxChannel* const> channels,
+                                     AspxTableCache& tables);
+
+// One channel's envelopes: the quantised scale factors, which the next interval's differ from, and
+// the scale factors.
+struct AspxEnvelopes {
+    using Energy = dsp::tiered::Energy<Real>;
+    template <typename T, std::size_t Groups, std::size_t Count>
+    using Matrix = std::array<std::array<T, Groups>, Count>;
+    Matrix<int, aspx::kMaxSbgMaster, kAspxMaxSignalEnvelopes> qscf_sig{};
+    Matrix<int, aspx::kMaxSbgNoise, kAspxMaxNoiseEnvelopes> qscf_noise{};
+    Matrix<Energy, aspx::kMaxSbgMaster, kAspxMaxSignalEnvelopes> scf_sig{};
+    Matrix<Energy, aspx::kMaxSbgNoise, kAspxMaxNoiseEnvelopes> scf_noise{};
+};
 
 // The matrices one channel's assembly works in, per envelope and A-SPX subband:
 // 16 KB at double and 8 KB at float, too much for the stack, so the caller keeps
@@ -137,12 +176,20 @@ struct AspxScratch {
     EnvelopeMatrix sine_lev{};
     EnvelopeMatrix noise_lev{};
     EnvelopeMatrix sig_gain{};
+    // The high band's slots, the A-SPX range's subbands of each: 10 KB at a 2048-sample frame and
+    // 32 subbands at the float and fixed tiers.
+    std::vector<QmfValue> high;
 };
 
-// Clause 5.7.6 for the one or two channels of an aspx_data element, in `scratch`
-// or, without one, in a scratch of its own on the heap.
-[[nodiscard]] ParseResult decode_aspx(const AspxFrame& frame, std::span<AspxChannelIo> channels,
-                                      AspxScratch& scratch);
+// Clause 5.7.6 for an aspx_data element that check_aspx() has passed, in two parts: the envelopes
+// of its one or two channels, which a balanced pair makes from both, and then each channel by
+// itself, in any order or at once with a scratch each.
+void aspx_envelopes(const AspxFrame& frame, const AspxTables& tables,
+                    std::span<const AspxChannelIo> channels, std::span<AspxEnvelopes> envelopes);
+void assemble_aspx(const AspxFrame& frame, const AspxTables& tables, AspxChannelIo& channel,
+                   const AspxEnvelopes& envelopes, AspxScratch& scratch);
+
+// check_aspx() and the two parts, one after the other.
 [[nodiscard]] ParseResult decode_aspx(const AspxFrame& frame, std::span<AspxChannelIo> channels);
 
 }  // namespace iclforge::ac4::detail

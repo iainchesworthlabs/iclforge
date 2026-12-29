@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
+#include "iclforge/ac4/decoder/executor.hpp"
 #include "iclforge/ac4/detail/real.hpp"
 #include "core/acpl/acpl.hpp"
 #include "iclforge/dsp/detail/complex.hpp"
@@ -31,6 +33,8 @@ inline constexpr int kMaxSlots = acpl::kMaxSlots;
 inline constexpr int kMaxBands = 23;
 inline constexpr int kMaxDataPoints = 2;
 inline constexpr int kMaxDecorrelators = 7;
+// Table 28's rows: the runs of subbands that share a parameter band at every band count.
+inline constexpr int kRows = 23;
 
 // Table 78: the parameter bands ajoc_num_bands_code gives, 23 down to 1.
 [[nodiscard]] int num_bands(int num_bands_code) noexcept;
@@ -61,8 +65,11 @@ inline constexpr int kMaxDecorrelators = 7;
 // 5.7.3.5: decorrelator de (0 to 6) is A-CPL's D0, D2, D1, D0, D2, D1, D0.
 [[nodiscard]] int decorrelator_of(int de) noexcept;
 
-// One frame's parameters, dequantised (clause 5.7.3.3).
-struct FrameParameters {
+// One frame's parameters, dequantised (clause 5.7.3.3), at the scalar Value: double for the encoder
+// and the core's tests, which give any value, and float for the decoder. Tables 29 to 32's values
+// are whole multiples of 2^-11 and at most 10.01 in size, which float holds exactly.
+template <typename Value>
+struct ParameterSet {
     int num_dmx = 0;
     int num_umx = 0;
     int num_decorr = 0;
@@ -75,14 +82,44 @@ struct FrameParameters {
     std::vector<int> num_bands;
     // dry[((o * kMaxDataPoints + dp) * num_dmx + ch) * kMaxBands + pb] and
     // wet[((o * kMaxDataPoints + dp) * kMaxDecorrelators + de) * kMaxBands + pb].
-    std::vector<double> dry;
-    std::vector<double> wet;
+    std::vector<Value> dry;
+    std::vector<Value> wet;
 
     void resize(int dmx, int umx);
-    [[nodiscard]] double& dry_at(int o, int dp, int ch, int pb);
-    [[nodiscard]] double& wet_at(int o, int dp, int de, int pb);
-    [[nodiscard]] double dry_at(int o, int dp, int ch, int pb) const;
-    [[nodiscard]] double wet_at(int o, int dp, int de, int pb) const;
+    [[nodiscard]] Value& dry_at(int o, int dp, int ch, int pb) {
+        return dry[dry_index(o, dp, ch) + static_cast<std::size_t>(pb)];
+    }
+    [[nodiscard]] Value& wet_at(int o, int dp, int de, int pb) {
+        return wet[wet_index(o, dp, de) + static_cast<std::size_t>(pb)];
+    }
+    [[nodiscard]] Value dry_at(int o, int dp, int ch, int pb) const {
+        return dry[dry_index(o, dp, ch) + static_cast<std::size_t>(pb)];
+    }
+    [[nodiscard]] Value wet_at(int o, int dp, int de, int pb) const {
+        return wet[wet_index(o, dp, de) + static_cast<std::size_t>(pb)];
+    }
+
+   private:
+    [[nodiscard]] std::size_t dry_index(int o, int dp, int ch) const noexcept {
+        return static_cast<std::size_t>(((o * kMaxDataPoints + dp) * num_dmx + ch) * kMaxBands);
+    }
+    [[nodiscard]] static std::size_t wet_index(int o, int dp, int de) noexcept {
+        return static_cast<std::size_t>(((o * kMaxDataPoints + dp) * kMaxDecorrelators + de) *
+                                        kMaxBands);
+    }
+};
+using FrameParameters = ParameterSet<double>;
+using DecodedParameters = ParameterSet<float>;
+
+// Takes the objects as they are made, in any order and several at once: one to a lane at a time.
+template <typename Real>
+class ObjectSink {
+   public:
+    virtual void object(std::size_t index, std::span<const dsp::tiered::Complex<Real>> matrix,
+                        std::size_t lane) = 0;
+
+   protected:
+    ~ObjectSink() = default;
 };
 
 // The reconstruction of one A-JOC substream, frame after frame: the
@@ -103,11 +140,16 @@ class Reconstruction {
     // (num_dmx, the downmix in QinAJOC's order). Where `de_gain` is above 1,
     // the coefficients of the objects `dialogue` flags are scaled by it first
     // (Pseudocode 22, clause 5.8.2.3), after the decorrelation input matrix
-    // is taken from them.
-    void reconstruct(const FrameParameters& p, int num_ts,
+    // is taken from them. The decorrelators and the objects may run on `executor`'s lanes. With a
+    // `sink`, `z` is empty: each object's matrix is made in its lane's space and is the sink's for
+    // the length of the call, so that what follows takes it from the cache and no frame holds all
+    // of them.
+    template <typename Value>
+    void reconstruct(const ParameterSet<Value>& p, int num_ts,
                      std::span<const std::span<Complex>> x,
                      std::span<std::vector<Complex>* const> z, double de_gain,
-                     std::span<const std::uint8_t> dialogue);
+                     std::span<const std::uint8_t> dialogue, Executor* executor = nullptr,
+                     ObjectSink<Real>* sink = nullptr);
 
     // Core decoding's dialogue enhancement (clause 5.8.2.4) on the downmix
     // in place: y = H_M H_A x + x, H_A the interpolated dry coefficients of
@@ -116,17 +158,17 @@ class Reconstruction {
     // the objects `dialogue` flags in order), ramped from the last frame's
     // over the frame. The interpolation runs for every object, so its state
     // is ready whichever objects later carry dialogue.
-    void enhance_core(const FrameParameters& p, int num_ts,
+    template <typename Value>
+    void enhance_core(const ParameterSet<Value>& p, int num_ts,
                       std::span<const std::span<Complex>> x, double de_gain,
                       std::span<const std::uint8_t> dialogue, std::span<const double> coeff);
 
    private:
-    // One set of interpolated values and their ramps: Pseudocode 18's
-    // mtx_*_prev and delta_inc_*, per subband.
-    struct Ramped {
-        std::vector<Real> prev;
-        std::vector<Real> delta;
-        void resize(std::size_t n);
+    // One interpolated coefficient: Pseudocode 18's mtx_*_prev and delta_inc_*.
+    struct Ramp {
+        Real value{};
+        Real delta{};
+        friend bool operator==(const Ramp&, const Ramp&) = default;
     };
 
     // What each slot of the frame does: whether the ramp moves (Pseudocode
@@ -136,27 +178,50 @@ class Reconstruction {
         std::array<bool, kMaxSlots> moves{};
         std::array<int, kMaxSlots> starts{};
     };
-    [[nodiscard]] Schedule schedule(const FrameParameters& p, int num_ts);
-    void configure(const FrameParameters& p);
+    template <typename Value>
+    [[nodiscard]] Schedule schedule(const ParameterSet<Value>& p, int num_ts);
+    void configure(int num_dmx, int num_umx);
+    // The coefficients of a row of the objects' state: the downmix signals', then the
+    // decorrelators'.
+    [[nodiscard]] std::size_t row_coefficients() const noexcept {
+        return static_cast<std::size_t>(num_dmx_ + kMaxDecorrelators);
+    }
+    template <typename Value>
+    void decorrelation_targets(const ParameterSet<Value>& p, int decorr);
+    template <typename Target>
+    static void step(std::span<Ramp> row, bool moves, int start, int ramp_len,
+                     const Target& target);
+    // out = coefficients times inputs over the frame, for the kRows rows of `state`, `width`
+    // coefficients in each: the ramps move by `s`, towards target(start, row, k). Rows that hold
+    // the same coefficients and for which same_target(row) says that the row before has the same
+    // targets are worked as one.
+    template <typename Value, typename SameTarget, typename Target>
+    static void mix(const ParameterSet<Value>& p, const Schedule& s, int num_ts,
+                    std::span<Ramp> state, std::size_t width,
+                    std::span<const Complex* const> inputs, const SameTarget& same_target,
+                    const Target& target, std::span<Complex> out);
 
     int num_dmx_ = -1;
     int num_umx_ = -1;
     int curr_ramp_len_ = 0;
     int target_ramp_len_ = 0;
-    Ramped dry_;                     // [(sb * num_umx + o) * num_dmx + ch]
-    Ramped wet_;                     // [(sb * num_umx + o) * kMaxDecorrelators + de]
-    Ramped pre_;                     // [(sb * kMaxDecorrelators + de) * num_dmx + ch]
-    std::vector<double> pre_param_;  // [((dp * 64 + sb) * kMaxDecorrelators + de) * num_dmx + ch]
-    FrameParameters scaled_;         // the frame's coefficients after dialogue enhancement
+    // The state of a row serves each of its subbands: every band count's bands are runs of rows, so
+    // no frame can part them.
+    std::vector<Ramp> objects_;  // [(o * kRows + row) * row_coefficients() + ch or m + de]
+    std::vector<Ramp> pre_;      // [(de * kRows + row) * num_dmx + ch]
+    std::vector<Real>
+        pre_target_;  // [((dp * kMaxDecorrelators + de) * kRows + row) * num_dmx + ch]
     std::array<acpl::Decorrelator<Real>, kMaxDecorrelators> decorrelators_;
     std::array<acpl::TransientDucker<Real>, kMaxDecorrelators> duckers_;
     std::array<bool, kMaxDecorrelators> ran_{};
-    std::array<std::vector<Complex>, kMaxDecorrelators> u_;
+    std::vector<std::vector<Complex>> u_;  // per lane, a decorrelator's input or a sink's object
     std::array<std::vector<Complex>, kMaxDecorrelators> y_;
     std::vector<Real> h_m_prev_;  // [o * num_dmx + ch], H'_M of the last frame by upmix object
     std::vector<Real> h_m_;
 };
 
+extern template struct ParameterSet<double>;
+extern template struct ParameterSet<float>;
 extern template class Reconstruction<Real>;
 
 }  // namespace iclforge::ac4::detail::ajoc
