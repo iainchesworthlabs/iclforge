@@ -583,9 +583,8 @@ void AcplStage::coupling(const AcplCouplingValues& values, std::span<const QmfVa
 // twice C, and the outputs of modules 1 to 4 (z5 to z12) are scaled by the square root of
 // 2; without b_5fronts z0 and z2 are twice L and R, and with it the modules' outputs z0 to
 // z3 are not scaled.
-std::span<const AcplStage::ImmersiveTask> AcplStage::begin_immersive(const AcplFrameValues& values,
-                                                                     const AcplChannels& channels,
-                                                                     std::size_t length) {
+std::span<const AcplStage::ImmersiveTask> AcplStage::begin_immersive(
+    const AcplFrameValues& values, std::span<const Speaker> speakers) {
     using S = Speaker;
     constexpr std::array<std::array<S, 2>, kMaxAcplModules> kPairs = {
         {{S::kLeftSurround, S::kLeftBack},
@@ -600,13 +599,8 @@ std::span<const AcplStage::ImmersiveTask> AcplStage::begin_immersive(const AcplF
         return {};
     }
     const auto channel_of = [&](S speaker) {
-        for (std::size_t c = 0; c < channels.speakers.size(); ++c) {
-            if (channels.speakers[c] == speaker && c < channels.matrices.size() &&
-                channels.matrices[c].size() >= length) {
-                return static_cast<int>(c);
-            }
-        }
-        return -1;
+        const auto it = std::ranges::find(speakers, speaker);
+        return it == speakers.end() ? -1 : static_cast<int>(it - speakers.begin());
     };
     immersive_count_ = 0;
     for (std::size_t m = 0; m < modules; ++m) {
@@ -630,29 +624,41 @@ std::span<const AcplStage::ImmersiveTask> AcplStage::begin_immersive(const AcplF
 }
 
 void AcplStage::run_immersive(const AcplFrameValues& values, std::size_t index, bool residuals,
-                              int num_ts, const AcplChannels& channels, std::size_t lane) {
+                              int num_ts, QmfMatrix channel, QmfMatrix partner, std::size_t lane) {
     ICLFORGE_ZONE_SCOPED_N("ac4_acpl");
     constexpr std::array<int, kMaxAcplModules> kDecorrelator = {
         0, acpl::kDecorrelators, 1, acpl::kDecorrelators + 1, 2, acpl::kDecorrelators + 2};
     const std::size_t n = at(num_ts) * kSubbands;
     const ImmersiveTask& task = immersive_[index];
-    const std::span<QmfValue> z0 = channels.matrices[at(task.channel)].first(n);
+    const std::span<QmfValue> z0 = channel.first(n);
     if (task.partner < 0) {
         scale(z0, 2.0);
         return;
     }
     module(values.modules[index], static_cast<int>(index), kDecorrelator[index], residuals,
-           index < kMaxAcplModules - 2 ? kSqrt2 : 1.0, z0,
-           channels.matrices[at(task.partner)].first(n), num_ts, module_scratch_[lane], nullptr);
+           index < kMaxAcplModules - 2 ? kSqrt2 : 1.0, z0, partner.first(n), num_ts,
+           module_scratch_[lane], nullptr);
 }
 
 void AcplStage::apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec_mode,
                       const AcplFrameValues& values, int num_ts, const AcplChannels& channels) {
     const std::size_t n = at(num_ts) * kSubbands;
     if (kind == ElementKind::kImmersive) {
-        const std::span<const ImmersiveTask> tasks = begin_immersive(values, channels, n);
+        const std::span<const ImmersiveTask> tasks = begin_immersive(values, channels.speakers);
+        const auto usable = [&](int c) {
+            return c < 0 ||
+                   (at(c) < channels.matrices.size() && channels.matrices[at(c)].size() >= n);
+        };
+        if (!std::ranges::all_of(tasks, [&](const ImmersiveTask& task) {
+                return usable(task.channel) && usable(task.partner);
+            })) {
+            return;
+        }
         for (std::size_t m = 0; m < tasks.size(); ++m) {
-            run_immersive(values, m, codec_mode == immersive_mode::kAspxAcpl1, num_ts, channels, 0);
+            run_immersive(
+                values, m, codec_mode == immersive_mode::kAspxAcpl1, num_ts,
+                channels.matrices[at(tasks[m].channel)],
+                tasks[m].partner < 0 ? QmfMatrix{} : channels.matrices[at(tasks[m].partner)], 0);
         }
         return;
     }

@@ -7,6 +7,7 @@
 
 #include "iclforge/ac4/detail/real.hpp"
 #include "core/aspx/frequency_tables.hpp"
+#include "core/aspx/unpacked_double.hpp"
 #include "iclforge/dsp/detail/complex.hpp"
 #include "tiered/scalar_traits.hpp"
 
@@ -48,6 +49,8 @@ inline constexpr int kTsOffsetHfadj = 4;  // Pseudocode 86
 struct CubicBasis {
     std::size_t n = 0;  // the number of points the vectors are for; 0 when none is made
     std::array<std::vector<double>, 4> basis{};
+    // At float, `basis` in parts (UnpackedDouble).
+    std::array<std::vector<UnpackedDouble>, 4> parts{};
     // A power that adds nothing new at this n (fewer points than coefficients).
     std::array<bool, 4> empty{};
 };

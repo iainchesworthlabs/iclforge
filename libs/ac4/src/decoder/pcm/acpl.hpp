@@ -117,20 +117,20 @@ class AcplStage {
 
     // The immersive element's A-CPL in parts, each on channels of its own, which a caller runs in
     // any order and on any lane (Part 2 Pseudocode 2): a module on `channel` and `partner`, or,
-    // where `partner` is -1, a gain on `channel`. Both are places in AcplChannels.
+    // where `partner` is -1, a gain on `channel`. Both are places in the list of speakers.
     struct ImmersiveTask {
         int channel = -1;
         int partner = -1;
     };
-    // The parts of a frame with these values: none where a channel is missing or has fewer than
-    // `length` values, and then the frame has no A-CPL.
+    // The parts of a frame with these values: none where `speakers` lacks a channel, and then the
+    // frame has no A-CPL.
     [[nodiscard]] std::span<const ImmersiveTask> begin_immersive(const AcplFrameValues& values,
-                                                                 const AcplChannels& channels,
-                                                                 std::size_t length);
-    // Runs part `index` of them. The partner's channel holds its residual where `residuals` is set,
-    // and is only written otherwise.
+                                                                 std::span<const Speaker> speakers);
+    // Runs part `index` of them on the matrices of its channels, `partner` empty where the part has
+    // none. The partner's holds its residual where `residuals` is set, and is only written
+    // otherwise.
     void run_immersive(const AcplFrameValues& values, std::size_t index, bool residuals, int num_ts,
-                       const AcplChannels& channels, std::size_t lane);
+                       QmfMatrix channel, QmfMatrix partner, std::size_t lane);
 
     // Applies one frame's parameters for an element of `kind` in
     // `codec_mode` under channel mode `ch_mode` and, for the 7.X modes that send it, add_ch_base.

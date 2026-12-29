@@ -20,6 +20,7 @@
 #include "decoder/pcm/de.hpp"
 #include "decoder/pcm/downmix.hpp"
 #include "decoder/pcm/drc.hpp"
+#include "decoder/pcm/immersive.hpp"
 #include "decoder/pcm/mixer.hpp"
 #include "decoder/pcm/routing.hpp"
 #include "decoder/pcm/stereo.hpp"
@@ -185,25 +186,35 @@ class SubstreamPcm {
     struct Channel {
         // Built where it stays (channels_.emplace_back): a Channel is 5 KB at double,
         // too much for a temporary.
-        Channel(int full_length, std::size_t delay_samples, std::size_t ext_values,
-                std::size_t out_values)
-            : synthesis(full_length),
-              delay(delay_samples, Real{}),
-              ext(ext_values),
-              out_count(std::min(out_values, ext_values)) {}
+        Channel(int full_length, std::size_t delay_samples, std::size_t out_values)
+            : synthesis(full_length), delay(delay_samples, Real{}), out_count(out_values) {}
 
         // The QMF domain's matrix, which the output stages take: ext's first num_qmf_timeslots
         // slots. A-SPX writes each of them from a slot of ext at or after it, and the next
         // frame's history is ext's last slots, which it does not reach; the history moves to
         // the front when the next frame's render() begins, after every stage has read it.
-        [[nodiscard]] QmfMatrix out() noexcept { return QmfMatrix(ext).first(out_count); }
+        // Empty while `ext` is.
+        [[nodiscard]] QmfMatrix out() const noexcept {
+            return ext.first(std::min(out_count, ext.size()));
+        }
+        // What pass_through() makes `out` of: this frame's slots at the delay of A-SPX.
+        [[nodiscard]] QmfMatrix window() const noexcept {
+            return ext.empty() ? ext
+                               : ext.subspan(static_cast<std::size_t>(aspx::kTsOffsetHfadj) *
+                                                 dsp::tiered::kQmfSubbands,
+                                             out_count);
+        }
 
         dsp::tiered::ChannelSynthesis<Real> synthesis;
         std::vector<Real> delay;  // the last d_pcm samples of the previous frame
         dsp::tiered::QmfAnalysis<Real> analysis;
         // Q_low_ext (pcm/aspx.hpp): kTsOffsetHfadj + ts_offset_hfgen slots of
-        // the previous frames' processed QMF matrix, then this frame's.
-        std::vector<QmfValue> ext;
+        // the previous frames' processed QMF matrix, then this frame's. It is `own`, or in a frame
+        // that lane_matrices_ is set for, the space of the lane that takes the channel.
+        QmfMatrix ext;
+        std::vector<QmfValue> own;  // made by the first frame that needs it
+        // Where the last frame's last slots are: in history_, or at the end of `own`.
+        bool history_apart = false;
         std::size_t out_count = 0;  // out()'s values
         // Whether the last good frame codes the channel in the QMF domain alone, with silence for
         // its spectrum, and the samples of such silence since its last coded block, as far as
@@ -336,9 +347,20 @@ class SubstreamPcm {
     // alignment and the analysis into the slots after it. `overwritten` says that the caller writes
     // the whole of out() without reading any of `ext`.
     // Does nothing once front_ends_pending_ is false.
-    void front_end(std::size_t c, std::size_t lane, bool overwritten = false);
-    // Every channel's front_end(), where the stage that follows takes them all at once.
-    void finish_front_ends();
+    // Where lane_matrices_ is set, `ext` becomes matrix `slot` of the lane first.
+    void front_end(std::size_t c, std::size_t lane, std::size_t slot = 0, bool overwritten = false);
+    // Channel `c`'s inverse transform into `time`, after room for the held samples of the frame
+    // alignment. Returns the frame's samples.
+    std::span<Real> channel_time(std::size_t c, std::vector<Real>& time, std::size_t lane);
+    // Every channel's front_end(), where the stage that follows takes them all at once. With
+    // `put`, nothing follows but the output, which takes each channel as it is.
+    void finish_front_ends(bool put = false);
+    // The values of a channel's `ext`, and of the history at its front.
+    [[nodiscard]] std::size_t history_values() const noexcept;
+    [[nodiscard]] std::size_t ext_values() const noexcept;
+    // Whether each channel of this frame can go from the spectrum to the output in one task, with
+    // `control` the control data that the frame takes, if any.
+    [[nodiscard]] bool one_task_each(const Control* control) const;
     [[nodiscard]] dsp::tiered::QmfScratch<Real>& lane_qmf(std::size_t lane) noexcept {
         return lane == 0 ? qmf_scratch_ : lanes_[lane - 1].qmf;
     }
@@ -353,7 +375,7 @@ class SubstreamPcm {
     [[nodiscard]] std::span<const Real> convert(Output& output, std::span<const Real> pcm,
                                                 std::size_t lane);
     // The outputs, or the objects, that take channel `c` alone.
-    void put_out_channel(std::size_t c, std::size_t lane);
+    void put_out_channel(std::size_t c, QmfMatrix matrix, std::size_t lane);
 
     int full_length_ =
         0;  // the frame's samples at the internal rate: 96 and 192 kHz's are 2 and 4 times
@@ -473,7 +495,8 @@ class SubstreamPcm {
     // more than one: the first lane uses the members below, a lane after it has one of these
     // (lanes_[lane - 1]).
     struct Lane {
-        std::vector<Real> time;       // one channel's inverse transform and alignment
+        std::vector<Real> time;  // one channel's inverse transform and alignment
+        std::array<std::vector<QmfValue>, 2> matrices;  // `ext` where lane_matrices_ is set
         std::vector<Real> pcm;        // an output's synthesis
         std::vector<Real> converted;  // and its converter's output
         dsp::tiered::QmfScratch<Real> qmf{};
@@ -487,8 +510,14 @@ class SubstreamPcm {
     bool front_ends_pending_ = false;
     bool scpl_ = false;
     bool direct_outputs_ = false;
-    bool objects_wanted_ = false;  // FrameInputs::objects
-    std::vector<std::vector<Real>> coupled_time_;
+    bool objects_wanted_ = false;                  // FrameInputs::objects
+    std::vector<std::vector<Real>> coupled_time_;  // each as channel_time() makes it
+    // Whether the channels' `ext` are the lanes' (one_task_each()): the matrix of a channel is then
+    // gone once its task is over, and the next channel's is in the same place, still in the cache.
+    // The history of such a frame goes to history_, each channel's after the last one's.
+    bool lane_matrices_ = false;
+    std::vector<QmfValue> history_;
+    std::array<std::vector<QmfValue>, 2> matrix_space_;  // lane 0's Lane::matrices
     std::span<std::vector<float>> pcm_channels_;
     std::vector<std::uint8_t> output_made_;
     std::vector<int> output_source_;
@@ -534,9 +563,7 @@ class SubstreamPcm {
     std::vector<Real> no_lines_;              // a frame of silence, for those
     std::vector<int> track_of_;               // per channel, the track its lines are in
     std::vector<Real> pcm_;
-    // The inverse transform's frame: every channel's in a frame with S-CPL, else one channel's
-    // at a time (render()).
-    std::vector<std::vector<Real>> time_;
+    std::vector<Real> time_;  // lane 0's Lane::time
     std::vector<Real> converted_;
     std::vector<std::vector<int>> lengths_;  // per channel, its blocks' lengths
     std::vector<QmfMatrix> matrices_;  // per channel, its `out`, for A-CPL

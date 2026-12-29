@@ -18,21 +18,32 @@
 
 namespace iclforge::ac4::detail {
 
-// Whether `codec_mode`, an immersive_mode, has the simple coupling that apply_scpl() applies.
+// Whether `codec_mode`, an immersive_mode, has the simple coupling of scpl_parts().
 [[nodiscard]] bool couples_in_time(int codec_mode) noexcept;
 
-// Clause 5.3.3 on one frame of the IMDCT's output, in place, for an immersive
-// element in `codec_mode` (an immersive_mode value), with b_5fronts where
-// `fronts`: time[c] is the channel speakers[c] names. In full decoding (Table 23)
-// L, R and C are c_gain times A'', B'' and C'', and each coupled pair (Ls, Lb),
+// A part of clause 5.3.3's S-CPL, on channels that no other part takes: `gain` on channel `first`,
+// or, where `second` is a channel, `gain` times their sum in `first` and their difference in
+// `second`. Both are places in the list of speakers.
+struct ScplPart {
+    int first = -1;
+    int second = -1;
+    Real gain = Real{1};
+};
+
+// Clause 5.3.3 for an immersive element in `codec_mode` (an immersive_mode value), with b_5fronts
+// where `fronts`. Each channel of `speakers` is in one part, and the pairs come first. In full
+// decoding (Table 23) L, R and C are c_gain times A'', B'' and C'', and each coupled pair (Ls, Lb),
 // (Rs, Rb), (Tfl, Tbl) and (Tfr, Tbr) is m_gain (D'' + H'', D'' - H''); with
 // b_5fronts only C is c_gain times its signal, and (L, Lscr) and (R, Rscr) are
 // (A'' + L'', A'' - L'') and (B'' + M'', B'' - M''), L'' and M'' being held in
 // Lscr and Rscr. In core decoding (Table 24) every channel but the LFE is
 // c_gain times its signal. c_gain is 2 in SCPL and 1 in ASPX_SCPL, m_gain the
-// square root of 2 and 1. Nothing in the other modes.
-void apply_scpl(int codec_mode, DecodingMode decoding, bool fronts,
-                std::span<const Speaker> speakers, std::span<std::vector<Real>> time);
+// square root of 2 and 1. No parts in the other modes.
+[[nodiscard]] std::vector<ScplPart> scpl_parts(int codec_mode, DecodingMode decoding, bool fronts,
+                                               std::span<const Speaker> speakers);
+
+// `part` on a frame of the IMDCT's output, in place: `second` is empty where the part has none.
+void apply_scpl(const ScplPart& part, std::span<Real> first, std::span<Real> second) noexcept;
 
 // The gains the immersive element's QMF domain applies to one channel after
 // A-SPX, in its subbands below the sbx of the A-SPX data that carried it and

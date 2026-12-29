@@ -1,10 +1,12 @@
 #include "core/aspx/hf_generator.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "iclforge/base/arithmetic/scalar_math.hpp"
@@ -144,6 +146,37 @@ void build_cubic_basis(std::size_t n, CubicBasis& cubic, bool by_products) {
     }
 }
 
+// fit_cubic() at float. Its sums are doubles, which a part with a single-precision FPU takes from
+// the compiler's library, one call for each multiply, add and conversion: 4 % to 6 % of an A-SPX
+// frame on the P4. Those of unpacked_double.hpp give the same values.
+
+void unpack_cubic_basis(CubicBasis& cubic) {
+    for (std::size_t k = 0; k < cubic.basis.size(); ++k) {
+        cubic.parts[k].resize(cubic.n);
+        std::ranges::transform(cubic.basis[k], cubic.parts[k].begin(), unpack);
+    }
+}
+
+void fit_cubic_unpacked(std::span<const float> y, std::span<float> fitted,
+                        const CubicBasis& cubic) {
+    std::ranges::fill(fitted, 0.0F);
+    for (std::size_t k = 0; k < cubic.parts.size(); ++k) {
+        if (cubic.empty[k]) {
+            continue;
+        }
+        const std::span<const UnpackedDouble> parts = cubic.parts[k];
+        UnpackedDouble projection;
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            if (y[i] != 0.0F) {
+                projection = plus(projection, times(parts[i], std::bit_cast<std::uint32_t>(y[i])));
+            }
+        }
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            fitted[i] += float_product(projection, parts[i]);
+        }
+    }
+}
+
 // Value is Real at double and float and dsp::tiered::Energy (MantExp) at Fixed32.
 template <typename Value>
 void fit_cubic(std::span<const Value> y, std::span<Value> fitted, const CubicBasis& cubic) {
@@ -202,8 +235,21 @@ void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int 
     std::vector<Energy> slope(n);
     if (cubic.n != n) {
         build_cubic_basis(n, cubic, dsp::tiered::kFixed<Real>);
+        if constexpr (std::is_same_v<Energy, float>) {
+            unpack_cubic_basis(cubic);
+        }
     }
-    fit_cubic<Energy>(pow_env, slope, cubic);
+    bool fitted = false;
+    if constexpr (std::is_same_v<Energy, float>) {
+        const auto plain = [](float x) { return x == 0.0F || std::isnormal(x); };
+        if (std::ranges::all_of(pow_env, plain)) {
+            fit_cubic_unpacked(pow_env, slope, cubic);
+            fitted = true;
+        }
+    }
+    if (!fitted) {
+        fit_cubic<Energy>(pow_env, slope, cubic);
+    }
     for (std::size_t sb = 0; sb < n; ++sb) {
         gain_vec[sb] = from_power_db(mean_energy - slope[sb]);
     }
@@ -376,7 +422,8 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
         }
     }
     for (int ts = in.ts_begin; ts < in.ts_end; ++ts) {
-        const std::span<Complex> slot = q_high.subspan(at(ts * stride + sbx - first), at(sbz - sbx));
+        const std::span<Complex> slot =
+            q_high.subspan(at(ts * stride + sbx - first), at(sbz - sbx));
         const Complex* const now = in.q_low_ext.data() + at(ts + kTsOffsetHfadj) * kSubbands;
         const Complex* const one_back = now - 2 * kSubbands;
         const Complex* const two_back = now - 4 * kSubbands;
