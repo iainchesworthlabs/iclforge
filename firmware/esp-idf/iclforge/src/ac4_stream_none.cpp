@@ -41,6 +41,9 @@ Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte>,
     return Result::kInvalid;
 }
 
+void Ac4Stream::add_objects(const iclforge::render::LayoutRenderer&,
+                            std::span<const std::span<float>>) {}
+
 std::string_view Ac4Stream::reason() const {
     return "this build has no AC-4 decoder";
 }

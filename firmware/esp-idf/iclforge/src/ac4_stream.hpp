@@ -11,6 +11,7 @@
 #include "iclforge/ac3/decoder/output.hpp"
 #include "iclforge/base/dynamic_range.hpp"
 #include "iclforge/base/executor.hpp"
+#include "iclforge/render/render.hpp"
 
 // The AC-4 decoder as the Sendspin player's burst path uses it: one AC-4
 // sync frame a chunk, to blocks of 256 samples a channel in the order and layout the renderer
@@ -19,11 +20,12 @@
 // ac4_stream_none.cpp instead, where available() is false and nothing opens, so the player lists
 // no AC-4 and refuses a stream of it (the way opus_stream.hpp does for Opus).
 //
-// What it does not do: objects. decode_by_block() hands over a presentation's channels alone, and
-// a presentation of object audio alone has none, so the board states that it places none
-// (max_objects of 0) and a server sends such a presentation as PCM it decodes itself
-// (apps/hearth/engine/src/sink_form.cpp). A presentation that has channels besides its objects is
-// played as those channels, with its objects left undecoded (Config::skip_objects).
+// Objects are placed by the player's renderer: a block says how many it has, and add_objects() adds
+// them to the slots beside the block's channels. A board places at most Config::max_objects, and
+// states that figure as max_objects, so that a server sends a presentation with more as PCM that it
+// decodes itself (apps/hearth/engine/src/sink_form.cpp). Where the objects are not to be placed, a
+// presentation that has channels too is played as those channels, with its objects left undecoded,
+// and a presentation of objects alone is refused.
 
 namespace iclforge {
 
@@ -38,6 +40,8 @@ class Ac4Stream {
         std::size_t samples = 0;
         // The block's number in its frame, from 0.
         int index = 0;
+        // Whether the block has objects for add_objects() to place. Its channels may then be none.
+        bool objects = false;
     };
     using BlockFn = void (*)(void* context, const Block& block);
 
@@ -66,11 +70,15 @@ class Ac4Stream {
         // (the S3's 25): a frame of a stream above it is refused once the decoder has said how
         // long a frame is, which a server that read the figure never sends. 0 refuses none.
         std::uint32_t max_frame_rate = 0;
-        // The decoder leaves a presentation's object audio undecoded (DecoderConfig::skip_objects):
-        // the board places none, and states so (max_objects of 0), so what it would reconstruct is
-        // dropped by decode_by_block(). A presentation of objects alone is then refused, which
-        // the server's own choice of PCM for it makes rare.
-        bool skip_objects = true;
+        // The most objects a presentation may have for them to be placed, LFEs left out; 0 places
+        // none. The channels of a presentation that has both count against it too. Past it a
+        // presentation plays as its channels, or is refused where it has none, which the server's
+        // own choice of PCM for it makes rare.
+        std::size_t max_objects = 0;
+        // Whether the objects of a presentation that has channels too are placed (the listener's
+        // choice and the layout, Serving::reconstruct). Objects alone are placed whatever this
+        // says: there is nothing else to play.
+        bool place_objects = false;
         // The listener's dynamic range (iclforge/ac4/decoder/dynamic_range.hpp). Standard leaves
         // the decoder as it is made: no output level, and so no dialnorm and no DRC. Late night
         // brings it to a DRC mode the stream configures, at the stream's own dialnorm, from the
@@ -86,6 +94,10 @@ class Ac4Stream {
         // 3/2), as DecoderReport::acmod says it for AC-4.
         int acmod = 0;
         double dialnorm_db = 0.0;
+        // The presentation's objects, LFEs left out, and whether they are placed. 0 for a board
+        // that places none, which does not decode them to count them.
+        int objects = 0;
+        bool objects_placed = false;
     };
 
     Ac4Stream();
@@ -129,6 +141,11 @@ class Ac4Stream {
     // reset() must come before it.
     [[nodiscard]] Result decode(std::span<const std::byte> sync_frame,
                                 std::span<const std::byte> next, BlockFn fn, void* context);
+
+    // For the call of a BlockFn given a block with `objects`: they are added into the slots of
+    // `renderer`'s layout, as LayoutRenderer::render_with() asks for.
+    void add_objects(const iclforge::render::LayoutRenderer& renderer,
+                     std::span<const std::span<float>> out);
 
     // The last decode's refusal or error, a string literal; empty after one that decoded.
     [[nodiscard]] std::string_view reason() const;

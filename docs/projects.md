@@ -181,6 +181,6 @@ not necessary fails the check.
 
 | From | To | Where | Why |
 |---|---|---|---|
-| `esp-idf-host-tests` | `esp-idf` | `firmware/esp-idf-host-tests/bench_truehd_block_path.cpp`, `firmware/esp-idf-host-tests/test_truehd_block_path.cpp` | The tests build the source files of the player for a computer, and use its private header (truehd_stream.hpp). They are not in firmware/esp-idf, because ESP-IDF looks for components there. |
+| `esp-idf-host-tests` | `esp-idf` | `firmware/esp-idf-host-tests/bench_truehd_block_path.cpp`, `firmware/esp-idf-host-tests/test_ac4_objects.cpp`, `firmware/esp-idf-host-tests/test_truehd_block_path.cpp` | The tests build the source files of the player for a computer, and use its private headers (ac4_bridge.hpp, truehd_stream.hpp). They are not in firmware/esp-idf, because ESP-IDF looks for components there. |
 | `ac4` | `app-media` | `libs/ac4/tests/decoder/test_object_render.cpp` | The one test of the object renderer makes its streams with a helper of the AC-4 tests (decoder/objects.hpp), which includes private headers of the encoder. Thus the test is in libs/ac4/tests, and compiles apps/shared/media/src/ac4_object_render.cpp into its program. |
 
