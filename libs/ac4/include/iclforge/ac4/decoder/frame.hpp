@@ -187,6 +187,19 @@ struct DecodedFrame {
 
 inline constexpr std::size_t kBlockSamples = 256;
 
+// One of a block's objects: a DecodedObject's part that falls in the block.
+struct BlockObject {
+    ObjectKind kind = ObjectKind::kDyn;
+    bool lfe = false;
+    std::optional<Speaker> speaker;
+    // PcmBlock::samples long.
+    std::span<const float> samples;
+    // What is in force at the block's first sample; null only in one nobody filled in.
+    const ObjectProperties* properties = nullptr;
+    // The updates that take effect within the block, their samples counted from its first.
+    std::span<const ObjectUpdate> updates;
+};
+
 struct PcmBlock {
     // One span per channel, in the order of `speakers`, each `samples` long:
     // kBlockSamples, and fewer only in the block flush() hands over. Valid for
@@ -200,6 +213,11 @@ struct PcmBlock {
     std::uint64_t position = 0;
     // Whether any of the block's samples came from a concealed frame.
     bool concealed = false;
+    // The presentation's objects, in DecodedFrame::objects' order and valid as long as `channels`
+    // is; none where it has none or the decoder leaves them undecoded
+    // (DecoderConfig::skip_objects). A presentation of objects alone gives blocks with objects and
+    // no channels.
+    std::span<const BlockObject> objects;
 };
 
 // A non-owning reference to any callable taking a const PcmBlock&, in the shape

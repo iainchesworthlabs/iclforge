@@ -341,7 +341,8 @@ ParseResult SubstreamPcm::configure(const SubstreamContext& ctx, DecodingMode de
     if (hsf_multiplier_ == 1 && full_length_ == ctx.frame_len_base && ch_mode_ == ctx.ch_mode &&
         frame_rate_index_ == ctx.frame_rate_index && fs_index_ == ctx.fs_index &&
         decoding_ == decoding && coding_ == ctx.coding && static_dmx_ == ctx.b_static_dmx &&
-        transforms_.has_value()) {
+        dmx_signals_ == (ctx.b_static_dmx ? 5 : ctx.n_fullband_dmx) &&
+        umx_signals_ == ctx.n_fullband_umx && object_lfe_ == ctx.b_lfe && transforms_.has_value()) {
         return {};
     }
     hsf_multiplier_ = 1;

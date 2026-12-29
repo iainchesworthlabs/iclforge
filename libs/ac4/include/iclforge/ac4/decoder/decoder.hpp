@@ -154,9 +154,8 @@ class ICLFORGE_AC4_EXPORT Decoder {
     // decode(), with the output handed to `sink` in blocks of kBlockSamples as
     // it completes them, the samples left over held for the next frame. The
     // decoder keeps the frame's storage, so a stream decoded this way
-    // allocates nothing per frame once its layout is set. A change of layout
-    // or rate first hands over what is held, as a shorter block. It hands
-    // over channels alone: a presentation's objects come from decode().
+    // allocates nothing per frame once its layout is set. A change of layout,
+    // of objects or of rate first hands over what is held, as a shorter block.
     [[nodiscard]] std::expected<std::optional<FrameInfo>, DecodeError> decode_by_block(
         std::span<const std::byte> raw_ac4_frame, BlockSink sink);
 

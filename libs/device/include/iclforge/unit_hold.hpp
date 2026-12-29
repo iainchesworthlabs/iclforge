@@ -18,7 +18,8 @@
 // the second unit arrives, the first reaches the sink together with it, so the
 // DAC starts with two frames queued.
 //
-// The decoder's views of a block last only for the call that delivers it, so
+// What is held may be the decoder's blocks or the slots they were rendered to.
+// The views of a block last only for the call that delivers it, so
 // what is held is a copy, in a BlockRing laid over storage the caller gives -
 // PSRAM where the part has it, since a unit of twelve channels is 72 KB. One
 // task fills the ring and empties it here, which the ring allows. The caller
@@ -35,34 +36,37 @@ class UnitHold {
     // The blocks in a unit: six, in an AC-3 syncframe and in an E-AC-3 access
     // unit alike.
     static constexpr std::size_t kBlocks = 6;
+    // The most: eight, in an AC-4 frame of 2,048 samples.
+    static constexpr std::size_t kMaxBlocks = 8;
     // The most spans a held block can have: its channels and objects together.
     static constexpr std::size_t kMaxSpans = 32;
 
-    // How many floats of storage a unit of `spans` spans of `samples` samples
-    // needs.
+    // How many floats of storage a unit of `blocks` blocks of `spans` spans of
+    // `samples` samples needs.
     [[nodiscard]] static constexpr std::size_t storage_floats(std::size_t spans,
-                                                              std::size_t samples) {
-        return BlockRing::storage_floats(kBlocks, spans, samples);
+                                                              std::size_t samples,
+                                                              std::size_t blocks = kBlocks) {
+        return BlockRing::storage_floats(blocks, spans, samples);
     }
 
     UnitHold() = default;
     UnitHold(const UnitHold&) = delete;
     UnitHold& operator=(const UnitHold&) = delete;
 
-    // Ready to hold blocks of up to `channels` channels and `objects` objects,
-    // each span up to `samples` long, in `storage`, which outlives the hold.
-    // False, and the hold not armed, when that is more than kMaxSpans spans or
-    // more than `storage` has room for.
+    // Ready to hold `blocks` blocks of up to `channels` channels and `objects`
+    // objects, each span up to `samples` long, in `storage`, which outlives the
+    // hold. False, and the hold not armed, when that is more than kMaxBlocks
+    // blocks or kMaxSpans spans, or more than `storage` has room for.
     bool arm(std::span<float> storage, std::size_t channels, std::size_t objects,
-             std::size_t samples) {
+             std::size_t samples, std::size_t blocks = kBlocks) {
         armed_ = false;
-        if (channels + objects > kMaxSpans ||
-            storage.size() < storage_floats(channels + objects, samples)) {
+        if (channels + objects > kMaxSpans || blocks > kMaxBlocks ||
+            storage.size() < storage_floats(channels + objects, samples, blocks)) {
             return false;
         }
         channels_ = channels;
         objects_ = objects;
-        ring_.reset(storage, kBlocks, channels + objects, samples);
+        ring_.reset(storage, blocks, channels + objects, samples);
         armed_ = true;
         return true;
     }
@@ -73,7 +77,7 @@ class UnitHold {
     // A block from the decoder, `index` its place in its unit. True when it is
     // held. False when it is not, and the caller is to play release()'s blocks
     // and then this one: the hold is not armed, the block starts the next unit
-    // (index 0 with blocks held), or it does not fit - a seventh block, more
+    // (index 0 with blocks held), or it does not fit - one block more than arm() allowed, more
     // channels or objects than arm() allowed, or spans of unequal or too great
     // a length.
     bool offer(int index, std::span<const std::span<const float>> channels,
@@ -163,7 +167,7 @@ class UnitHold {
     }
 
     BlockRing ring_;
-    std::array<Block, kBlocks> blocks_{};
+    std::array<Block, kMaxBlocks> blocks_{};
     std::array<std::span<const float>, kMaxSpans> views_{};
     std::size_t channels_ = 0;
     std::size_t objects_ = 0;

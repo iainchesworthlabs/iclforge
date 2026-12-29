@@ -240,47 +240,12 @@ class LayoutRenderer {
         // company, exactly as the output layout's do - see OutputLayout.
         const bool has_rears = coded.index_of(Location::kLrs) >= 0;
         const bool has_side_discrete = coded.index_of(Location::kLsd) >= 0;
-        const bool layout_has_lfe2 = layout_.index_of(Location::kLfe2) >= 0;
-        std::array<double, kMaxSlots> gains{};
         for (std::size_t c = 0; c < bed_channels_; ++c) {
             const Location location = coded[static_cast<int>(c)];
             if (location == Location::kLfe || location == Location::kLfe2) {
                 lfe_coded_[lfe_channels_++] = static_cast<std::uint8_t>(c);
-                // LFE to the LFE feeds. A second LFE goes to a second feed when
-                // the room has one, and joins the first otherwise; the first
-                // never lands on a slot named LFE2.
-                for (std::size_t slot = 0; slot < layout_.slots(); ++slot) {
-                    const Speaker& speaker = layout_.slot(slot);
-                    if (speaker.kind != Speaker::Kind::kLfe) {
-                        continue;
-                    }
-                    const bool slot_is_lfe2 = speaker.location == Location::kLfe2;
-                    const bool wanted = location == Location::kLfe2
-                                            ? (layout_has_lfe2 ? slot_is_lfe2 : !slot_is_lfe2)
-                                            : !slot_is_lfe2;
-                    if (wanted) {
-                        bed_gains_[c][slot] = 1.0F;
-                    }
-                }
-                continue;
             }
-            const int exact = layout_.index_of(location);
-            if (exact >= 0 && layout_.slot(static_cast<std::size_t>(exact)).kind ==
-                                  Speaker::Kind::kSpeaker) {
-                bed_gains_[c][static_cast<std::size_t>(exact)] = 1.0F;
-                continue;
-            }
-            if (targets_ == 0) {
-                continue;
-            }
-            const auto direction =
-                iclforge::spatial::direction_of(location, has_rears, has_side_discrete);
-            iclforge::spatial::pan_direction(
-                direction, std::span<const iclforge::spatial::Direction>(target_directions_.data(), targets_),
-                std::span<double>(gains.data(), targets_));
-            for (std::size_t t = 0; t < targets_; ++t) {
-                bed_gains_[c][target_slots_[t]] = static_cast<float>(gains[t]);
-            }
+            place_location(location, has_rears, has_side_discrete, bed_gains_[c]);
         }
         const bool lfe_topology_changed =
             lfe_channels_ != previous_lfe_channels ||
@@ -305,18 +270,8 @@ class LayoutRenderer {
     // header comment); later ones reuse it.
     void set_objects(std::span<const iclforge::objects::oba::DisplayObject> objects) {
         object_count_ = std::min(objects.size(), kMaxObjects);
-        std::array<double, kMaxSlots> gains{};
         for (std::size_t i = 0; i < object_count_; ++i) {
-            object_gains_[i].fill(0.0F);
-            if (!objects[i].active || targets_ == 0) {
-                continue;
-            }
-            pan_object(objects[i], std::span<double>(gains.data(), targets_));
-            const double linear = std::pow(10.0, objects[i].gain_db / 20.0);
-            for (std::size_t t = 0; t < targets_; ++t) {
-                // Double until here, float from here: the probe's arithmetic.
-                object_gains_[i][target_slots_[t]] = static_cast<float>(gains[t] * linear);
-            }
+            object_gains_[i] = gains_of(objects[i]);
         }
         if (object_count_ > 0 && !lfe_delay_taken_) {
             lfe_delay_taken_ = true;
@@ -345,6 +300,34 @@ class LayoutRenderer {
         const std::size_t count = std::min(described.size(), audio_count);
         set_objects(
             std::span<const iclforge::objects::oba::DisplayObject>(described.data(), count));
+    }
+
+    // One gain a slot of the layout, 0 past its last.
+    using SlotGains = std::array<float, kMaxSlots>;
+
+    // The gain of `object` into each slot, as set_objects() would give it, with nothing set: for a
+    // caller that moves its objects' gains itself (ObjectGlide, render_with()).
+    [[nodiscard]] SlotGains gains_of(const iclforge::objects::oba::DisplayObject& object) const {
+        SlotGains out{};
+        if (!object.active || targets_ == 0) {
+            return out;
+        }
+        std::array<double, kMaxSlots> gains{};
+        pan_object(object, std::span<double>(gains.data(), targets_));
+        const double linear = std::pow(10.0, object.gain_db / 20.0);
+        for (std::size_t t = 0; t < targets_; ++t) {
+            // Double until here, float from here: the probe's arithmetic.
+            out[target_slots_[t]] = static_cast<float>(gains[t] * linear);
+        }
+        return out;
+    }
+
+    // The gain of a sound meant for the speaker at `location` into each slot, as set_bed() gives a
+    // bed of that one channel, with nothing set.
+    [[nodiscard]] SlotGains gains_at(Location location) const {
+        SlotGains out{};
+        place_location(location, /*has_rears=*/false, /*has_side_discrete=*/false, out);
+        return out;
     }
 
     [[nodiscard]] std::size_t object_count() const { return object_count_; }
@@ -437,6 +420,25 @@ class LayoutRenderer {
         const std::uint32_t reached = reached_slots(objects);
         render_slots(block, objects, gain, out, reached);
         return reached;
+    }
+
+    // A block of a programme whose objects are heard beside its bed, not in its place, and move
+    // within the block (AC-4's): the block's channels as render() places a bed, then `add(n, out)`,
+    // which adds the objects into the first n samples of any slot, then bass management and `gain`
+    // over the sum. The block has n samples whether it has channels or not. Every slot is written.
+    template <typename Add>
+    void render_with(const iclforge::render::PcmBlock& block, std::size_t n, float gain,
+                     std::span<const std::span<float>> out, Add&& add) {
+        for (const std::span<float>& slot : out) {
+            n = std::min(n, slot.size());
+        }
+        const std::size_t slots = std::min(out.size(), layout_.slots());
+        for (std::size_t slot = 0; slot < slots; ++slot) {
+            std::fill_n(out[slot].data(), n, 0.0F);
+        }
+        place_bed(block, n, slots, out);
+        add(n, out.first(slots));
+        finish_slots(n, slots, gain, out, all_slots());
     }
 
     // Drops the crossover filters' delay-line state (not their
@@ -553,6 +555,50 @@ class LayoutRenderer {
     }
 
    private:
+    // set_bed()'s and gains_at()'s gains for a channel at `location` into `row`, which is zeros.
+    void place_location(Location location, bool has_rears, bool has_side_discrete,
+                        SlotGains& row) const {
+        if (location == Location::kLfe || location == Location::kLfe2) {
+            // LFE to the LFE feeds. A second LFE goes to a second feed when
+            // the room has one, and joins the first otherwise; the first
+            // never lands on a slot named LFE2.
+            const bool layout_has_lfe2 = layout_.index_of(Location::kLfe2) >= 0;
+            for (std::size_t slot = 0; slot < layout_.slots(); ++slot) {
+                const Speaker& speaker = layout_.slot(slot);
+                if (speaker.kind != Speaker::Kind::kLfe) {
+                    continue;
+                }
+                const bool slot_is_lfe2 = speaker.location == Location::kLfe2;
+                const bool wanted = location == Location::kLfe2
+                                        ? (layout_has_lfe2 ? slot_is_lfe2 : !slot_is_lfe2)
+                                        : !slot_is_lfe2;
+                if (wanted) {
+                    row[slot] = 1.0F;
+                }
+            }
+            return;
+        }
+        const int exact = layout_.index_of(location);
+        if (exact >= 0 &&
+            layout_.slot(static_cast<std::size_t>(exact)).kind == Speaker::Kind::kSpeaker) {
+            row[static_cast<std::size_t>(exact)] = 1.0F;
+            return;
+        }
+        if (targets_ == 0) {
+            return;
+        }
+        std::array<double, kMaxSlots> gains{};
+        const auto direction =
+            iclforge::spatial::direction_of(location, has_rears, has_side_discrete);
+        iclforge::spatial::pan_direction(
+            direction,
+            std::span<const iclforge::spatial::Direction>(target_directions_.data(), targets_),
+            std::span<double>(gains.data(), targets_));
+        for (std::size_t t = 0; t < targets_; ++t) {
+            row[target_slots_[t]] = static_cast<float>(gains[t]);
+        }
+    }
+
     // The unit-power gains of one object over the layout's speakers
     // (`gains` is sized to targets_ and overwritten, sum of squares 1).
     //
@@ -665,22 +711,34 @@ class LayoutRenderer {
                     }
                 }
             }
+            // The LFE, by way of its delay line, which set_objects() took
+            // before object_count_ could be anything but zero.
+            add_lfe(block, n, slots, out, /*delayed=*/true);
         } else {
-            for (std::size_t c = 0; c < bed_channels_ && c < block.channels.size(); ++c) {
-                // Once there is a delay line, the LFE goes by way of it below.
-                if (!lfe_delay_taken_ || !coded_is_lfe(c)) {
-                    add_channel(block.channels[c], c, n, slots, out);
-                }
+            place_bed(block, n, slots, out);
+        }
+        finish_slots(n, slots, gain, out, write);
+    }
+
+    // The block's channels into the slots, at the gains set_bed() worked out.
+    void place_bed(const iclforge::render::PcmBlock& block, std::size_t n, std::size_t slots,
+                   std::span<const std::span<float>> out) {
+        for (std::size_t c = 0; c < bed_channels_ && c < block.channels.size(); ++c) {
+            // Once there is a delay line, the LFE goes by way of it below.
+            if (!lfe_delay_taken_ || !coded_is_lfe(c)) {
+                add_channel(block.channels[c], c, n, slots, out);
             }
         }
-        // The bed's LFE through its own gains: delayed beside the objects, as
-        // it arrives beside the rest of the bed, and into the line either way,
-        // so that objects placed after a unit without them still find the LFE
-        // they go with. set_objects() takes the line before object_count_ can
-        // be anything but zero, so it is there whenever objects are placed.
+        // The bed's LFE as it arrives, and into the line too, so that objects
+        // placed after a unit without them still find the LFE they go with.
         if (lfe_delay_taken_) {
-            add_lfe(block, n, slots, out, place_objects);
+            add_lfe(block, n, slots, out, /*delayed=*/false);
         }
+    }
+
+    // What follows the sum in each slot: bass management, and `gain` on the slots in `write`.
+    void finish_slots(std::size_t n, std::size_t slots, float gain,
+                      std::span<const std::span<float>> out, std::uint32_t write) {
         if (has_small_) {
             apply_crossover(n, slots, out);
         }

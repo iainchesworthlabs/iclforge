@@ -235,7 +235,9 @@ For a presentation with objects (Part 2 clause 4.8.3), the decoder gives the obj
 
 **A-JOC.** Full decoding gives the objects, which the decoder calculates from the downmix (clause 5.7). Core decoding gives the signals of the downmix or its static 5.X bed. Dialogue enhancement raises the dialogue objects, up to the maximum of the stream.
 
-**Channels.** The decoder renders only an intermediate spatial format into `channels`, as 7.X.4 or as the `downmix` layout. A presentation with only objects has no channels. `decode_by_block()` gives only channels. For objects, use `decode()`.
+**Channels.** The decoder renders only an intermediate spatial format into `channels`, as 7.X.4 or as the `downmix` layout. A presentation with only objects has no channels.
+
+**Objects in blocks.** `decode_by_block()` gives the objects in `PcmBlock::objects`, for the same samples as the channels of the block. Each `BlockObject` has the kind, the `lfe` flag, the speaker and the samples. It also has the properties at the first sample of the block, and the changes that start in the block. If your program places the objects in a block, it does not need memory for a full frame of each one. The ESP32 player does this with `iclforge::render::LayoutRenderer::render_with()` and `iclforge::render::ObjectGlide`.
 
 **Without objects.** If your player does not render objects, set `DecoderConfig::skip_objects`. The decoder then does not calculate them, and the channels are the same, bit for bit. If a presentation has only objects, `decode()` refuses it. We measured a 5.1 bed with an A-JOC substream of five signals, in a Debug build on a computer:
 

@@ -253,8 +253,8 @@ struct DecoderConfig {
     // (iclforge/ac4/decoder/executor.hpp); null, the default, runs it all on the calling thread.
     // Not owned: it must outlive the decoder. The PCM is the same either way.
     Executor* executor = nullptr;
-    // A system that places no objects - a player that consumes decode_by_block()'s channels
-    // alone, which has no object renderer to hand them to - leaves a presentation's object audio
+    // A system that places no objects - a player that has no object renderer to hand them to,
+    // or no time for one - leaves a presentation's object audio
     // undecoded: its A-JOC reconstruction and its direct-coded elements, which are most of what
     // a presentation with objects costs, are not run, and DecodedFrame::objects is empty. The
     // channels are the same bit for bit (an object's audio is not mixed into them); what changes

@@ -354,6 +354,7 @@ class TheFile(unittest.TestCase):
             self.assertIn("CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4", locked, ident)
             self.assertIn("CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_CODED_CHANNELS", locked, ident)
             self.assertIn("CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_FRAME_RATE", locked, ident)
+            self.assertIn("CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS", locked, ident)
             self.assertTrue(
                 sp.is_watched(self.data, "CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4"), "the pattern"
             )

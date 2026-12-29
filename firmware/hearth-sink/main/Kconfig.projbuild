@@ -680,9 +680,11 @@ config ICLFORGE_EXAMPLE_HOLD_FIRST_UNIT
     help
         A play's first frames decode more slowly than the rest, and with only
         the first frame queued a 7.1.4 stream played over WiFi ran the DAC dry
-        in them. Holding the first unit costs 32 ms before a play is heard, and
-        a copy of the unit while it is held: 1 KB a channel for each of its six
-        blocks, in PSRAM when the part has it.
+        in them, and so did AC-4 5.1.4 from a server on an ESP32-P4. Holding the
+        first unit costs 32 ms before a play is heard (43 ms with AC-4), and a
+        copy of the unit while it is held: 1 KB an output slot for each of its
+        six blocks (eight with AC-4), in PSRAM when the part has it. A Sendspin
+        play has its start time from the server and is not held.
 
 # A PLAY'S MEMORY FLOOR. What a play asks of internal RAM is not known until it
 # has asked: the ring, the decode task's stack, the I2S queue and the decoder's
@@ -928,11 +930,12 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_CODED_CHANNELS
     range 0 24
     help
         The channel count the support object states for `ac4` (max_coded_channels), counted as the
-        decoder puts the presentation out: 2.0 is 2, 5.1 is 6, 5.1.4 is 10. A server sends a
+        decoder puts the presentation out: 2.0 is 2, 5.1 is 6, 5.1.4 is 10. The ESP32-P4 states
+        6: at 360 MHz one of three 5.1.4 streams ran dry over Sendspin. A server sends a
         stream with more as PCM decoded on its own side, and a frame that has more reaches the
         decoder only from a server that did not read the figure, which the board then refuses with
-        a console line. Objects are a limit of their own: the board states none placed
-        (max_objects of 0), since the decoder hands the player a presentation's channels alone.
+        a console line. Objects are a limit of their own
+        (ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS).
 
 config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_FRAME_RATE
     int "Fastest AC-4 stream decoded in real time: frames a second (0 = no limit)"
@@ -949,6 +952,20 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_FRAME_RATE
         number of frames a second sits (25 takes 23.976, 24 and 25, 30 takes 29.97 and 30), and
         a frame of a faster stream is refused by the board, which only a server that did not read
         the figure sends. The ESP32-P4 states none: its 29.97 stream took 0.38 of a frame.
+
+config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS
+    int "AC-4 objects decoded and placed in real time (0 = none)"
+    default 5 if IDF_TARGET_ESP32P4 && ICLFORGE_AC4
+    default 0
+    range 0 16
+    help
+        The object count the support object states for `ac4` (max_objects), with the LFE left out.
+        Where a presentation has channels too, the board counts them as objects, since they take
+        as long: with 5 it places three objects beside a stereo bed, and none beside a 5.1 one.
+        On an ESP32-P4 at 360 MHz, five objects played with no underrun and seven ran dry.
+        A server sends a presentation with more as PCM decoded on its own side. A board that gets
+        one all the same plays its channels, or refuses it where it has objects alone. With 0 the
+        decoder leaves objects undecoded.
 
 config ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD
     int "List TrueHD among the Sendspin data types (1) or not (0)"

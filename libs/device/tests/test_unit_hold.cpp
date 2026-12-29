@@ -119,6 +119,23 @@ TEST_CASE("a unit is held and comes back in the order it was offered", "[io][uni
     REQUIRE_FALSE(hold.offer(1, next.channels(), next.objects()));
 }
 
+TEST_CASE("a hold armed for an AC-4 frame takes its eight blocks and no ninth", "[io][unit_hold]") {
+    constexpr std::size_t kBlocks = UnitHold::kMaxBlocks;
+    std::vector<float> storage(UnitHold::storage_floats(2, 4, kBlocks));
+    UnitHold hold;
+    REQUIRE_FALSE(hold.arm(storage, 2, 0, 4, kBlocks + 1));
+    REQUIRE(hold.arm(storage, 2, 0, 4, kBlocks));
+    for (std::size_t b = 0; b < kBlocks; ++b) {
+        const TestBlock block(b, 2, 0, 4);
+        REQUIRE(hold.offer(static_cast<int>(b), block.channels(), block.objects()));
+    }
+    const TestBlock ninth(kBlocks, 2, 0, 4);
+    REQUIRE_FALSE(hold.offer(static_cast<int>(kBlocks), ninth.channels(), ninth.objects()));
+    const auto played = release_all(hold);
+    REQUIRE(played.size() == kBlocks);
+    REQUIRE(played.back().firsts[1] == static_cast<float>(((kBlocks - 1) * 100) + 1));
+}
+
 TEST_CASE("what is held is a copy, not the decoder's storage", "[io][unit_hold]") {
     std::vector<float> storage(UnitHold::storage_floats(1, 3));
     UnitHold hold;

@@ -1473,7 +1473,7 @@ struct BurstPlayer::Impl {
     // One block of an AC-4 frame onto the layout and into the sink: the bed its channels are in, as
     // deliver() sets one for an AC-3 block, and then the same render and emit.
     static void ac4_block(void* self, const Ac4Stream::Block& block) {
-        static_cast<Impl*>(self)->ac4_deliver(block);
+        static_cast<Impl*>(self)->ac4_deliver(block, 0, block.objects);
     }
 
     // A run of TrueHD units, which the stream hands over as one block (TruehdStream::decode()): the
@@ -1484,9 +1484,10 @@ struct BurstPlayer::Impl {
     }
 
     // `Block` is Ac4Stream's or TruehdStream's: a bed, one span of samples a channel, and the
-    // number of samples, which is all the renderer is given. `unit`: see emit().
+    // number of samples, which is all the renderer is given. `unit`: see emit(). `objects`: an
+    // AC-4 block that has objects to place beside its bed, or in the place of one.
     template <class Block>
-    void ac4_deliver(const Block& block, std::size_t unit = 0) {
+    void ac4_deliver(const Block& block, std::size_t unit = 0, bool objects = false) {
         if (!serving.fold && (!renderer_bed || !same_layout(*renderer_bed, block.bed))) {
             renderer.set_bed(block.bed);
             renderer_bed = block.bed;
@@ -1499,7 +1500,14 @@ struct BurstPlayer::Impl {
                                           .object_metadata = nullptr};
         const std::span<const std::span<float>> out(rendered.data(), layout.slots());
         std::uint32_t reached = renderer.all_slots();
-        if (serving.fold) {
+        if (objects) {
+            // In a layout that is served by a fold, objects are here only where they are alone, and
+            // there is no channel to fold.
+            renderer.render_with(pcm, block.samples, 1.0F, out,
+                                 [this](std::size_t, std::span<const std::span<float>> slots) {
+                                     ac4->add_objects(renderer, slots);
+                                 });
+        } else if (serving.fold) {
             renderer.render_folded(pcm, 1.0F, out);
         } else {
             reached = renderer.render_reached(pcm, false, 1.0F, out);
@@ -1518,6 +1526,10 @@ struct BurstPlayer::Impl {
                        .max_channels = config.max_ac4_channels,
                        .sample_rate_hz = config.sample_rate,
                        .max_frame_rate = config.max_ac4_frame_rate,
+                       .max_objects = objects_always && config.max_ac4_objects != 0
+                                          ? LayoutRenderer::kMaxObjects
+                                          : config.max_ac4_objects,
+                       .place_objects = serving.reconstruct,
                        .dynamic_range = applied_range})) {
             return true;
         }
@@ -1585,8 +1597,8 @@ struct BurstPlayer::Impl {
                                                        .acmod = report.acmod,
                                                        .lfe = report.lfe,
                                                        .substreams = 1,
-                                                       .objects = 0,
-                                                       .objects_placed = false,
+                                                       .objects = report.objects,
+                                                       .objects_placed = report.objects_placed,
                                                        .dialnorm = report.dialnorm_db};
                 }
                 return true;

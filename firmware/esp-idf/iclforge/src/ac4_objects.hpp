@@ -1,0 +1,121 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "iclforge/ac4/decoder/decoder.hpp"
+#include "iclforge/objects/oamd.hpp"
+#include "iclforge/render/object_glide.hpp"
+#include "iclforge/render/render.hpp"
+
+#include "ac4_bridge.hpp"
+
+// An AC-4 presentation's objects placed on the player's layout, block by block, for
+// LayoutRenderer::render_with(). It follows the rules that the desktop applications' renderer
+// follows (apps/shared/media/src/ac4_object_render.hpp, which this component cannot reach): a
+// dynamic object goes where its position says at its gain, silent while it is inactive; a bed
+// object and an LFE go to their speaker; an update takes effect at its sample and the gains move
+// to it in a straight line over its ramp.
+
+namespace iclforge::ac4bridge {
+
+// How many of a block's objects count against a limit: all but the LFEs, which cost no placement.
+[[nodiscard]] inline std::size_t placed_objects(const iclforge::ac4::PcmBlock& block) {
+    return static_cast<std::size_t>(
+        std::ranges::count_if(block.objects, [](const auto& object) { return !object.lfe; }));
+}
+
+// The channels beside them that count too: a channel is decoded as an object is, so a bed takes the
+// time of as many objects as it has channels.
+[[nodiscard]] inline std::size_t full_channels(const iclforge::ac4::PcmBlock& block) {
+    return static_cast<std::size_t>(std::ranges::count_if(block.speakers, [](auto speaker) {
+        return speaker != iclforge::ac4::Speaker::kLfe && speaker != iclforge::ac4::Speaker::kLfe2;
+    }));
+}
+
+class ObjectPlacer {
+   public:
+    // Each object starts afresh, at its own gains and with no ramp, with the next block.
+    void reset() { tracks_.clear(); }
+
+    // `block`'s objects added into the slots of `renderer`'s layout.
+    void add(const iclforge::ac4::PcmBlock& block, const iclforge::render::LayoutRenderer& renderer,
+             std::span<const std::span<float>> out) {
+        // Blocks that nobody placed, or another set of objects: the tracks say nothing of these.
+        if (block.position != next_ || tracks_.size() != block.objects.size()) {
+            tracks_.assign(block.objects.size(), Track{});
+            for (std::size_t o = 0; o < block.objects.size(); ++o) {
+                const iclforge::ac4::BlockObject& object = block.objects[o];
+                if (object.properties != nullptr) {
+                    tracks_[o].glide.set(
+                        gains_of(object, *object.properties, renderer, tracks_[o]));
+                }
+            }
+        }
+        next_ = block.position + block.samples;
+        for (std::size_t o = 0; o < block.objects.size(); ++o) {
+            const iclforge::ac4::BlockObject& object = block.objects[o];
+            Track& track = tracks_[o];
+            std::size_t at = 0;
+            for (const iclforge::ac4::ObjectUpdate& update : object.updates) {
+                const std::size_t until = std::clamp(update.sample, at, object.samples.size());
+                track.glide.mix(object.samples.subspan(at, until - at), out, at);
+                at = until;
+                track.glide.move_to(gains_of(object, update.properties, renderer, track),
+                                    update.ramp_samples);
+            }
+            track.glide.mix(object.samples.subspan(at), out, at);
+        }
+    }
+
+   private:
+    using Gains = iclforge::render::ObjectGlide::Gains;
+
+    struct Track {
+        iclforge::render::ObjectGlide glide;
+        // The last properties gains were worked out for, and those gains: most updates repeat the
+        // ones before them, and the panner's trigonometry is in double.
+        std::optional<iclforge::objects::oba::DisplayObject> placed;
+        Gains gains{};
+    };
+
+    [[nodiscard]] static const Gains& gains_of(const iclforge::ac4::BlockObject& object,
+                                               const iclforge::ac4::ObjectProperties& properties,
+                                               const iclforge::render::LayoutRenderer& renderer,
+                                               Track& track) {
+        iclforge::objects::oba::DisplayObject wanted;
+        wanted.position = {
+            .x = properties.position[0], .y = properties.position[1], .z = properties.position[2]};
+        wanted.gain_db = properties.gain_db;
+        wanted.active = properties.active;
+        if (track.placed.has_value() && track.placed->position.x == wanted.position.x &&
+            track.placed->position.y == wanted.position.y &&
+            track.placed->position.z == wanted.position.z &&
+            track.placed->gain_db == wanted.gain_db && track.placed->active == wanted.active) {
+            return track.gains;
+        }
+        track.placed = wanted;
+        if (object.lfe || (object.kind == iclforge::ac4::ObjectKind::kBed && object.speaker)) {
+            const auto where = location(object.speaker.value_or(iclforge::ac4::Speaker::kLfe));
+            track.gains = where.has_value() ? renderer.gains_at(*where) : Gains{};
+            const float gain =
+                wanted.active ? static_cast<float>(std::pow(10.0, wanted.gain_db / 20.0)) : 0.0F;
+            for (float& g : track.gains) {
+                g *= gain;
+            }
+        } else {
+            track.gains = renderer.gains_of(wanted);
+        }
+        return track.gains;
+    }
+
+    std::vector<Track> tracks_;
+    std::uint64_t next_ = 0;  // the position of the block after the last one placed
+};
+
+}  // namespace iclforge::ac4bridge

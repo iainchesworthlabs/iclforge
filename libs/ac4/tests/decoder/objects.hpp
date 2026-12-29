@@ -100,6 +100,10 @@ struct ObjectCase {
     // With `channels`: configuration 5 in place of 0, both groups main audio.
     bool both_main = false;
     std::optional<AlternativeCase> alternative{};
+    // At 24 frames a second in place of frame_rate_index 13, whose frames come out 2 000 samples
+    // long. The tones are then in the same bands, and `update_samples` at the internal rate.
+    // Without A-SPX, whose configuration here is for frames of 2 048.
+    bool film = false;
 };
 
 struct ExpectedObject {
