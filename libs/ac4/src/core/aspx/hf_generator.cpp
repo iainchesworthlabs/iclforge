@@ -196,22 +196,14 @@ void fit_cubic(std::span<const Value> y, std::span<Value> fitted, const CubicBas
         }
     }
 }
-}  // namespace
-
-template <typename Real>
-void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
-                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec) {
-    CubicBasis cubic;
-    preflattening_gains<Real>(q_low, sbx, ts_begin, ts_end, gain_vec, cubic);
-}
 
 // At Fixed32 the energies are the fixed tier's QMF domain's (dsp/scalar_traits.hpp), whose
 // decibels are the double decoder's less a constant; the mean and the cubic, which has a
 // constant term, move by it alike, and the gains do not.
 template <typename Real>
-void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
-                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec,
-                         CubicBasis& cubic) {
+void flattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
+                      int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec,
+                      const CubicBasis& cubic) {
     using Energy = dsp::tiered::Energy<Real>;
     const auto n = at(sbx);
     if (ts_end <= ts_begin || n == 0) {
@@ -233,12 +225,6 @@ void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int 
     }
     mean_energy /= static_cast<Energy>(n);
     std::vector<Energy> slope(n);
-    if (cubic.n != n) {
-        build_cubic_basis(n, cubic, dsp::tiered::kFixed<Real>);
-        if constexpr (std::is_same_v<Energy, float>) {
-            unpack_cubic_basis(cubic);
-        }
-    }
     bool fitted = false;
     if constexpr (std::is_same_v<Energy, float>) {
         const auto plain = [](float x) { return x == 0.0F || std::isnormal(x); };
@@ -253,6 +239,35 @@ void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int 
     for (std::size_t sb = 0; sb < n; ++sb) {
         gain_vec[sb] = from_power_db(mean_energy - slope[sb]);
     }
+}
+
+}  // namespace
+
+template <typename Real>
+void prepare_cubic_basis(int sbx, CubicBasis& cubic) {
+    const std::size_t n = at(sbx);
+    if (cubic.n == n) {
+        return;
+    }
+    build_cubic_basis(n, cubic, dsp::tiered::kFixed<Real>);
+    if constexpr (std::is_same_v<dsp::tiered::Energy<Real>, float>) {
+        unpack_cubic_basis(cubic);
+    }
+}
+
+template <typename Real>
+void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
+                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec) {
+    CubicBasis cubic;
+    preflattening_gains<Real>(q_low, sbx, ts_begin, ts_end, gain_vec, cubic);
+}
+
+template <typename Real>
+void preflattening_gains(std::span<const dsp::tiered::Complex<Real>> q_low, int sbx, int ts_begin,
+                         int ts_end, std::span<dsp::tiered::Energy<Real>> gain_vec,
+                         CubicBasis& cubic) {
+    prepare_cubic_basis<Real>(sbx, cubic);
+    flattening_gains<Real>(q_low, sbx, ts_begin, ts_end, gain_vec, cubic);
 }
 
 // Pseudocode 86's sum at Fixed32: the products of the values' raw parts, each below 2^62,
@@ -371,7 +386,11 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
 
     std::array<dsp::tiered::Energy<Real>, kSubbands> gain_vec{};
     if (in.preflat) {
-        preflattening_gains<Real>(q_low, sbx, in.ts_begin, in.ts_end, gain_vec, state.cubic);
+        if (in.cubic == nullptr) {
+            prepare_cubic_basis<Real>(sbx, state.cubic);
+        }
+        flattening_gains<Real>(q_low, sbx, in.ts_begin, in.ts_end, gain_vec,
+                               in.cubic != nullptr ? *in.cubic : state.cubic);
     }
     std::array<Complex, kSubbands> alpha0{};
     std::array<Complex, kSubbands> alpha1{};
@@ -443,6 +462,7 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
     }
 }
 
+template void prepare_cubic_basis<Real>(int, CubicBasis&);
 template void generate_high_band<Real>(const SubbandGroups&, const PatchTables&,
                                        const HfGeneratorInput<Real>&, HfGeneratorState<Real>&,
                                        std::span<dsp::tiered::Complex<Real>>, int, int);

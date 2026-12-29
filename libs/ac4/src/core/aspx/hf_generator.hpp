@@ -80,7 +80,14 @@ struct HfGeneratorInput {
     int ts_end = 0;
     bool preflat = false;                    // aspx_preflat
     std::span<const std::uint8_t> tna_mode;  // aspx_tna_mode, num_sbg_noise of them
+    // The cubic fit's vectors for sbx points (prepare_cubic_basis()), which the channels of one
+    // configuration share. Where null, the state makes and keeps them.
+    const CubicBasis* cubic = nullptr;
 };
+
+// Makes `cubic`'s vectors for `sbx` points, unless they are.
+template <typename Real>
+void prepare_cubic_basis(int sbx, CubicBasis& cubic);
 
 // Pseudocodes 85 to 89. Writes Q_high for subbands sbx to sbz - 1 and slots
 // ts_begin to ts_end - 1 into q_high, laid out like Q_low (slot ts at
@@ -115,6 +122,7 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
                              int sba, std::span<dsp::tiered::Complex<Real>> alpha0,
                              std::span<dsp::tiered::Complex<Real>> alpha1);
 
+extern template void prepare_cubic_basis<Real>(int, CubicBasis&);
 extern template void generate_high_band<Real>(const SubbandGroups&, const PatchTables&,
                                               const HfGeneratorInput<Real>&,
                                               HfGeneratorState<Real>&,

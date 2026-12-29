@@ -259,12 +259,12 @@ using EnvelopeMatrix = AspxScratch::EnvelopeMatrix;
 // envelopes are decoded.
 class ChannelAssembly {
    public:
-    ChannelAssembly(const AspxFrame& frame, const aspx::SubbandGroups& groups,
-                    const aspx::PatchTables& patches, AspxChannelIo& io, const Envelopes& envelopes,
-                    AspxScratch& scratch)
+    ChannelAssembly(const AspxFrame& frame, const AspxTables& tables, AspxChannelIo& io,
+                    const Envelopes& envelopes, AspxScratch& scratch)
         : frame_(frame),
-          g_(groups),
-          p_(patches),
+          g_(tables.groups),
+          p_(tables.patches),
+          cubic_(tables.cubic),
           io_(io),
           c_(*io.data),
           f_(io.data->framing),
@@ -312,6 +312,7 @@ class ChannelAssembly {
     const AspxFrame& frame_;
     const aspx::SubbandGroups& g_;
     const aspx::PatchTables& p_;
+    const aspx::CubicBasis& cubic_;
     AspxChannelIo& io_;
     const AspxChannel& c_;
     const AspxFraming& f_;
@@ -344,6 +345,7 @@ void ChannelAssembly::run(std::vector<QmfValue>& q_high) {
         .ts_end = ts_end(),
         .preflat = frame_.config->preflat,
         .tna_mode = std::span<const std::uint8_t>(c_.tna_mode).first(at(g_.num_sbg_noise)),
+        .cubic = &cubic_,
     };
     aspx::generate_high_band<Real>(g_, p_, in, st_.hf, q_high, g_.num_sb_aspx, g_.sbx);
     p_sine_at_end_ = st_.tsg_ptr_prev == st_.num_atsg_sig_prev ? 0 : -1;
@@ -709,9 +711,15 @@ const AspxTables* AspxTableCache::find(const AspxFrame& frame) {
     const Key key = {config.master_freq_scale, config.start_freq,          config.stop_freq,
                      config.noise_sbg,         frame.xover_subband_offset, frame.base_48k ? 1 : 0};
     const auto known = std::ranges::find(entries_, std::optional<Key>(key), &Entry::key);
+    const auto with_cubic = [&](Entry& entry) {
+        entry.used = ++uses_;
+        if (config.preflat) {
+            aspx::prepare_cubic_basis<Real>(entry.tables.groups.sbx, entry.tables.cubic);
+        }
+        return &entry.tables;
+    };
     if (known != entries_.end()) {
-        known->used = ++uses_;
-        return &known->tables;
+        return with_cubic(*known);
     }
     Entry& entry = *std::ranges::min_element(entries_, {}, &Entry::used);
     entry.key.reset();
@@ -719,8 +727,7 @@ const AspxTables* AspxTableCache::find(const AspxFrame& frame) {
         return nullptr;
     }
     entry.key = key;
-    entry.used = ++uses_;
-    return &entry.tables;
+    return with_cubic(entry);
 }
 
 ParseResult check_aspx(const AspxFrame& frame, std::span<const AspxChannel* const> channels,
@@ -789,8 +796,7 @@ void assemble_aspx(const AspxFrame& frame, const AspxTables& tables, AspxChannel
                    const AspxEnvelopes& envelopes, AspxScratch& scratch) {
     // The high band of Q_low's slots, generated and then assembled in place into Y (Pseudocode
     // 106 reads each value only where it writes it).
-    ChannelAssembly(frame, tables.groups, tables.patches, channel, envelopes, scratch)
-        .run(scratch.high);
+    ChannelAssembly(frame, tables, channel, envelopes, scratch).run(scratch.high);
     keep_envelopes(*channel.data, tables.groups, envelopes, *channel.state);
 }
 

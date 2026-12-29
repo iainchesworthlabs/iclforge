@@ -116,6 +116,7 @@ struct AspxInterval {
 struct AspxTables {
     aspx::SubbandGroups groups;
     aspx::PatchTables patches;
+    aspx::CubicBasis cubic;  // where the configuration has aspx_preflat
 };
 
 // The tables of the last few configurations. A stream keeps its configuration from frame to frame
