@@ -21,9 +21,10 @@ using iclforge::render::ObjectGlide;
 using iclforge::render::OutputLayout;
 using Location = iclforge::base::Location;
 
-// `slots` slots of `samples` zeros, and the spans a mix takes.
+// `slots` slots of `samples` samples at `value`, and the spans a mix takes.
 struct Slots {
-    Slots(std::size_t slots, std::size_t samples) : data(slots, std::vector<float>(samples, 0.0F)) {
+    Slots(std::size_t slots, std::size_t samples, float value = 0.0F)
+        : data(slots, std::vector<float>(samples, value)) {
         for (std::vector<float>& slot : data) {
             spans.emplace_back(slot);
         }
@@ -148,8 +149,7 @@ TEST_CASE("objects beside a bed are summed with it, before the small speakers' b
     const OutputLayout large = *OutputLayout::parse("5.1");
     LayoutRenderer plain{large};
     plain.set_bed(bed);
-    Slots out(large.slots(), 256);
-    out.data[1].assign(256, 9.0F);
+    Slots out(large.slots(), 256, 9.0F);  // the mix replaces what is there
     plain.render_with(block, 256, 0.5F, out.spans, add);
     CHECK(out.data[0][100] == Approx(0.375F));
     CHECK(out.data[1][100] == 0.0F);
