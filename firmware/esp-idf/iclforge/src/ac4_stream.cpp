@@ -15,6 +15,7 @@
 #include "iclforge/render/render.hpp"
 
 #include "ac4_bridge.hpp"
+#include "ac4_objects.hpp"
 #include "iclforge/ac4_sync_frame.hpp"
 
 namespace iclforge {
@@ -53,6 +54,23 @@ struct Ac4Stream::Impl {
     std::string_view reason;
     std::size_t frame_samples = 0;
     Report report;
+    // Whether the decoder leaves objects undecoded: a board that places none, or a stream whose
+    // objects it was found not to place. The next stream is looked at afresh (reset()).
+    bool skipping = false;
+    ac4bridge::ObjectPlacer placer;
+    const iclforge::ac4::PcmBlock* delivering = nullptr;  // for add_objects()
+
+    void make_decoder(bool skip_objects) {
+        iclforge::ac4::DecoderConfig decoder_config;
+        decoder_config.output.downmix = ac4bridge::target(config.fold);
+        decoder_config.executor = config.executor;
+        decoder_config.skip_objects = skip_objects;
+        base_output = decoder_config.output;
+        skipping = skip_objects;
+        placer.reset();
+        decoder.reset();  // the memory of the old one first
+        decoder.emplace(decoder_config);
+    }
 };
 
 Ac4Stream::Ac4Stream() : impl_(std::make_unique<Impl>()) {}
@@ -102,13 +120,8 @@ bool Ac4Stream::open(const Config& config) {
         im.reason = "less heap than an AC-4 decode needs";
         return false;
     }
-    iclforge::ac4::DecoderConfig decoder_config;
-    decoder_config.output.downmix = ac4bridge::target(config.fold);
-    decoder_config.executor = config.executor;
-    decoder_config.skip_objects = config.skip_objects;
-    im.base_output = decoder_config.output;
     im.config = config;
-    im.decoder.emplace(decoder_config);
+    im.make_decoder(config.max_objects == 0);
     return true;
 }
 
@@ -117,7 +130,12 @@ bool Ac4Stream::is_open() const {
 }
 
 void Ac4Stream::reset() {
-    if (impl_->decoder) {
+    impl_->placer.reset();
+    impl_->report.objects = 0;
+    impl_->report.objects_placed = false;
+    if (impl_->decoder && impl_->skipping && impl_->config.max_objects != 0) {
+        impl_->make_decoder(false);
+    } else if (impl_->decoder) {
         impl_->decoder->reset();
         // The next stream's first frame is not played at the level the last one's dialnorm gave
         // (late night only; standard never leaves the base).
@@ -143,9 +161,10 @@ Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte> sync_frame,
         return Result::kInvalid;
     }
     std::string_view refused;
+    bool leave_objects = false;
     int index = 0;
     const auto deliver = [&](const iclforge::ac4::PcmBlock& block) {
-        if (!refused.empty()) {
+        if (!refused.empty() || leave_objects) {
             return;
         }
         if (block.sample_rate_hz != static_cast<int>(im.config.sample_rate_hz)) {
@@ -161,16 +180,40 @@ Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte> sync_frame,
             refused = "more channels than this board decodes of AC-4";
             return;
         }
+        if (!block.objects.empty()) {
+            const std::size_t objects = ac4bridge::placed_objects(block);
+            const bool alone = block.channels.empty();
+            const bool fits = objects + ac4bridge::full_channels(block) <= im.config.max_objects;
+            im.report.objects = static_cast<int>(objects);
+            im.report.objects_placed = fits && (alone || im.config.place_objects);
+            if (alone && !fits) {
+                refused = "more objects than this board places of AC-4, and no channels";
+                return;
+            }
+            if (!im.report.objects_placed) {
+                leave_objects = true;
+                return;
+            }
+        }
         const Block out{.channels = block.channels,
                         .bed = ac4bridge::bed(block.speakers),
                         .samples = block.samples,
-                        .index = index++};
+                        .index = index++,
+                        .objects = !block.objects.empty()};
+        im.delivering = &block;
         fn(context, out);
+        im.delivering = nullptr;
     };
     const auto decoded = im.decoder->decode_by_block(raw, ac4_raw_frame(next), deliver);
     if (!refused.empty()) {
         im.reason = refused;
         return Result::kRefused;
+    }
+    if (leave_objects) {
+        // The objects are not to be placed: a decoder that leaves them out, which costs far less,
+        // takes over, from this frame where it is an I-frame, as a stream's first is.
+        im.make_decoder(true);
+        return decode(sync_frame, next, fn, context);
     }
     if (!decoded) {
         im.reason = im.decoder->refusal_reason();
@@ -202,6 +245,13 @@ Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte> sync_frame,
     im.report.acmod = acmod_of(info.speakers);
     im.report.dialnorm_db = im.decoder->metadata().loudness.dialnorm_dbfs.value_or(0.0);
     return Result::kDecoded;
+}
+
+void Ac4Stream::add_objects(const iclforge::render::LayoutRenderer& renderer,
+                            std::span<const std::span<float>> out) {
+    if (impl_->delivering != nullptr) {
+        impl_->placer.add(*impl_->delivering, renderer, out);
+    }
 }
 
 std::string_view Ac4Stream::reason() const {

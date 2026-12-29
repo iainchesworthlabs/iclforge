@@ -82,6 +82,8 @@ constexpr std::size_t kAc4MaxCodedChannels =
     CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_CODED_CHANNELS;
 // The most frames a second of an AC-4 stream the board keeps up with (0 = no limit).
 constexpr std::uint32_t kAc4MaxFrameRate = CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_FRAME_RATE;
+// The objects of an AC-4 presentation the board places in real time, LFEs left out (0 = none).
+constexpr int kAc4MaxObjects = CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS;
 // Whether the board lists TrueHD (where it decodes it, which needs CONFIG_ICLFORGE_TRUEHD), the most
 // channels of it a unit may decode to, and the peak data rate it takes in kbit/s (0 = states none).
 constexpr bool kListTruehd = CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD != 0;
@@ -316,11 +318,11 @@ bool g_board_changed = false;
         s.max_objects[static_cast<std::size_t>(ac::DataType::kEac3)] =
             static_cast<std::uint8_t>(kMaxObjects);
     }
-    // The decoder hands the player an AC-4 presentation's channels alone (ac4_stream.hpp), so the
-    // board places none of its objects: a server sends a presentation that has them as PCM it
-    // decodes itself, and a presentation of objects alone is never sent as it is.
+    // The same for AC-4 (CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS): a server sends a
+    // presentation with more as PCM it decodes itself.
     if (ac4) {
-        s.max_objects[static_cast<std::size_t>(ac::DataType::kAc4)] = 0;
+        s.max_objects[static_cast<std::size_t>(ac::DataType::kAc4)] =
+            static_cast<std::uint8_t>(kAc4MaxObjects);
     }
     s.lyrics_max_bytes = kLyricsMaxBytes;
     // The codecs it reproduces karaoke for when told to (the `karaoke` setting): every one it
@@ -853,6 +855,7 @@ void start_player(const iclforge::render::OutputLayout& layout) {
     config.max_coded_channels = kMaxCodedChannels;
     config.max_ac4_channels = kAc4MaxCodedChannels;
     config.max_ac4_frame_rate = kAc4MaxFrameRate;
+    config.max_ac4_objects = kAc4MaxObjects;
     config.max_truehd_channels = kTruehdMaxCodedChannels;
     config.truehd_block_samples = kTruehdBlockSamples;
     config.truehd_decode_ahead = kTruehdDecodeAhead;

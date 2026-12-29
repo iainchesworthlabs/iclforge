@@ -36,6 +36,7 @@
 
 #if CONFIG_ICLFORGE_AC4
 #include "ac4_bridge.hpp"
+#include "ac4_objects.hpp"
 #include "iclforge/ac4/io/elementary.hpp"
 #endif
 
@@ -64,11 +65,9 @@ constexpr EventBits_t kFetchExited = BIT5;
 constexpr EventBits_t kDecodeExited = BIT6;
 constexpr EventBits_t kFinished = BIT7;       // decode -> caller
 
-// One decoded block as the renderer needs it, wherever it came from: straight
-// from the decoder's PcmBlock, or out of the hold on a play's first unit
-// (UnitHold). `bed` is the coded layout the channels are in; `objects` and
-// `places` are the object signals and, on a unit's first block, what the
-// renderer places them by.
+// One decoded block as the renderer needs it. `bed` is the coded layout the
+// channels are in; `objects` and `places` are the object signals and, on a
+// unit's first block, what the renderer places them by.
 constexpr std::size_t kMaxObjects = LayoutRenderer::kMaxObjects;
 
 struct BlockView {
@@ -211,7 +210,9 @@ struct Player::Impl {
     std::optional<iclforge::ac4::Decoder> ac4_decoder;
     std::array<iclforge::ac4::Speaker, iclforge::ac3::eac3::chanmap::kMaxChannels> ac4_speakers{};
     std::size_t ac4_speaker_count = 0;
+    bool ac4_objects = false;  // the last block had objects
     ac4bridge::PcmHash ac4_hash;
+    ac4bridge::ObjectPlacer ac4_placer;
     // The rate of a block the sink does not run at: the play is refused once
     // the frame that carried it returns.
     std::uint32_t ac4_refused_rate_hz = 0;
@@ -229,18 +230,14 @@ struct Player::Impl {
     std::array<iclforge::objects::oba::DisplayObject, kMaxObjects> places{};
 
     // The hold on a play's first unit (PlayerConfig::hold_first_unit), set at
-    // start(). The hold is armed by the unit's first block and released when
-    // the second unit's first block arrives or the play ends, and `holding` is
-    // then cleared for the rest of the play. The held unit's bed and object
-    // descriptions are kept with it, since by the time it plays the next unit
-    // has been set up.
+    // start(). It takes the blocks as they were rendered, on their way to the
+    // sink. The unit's first block arms it, for `hold_blocks` of them, and it
+    // is released when the second unit's first block arrives or the play ends;
+    // `holding` is then cleared for the rest of the play.
     bool holding = false;
+    std::size_t hold_blocks = UnitHold::kBlocks;
     UnitHold hold;
     float* hold_storage = nullptr;
-    iclforge::ac3::eac3::chanmap::Layout held_bed{};
-    bool held_has_bed = false;
-    std::array<iclforge::objects::oba::DisplayObject, kMaxObjects> held_places{};
-    std::size_t held_place_count = 0;
 
     // Written by the tasks, read by anyone.
     std::atomic<std::uint64_t> frames_played{0};
@@ -433,7 +430,7 @@ struct Player::Impl {
     // The coded layout a unit's blocks are placed by, from its headers. Only
     // when it changes, which for a stream is once. The renderer itself is set
     // up when a block arrives with a bed other than the one it has
-    // (output_block), so a held block is placed by its own unit's bed.
+    // (output_block).
     void prepare_bed(std::span<const std::byte> unit) {
         if (fold.has_value()) {
             return;  // the decoder's output stage does the placing
@@ -522,27 +519,32 @@ struct Player::Impl {
                                           : bed_fed);
             }
         }
+        write_block(view.index, n, entered);
+    }
+
+    // The slots' `n` samples into the sink, or into the hold while a play's
+    // first unit is held: block `index` of its unit, whose rendering began at
+    // `entered`.
+    void write_block(int index, std::size_t n, std::int64_t entered) {
+        const std::size_t slots = config.layout.slots();
         for (std::size_t slot = 0; slot < slots; ++slot) {
             block_views[slot] = std::span<const float>(block_spans[slot].data(),
                                                        std::min(n, block_spans[slot].size()));
         }
         const std::int64_t rendered = esp_timer_get_time();
-        sink.write(std::span<const std::span<const float>>(block_views.data(), slots));
+        const std::span<const std::span<const float>> block(block_views.data(), slots);
+        if (!holding || !hold_block(index, block)) {
+            // The second unit's first block, or one the hold cannot take: what
+            // is held plays first, and nothing is held after it.
+            release_hold();
+            sink.write(block);
+        }
         render_us.fetch_add(static_cast<std::uint64_t>(rendered - entered));
         sink_us.fetch_add(static_cast<std::uint64_t>(esp_timer_get_time() - rendered));
     }
 
-    // One block from the decoder: into the hold while a play's first unit is
-    // held, and onto the layout and into the sink otherwise.
+    // One block from the decoder, onto the layout and into the sink.
     void deliver(const iclforge::ac3::PcmBlock& pcm) {
-        if (holding) {
-            if (hold_block(pcm)) {
-                return;
-            }
-            // The second unit's first block, or one the hold cannot take: what
-            // is held plays first, and nothing is held after it.
-            release_hold();
-        }
         const std::size_t count =
             reconstruct && pcm.index == 0 ? gather_places(pcm, places.data()) : 0;
         output_block(BlockView{.index = pcm.index,
@@ -553,40 +555,25 @@ struct Player::Impl {
                                    places.data(), count)});
     }
 
-    // Into the hold, which the play's first block arms with room for blocks
-    // like it. The unit's bed and object descriptions go beside it.
-    bool hold_block(const iclforge::ac3::PcmBlock& pcm) {
-        if (!hold.armed() && !arm_hold(pcm)) {
-            return false;
-        }
-        const bool first = hold.held() == 0;
-        if (!hold.offer(pcm.index, pcm.channels, pcm.objects)) {
-            return false;
-        }
-        if (first) {
-            held_bed = bed;
-            held_has_bed = have_bed;
-        }
-        if (reconstruct && pcm.index == 0) {
-            held_place_count = gather_places(pcm, held_places.data());
-        }
-        return true;
+    // Into the hold, which the play's first block arms: block `index` of its
+    // unit, as it is in the slots.
+    bool hold_block(int index, std::span<const std::span<const float>> slots) {
+        return (hold.armed() || arm_hold(slots.size())) && hold.offer(index, slots, {});
     }
 
-    // Room for a unit of blocks like `pcm`: in PSRAM when the part has it, as
-    // the bitstream ring is, with "has it" asked rather than learned from a
-    // failed allocation (see start()). Without the room the play goes on
-    // unheld.
-    bool arm_hold(const iclforge::ac3::PcmBlock& pcm) {
-        const std::size_t floats = UnitHold::storage_floats(pcm.channels.size() + pcm.objects.size(),
-                                                            iclforge::ac3::kSamplesPerBlock);
+    // Room for a unit of blocks of `slots` slots: in PSRAM when the part has
+    // it, as the bitstream ring is, with "has it" asked rather than learned
+    // from a failed allocation (see start()). Without the room the play goes
+    // on unheld.
+    bool arm_hold(std::size_t slots) {
+        const std::size_t floats =
+            UnitHold::storage_floats(slots, iclforge::ac3::kSamplesPerBlock, hold_blocks);
         const std::uint32_t caps = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0
                                        ? (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
                                        : (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         hold_storage = static_cast<float*>(heap_caps_malloc(floats * sizeof(float), caps));
-        if (hold_storage != nullptr &&
-            hold.arm(std::span<float>(hold_storage, floats), pcm.channels.size(),
-                     pcm.objects.size(), iclforge::ac3::kSamplesPerBlock)) {
+        if (hold_storage != nullptr && hold.arm(std::span<float>(hold_storage, floats), slots, 0,
+                                                iclforge::ac3::kSamplesPerBlock, hold_blocks)) {
             return true;
         }
         std::printf("player: no room to hold the first unit (%u bytes); it plays as it comes\n",
@@ -602,18 +589,10 @@ struct Player::Impl {
             return;
         }
         holding = false;
-        hold.release([&](std::size_t /*position*/, int index,
-                         std::span<const std::span<const float>> channels,
-                         std::span<const std::span<const float>> objects) {
-            output_block(BlockView{
-                .index = index,
-                .channels = channels,
-                .objects = objects,
-                .bed = held_has_bed ? &held_bed : nullptr,
-                .places = index == 0 ? std::span<const iclforge::objects::oba::DisplayObject>(
-                                           held_places.data(), held_place_count)
-                                     : std::span<const iclforge::objects::oba::DisplayObject>{}});
-        });
+        hold.release(
+            [&](std::size_t /*position*/, int /*index*/,
+                std::span<const std::span<const float>> slots,
+                std::span<const std::span<const float>> /*objects*/) { sink.write(slots); });
         free_hold();
     }
 
@@ -786,15 +765,49 @@ struct Player::Impl {
             for (const std::span<const float> channel : block.channels) {
                 ac4_hash.add(channel);
             }
+            for (const iclforge::ac4::BlockObject& object : block.objects) {
+                ac4_hash.add(object.samples);
+            }
             ac4_hash_us.fetch_add(static_cast<std::uint64_t>(esp_timer_get_time() - entered));
         }
         ac4_samples.fetch_add(block.samples);
+        ac4_objects = !block.objects.empty();
+        // Objects beside channels are placed when the layout asks for them, and objects alone
+        // always: there is nothing else to play.
+        if (!block.objects.empty() && (reconstruct || block.channels.empty())) {
+            output_ac4_objects(block, index);
+            return;
+        }
         deliver(iclforge::ac3::PcmBlock{.index = index,
                               .blocks = 0,
                               .channels = block.channels,
                               .objects = {},
                               .object_indices = {},
                               .object_metadata = nullptr});
+    }
+
+    // Block `index` of its frame, one that has objects, onto the layout and into the sink.
+    void output_ac4_objects(const iclforge::ac4::PcmBlock& block, int index) {
+        const std::int64_t entered = esp_timer_get_time();
+        const std::span<const std::span<float>> out(block_spans.data(), config.layout.slots());
+        if (!renderer_has_bed || !same_layout(renderer_bed, bed)) {
+            renderer_bed = bed;
+            renderer_has_bed = true;
+            renderer.set_bed(renderer_bed);
+            bed_fed = renderer.bed_slots();
+        }
+        renderer.render_with(iclforge::ac3::PcmBlock{.index = index,
+                                                     .blocks = 0,
+                                                     .channels = block.channels,
+                                                     .objects = {},
+                                                     .object_indices = {},
+                                                     .object_metadata = nullptr},
+                             block.samples, volume.load(), out,
+                             [&](std::size_t, std::span<const std::span<float>> slots) {
+                                 ac4_placer.add(block, renderer, slots);
+                             });
+        fed_slots.fetch_or(config.layout.connected_slots());
+        write_block(index, block.samples, entered);
     }
 
     // True when the frame produced audio, false when it gave nothing (a frame
@@ -812,7 +825,7 @@ struct Player::Impl {
         if (!decoded->has_value()) {
             return false;
         }
-        if (!have_stream.load() && have_bed) {
+        if (!have_stream.load() && (have_bed || ac4_objects)) {
             const auto& loudness = ac4_decoder->metadata().loudness;
             stream = {.eac3 = false,
                       .acmod = 0,
@@ -821,11 +834,11 @@ struct Player::Impl {
                       .dialnorm = loudness.dialnorm_dbfs.has_value()
                                       ? static_cast<int>(std::lround(-*loudness.dialnorm_dbfs))
                                       : 0,
-                      .objects = false,
-                      .objects_rendered = false,
+                      .objects = ac4_objects,
+                      .objects_rendered = ac4_objects && (reconstruct || !have_bed),
                       .slots = static_cast<int>(config.layout.slots())};
             stream.ac4 = true;
-            describe_stream(bed, false);
+            describe_stream(have_bed ? std::optional(bed) : std::nullopt, false);
             have_stream.store(true);
         }
         return true;
@@ -904,6 +917,8 @@ struct Player::Impl {
         };
         const LaneRelease release_lane{ac4_executor};
         ac4_decoder.emplace(decoder_config);
+        ac4_placer.reset();
+        hold_blocks = UnitHold::kMaxBlocks;
         iclforge::ac4::SyncFrameSplitter splitter{std::span<std::byte>(framing)};
         std::uint64_t resync_before = 0;
         std::span<const std::byte> pending = lead;
@@ -1027,6 +1042,7 @@ struct Player::Impl {
                 // that carried its history over would decode its first frames
                 // differently, and the hash is of one pass.
                 ac4_decoder->reset();
+                ac4_placer.reset();
                 ac4_hash = ac4bridge::PcmHash{};
                 continue;
             }
@@ -1359,6 +1375,7 @@ bool Player::start() {
                 static_cast<unsigned>(slots), how);
 
     im.holding = im.config.hold_first_unit;
+    im.hold_blocks = UnitHold::kBlocks;
     if (im.holding) {
         std::printf("player: a play's first unit is held until its second has decoded\n");
     }

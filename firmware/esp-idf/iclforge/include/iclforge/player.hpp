@@ -159,9 +159,11 @@ struct PlayerConfig {
     // the sink starts with two frames queued rather than one. A play's first
     // frames decode more slowly than the rest, and with one frame queued an
     // ESP32-S3 playing 7.1.4 over WiFi ran its DAC dry in each play's first
-    // ten frames and never after. Costs a frame more before a play is heard - 32 ms at 48 kHz - and
-    // a copy of the unit while it is held, 1 KB a channel for each of its six
-    // blocks, in PSRAM where the part has it and freed once the unit plays.
+    // ten frames and never after. An ESP32-P4 did the same with AC-4 5.1.4 from
+    // a file at 256 and 512 kbit/s. Costs a frame more before a play is heard - 32 ms at 48 kHz,
+    // and up to 43 ms of AC-4 - and a copy of the unit as rendered while it is held, 1 KB an output
+    // slot for each of its blocks (six, or up to eight of AC-4), in PSRAM where the part has it and
+    // freed once the unit plays.
     bool hold_first_unit = false;
 
     // Passes through the stream before stopping. 0 plays until the source

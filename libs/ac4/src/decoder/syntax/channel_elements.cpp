@@ -76,7 +76,7 @@ ParseResult ElementParser::begin(ElementKind kind, int mode, bool needs_aspx,
                                  std::optional<AcplConfigKind> acpl_1ch, bool acpl_2ch) {
     out_.kind = kind;
     out_.codec_mode = mode;
-    // A Track is 15 KB, so growing the vector moves every track it holds (63 moves and 80 KB of
+    // A Track is over 1 KB, so growing the vector moves every track it holds (63 moves and 80 KB of
     // zeroing a frame at 5.1 before this): the number of tracks the element kind codes, an LFE's
     // included.
     switch (kind) {
@@ -100,7 +100,7 @@ ParseResult ElementParser::begin(ElementKind kind, int mode, bool needs_aspx,
             break;
         case ElementKind::kImmersive:
             // 11 tracks, 13 with b_5fronts, and an LFE's mono_data(1) before them (6.2.4.1): at
-            // 5.1.4 the vector grew 1, 2, 4, 8, 16 and moved a 15 KB Track at each step
+            // 5.1.4 the vector grew 1, 2, 4, 8, 16 and moved a Track, then 15 KB, at each step
             // (std::__relocate_a_1 was 5.7% of a 5.1.4 play's samples on the ESP32-P4).
             out_.tracks.reserve(out_.b_5fronts ? 14 : 12);
             break;
@@ -186,7 +186,7 @@ ParseResult ElementParser::add_info(int spec_frontend, bool dual_maxsfb, bool si
 }
 
 ParseResult ElementParser::add_track(int info, bool side_channel, bool lfe) {
-    // The track is built where it will stay: a Track is over 2 KB.
+    // The track is built where it will stay: a Track is over 1 KB.
     Track& track = out_.tracks.emplace_back();
     track.info = info;
     track.side_channel = side_channel;
@@ -222,8 +222,11 @@ ParseResult ElementParser::add_track(int info, bool side_channel, bool lfe) {
         }
         return {};
     }
-    if (auto ok = parse_sf_data(r_, ctx_, out_.infos[static_cast<size_t>(info)], side_channel, hsf, track.data,
-                                track.hsf);
+    if (hsf != nullptr) {
+        track.hsf = std::make_unique<HsfSfData>();
+    }
+    if (auto ok = parse_sf_data(r_, ctx_, out_.infos[static_cast<size_t>(info)], side_channel, hsf,
+                                track.data, track.hsf.get());
         !ok) {
         out_.tracks.pop_back();
         return ok;

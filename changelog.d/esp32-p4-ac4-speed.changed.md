@@ -1,1 +1,1 @@
-**AC-4 decodes faster, most of all on the ESP32-P4.** Each channel or object now goes from its spectrum to the output in one step, on one of the two cores, so that far less data goes to the slow external memory. The decoded sound is the same.
+**AC-4 decodes faster, most of all on the ESP32-P4.** Each channel or object now goes from its spectrum to the output in one step, on one of the two cores. Thus much less data goes to the slow external memory. The decoded sound is the same.

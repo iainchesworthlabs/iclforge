@@ -46,13 +46,27 @@ inline constexpr int kTsOffsetHfadj = 4;  // Pseudocode 86
 // channel on the P4, every frame (A-SPX's stage of a 5.1 frame took 7.7 ms less in its
 // five channels with them kept). They are made once for a configuration
 // (HfGeneratorInput::cubic), and the frame's own work is the projection.
+//
+// Each table is one block of memory, vector after vector: a part whose small blocks go to its
+// internal RAM (the ESP32-S3) then keeps both tables out of it.
 struct CubicBasis {
+    static constexpr std::size_t kVectors = 4;
     std::size_t n = 0;  // the number of points the vectors are for; 0 when none is made
-    std::array<std::vector<double>, 4> basis{};
+    std::vector<double> basis;
     // At float, `basis` in parts (UnpackedDouble).
-    std::array<std::vector<UnpackedDouble>, 4> parts{};
+    std::vector<UnpackedDouble> parts;
     // A power that adds nothing new at this n (fewer points than coefficients).
-    std::array<bool, 4> empty{};
+    std::array<bool, kVectors> empty{};
+
+    [[nodiscard]] std::span<double> basis_of(std::size_t k) noexcept {
+        return std::span{basis}.subspan(k * n, n);
+    }
+    [[nodiscard]] std::span<const double> basis_of(std::size_t k) const noexcept {
+        return std::span{basis}.subspan(k * n, n);
+    }
+    [[nodiscard]] std::span<const UnpackedDouble> parts_of(std::size_t k) const noexcept {
+        return std::span{parts}.subspan(k * n, n);
+    }
 };
 
 // What Pseudocode 88 keeps from one A-SPX interval to the next, per channel.

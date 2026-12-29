@@ -110,6 +110,12 @@ struct BurstPlayerConfig {
     // is a play it cannot keep up with. A frame of a faster stream is refused, as one with more
     // channels is. 0 refuses none.
     std::uint32_t max_ac4_frame_rate = 0;
+    // The most objects an AC-4 stream may have for the board to place them, LFEs left out, which
+    // the support object states as max_objects for "ac4"
+    // (CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS). A stream with more is played as its
+    // channels, or refused where it has none. A listener who chose objects "always" is not
+    // overruled, but by 0: a board that places none.
+    std::size_t max_ac4_objects = 0;
     // As max_ac4_channels, for a TrueHD stream: the most channels a unit may decode to, which is
     // what the board keeps up with and states as max_coded_channels for "truehd" (the P4's 6, the
     // S3's 2). A server cuts a stream with downmix substreams

@@ -341,7 +341,8 @@ ParseResult SubstreamPcm::configure(const SubstreamContext& ctx, DecodingMode de
     if (hsf_multiplier_ == 1 && full_length_ == ctx.frame_len_base && ch_mode_ == ctx.ch_mode &&
         frame_rate_index_ == ctx.frame_rate_index && fs_index_ == ctx.fs_index &&
         decoding_ == decoding && coding_ == ctx.coding && static_dmx_ == ctx.b_static_dmx &&
-        transforms_.has_value()) {
+        dmx_signals_ == (ctx.b_static_dmx ? 5 : ctx.n_fullband_dmx) &&
+        umx_signals_ == ctx.n_fullband_umx && object_lfe_ == ctx.b_lfe && transforms_.has_value()) {
         return {};
     }
     hsf_multiplier_ = 1;
@@ -1211,7 +1212,7 @@ ParseResult SubstreamPcm::matrix(const SubstreamContext& ctx, const ChannelEleme
         ungroup(ctx, info.psy, layout, lengths_[c], scaled_[t], spectra_[c]);
         if (extension_lines != 0) {
             // The lines of the HSF extension join the core's in each window.
-            ungroup_hsf(ctx, info.psy, track.hsf, hsf_multiplier_, lengths_[c], scaled_[t],
+            ungroup_hsf(ctx, info.psy, *track.hsf, hsf_multiplier_, lengths_[c], scaled_[t],
                         core_lines_[t], spectra_[c]);
         }
     }
@@ -1417,7 +1418,7 @@ ParseResult SubstreamPcm::decode(const SubstreamContext& ctx, const AudioSubstre
     // Nothing below reads the tracks: the spectra are spectra_ now, and the control data the
     // d_ctrl queue keeps is the element's own.
     if (frame_inputs.release_tracks != nullptr) {
-        *frame_inputs.release_tracks = {};
+        std::vector<Track>{}.swap(*frame_inputs.release_tracks);  // the tracks and their memory
     }
     acpl_history_ = acpl_history;
     ajcc_history_ = ajcc_history;
@@ -2063,20 +2064,23 @@ ParseResult SubstreamPcm::decode_hsf(const SubstreamContext& ctx, const AudioSub
         const SfInfo& info = element.infos[at(track.info)];
         core_lines_[t] = track.data.quant_spec.size();
         if (auto ok = reconstruct_track(info, track.data, sf_gain_, noise, scaled_[t],
-                                        scaled_exponents_[t], &track.hsf);
+                                        scaled_exponents_[t], track.hsf.get());
             !ok) {
             return ok;
         }
         if (frame_inputs.release_tracks != nullptr) {
             (*frame_inputs.release_tracks)[t].data.quant_spec = {};
-            (*frame_inputs.release_tracks)[t].hsf.quant_spec = {};
+            if (track.hsf) {
+                // The bands stay: matrix() reads them.
+                (*frame_inputs.release_tracks)[t].hsf->quant_spec = {};
+            }
         }
     }
     if (auto ok = matrix(pcm_ctx, element); !ok) {
         return ok;
     }
     if (frame_inputs.release_tracks != nullptr) {
-        *frame_inputs.release_tracks = {};
+        std::vector<Track>{}.swap(*frame_inputs.release_tracks);  // the tracks and their memory
     }
     decoded_mode_ = element.codec_mode;
     last_lengths_ = lengths_;

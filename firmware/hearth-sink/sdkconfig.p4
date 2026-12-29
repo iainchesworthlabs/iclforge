@@ -88,6 +88,11 @@ CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
 CONFIG_ICLFORGE_EXAMPLE_I2S_DMA_DESCRIPTORS=12
 CONFIG_ICLFORGE_EXAMPLE_I2S_DMA_FRAMES=256
 
+# A play from a file or a server's URL starts with two frames decoded, so with that queue full.
+# With one, AC-4 5.1.4 ran the queue dry before its second or third frame, for 2 to 9 ms, in each
+# play at 256 and 512 kbit/s on chip revision 1.3. The copy of the first frame is in PSRAM.
+CONFIG_ICLFORGE_EXAMPLE_HOLD_FIRST_UNIT=1
+
 # The TCP receive mailbox. lwIP posts each segment it takes in to a per-socket mailbox and refuses it
 # when the mailbox is full (the help of CONFIG_LWIP_TCP_RECVMBOX_SIZE). The default, 6, is sized for
 # full segments (the window, 5,760 bytes, over the segment size, 1,440, plus two); a sender that

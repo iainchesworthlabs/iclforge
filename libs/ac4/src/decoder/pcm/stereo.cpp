@@ -54,13 +54,13 @@ void stereo_parameters(const SubstreamContext& ctx, const SfInfo& info, const Ch
                     abcd = kIdentity;
                     break;
                 case 1:
-                    abcd = pair && chparam.ms_used[gi][si] ? kMidSide : kIdentity;
+                    abcd = pair && chparam.groups[gi].ms_used[si] ? kMidSide : kIdentity;
                     break;
                 case 2:
                     abcd = pair ? kMidSide : kIdentity;
                     break;
                 default: {  // sap_mode 3
-                    if (!chparam.sap_coeff_used[gi][si]) {
+                    if (!chparam.groups[gi].sap_coeff_used[si]) {
                         abcd = kIdentity;
                         break;
                     }
@@ -68,7 +68,7 @@ void stereo_parameters(const SubstreamContext& ctx, const SfInfo& info, const Ch
                     if (sfb % 2 != 0) {
                         value = alpha_q[gi][si - 1];
                     } else {
-                        const int delta = chparam.dpcm_alpha_q[gi][si] - 60;
+                        const int delta = chparam.groups[gi].dpcm_alpha_q[si] - 60;
                         const bool code_delta = g != 0 && max_sfb_g == max_sfb_prev && chparam.delta_code_time;
                         if (code_delta) {
                             value = alpha_q[gi - 1][si] + delta;
@@ -99,8 +99,8 @@ void apply_stereo(const SfInfo& info, const SfData& layout, const StereoParamete
         for (int sfb = 0; sfb < layout.max_sfb[gi]; ++sfb) {
             const auto si = static_cast<std::size_t>(sfb);
             const auto [a, b, c, d] = parameters.abcd[gi][si];
-            const std::size_t begin = layout.sect_sfb_offset[gi][si];
-            const std::size_t end = layout.sect_sfb_offset[gi][si + 1];
+            const std::size_t begin = layout.groups[gi].sect_sfb_offset[si];
+            const std::size_t end = layout.groups[gi].sect_sfb_offset[si + 1];
             for (std::size_t k = begin; k < end; ++k) {
                 const Real i0 = track0[k];
                 const Real i1 = track1[k];
@@ -154,14 +154,14 @@ void align_tracks(const SubstreamContext& ctx, const AsfPsyInfo& psy, const SfDa
         common.max_sfb[gi] = std::max(bands, 0);
         for (int sfb = 0; sfb < bands; ++sfb) {
             const auto si = static_cast<std::size_t>(sfb);
-            common.sect_sfb_offset[gi][si] = static_cast<std::uint16_t>(line);
+            common.groups[gi].sect_sfb_offset[si] = static_cast<std::uint16_t>(line);
             const std::size_t lines =
                 static_cast<std::size_t>(offsets[si + 1] - offsets[si]) * windows;
             take(track0, k0, sfb < first.max_sfb[gi], lines, out0);
             take(track1, k1, sfb < second.max_sfb[gi], lines, out1);
             line += lines;
         }
-        common.sect_sfb_offset[gi][static_cast<std::size_t>(common.max_sfb[gi])] =
+        common.groups[gi].sect_sfb_offset[static_cast<std::size_t>(common.max_sfb[gi])] =
             static_cast<std::uint16_t>(line);
     }
     track0 = std::move(out0);

@@ -235,7 +235,7 @@ TEST_CASE("a pair with b_dual_maxsfb is laid out alike before its stereo process
         const auto gi = static_cast<std::size_t>(g);
         for (int sfb = 0; sfb < common.max_sfb[gi]; ++sfb) {
             const auto si = static_cast<std::size_t>(sfb);
-            const std::size_t at = common.sect_sfb_offset[gi][si];
+            const std::size_t at = common.groups[gi].sect_sfb_offset[si];
             INFO("group " << g << ", band " << sfb);
             // track0/track1 hold Real (possibly float, lines_of() above), so
             // compared to the double formula within a tolerance scaled to
@@ -260,10 +260,10 @@ TEST_CASE("a pair with b_dual_maxsfb is laid out alike before its stereo process
                     iclforge::ac4::detail::Real{1}, iclforge::ac4::detail::Real{-1}});
     }
     iclforge::ac4::detail::apply_stereo(info, common, parameters, track0, track1);
-    const std::size_t sixth = common.sect_sfb_offset[0][6];
+    const std::size_t sixth = common.groups[0].sect_sfb_offset[6];
     CHECK(std::abs(ac4_units::line_units(track0[sixth]) - (1000.0 + 0.01 * 6)) < kTolerance);
     CHECK(std::abs(ac4_units::line_units(track1[sixth]) - (1000.0 + 0.01 * 6)) < kTolerance);
-    const std::size_t second_band = common.sect_sfb_offset[1][2];
+    const std::size_t second_band = common.groups[1].sect_sfb_offset[2];
     CHECK(std::abs(ac4_units::line_units(track0[second_band]) -
                    ((1100.0 + 0.01 * 2) + (2100.0 + 0.01 * 2))) < kTolerance);
     CHECK(std::abs(ac4_units::line_units(track1[second_band]) -

@@ -43,6 +43,7 @@ set(_ac4_decoder_sources
     src/decoder/pcm/downmix.cpp
     src/decoder/pcm/drc.cpp
     src/decoder/pcm/immersive.cpp
+    src/decoder/pcm/lanes.cpp
     src/decoder/pcm/mixer.cpp
     src/decoder/pcm/multichannel.cpp
     src/decoder/pcm/renderer.cpp

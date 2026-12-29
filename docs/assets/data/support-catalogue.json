@@ -794,9 +794,9 @@
           "Hearth engine, Network page, hearth-player and test tools"
         ],
         "browser": [
-          "unavailable",
-          "not-applicable",
-          ""
+          "configured",
+          "ci",
+          "The player page of Hearth plays in a group, in stereo"
         ],
         "android": [
           "published",
@@ -1042,9 +1042,9 @@
           "hearth-player, as on Windows and Linux; no project maintainer has run it on a Mac"
         ],
         "browser": [
-          "unavailable",
-          "not-applicable",
-          ""
+          "configured",
+          "ci",
+          "The player page of Hearth: stereo, from PCM. No recorded run on a phone"
         ],
         "android": [
           "published",
