@@ -55,22 +55,22 @@ struct CoreBands {
         return static_cast<std::size_t>(std::max(data.max_sfb[g], 0));
     }
     [[nodiscard]] bool has_scale_factor(std::size_t g, std::size_t si) const noexcept {
-        return data.scale_factor_present[g][si];
+        return data.groups[g].scale_factor_present[si];
     }
     [[nodiscard]] int dpcm_sf(std::size_t g, std::size_t si) const noexcept {
-        return data.dpcm_sf[g][si];
+        return data.groups[g].dpcm_sf[si];
     }
     [[nodiscard]] std::size_t begin(std::size_t g, std::size_t si) const noexcept {
-        return data.sect_sfb_offset[g][si];
+        return data.groups[g].sect_sfb_offset[si];
     }
     [[nodiscard]] std::size_t end(std::size_t g, std::size_t si) const noexcept {
-        return data.sect_sfb_offset[g][si + 1];
+        return data.groups[g].sect_sfb_offset[si + 1];
     }
     [[nodiscard]] bool has_noise_code(std::size_t g, std::size_t si) const noexcept {
-        return data.snf_present[g][si];
+        return data.groups[g].snf_present[si];
     }
     [[nodiscard]] int dpcm_snf(std::size_t g, std::size_t si) const noexcept {
-        return data.dpcm_snf[g][si];
+        return data.groups[g].dpcm_snf[si];
     }
 };
 
@@ -403,7 +403,8 @@ class FixedTrack {
                 // Only a band with a scale factor has lines Pseudocode 21 set.
                 MantExp band_rms{};
                 if (part == 0) {
-                    band_rms = data_.scale_factor_present[gi][si] ? energy[gi][si] : MantExp{};
+                    band_rms =
+                        data_.groups[gi].scale_factor_present[si] ? energy[gi][si] : MantExp{};
                 } else {
                     band_rms = hsf_->scale_factor_present[gi][si]
                                    ? energy_extension[gi * kMaxSfb + si]

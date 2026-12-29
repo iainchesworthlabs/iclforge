@@ -166,17 +166,17 @@ TEST_CASE("sf_info groups the windows of a differently framed short frame", "[ac
         HsfSfData hsf;
         REQUIRE(read(d, [&](BitReader& r) {
                     return iclforge::ac4::detail::parse_sf_data(r, ctx, info, false, nullptr, out,
-                                                                hsf);
+                                                                &hsf);
                 }).has_value());
         CHECK(out.sections[0].size() == 1);
         CHECK(out.sections[1].size() == 1);
         CHECK(out.max_sfb[0] == 2);
         // Group 0's bands span both of its windows.
-        CHECK(out.sect_sfb_offset[0][2] == tables::sfb_offsets_48(512)[2] * 2);
-        CHECK(out.sect_sfb_offset[1][0] == tables::sfb_offsets_48(512)[2] * 2);
+        CHECK(out.groups[0].sect_sfb_offset[2] == tables::sfb_offsets_48(512)[2] * 2);
+        CHECK(out.groups[1].sect_sfb_offset[0] == tables::sfb_offsets_48(512)[2] * 2);
         CHECK(out.reference_scale_factor == 77);
-        CHECK(out.snf_present[1][0]);
-        CHECK(out.dpcm_snf[0][1] == shortest_index(tables::kAsfHcbSnf));
+        CHECK(out.groups[1].snf_present[0]);
+        CHECK(out.groups[0].dpcm_snf[1] == shortest_index(tables::kAsfHcbSnf));
     }
     SECTION("chparam_info reads M/S flags for every band of both groups") {
         BitWriter c;
@@ -184,9 +184,9 @@ TEST_CASE("sf_info groups the windows of a differently framed short frame", "[ac
         c.put(0b101, 3);     // ms_used: two bands, then one
         ChparamInfo out;
         REQUIRE(read(c, [&](BitReader& r) { return iclforge::ac4::detail::parse_chparam_info(r, ctx, info, out); }).has_value());
-        CHECK(out.ms_used[0][0]);
-        CHECK_FALSE(out.ms_used[0][1]);
-        CHECK(out.ms_used[1][0]);
+        CHECK(out.groups[0].ms_used[0]);
+        CHECK_FALSE(out.groups[0].ms_used[1]);
+        CHECK(out.groups[1].ms_used[0]);
     }
     SECTION("chparam_info reads SAP data per band pair, and delta_code_time for two groups") {
         BitWriter c;
@@ -199,11 +199,11 @@ TEST_CASE("sf_info groups the windows of a differently framed short frame", "[ac
         ChparamInfo out;
         REQUIRE(read(c, [&](BitReader& r) { return iclforge::ac4::detail::parse_chparam_info(r, ctx, info, out); }).has_value());
         CHECK_FALSE(out.sap_coeff_all);
-        CHECK(out.sap_coeff_used[0][0]);
-        CHECK(out.sap_coeff_used[0][1]);
-        CHECK_FALSE(out.sap_coeff_used[1][0]);
+        CHECK(out.groups[0].sap_coeff_used[0]);
+        CHECK(out.groups[0].sap_coeff_used[1]);
+        CHECK_FALSE(out.groups[1].sap_coeff_used[0]);
         CHECK(out.delta_code_time);
-        CHECK(out.dpcm_alpha_q[0][0] == 50);
+        CHECK(out.groups[0].dpcm_alpha_q[0] == 50);
     }
 }
 
@@ -218,10 +218,10 @@ TEST_CASE("chparam_info reads SAP coefficients for all bands", "[ac4][decoder][a
     REQUIRE(read(c, [&](BitReader& r) { return iclforge::ac4::detail::parse_chparam_info(r, context(2048), info, out); })
                 .has_value());
     CHECK(out.sap_coeff_all);
-    CHECK(out.sap_coeff_used[0][2]);
+    CHECK(out.groups[0].sap_coeff_used[2]);
     CHECK_FALSE(out.delta_code_time);
-    CHECK(out.dpcm_alpha_q[0][0] == 60);
-    CHECK(out.dpcm_alpha_q[0][2] == 61);
+    CHECK(out.groups[0].dpcm_alpha_q[0] == 60);
+    CHECK(out.groups[0].dpcm_alpha_q[2] == 61);
 }
 
 TEST_CASE("sf_info reads side-limited and dual max_sfb for both halves of a split frame", "[ac4][decoder][asf]") {
@@ -338,7 +338,7 @@ TEST_CASE("sf_info at the shorter frame lengths reads one transform length",
         HsfSfData hsf;
         const auto refused = read(w, [&](BitReader& r) {
             return iclforge::ac4::detail::parse_sf_data(r, context(2048), info, false, nullptr,
-                                                        data, hsf);
+                                                        data, &hsf);
         });
         REQUIRE_FALSE(refused.has_value());
         CHECK(refused.error().error == DecodeError::kInvalidStream);
@@ -447,7 +447,8 @@ TEST_CASE("sf_data decodes the lines of every spectral codebook", "[ac4][decoder
         SfData out;
         HsfSfData hsf;
         REQUIRE(read(w, [&](BitReader& r) {
-                    return iclforge::ac4::detail::parse_sf_data(r, context(2048), info, false, nullptr, out, hsf);
+                    return iclforge::ac4::detail::parse_sf_data(r, context(2048), info, false,
+                                                                nullptr, out, &hsf);
                 }).has_value());
         for (int k = 0; k < lines; ++k) {
             CHECK(out.quant_spec[static_cast<std::size_t>(k)] == pattern[static_cast<std::size_t>(k % dim)]);
@@ -457,12 +458,12 @@ TEST_CASE("sf_data decodes the lines of every spectral codebook", "[ac4][decoder
         for (int d = 0; d < dim; ++d) {
             peak = std::max(peak, std::abs(pattern[static_cast<std::size_t>(d)]));
         }
-        CHECK(out.max_quant_idx[0][0] == peak);
-        CHECK(out.scale_factor_present[0][0]);
-        CHECK(out.dpcm_sf[0][1] == 58);
-        CHECK_FALSE(out.scale_factor_present[0][2]);
-        CHECK(out.snf_present[0][2]);
-        CHECK(out.dpcm_snf[0][2] == 3);
+        CHECK(out.groups[0].max_quant_idx[0] == peak);
+        CHECK(out.groups[0].scale_factor_present[0]);
+        CHECK(out.groups[0].dpcm_sf[1] == 58);
+        CHECK_FALSE(out.groups[0].scale_factor_present[2]);
+        CHECK(out.groups[0].snf_present[2]);
+        CHECK(out.groups[0].dpcm_snf[2] == 3);
         CHECK(out.num_sec_lsf[0] == 2);
     }
 }
@@ -479,7 +480,8 @@ TEST_CASE("sf_data escapes a long section and refuses malformed ones", "[ac4][de
         SfData out;
         HsfSfData hsf;
         REQUIRE(read(w, [&](BitReader& r) {
-                    return iclforge::ac4::detail::parse_sf_data(r, context(2048), info, false, nullptr, out, hsf);
+                    return iclforge::ac4::detail::parse_sf_data(r, context(2048), info, false,
+                                                                nullptr, out, &hsf);
                 }).has_value());
         REQUIRE(out.sections[0].size() == 1);
         CHECK(out.sections[0][0].end == 40);
@@ -489,7 +491,7 @@ TEST_CASE("sf_data escapes a long section and refuses malformed ones", "[ac4][de
         HsfSfData hsf;
         const auto result = read(w, [&](BitReader& r) {
             return iclforge::ac4::detail::parse_sf_data(r, context(2048), info, false, nullptr, out,
-                                                        hsf);
+                                                        &hsf);
         });
         REQUIRE_FALSE(result.has_value());
         return result.error().error;
@@ -609,14 +611,15 @@ TEST_CASE("sf_data and sf_hsf_data share a section straddling the 48 kHz bands",
     CHECK(iclforge::ac4::detail::get_max_sfb_hsf(ctx, info.psy, 0, header) == 16);
     SfData out;
     HsfSfData hsf;
-    REQUIRE(iclforge::ac4::detail::parse_sf_data(core_reader, ctx, info, false, &header, out, hsf).has_value());
+    REQUIRE(iclforge::ac4::detail::parse_sf_data(core_reader, ctx, info, false, &header, out, &hsf)
+                .has_value());
     CHECK(core_reader.bit_position() == core.size());
     CHECK(out.max_sfb[0] == 14);
     CHECK(out.num_sec_lsf[0] == 2);
     REQUIRE(out.sections[0].size() == 2);
     CHECK(out.sections[0][1].end == 14);
-    CHECK(out.quant_spec[static_cast<std::size_t>(out.sect_sfb_offset[0][13])] == 1);
-    CHECK(out.scale_factor_present[0][13]);
+    CHECK(out.quant_spec[static_cast<std::size_t>(out.groups[0].sect_sfb_offset[13])] == 1);
+    CHECK(out.groups[0].scale_factor_present[13]);
     CHECK(hsf.start_sfb[0] == 14);
     CHECK(hsf.max_sfb_hsf[0] == 16);
     REQUIRE(hsf.sections[0].size() == 2);
@@ -650,7 +653,7 @@ TEST_CASE("the HSF extension at 192 kHz and its limits", "[ac4][decoder][asf]") 
         HsfSfData hsf;
         REQUIRE(read(core, [&](BitReader& r) {
                     return iclforge::ac4::detail::parse_sf_data(r, ctx, info, false, &header, out,
-                                                                hsf);
+                                                                &hsf);
                 }).has_value());
         CHECK(hsf.start_sfb[0] == 14);
         CHECK(hsf.max_sfb_hsf[0] == 2);
@@ -666,7 +669,7 @@ TEST_CASE("the HSF extension at 192 kHz and its limits", "[ac4][decoder][asf]") 
         SfData out;
         HsfSfData hsf;
         const auto result = read(core, [&](BitReader& r) {
-            return iclforge::ac4::detail::parse_sf_data(r, ctx, info, false, &header, out, hsf);
+            return iclforge::ac4::detail::parse_sf_data(r, ctx, info, false, &header, out, &hsf);
         });
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().error == DecodeError::kInvalidStream);
@@ -765,7 +768,7 @@ TEST_CASE("an ASF codeword the substream ends inside fails as truncated as in ev
     const auto sf_data = [&](const SfInfo& info) {
         return [&out, &hsf, info](BitReader& r) {
             return iclforge::ac4::detail::parse_sf_data(r, context(2048), info, false, nullptr, out,
-                                                        hsf);
+                                                        &hsf);
         };
     };
     std::size_t start = 0;

@@ -67,7 +67,8 @@ template <std::size_t N>
             if (!m) {
                 return fail(DecodeError::kInvalidStream, "a chel_matsel Tables 178 and 179 do not define");
             }
-            multiply<N>(*m, tracks, layout.sect_sfb_offset[gi][si], layout.sect_sfb_offset[gi][si + 1]);
+            multiply<N>(*m, tracks, layout.groups[gi].sect_sfb_offset[si],
+                        layout.groups[gi].sect_sfb_offset[si + 1]);
         }
     }
     return {};

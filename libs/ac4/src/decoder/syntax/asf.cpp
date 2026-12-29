@@ -366,8 +366,9 @@ void split_codeword(const Codebook& cb, int dim, int index, std::array<std::int3
 
 }  // namespace
 
-ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInfo& info, bool side_channel,
-                          const HsfExtHeader* hsf, SfData& out, HsfSfData& hsf_out) {
+ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInfo& info,
+                          bool side_channel, const HsfExtHeader* hsf, SfData& out,
+                          HsfSfData* hsf_out) {
     if (info.spec_frontend != 0) {
         // Table 36's ssf_data(), which needs the track's state: parse_ssf_data(), called by the
         // element's parser in place of this.
@@ -375,9 +376,9 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
                     "an SSF track read as an audio spectral frontend one");
     }
     const AsfPsyInfo& psy = info.psy;
-    const bool hsf_active = hsf != nullptr && ctx.sf_multiplier.has_value();
+    const bool hsf_active = hsf != nullptr && hsf_out != nullptr && ctx.sf_multiplier.has_value();
     if (hsf_active) {
-        hsf_out = HsfSfData{};
+        *hsf_out = HsfSfData{};
     }
     // sf_multiplier 0 is 96 kHz (twice the owning track's own length), 1 is
     // 192 kHz (four times) - Part 1 Table 89.
@@ -391,14 +392,7 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
     // sfb_offsets_48()'s own entries up to there (verified against the
     // generated tables), so num_sfb_48 is also where SfData's fixed-size
     // arrays would overflow, not only where the spec's own boundary sits.
-    const std::size_t groups = at(psy.num_window_groups);
-    out.sfb_cb.reset(groups);
-    out.sect_sfb_offset.reset(groups);
-    out.max_quant_idx.reset(groups);
-    out.dpcm_sf.reset(groups);
-    out.scale_factor_present.reset(groups);
-    out.dpcm_snf.reset(groups);
-    out.snf_present.reset(groups);
+    out.groups.reset(at(psy.num_window_groups));
     int group_offset = 0;
     int hsf_group_offset = 0;
     std::array<int, kMaxWindows> n48_of{};
@@ -430,22 +424,22 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
         const int core_fill = std::min(eff_max_sfb, n48);
         out.max_sfb[at(g)] = core_fill;
         for (int sfb = 0; sfb <= core_fill; ++sfb) {
-            out.sect_sfb_offset[at(g)][at(sfb)] =
+            out.groups[at(g)].sect_sfb_offset[at(sfb)] =
                 static_cast<std::uint16_t>(group_offset + core_offsets[at(sfb)] * wins);
         }
         group_offset += core_offsets[at(core_fill)] * wins;
 
         if (hsf_active) {
-            hsf_out.start_sfb[at(g)] = n48;
-            hsf_out.max_sfb_hsf[at(g)] = eff_max_sfb;
+            hsf_out->start_sfb[at(g)] = n48;
+            hsf_out->max_sfb_hsf[at(g)] = eff_max_sfb;
             if (eff_max_sfb > n48) {
                 const int count = eff_max_sfb - n48;
-                hsf_out.sect_sfb_offset[at(g)].resize(at(count) + 1);
-                hsf_out.sfb_cb[at(g)].assign(at(count), 0);
+                hsf_out->sect_sfb_offset[at(g)].resize(at(count) + 1);
+                hsf_out->sfb_cb[at(g)].assign(at(count), 0);
                 const int base = ext_offsets[at(n48)] * wins;
                 for (int sfb = n48; sfb <= eff_max_sfb; ++sfb) {
-                    hsf_out.sect_sfb_offset[at(g)][at(sfb - n48)] =
-                        static_cast<std::uint32_t>(hsf_group_offset + ext_offsets[at(sfb)] * wins - base);
+                    hsf_out->sect_sfb_offset[at(g)][at(sfb - n48)] = static_cast<std::uint32_t>(
+                        hsf_group_offset + ext_offsets[at(sfb)] * wins - base);
                 }
                 hsf_group_offset += ext_offsets[at(eff_max_sfb)] * wins - base;
             }
@@ -453,7 +447,7 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
     }
     out.quant_spec.assign(static_cast<size_t>(group_offset), 0);
     if (hsf_active) {
-        hsf_out.quant_spec.assign(static_cast<size_t>(hsf_group_offset), 0);
+        hsf_out->quant_spec.assign(static_cast<size_t>(hsf_group_offset), 0);
     }
 
     // 4.2.8.3 asf_section_data(), extended the same way.
@@ -464,7 +458,8 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
         const int n48 = n48_of[at(g)];
         const int max_sfb = eff_max_sfb_of[at(g)];
         auto& sections = out.sections[at(g)];
-        auto* hsf_sections = hsf_active ? &hsf_out.sections[at(g)] : nullptr;
+        sections.reserve(at(out.max_sfb[at(g)]));  // a section has one band at least
+        auto* hsf_sections = hsf_active ? &hsf_out->sections[at(g)] : nullptr;
         int k = 0;
         while (k < max_sfb) {
             const std::uint8_t cb = static_cast<std::uint8_t>(r.read(4, "sect_cb"));
@@ -511,9 +506,9 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
             }
             for (int sfb = k; sfb < k + sect_len; ++sfb) {
                 if (sfb < n48) {
-                    out.sfb_cb[at(g)][at(sfb)] = cb;
+                    out.groups[at(g)].sfb_cb[at(sfb)] = cb;
                 } else if (hsf_active) {
-                    hsf_out.sfb_cb[at(g)][at(sfb - n48)] = cb;
+                    hsf_out->sfb_cb[at(g)][at(sfb - n48)] = cb;
                 }
             }
             k += sect_len;
@@ -537,8 +532,8 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
             const Codebook& cb = *tables::kAsfSpectrumCodebooks[section.cb];
             const int dim = tables::kCbDim[section.cb];
             const bool is_unsigned = tables::kUnsignedCb[section.cb];
-            const int start_line = out.sect_sfb_offset[at(g)][section.start];
-            const int end_line = out.sect_sfb_offset[at(g)][section.end];
+            const int start_line = out.groups[at(g)].sect_sfb_offset[section.start];
+            const int end_line = out.groups[at(g)].sect_sfb_offset[section.end];
             for (int k = start_line; k < end_line; k += dim) {
                 const auto codeword = huff_codeword(r, cb, "asf_qspec_hcw", kSpectrumCodeword);
                 if (!codeword) {
@@ -596,8 +591,8 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
 
     // max_quant_idx[g][sfb], the note under Table 41.
     for (int g = 0; g < psy.num_window_groups; ++g) {
-        const auto& offsets = out.sect_sfb_offset[at(g)];
-        auto& peaks = out.max_quant_idx[at(g)];
+        const auto& offsets = out.groups[at(g)].sect_sfb_offset;
+        auto& peaks = out.groups[at(g)].max_quant_idx;
         for (int sfb = 0; sfb < out.max_sfb[at(g)]; ++sfb) {
             std::int32_t peak = 0;
             for (std::size_t k = offsets[at(sfb)]; k < offsets[at(sfb + 1)]; ++k) {
@@ -614,8 +609,9 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
         const int num_sfb = tables::num_sfb_48(transform_length_samples(ctx, get_transf_length(ctx, psy, g)));
         const int max_sfb = std::min(out.max_sfb[at(g)], num_sfb);
         for (int sfb = 0; sfb < max_sfb; ++sfb) {
-            if (out.sfb_cb[at(g)][at(sfb)] != 0 && out.max_quant_idx[at(g)][at(sfb)] > 0) {
-                out.scale_factor_present[at(g)][at(sfb)] = true;
+            if (out.groups[at(g)].sfb_cb[at(sfb)] != 0 &&
+                out.groups[at(g)].max_quant_idx[at(sfb)] > 0) {
+                out.groups[at(g)].scale_factor_present[at(sfb)] = true;
                 if (out.first_scf_found) {
                     const auto codeword = huff_codeword(r, tables::kAsfHcbScalefac, "asf_sf_hcw",
                                                         kScaleFactorCodeword);
@@ -623,7 +619,7 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
                         return std::unexpected(codeword.error());
                     }
                     const int index = *codeword;
-                    out.dpcm_sf[at(g)][at(sfb)] = static_cast<std::int16_t>(index);
+                    out.groups[at(g)].dpcm_sf[at(sfb)] = static_cast<std::int16_t>(index);
                 } else {
                     out.first_scf_found = true;
                 }
@@ -641,15 +637,16 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
             const int num_sfb = tables::num_sfb_48(transform_length_samples(ctx, get_transf_length(ctx, psy, g)));
             const int max_sfb = std::min(out.max_sfb[at(g)], num_sfb);
             for (int sfb = 0; sfb < max_sfb; ++sfb) {
-                if (out.sfb_cb[at(g)][at(sfb)] == 0 || out.max_quant_idx[at(g)][at(sfb)] == 0) {
+                if (out.groups[at(g)].sfb_cb[at(sfb)] == 0 ||
+                    out.groups[at(g)].max_quant_idx[at(sfb)] == 0) {
                     const auto codeword =
                         huff_codeword(r, tables::kAsfHcbSnf, "asf_snf_hcw", kNoiseFillCodeword);
                     if (!codeword) {
                         return std::unexpected(codeword.error());
                     }
                     const int index = *codeword;
-                    out.snf_present[at(g)][at(sfb)] = true;
-                    out.dpcm_snf[at(g)][at(sfb)] = static_cast<std::int16_t>(index);
+                    out.groups[at(g)].snf_present[at(sfb)] = true;
+                    out.groups[at(g)].dpcm_snf[at(sfb)] = static_cast<std::int16_t>(index);
                 }
             }
         }
@@ -807,7 +804,7 @@ ParseResult parse_chparam_info(BitReader& r, const SubstreamContext& ctx, const 
         for (int g = 0; g < psy.num_window_groups; ++g) {
             const int max_sfb_g = get_max_sfb(ctx, psy, g, false);
             for (int sfb = 0; sfb < max_sfb_g && sfb < kMaxSfb; ++sfb) {
-                out.ms_used[at(g)][at(sfb)] = r.read_flag("ms_used");
+                out.groups[at(g)].ms_used[at(sfb)] = r.read_flag("ms_used");
             }
         }
     }
@@ -818,9 +815,10 @@ ParseResult parse_chparam_info(BitReader& r, const SubstreamContext& ctx, const 
             for (int g = 0; g < psy.num_window_groups; ++g) {
                 const int max_sfb_g = get_max_sfb(ctx, psy, g, false);
                 for (int sfb = 0; sfb < max_sfb_g && sfb < kMaxSfb; sfb += 2) {
-                    out.sap_coeff_used[at(g)][at(sfb)] = r.read_flag("sap_coeff_used");
+                    out.groups[at(g)].sap_coeff_used[at(sfb)] = r.read_flag("sap_coeff_used");
                     if (sfb + 1 < max_sfb_g && sfb + 1 < kMaxSfb) {
-                        out.sap_coeff_used[at(g)][at(sfb + 1)] = out.sap_coeff_used[at(g)][at(sfb)];
+                        out.groups[at(g)].sap_coeff_used[at(sfb + 1)] =
+                            out.groups[at(g)].sap_coeff_used[at(sfb)];
                     }
                 }
             }
@@ -828,7 +826,7 @@ ParseResult parse_chparam_info(BitReader& r, const SubstreamContext& ctx, const 
             for (int g = 0; g < psy.num_window_groups; ++g) {
                 const int max_sfb_g = get_max_sfb(ctx, psy, g, false);
                 for (int sfb = 0; sfb < max_sfb_g && sfb < kMaxSfb; ++sfb) {
-                    out.sap_coeff_used[at(g)][at(sfb)] = true;
+                    out.groups[at(g)].sap_coeff_used[at(sfb)] = true;
                 }
             }
         }
@@ -838,14 +836,14 @@ ParseResult parse_chparam_info(BitReader& r, const SubstreamContext& ctx, const 
         for (int g = 0; g < psy.num_window_groups; ++g) {
             const int max_sfb_g = get_max_sfb(ctx, psy, g, false);
             for (int sfb = 0; sfb < max_sfb_g && sfb < kMaxSfb; sfb += 2) {
-                if (out.sap_coeff_used[at(g)][at(sfb)]) {
+                if (out.groups[at(g)].sap_coeff_used[at(sfb)]) {
                     const auto codeword =
                         huff_codeword(r, tables::kAsfHcbScalefac, "sap_hcw", kSapCodeword);
                     if (!codeword) {
                         return std::unexpected(codeword.error());
                     }
                     const int index = *codeword;
-                    out.dpcm_alpha_q[at(g)][at(sfb)] = static_cast<std::int16_t>(index);
+                    out.groups[at(g)].dpcm_alpha_q[at(sfb)] = static_cast<std::int16_t>(index);
                 }
             }
             if (auto ok = check(r); !ok) {

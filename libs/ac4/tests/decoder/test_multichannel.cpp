@@ -17,6 +17,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -98,7 +99,7 @@ ChannelElement element_of(ElementKind kind, int tracks, bool lfe) {
         iclforge::ac4::detail::Track track;
         track.info = t;
         track.lfe = lfe && t == 0;
-        element.tracks.push_back(track);
+        element.tracks.push_back(std::move(track));
         element.infos.emplace_back();
     }
     return element;
@@ -188,8 +189,8 @@ TEST_CASE("three_channel_data() takes its two parameter sets and reads no third"
     info.psy.num_window_groups = 1;
     iclforge::ac4::detail::SfData layout;
     layout.max_sfb[0] = 2;
-    layout.sect_sfb_offset[0][1] = 4;
-    layout.sect_sfb_offset[0][2] = 8;
+    layout.groups[0].sect_sfb_offset[1] = 4;
+    layout.groups[0].sect_sfb_offset[2] = 8;
     std::vector<iclforge::ac4::detail::StereoParameters> sets(2);
     for (iclforge::ac4::detail::StereoParameters& set : sets) {
         set.abcd.resize(1);

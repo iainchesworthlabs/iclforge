@@ -886,16 +886,16 @@ An encoder needs 1.7 to 3 times the instructions of the decoder, because it trie
 | `ac4_51_acpl` | 5.1 with A-CPL, which our tool made |
 | `ac4_514_tones` | 5.1.4 tones from DEE |
 
-These are the values from 2026-10-03, for the `float` decoder and the integer decoder:
+These are the values from 2026-12-29, for the `float` decoder and the integer decoder:
 
 | Fixture | `float` instructions per frame | Fixed instructions per frame | `float` peak heap | Fixed peak heap | Allocations per frame |
 |---|---:|---:|---:|---:|---:|
-| `ac4_20_music` | 25,226,000 | 6,700,000 | 286,365 | 286,365 | 55 |
-| `ac4_20_acpl` | 35,114,000 | 10,529,000 | 418,110 | 426,918 | 48 |
-| `ac4_51_music` | 87,174,000 | 24,041,000 | 696,375 | 704,311 | 143 |
-| `ac4_51_acpl` | 100,699,000 | 28,787,000 | 859,616 | 868,424 | 82 |
-| `ac4_514_tones` | 161,804,000 | 42,962,000 | 1,494,319 | 1,502,903 | 202 |
-| `ac4_20_companding` | 29,271,000 | 8,308,000 | 321,307 | 329,147 | 71 |
+| `ac4_20_music` | 25,204,000 | 6,734,000 | 241,399 | 241,399 | 44 |
+| `ac4_20_acpl` | 34,627,000 | 10,366,000 | 362,444 | 371,484 | 47 |
+| `ac4_51_music` | 84,521,000 | 23,155,000 | 660,186 | 668,698 | 105 |
+| `ac4_51_acpl` | 99,034,000 | 28,246,000 | 712,017 | 721,774 | 78 |
+| `ac4_514_tones` | 155,769,000 | 40,409,000 | 820,362 | 831,770 | 152 |
+| `ac4_20_companding` | 28,568,000 | 8,030,000 | 310,921 | 319,305 | 59 |
 
 The script has these limits. The instruction limits are in the script, and the heap and allocation limits are in `testdata/ac4-probe-ceilings.json`:
 
@@ -910,15 +910,15 @@ The script has these limits. The instruction limits are in the script, and the h
 
 | Item | `float` | Fixed | Limit |
 |---|---:|---:|---|
-| Image, 2026-11-11 | 923,148 bytes | 1,001,916 bytes | 940,000 and 1,020,000 bytes |
-| Stack | 19,472 bytes | 22,312 bytes | 21,500 and 24,500 bytes, and 28,500 bytes on x86-64 |
+| Image, 2026-12-29 | 934,404 bytes | 1,011,924 bytes | 940,000 and 1,020,000 bytes |
+| Stack | 17,684 bytes | 17,940 bytes | 21,500 and 24,500 bytes, and 28,500 bytes on x86-64 |
 | Bytes that stay after the test | 0 | 0 | 1,024 bytes |
 
-The image became about 97 KB larger between October and 2026-11-11. The cause is not known.
+The image became about 97 KB larger between October and 2026-11-11. The cause is not known. The faster decoder of 2026-12-29 adds about 7 KB to the `float` image. Most of this is the assembly of A-SPX and the reconstruction of objects.
 
 The PCM of each fixture is the same on the Cortex-M3 and on x86-64. The integer decoder also gives the same PCM on RV32IMC. The expected hashes are in `testdata/ac4-probe-pcm-hashes.json` and `testdata/ac4-fixed-probe-pcm-hashes.json`.
 
-The first frame of a stream allocates the state of the decoder. This is about 270 KB for 2.0, 660 KB for 5.1 and 1.47 MB for 5.1.4. After that, each frame has 48 to 202 allocations, because the syntax code builds its vectors again. The ESP32-S3 has too little internal memory for this state, so it uses PSRAM ([ESP32-S3](platforms/bare-metal/esp32-s3.md#ac-4)).
+The first frame of a stream allocates the state of the decoder. This is about 240 KB for 2.0, 660 KB for 5.1 and 820 KB for 5.1.4. After that, each frame has 44 to 152 allocations, because the syntax code builds its vectors again. The ESP32-S3 has too little internal memory for this state, so it uses PSRAM ([ESP32-S3](platforms/bare-metal/esp32-s3.md#ac-4)).
 
 <style>
 #memory-trend-app { margin: 1.5em 0; }

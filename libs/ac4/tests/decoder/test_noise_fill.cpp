@@ -45,7 +45,7 @@ struct Track {
         data->max_sfb[0] = static_cast<int>(kBands);
         data->reference_scale_factor = 100;
         for (std::size_t b = 0; b <= kBands; ++b) {
-            data->sect_sfb_offset[0][b] = static_cast<std::uint16_t>(b * kBandWidth);
+            data->groups[0].sect_sfb_offset[b] = static_cast<std::uint16_t>(b * kBandWidth);
         }
         data->b_snf_data_exists = true;
         dpcm.fill(-1);
@@ -67,10 +67,10 @@ struct Track {
             }
             // A band with a nonzero line has a scale factor; every one here repeats the previous
             // (index 60: a delta of 0), the first taking reference_scale_factor.
-            data->scale_factor_present[0][b] = !silent(b);
-            data->dpcm_sf[0][b] = 60;
-            data->snf_present[0][b] = dpcm[b] >= 0;
-            data->dpcm_snf[0][b] = static_cast<std::int16_t>(std::max(dpcm[b], 0));
+            data->groups[0].scale_factor_present[b] = !silent(b);
+            data->groups[0].dpcm_sf[b] = 60;
+            data->groups[0].snf_present[b] = dpcm[b] >= 0;
+            data->groups[0].dpcm_snf[b] = static_cast<std::int16_t>(std::max(dpcm[b], 0));
         }
     }
 };
@@ -273,17 +273,18 @@ struct Built {
         data.max_sfb[g] = static_cast<int>(core[g].size());
         for (std::size_t i = 0; i < core[g].size(); ++i) {
             const BandSpec& band = core[g][i];
-            data.sect_sfb_offset[g][i] = static_cast<std::uint16_t>(core_offset);
+            data.groups[g].sect_sfb_offset[i] = static_cast<std::uint16_t>(core_offset);
             for (const int q : band.quant) {
                 data.quant_spec.push_back(static_cast<std::int16_t>(q));
             }
             core_offset += kBandWidth;
-            data.scale_factor_present[g][i] = !silent(band);
-            data.dpcm_sf[g][i] = static_cast<std::int16_t>(band.dpcm_sf);
-            data.snf_present[g][i] = band.snf >= 0;
-            data.dpcm_snf[g][i] = static_cast<std::int16_t>(std::max(band.snf + kNoDelta, 0));
+            data.groups[g].scale_factor_present[i] = !silent(band);
+            data.groups[g].dpcm_sf[i] = static_cast<std::int16_t>(band.dpcm_sf);
+            data.groups[g].snf_present[i] = band.snf >= 0;
+            data.groups[g].dpcm_snf[i] =
+                static_cast<std::int16_t>(std::max(band.snf + kNoDelta, 0));
         }
-        data.sect_sfb_offset[g][core[g].size()] = static_cast<std::uint16_t>(core_offset);
+        data.groups[g].sect_sfb_offset[core[g].size()] = static_cast<std::uint16_t>(core_offset);
         // The extension's bands are numbered from the core's last, start_sfb.
         b.hsf.start_sfb[g] = static_cast<int>(core[g].size());
         b.hsf.max_sfb_hsf[g] = static_cast<int>(core[g].size() + extension[g].size());

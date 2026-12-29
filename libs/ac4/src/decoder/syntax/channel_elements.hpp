@@ -77,9 +77,9 @@ struct Track {
     // The track's lines where it is an SSF one (SfInfo::spec_frontend 1), in place of `data`'s.
     SsfData ssf;
     // Populated alongside `data` only where this substream's HSF extension
-    // is active (see parse_audio_data_chan's `hsf_reader` parameter); a
-    // default-constructed HsfSfData otherwise.
-    HsfSfData hsf;
+    // is active (see parse_audio_data_chan's `hsf_reader` parameter): null
+    // otherwise, because an HsfSfData is 1.7 KB with no lines in it.
+    std::unique_ptr<HsfSfData> hsf;
 };
 
 // Everything an audio substream's channel element carried in one frame.
