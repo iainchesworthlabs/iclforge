@@ -352,14 +352,25 @@ void prediction_coefficients(std::span<const dsp::tiered::Complex<Real>> q_low_e
         // Pseudocode 87. alpha0 is -(cov01 + alpha1 conj(cov12)) / cov11, the
         // solution of the normal equations that give alpha1 as printed
         // (libs/ac4/ERRATA.md, "alpha0's parentheses").
-        const Complex denom = cov[2][2] * cov[1][1] - norm(cov[1][2]) * regularise;
+        // Both divisors are real. In floating point they are taken as such: a division by a complex
+        // number whose imaginary part is the constant 0 has a branch, never run, that divides by
+        // it.
+        const auto real_valued = [](const Complex& value) {
+            if constexpr (std::is_floating_point_v<Value>) {
+                return value.re;
+            } else {
+                return value;
+            }
+        };
+        const auto cov11 = real_valued(cov[1][1]);
+        const auto denom = real_valued(cov[2][2]) * cov11 - norm(cov[1][2]) * regularise;
         Complex a1{};
-        if (denom != Complex{}) {
-            a1 = (cov[0][1] * cov[1][2] - cov[0][2] * cov[1][1]) / denom;
+        if (denom != decltype(denom){}) {
+            a1 = (cov[0][1] * cov[1][2] - cov[0][2] * cov11) / denom;
         }
         Complex a0{};
-        if (cov[1][1] != Complex{}) {
-            a0 = -(cov[0][1] + a1 * conj(cov[1][2])) / cov[1][1];
+        if (cov11 != decltype(cov11){}) {
+            a0 = -(cov[0][1] + a1 * conj(cov[1][2])) / cov11;
         }
         if (reaches_limit(a0) || reaches_limit(a1)) {
             a0 = Complex{};
