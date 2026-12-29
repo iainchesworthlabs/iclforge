@@ -681,9 +681,13 @@ TEST_CASE(
         CHECK(result.error().error == DecodeError::kUnsupported);
         return std::string{result.error().reason};
     };
-    detail::AudioSubstream simple;
-    simple.element.kind = detail::ElementKind::kPair;
-    simple.element.codec_mode = detail::codec_mode::kSimple;
+    const auto simple_pair = [] {
+        detail::AudioSubstream substream;
+        substream.element.kind = detail::ElementKind::kPair;
+        substream.element.codec_mode = detail::codec_mode::kSimple;
+        return substream;
+    };
+    const detail::AudioSubstream simple = simple_pair();
 
     SECTION("object audio") {
         detail::SubstreamContext objects = ctx;
@@ -693,7 +697,7 @@ TEST_CASE(
     SECTION("the immersive and 22.2 elements") {
         for (const detail::ElementKind kind :
              {detail::ElementKind::kImmersive, detail::ElementKind::k22_2}) {
-            detail::AudioSubstream other = simple;
+            detail::AudioSubstream other = simple_pair();
             other.element.kind = kind;
             CHECK(refusal(other, inputs, ctx).find("the immersive and 22.2 channel elements") == 0);
         }
@@ -701,13 +705,13 @@ TEST_CASE(
     SECTION("A-SPX and A-CPL, the QMF domain tools") {
         for (const int mode : {detail::codec_mode::kAspx, detail::codec_mode::kAspxAcpl1,
                                detail::codec_mode::kAspxAcpl2, detail::codec_mode::kAspxAcpl3}) {
-            detail::AudioSubstream other = simple;
+            detail::AudioSubstream other = simple_pair();
             other.element.codec_mode = mode;
             CHECK(refusal(other, inputs, ctx).find("A-SPX and A-CPL at 96 or 192 kHz") == 0);
         }
     }
     SECTION("the speech spectral frontend") {
-        detail::AudioSubstream other = simple;
+        detail::AudioSubstream other = simple_pair();
         other.element.infos.resize(1);
         other.element.infos[0].spec_frontend = 1;
         other.element.tracks.resize(1);

@@ -103,11 +103,11 @@ TEST_CASE("Table 20's prediction gains are sap_gain in full SAP's coded bands an
     // Bands 0 and 1 alpha_q 5, 2 and 3 uncoded, 4 to 7 alpha_q -3 (band 4's
     // difference from band 2, whose alpha_q is 0, and band 6's 0 from band 4).
     for (std::size_t sfb = 0; sfb < 8; ++sfb) {
-        chparam.sap_coeff_used[0][sfb] = sfb < 2 || sfb >= 4;
+        chparam.groups[0].sap_coeff_used[sfb] = sfb < 2 || sfb >= 4;
     }
-    chparam.dpcm_alpha_q[0][0] = 60 + 5;
-    chparam.dpcm_alpha_q[0][4] = 60 - 3;
-    chparam.dpcm_alpha_q[0][6] = 60;
+    chparam.groups[0].dpcm_alpha_q[0] = 60 + 5;
+    chparam.groups[0].dpcm_alpha_q[4] = 60 - 3;
+    chparam.groups[0].dpcm_alpha_q[6] = 60;
     const auto gain = [](int alpha_q) {
         return static_cast<double>(static_cast<float>(alpha_q) * 0.1f);
     };
@@ -137,7 +137,7 @@ TEST_CASE("Table 20's prediction gains are sap_gain in full SAP's coded bands an
     for (const int mode : {0, 1, 2}) {
         CAPTURE(mode);
         chparam.sap_mode = mode;
-        chparam.ms_used[0].fill(true);
+        chparam.groups[0].ms_used.fill(true);
         iclforge::ac4::detail::StereoParameters none;
         iclforge::ac4::detail::stereo_parameters(ctx, info, chparam, none, StereoUse::kPrediction);
         for (std::size_t sfb = 0; sfb < 8; ++sfb) {

@@ -101,8 +101,9 @@ constexpr std::array<std::array<double, 4>, 4> kNewChirp = {{
 void build_cubic_basis(std::size_t n, CubicBasis& cubic, bool by_products) {
     cubic.n = n;
     cubic.empty = {};
-    for (std::size_t k = 0; k < cubic.basis.size(); ++k) {
-        cubic.basis[k].assign(n, 0.0);
+    cubic.basis.assign(CubicBasis::kVectors * n, 0.0);
+    for (std::size_t k = 0; k < CubicBasis::kVectors; ++k) {
+        const std::span<double> basis_k = cubic.basis_of(k);
         for (std::size_t i = 0; i < n; ++i) {
             const double t = n > 1 ? (2.0 * static_cast<double>(i) - static_cast<double>(n - 1)) /
                                          static_cast<double>(n - 1)
@@ -112,21 +113,22 @@ void build_cubic_basis(std::size_t n, CubicBasis& cubic, bool by_products) {
                 for (std::size_t j = 0; j < k; ++j) {
                     power *= t;
                 }
-                cubic.basis[k][i] = power;
+                basis_k[i] = power;
             } else {
-                cubic.basis[k][i] = std::pow(t, static_cast<double>(k));
+                basis_k[i] = std::pow(t, static_cast<double>(k));
             }
         }
     }
-    for (std::size_t k = 0; k < cubic.basis.size(); ++k) {
-        std::vector<double>& basis_k = cubic.basis[k];
+    for (std::size_t k = 0; k < CubicBasis::kVectors; ++k) {
+        const std::span<double> basis_k = cubic.basis_of(k);
         for (std::size_t m = 0; m < k; ++m) {
+            const std::span<const double> basis_m = cubic.basis_of(m);
             double dot = 0.0;
             for (std::size_t i = 0; i < n; ++i) {
-                dot += basis_k[i] * cubic.basis[m][i];
+                dot += basis_k[i] * basis_m[i];
             }
             for (std::size_t i = 0; i < n; ++i) {
-                basis_k[i] -= dot * cubic.basis[m][i];
+                basis_k[i] -= dot * basis_m[i];
             }
         }
         double norm = 0.0;
@@ -152,20 +154,18 @@ void build_cubic_basis(std::size_t n, CubicBasis& cubic, bool by_products) {
 // are floats uses these two.
 
 [[maybe_unused]] void unpack_cubic_basis(CubicBasis& cubic) {
-    for (std::size_t k = 0; k < cubic.basis.size(); ++k) {
-        cubic.parts[k].resize(cubic.n);
-        std::ranges::transform(cubic.basis[k], cubic.parts[k].begin(), unpack);
-    }
+    cubic.parts.resize(cubic.basis.size());
+    std::ranges::transform(cubic.basis, cubic.parts.begin(), unpack);
 }
 
 [[maybe_unused]] void fit_cubic_unpacked(std::span<const float> y, std::span<float> fitted,
                                          const CubicBasis& cubic) {
     std::ranges::fill(fitted, 0.0F);
-    for (std::size_t k = 0; k < cubic.parts.size(); ++k) {
+    for (std::size_t k = 0; k < CubicBasis::kVectors; ++k) {
         if (cubic.empty[k]) {
             continue;
         }
-        const std::span<const UnpackedDouble> parts = cubic.parts[k];
+        const std::span<const UnpackedDouble> parts = cubic.parts_of(k);
         UnpackedDouble projection;
         for (std::size_t i = 0; i < y.size(); ++i) {
             if (y[i] != 0.0F) {
@@ -183,11 +183,11 @@ template <typename Value>
 void fit_cubic(std::span<const Value> y, std::span<Value> fitted, const CubicBasis& cubic) {
     const std::size_t n = y.size();
     std::ranges::fill(fitted, Value{});
-    for (std::size_t k = 0; k < cubic.basis.size(); ++k) {
+    for (std::size_t k = 0; k < CubicBasis::kVectors; ++k) {
         if (cubic.empty[k]) {
             continue;
         }
-        const std::vector<double>& basis_k = cubic.basis[k];
+        const std::span<const double> basis_k = cubic.basis_of(k);
         double projection = 0.0;
         for (std::size_t i = 0; i < n; ++i) {
             projection += basis_k[i] * static_cast<double>(y[i]);

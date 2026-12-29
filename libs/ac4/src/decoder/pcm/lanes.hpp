@@ -12,17 +12,15 @@
 
 namespace iclforge::ac4::detail {
 
+// The loop of run_lanes(), one copy for all callers. The body of a caller's loop is thus in the
+// image once, for one lane and for more.
+void run_indices(Executor* executor, std::size_t count, Executor::Task body, void* context);
+
 template <typename Fn>
 void run_lanes(Executor* executor, std::size_t count, Fn&& fn) {
-    if (executor == nullptr || count < 2 || executor->lanes() < 2) {
-        for (std::size_t i = 0; i < count; ++i) {
-            fn(i, std::size_t{0});
-        }
-        return;
-    }
     using F = std::remove_reference_t<Fn>;
-    executor->run(
-        count,
+    run_indices(
+        executor, count,
         [](void* context, std::size_t index, std::size_t lane) {
             (*static_cast<F*>(context))(index, lane);
         },

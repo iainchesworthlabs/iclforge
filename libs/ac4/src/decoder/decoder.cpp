@@ -3165,9 +3165,13 @@ std::expected<FrameReport, DecodeError> Decoder::Impl::parse_frame(
         } else {
             ParseResult ext_result;
             for (detail::Track& track : parsed.element.tracks) {
+                if (!track.hsf) {
+                    // A track of the speech frontend has no extension lines.
+                    track.hsf = std::make_unique<detail::HsfSfData>();
+                }
                 const int groups =
                     parsed.element.infos[static_cast<std::size_t>(track.info)].psy.num_window_groups;
-                ext_result = detail::parse_sf_hsf_data(ext_reader, groups, track.data, track.hsf);
+                ext_result = detail::parse_sf_hsf_data(ext_reader, groups, track.data, *track.hsf);
                 if (!ext_result) {
                     break;
                 }

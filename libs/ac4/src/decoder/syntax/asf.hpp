@@ -23,29 +23,38 @@ inline constexpr int kMaxSfb = 64;           // max_sfb is at most 6 bits
 inline constexpr int kLongFrameIndex = 4;    // Pseudocode 2's "long frame" transform length index
 
 // A value for each window group, of which a frame has from one to sixteen: only the groups it has
-// take memory, and a frame of one long block, as most are, has one. A group that no one wrote reads
-// as T{}, and writing one makes it and those before it.
+// take memory. A frame of one long block, as most are, has one group, which is kept in the object,
+// so such a frame allocates nothing here. A group that no one wrote reads as T{}, and writing one
+// makes it and those before it.
 template <typename T>
 class PerGroup {
    public:
     // `groups` of them, each T{}.
-    void reset(std::size_t groups) { values_.assign(groups, T{}); }
+    void reset(std::size_t groups) {
+        first_ = T{};
+        others_.assign(groups > 1 ? groups - 1 : 0, T{});
+    }
 
     [[nodiscard]] T& operator[](std::size_t g) {
-        if (g >= values_.size()) {
-            values_.resize(g + 1);
+        if (g == 0) {
+            return first_;
         }
-        return values_[g];
+        if (g > others_.size()) {
+            others_.resize(g);
+        }
+        return others_[g - 1];
     }
     [[nodiscard]] const T& operator[](std::size_t g) const noexcept {
         static constexpr T kUnwritten{};
-        return g < values_.size() ? values_[g] : kUnwritten;
+        if (g == 0) {
+            return first_;
+        }
+        return g <= others_.size() ? others_[g - 1] : kUnwritten;
     }
 
-    friend bool operator==(const PerGroup&, const PerGroup&) = default;
-
    private:
-    std::vector<T> values_;
+    T first_{};
+    std::vector<T> others_;
 };
 
 // asf_transform_info() and asf_psy_info() with Pseudocodes 2 to 5's helpers.
@@ -153,37 +162,41 @@ struct HsfSfData {
     std::array<std::vector<bool>, kMaxWindows> snf_present{};
 };
 
+// The bands of one window group of an sf_data().
+struct SfGroup {
+    // sect_sfb_offset[sfb] for sfb <= max_sfb(g) (Pseudocode 4, with the entry at max_sfb that
+    // section ends need).
+    std::array<std::uint16_t, kMaxSfb + 1> sect_sfb_offset{};
+    std::array<std::uint16_t, kMaxSfb> max_quant_idx{};
+    // The codebook index of each delta read (4.2.8.5, Table A.1, and 4.2.8.6, Table A.13), and the
+    // bands that have a scale factor, or a noise level, at all.
+    std::array<std::int16_t, kMaxSfb> dpcm_sf{};
+    std::array<std::int16_t, kMaxSfb> dpcm_snf{};
+    std::array<bool, kMaxSfb> scale_factor_present{};
+    std::array<bool, kMaxSfb> snf_present{};
+    std::array<std::uint8_t, kMaxSfb> sfb_cb{};
+};
+
 // One sf_data() of the ASF: 4.2.8.3 to 4.2.8.6.
 struct SfData {
     // Per window group; parse_sf_data() makes the frame's.
     std::array<std::vector<AsfSection>, kMaxWindows> sections{};
     std::array<int, kMaxWindows> num_sec_lsf{};
-    PerGroup<std::array<std::uint8_t, kMaxSfb>> sfb_cb;
-    // sect_sfb_offset[g][sfb] for sfb <= max_sfb(g) (Pseudocode 4, with the
-    // entry at max_sfb that section ends need).
-    PerGroup<std::array<std::uint16_t, kMaxSfb + 1>> sect_sfb_offset;
+    PerGroup<SfGroup> groups;
     std::array<int, kMaxWindows> max_sfb{};
 
     // 4.2.8.4: every quantised spectral line of the frame, in the order the
     // syntax reads them, signed, escapes resolved. Sixteen bits: an escape's magnitude is at
     // most 8 191 (Table 40; read_ext_code() refuses a longer ext_code).
     std::vector<std::int16_t> quant_spec;
-    PerGroup<std::array<std::uint16_t, kMaxSfb>> max_quant_idx;
 
-    // 4.2.8.5. dpcm_sf holds the codebook index (Table A.1) of each delta read;
-    // `scale_factor_present` marks the bands that have a scale factor at all.
-    int reference_scale_factor = 0;
-    PerGroup<std::array<std::int16_t, kMaxSfb>> dpcm_sf;
-    PerGroup<std::array<bool, kMaxSfb>> scale_factor_present;
+    int reference_scale_factor = 0;  // 4.2.8.5
 
-    // 4.2.8.6, likewise with Table A.13's indices. first_scf_found is the
-    // value asf_scalefac_data() (Pseudocode 21) left it in after this
-    // track's core bands - Table 42b's asf_hsf_scalefac_data() carries it on
-    // rather than starting over, since a track whose core has no non-zero
-    // band still has one reference-setting "first" scale factor to find.
+    // 4.2.8.6. first_scf_found is the value asf_scalefac_data() (Pseudocode 21) left it in after
+    // this track's core bands - Table 42b's asf_hsf_scalefac_data() carries it on rather than
+    // starting over, since a track whose core has no non-zero band still has one reference-setting
+    // "first" scale factor to find.
     bool b_snf_data_exists = false;
-    PerGroup<std::array<std::int16_t, kMaxSfb>> dpcm_snf;
-    PerGroup<std::array<bool, kMaxSfb>> snf_present;
     bool first_scf_found = false;
 };
 
@@ -198,12 +211,12 @@ struct SfData {
 // is the owning element's peeked HSF extension header, or nullptr where no
 // extension is active for this substream; when set, asf_section_data() reads
 // on to get_max_sfb_hsf(g) instead of get_max_sfb(g) and the bands at or
-// past num_sfb_48 go to `hsf_out` rather than `out` (see HsfSfData). `out`'s
-// own fields are exactly as without HSF otherwise: a channel with no active
-// extension is unaffected byte for byte. `out` must be new.
-[[nodiscard]] ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInfo& info,
-                                        bool side_channel, const HsfExtHeader* hsf, SfData& out,
-                                        HsfSfData& hsf_out);
+// past num_sfb_48 go to `hsf_out`, which must be set then, rather than `out` (see HsfSfData).
+// `out`'s own fields are exactly as without HSF otherwise: a channel with no active extension is
+// unaffected byte for byte. `out` must be new.
+[[nodiscard]] ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx,
+                                        const SfInfo& info, bool side_channel,
+                                        const HsfExtHeader* hsf, SfData& out, HsfSfData* hsf_out);
 
 // Peeks ac4_hsf_ext_substream()'s header (Table 17): max_sfb_ext_hsf[0], and
 // [1] when `b_different_framing` (the owning element's first track's own
@@ -223,13 +236,17 @@ struct SfData {
                                             HsfSfData& hsf_out);
 
 // chparam_info() and sap_data(), 4.2.10.
+struct ChparamGroup {
+    std::array<std::int16_t, kMaxSfb> dpcm_alpha_q{};  // Table A.1 indices
+    std::array<bool, kMaxSfb> ms_used{};
+    std::array<bool, kMaxSfb> sap_coeff_used{};
+};
+
 struct ChparamInfo {
     int sap_mode = 0;
-    PerGroup<std::array<bool, kMaxSfb>> ms_used;
+    PerGroup<ChparamGroup> groups;
     bool sap_coeff_all = false;
-    PerGroup<std::array<bool, kMaxSfb>> sap_coeff_used;
     bool delta_code_time = false;
-    PerGroup<std::array<std::int16_t, kMaxSfb>> dpcm_alpha_q;  // Table A.1 indices
 };
 
 [[nodiscard]] ParseResult parse_chparam_info(BitReader& r, const SubstreamContext& ctx, const SfInfo& info,
