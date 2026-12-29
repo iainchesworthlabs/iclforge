@@ -710,6 +710,9 @@ const AspxTables* AspxTableCache::find(const AspxFrame& frame) {
     const AspxConfig& config = *frame.config;
     const Key key = {config.master_freq_scale, config.start_freq,          config.stop_freq,
                      config.noise_sbg,         frame.xover_subband_offset, frame.base_48k ? 1 : 0};
+    if (entries_.empty()) {
+        entries_.resize(kEntries);
+    }
     const auto known = std::ranges::find(entries_, std::optional<Key>(key), &Entry::key);
     const auto with_cubic = [&](Entry& entry) {
         entry.used = ++uses_;

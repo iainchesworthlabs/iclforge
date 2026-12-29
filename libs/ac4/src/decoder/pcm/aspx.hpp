@@ -137,7 +137,8 @@ class AspxTableCache {
         std::uint64_t used = 0;  // the last look-up, by uses_
         AspxTables tables;
     };
-    std::array<Entry, 11> entries_{};
+    static constexpr std::size_t kEntries = 11;
+    std::vector<Entry> entries_;  // kEntries from the first look-up on
     std::uint64_t uses_ = 0;
 };
 

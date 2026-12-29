@@ -387,11 +387,12 @@ void generate_high_band(const SubbandGroups& groups, const PatchTables& patches,
 
     std::array<dsp::tiered::Energy<Real>, kSubbands> gain_vec{};
     if (in.preflat) {
+        CubicBasis own;
         if (in.cubic == nullptr) {
-            prepare_cubic_basis<Real>(sbx, state.cubic);
+            prepare_cubic_basis<Real>(sbx, own);
         }
         flattening_gains<Real>(q_low, sbx, in.ts_begin, in.ts_end, gain_vec,
-                               in.cubic != nullptr ? *in.cubic : state.cubic);
+                               in.cubic != nullptr ? *in.cubic : own);
     }
     std::array<Complex, kSubbands> alpha0{};
     std::array<Complex, kSubbands> alpha1{};

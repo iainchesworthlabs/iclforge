@@ -44,8 +44,8 @@ inline constexpr int kTsOffsetHfadj = 4;  // Pseudocode 86
 // takes 4 n calls of std::pow and a hundred multiplies and adds of the compiler's
 // software `double` on a part with a single-precision FPU: about 1.5 milliseconds a
 // channel on the P4, every frame (A-SPX's stage of a 5.1 frame took 7.7 ms less in its
-// five channels with them kept). A channel keeps them for the
-// number of points it last had, and the frame's own work is the projection.
+// five channels with them kept). They are made once for a configuration
+// (HfGeneratorInput::cubic), and the frame's own work is the projection.
 struct CubicBasis {
     std::size_t n = 0;  // the number of points the vectors are for; 0 when none is made
     std::array<std::vector<double>, 4> basis{};
@@ -60,7 +60,6 @@ template <typename Real>
 struct HfGeneratorState {
     std::array<std::uint8_t, kMaxSbgNoise> tna_mode_prev{};
     std::array<Real, kMaxSbgNoise> chirp_prev{};
-    CubicBasis cubic{};
 };
 
 // dsp::tiered::Complex<Real> here (not std::complex<Real>): a fixed-point type cannot
@@ -81,7 +80,7 @@ struct HfGeneratorInput {
     bool preflat = false;                    // aspx_preflat
     std::span<const std::uint8_t> tna_mode;  // aspx_tna_mode, num_sbg_noise of them
     // The cubic fit's vectors for sbx points (prepare_cubic_basis()), which the channels of one
-    // configuration share. Where null, the state makes and keeps them.
+    // configuration share. Where null, the call makes its own.
     const CubicBasis* cubic = nullptr;
 };
 
