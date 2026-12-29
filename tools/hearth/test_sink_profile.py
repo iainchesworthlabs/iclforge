@@ -361,12 +361,12 @@ class TheFile(unittest.TestCase):
 
     def test_the_boards_that_list_ac4_state_what_keeps_up(self) -> None:
         """An S3 with the decoder and the data cache lists AC-4 at 2 channels and 25 frames a
-        second (an S3 over Sendspin falls behind at 29.97), a P4 with the decoder at 10 channels
+        second (an S3 over Sendspin falls behind at 29.97), a P4 with the decoder at 6 channels
         and no rate limit; no other profile lists it."""
         listed = {
             "s3-n16r8": ("1", "2", "25"),
-            "p4-rev1": ("1", "10", "0"),
-            "p4-rev3": ("1", "10", "0"),
+            "p4-rev1": ("1", "6", "0"),
+            "p4-rev3": ("1", "6", "0"),
         }
         for ident, spec in self.data["profiles"].items():
             locked = spec["locked"]

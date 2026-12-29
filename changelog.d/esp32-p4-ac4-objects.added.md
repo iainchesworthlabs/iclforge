@@ -1,1 +1,1 @@
-**The ESP32-P4 plays the objects of an AC-4 stream.** It places up to seven objects on the layout of the board. Before, it refused a presentation with only objects. The board also accepts AC-4 5.1.4 from a Sendspin server. `Decoder::decode_by_block()` now gives the objects of each block.
+**The ESP32-P4 plays the objects of an AC-4 stream.** It places them on the layout of the board. Before, it refused a presentation with only objects. From a Sendspin server, it takes up to five objects. `Decoder::decode_by_block()` now gives the objects of each block.

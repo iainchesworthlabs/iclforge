@@ -925,12 +925,13 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4
 
 config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_CODED_CHANNELS
     int "Widest AC-4 frame decoded in real time: channels (0 = no limit)"
-    default 10 if IDF_TARGET_ESP32P4
+    default 6 if IDF_TARGET_ESP32P4
     default 2
     range 0 24
     help
         The channel count the support object states for `ac4` (max_coded_channels), counted as the
-        decoder puts the presentation out: 2.0 is 2, 5.1 is 6, 5.1.4 is 10. A server sends a
+        decoder puts the presentation out: 2.0 is 2, 5.1 is 6, 5.1.4 is 10. The ESP32-P4 states
+        6: at 360 MHz one of three 5.1.4 streams ran dry over Sendspin. A server sends a
         stream with more as PCM decoded on its own side, and a frame that has more reaches the
         decoder only from a server that did not read the figure, which the board then refuses with
         a console line. Objects are a limit of their own
@@ -954,13 +955,14 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_FRAME_RATE
 
 config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS
     int "AC-4 objects decoded and placed in real time (0 = none)"
-    default 7 if IDF_TARGET_ESP32P4 && ICLFORGE_AC4
+    default 5 if IDF_TARGET_ESP32P4 && ICLFORGE_AC4
     default 0
     range 0 16
     help
         The object count the support object states for `ac4` (max_objects), with the LFE left out.
         Where a presentation has channels too, the board counts them as objects, since they take
-        as long: with 7 it places two objects beside a 5.1 bed.
+        as long: with 5 it places three objects beside a stereo bed, and none beside a 5.1 one.
+        On an ESP32-P4 at 360 MHz, five objects played with no underrun and seven ran dry.
         A server sends a presentation with more as PCM decoded on its own side. A board that gets
         one all the same plays its channels, or refuses it where it has objects alone. With 0 the
         decoder leaves objects undecoded.
