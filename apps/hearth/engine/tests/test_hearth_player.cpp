@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <iostream>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -81,7 +82,13 @@ struct Loopback {
         if (made != nullptr) {
             made->set_value();
         }
-        return iclforge::test::platform::run_shell(command);
+        const int status = iclforge::test::platform::run_shell(command);
+        if (status != 0) {
+            // The caller's CHECK shows only the number. The server's log has the reason.
+            std::ifstream served(scratch / "server.log");
+            std::cerr << "hearth-testserver ended with " << status << ":\n" << served.rdbuf() << std::endl;
+        }
+        return status;
     }
 
     fs::path scratch;

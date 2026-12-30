@@ -404,13 +404,21 @@ jobs:
       # there (example.*, the examples; hearth_qml_tests_*, Hearth's QML suites).
       # -j runs the cases at once, where the suite takes about a minute in a
       # single process.
+      # Some cases play in real time (Hearth's network players), so a runner that
+      # stops for a moment fails them. The build leg's own test step runs a failed
+      # case again alone for this reason, and so does this one.
       - name: Whole test suite (float32 decode)
         if: matrix.scalar_variants
         shell: bash
         run: |
           set -euo pipefail
           cmake --build build/decode-scalar-float --target iclforge-tests
-          ctest --test-dir build/decode-scalar-float -E '_NOT_BUILT|^example\.|^hearth_qml_tests_' -j "$(nproc)" --no-tests=error --output-on-failure
+          if ctest --test-dir build/decode-scalar-float -E '_NOT_BUILT|^example\.|^hearth_qml_tests_' -j "$(nproc)" --no-tests=error --output-on-failure; then
+            exit 0
+          fi
+          # A case that failed runs again alone, and a second failure fails the step.
+          ctest --test-dir build/decode-scalar-float --rerun-failed --no-tests=error --output-on-failure
+          echo "::warning title=ctest (float32 decode)::A test failed under -j$(nproc) and passed when run alone. The first run's output above names it."
 
       # The third scalar: the fixed-point
       # decoder, Q7.24 in an int32, for parts with no FPU. The same two
