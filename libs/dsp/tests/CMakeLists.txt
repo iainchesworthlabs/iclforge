@@ -22,13 +22,16 @@ target_link_libraries(iclforge-dsp-tests PRIVATE iclforge::dsp iclforge::base_he
 # build and whose shared library exports none of them, so a shared build compiles them into this
 # target a second time (ICLFORGE_AC4_KERNEL_SOURCES, as libs/ac4/tests does). Those are AC-4's own
 # sources (libs/ac4/src/core), which include AC-4's private headers, so a shared build puts AC-4's
-# private root on the path for them; this directory's own tests include nothing of AC-4's (the A-SPX
-# pre-flattening comparison that did is libs/ac4/tests/core/test_aspx_exact.cpp).
+# private root and its public headers on the path for them; this directory's own tests include
+# nothing of AC-4's (the A-SPX pre-flattening comparison that did is
+# libs/ac4/tests/core/test_aspx_exact.cpp).
 target_include_directories(iclforge-dsp-tests PRIVATE
     "${_dsp_root}/src"
     "${_dsp_root}/variants/decode-scalar-${ICLFORGE_DECODE_SCALAR_TIER}")
 if(BUILD_SHARED_LIBS)
-    target_include_directories(iclforge-dsp-tests PRIVATE "${PROJECT_SOURCE_DIR}/libs/ac4/src")
+    target_include_directories(iclforge-dsp-tests PRIVATE
+        "${PROJECT_SOURCE_DIR}/libs/ac4/src"
+        "${PROJECT_SOURCE_DIR}/libs/ac4/include")
     target_sources(iclforge-dsp-tests PRIVATE ${ICLFORGE_AC4_KERNEL_SOURCES})
 else()
     target_link_libraries(iclforge-dsp-tests PRIVATE iclforge::ac4)
