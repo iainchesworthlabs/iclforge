@@ -1,1 +1,0 @@
-**The setting "Look for Sendspin players on this network" in Hearth now controls the search.** Hearth saved the setting, but it always used mDNS. When the setting is off, Hearth does not use mDNS, lists only the paired players, and connects to each at its last address.

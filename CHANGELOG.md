@@ -12,6 +12,40 @@ See [README.md](README.md) for the project overview and
 
 Changes pending release are one file each in [`changelog.d/`](changelog.d/README.md); a release moves them into the section below.
 
+## [0.15.0-beta.1] - 2026-12-30
+
+Fifteenth tagged release. It corrects a security fault in Hearth: a device on your network could make Hearth's window load an address, and did not need to be paired. A web browser can now play in a Hearth group. AC-4 decodes faster, most of all on the ESP32-P4, which now also plays the objects of an AC-4 stream.
+
+Before you upgrade: if you use Hearth 0.14.0-beta.1 or an earlier version, install this one, because the earlier versions have the fault. If you turned off "Look for Sendspin players on this network", Hearth now obeys that setting and lists only the paired players.
+
+### Added
+
+- **A web browser can play in a Hearth group.** Turn on **Let web browsers on this network play** in Settings. On a phone, a tablet or a different computer, open the address that Hearth shows. The page pairs with a code of six digits and then plays stereo PCM in time with the other players. The setting is off by default. See [Play in a web browser](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/web-player.md).
+
+- **The ESP32-P4 plays the objects of an AC-4 stream.** It places them on the layout of the board. Before, it refused a presentation with only objects. From a Sendspin server, it takes up to five objects. `Decoder::decode_by_block()` now gives the objects of each block.
+
+### Changed
+
+- **AC-4 decodes faster, most of all on the ESP32-P4.** Each channel or object now goes from its spectrum to the output in one step, on one of the two cores. Thus much less data goes to the slow external memory. The decoded sound is the same.
+
+### Fixed
+
+- **The AC-4 decoder accepts a change in the number of A-JOC objects during a stream.** Before, it refused each frame after the change.
+
+- **An AC-4 5.1.4 play on the ESP32-P4 starts with no dropout.** A play from a file or a URL had a gap of 2 to 9 ms after its first frame. The player now decodes two frames before the sound starts.
+
+- **Hearth tells correctly what it sends to a group.** The text said that each player gets the stream and no PCM. It now says that a player that cannot decode the stream gets audio that Hearth decodes.
+
+- **The setting "Look for Sendspin players on this network" in Hearth now controls the search.** Hearth saved the setting, but it always used mDNS. When the setting is off, Hearth does not use mDNS, lists only the paired players, and connects to each at its last address.
+
+- **The totals of a network player are correct while a server disconnects.** For a moment after a connection closed, `Sink::totals()` had neither the connection nor its counts, so the totals went down and came back. Hearth for Android reads these totals. Playback was not affected.
+
+### Security
+
+- **Hearth shows the name of a network device as plain text.** Before, its window read a name with tags as HTML. A device on the same network could thus make Hearth load an image from an address that the device chose. The device did not need to be paired. Hearth 0.14.0-beta.1 and earlier versions with network players have this fault.
+
+- **On Linux and macOS, `hearth-player` creates its key files with access for their owner only.** Before, it made a new file private just after it wrote it, so another user of the same computer could read the key in that moment. The files are its identity key, its pairing key and its pairing records.
+
 ## [0.14.0-beta.1] - 2026-12-26
 
 Fourteenth tagged release. Forge, Hearth, the C++ library and the Python package read protected files, if you supply the keys. E-AC-3 streams with enhanced coupling now have the correct level, and two other faults in the decoding of E-AC-3 streams are corrected. AC-4 takes less time on a processor with two cores, which includes the ESP32-P4 and the ESP32-S3. An ESPHome play that cannot go on ends with an error, and does not restart the board.
