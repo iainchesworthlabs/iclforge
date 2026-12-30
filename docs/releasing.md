@@ -16,14 +16,14 @@ A tag, or a manual start of `release.yml`, starts these workflows:
 | `npm.yml` | It builds, tests and packs `bindings/js/`. Its `publish` job runs only with a manual start on a tag. | Nothing |
 | `esp-component.yml` | It packs and tests the ESP-IDF component. Its `publish` job needs a manual start, and an `esp-component` environment and token that do not exist. | Nothing |
 
-This table shows the published packages on 2026-12-24, from GitHub and from each registry:
+This table shows the published packages on 2026-12-30, from GitHub and from each registry:
 
 | Registry | State |
 |---|---|
-| GitHub Releases | Fourteen prereleases, from `v0.2.0-beta.1` to `v0.14.0-beta.1`. There is no stable release. |
-| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.14.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
-| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v0.14.0-beta.1`. |
-| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `0.14.0-beta.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
+| GitHub Releases | Fifteen prereleases, from `v0.2.0-beta.1` to `v0.15.0-beta.1`. There is no stable release. |
+| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.15.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
+| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v0.15.0-beta.1`. |
+| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `0.15.0-beta.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
 | winget | Not published. A bot closed pull request #419594 on `microsoft/winget-pkgs` (see [winget manifest](#winget-manifest)). |
 | ConanCenter | Not published. There is no pull request. |
 | npm | Not published |
@@ -43,6 +43,7 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.12.0-beta.1` | 254 | The macOS packages of Hearth and Crucible |
 | `v0.13.0-beta.1` | 302 | The packages of `hearth-player`, and Hearth for Android |
 | `v0.14.0-beta.1` | 302 | No new type of file |
+| `v0.15.0-beta.1` | 302 | No new type of file |
 
 ## Versioning
 

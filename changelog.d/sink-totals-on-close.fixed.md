@@ -1,1 +1,0 @@
-**The totals of a network player are correct while a server disconnects.** For a moment after a connection closed, `Sink::totals()` had neither the connection nor its counts, so the totals went down and came back. Hearth for Android reads these totals. Playback was not affected.

@@ -43,7 +43,6 @@ set(_ac4_decoder_sources
     src/decoder/pcm/downmix.cpp
     src/decoder/pcm/drc.cpp
     src/decoder/pcm/immersive.cpp
-    src/decoder/pcm/lanes.cpp
     src/decoder/pcm/mixer.cpp
     src/decoder/pcm/multichannel.cpp
     src/decoder/pcm/renderer.cpp
@@ -121,6 +120,8 @@ set(_ac4_signature_sources
 # (libs/dsp/src/tiered, iclforge::dsp::tiered). Those are written against the decode tier's scalar, which iclforge::dsp's
 # own library is built at none of, so the codec that calls them builds them, as
 # libs/ac3/minimal.cmake builds dsp's files into AC-3's archive.
+# lanes.cpp is the decoder's, but the A-JOC kernel (src/core/ajoc/ajoc.cpp) calls it, so a shared
+# build's tests, which compile the kernels a second time, need it too.
 set(_dsp_tiered ../dsp/src/tiered)
 set(_ac4_kernel_sources
     src/core/acpl/acpl.cpp
@@ -128,6 +129,7 @@ set(_ac4_kernel_sources
     src/core/ajoc/ajoc.cpp
     src/core/aspx/frequency_tables.cpp
     src/core/aspx/hf_generator.cpp
+    src/decoder/pcm/lanes.cpp
     ${_dsp_tiered}/fft.cpp
     ${_dsp_tiered}/kbd.cpp
     ${_dsp_tiered}/mdct.cpp
