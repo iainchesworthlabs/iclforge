@@ -29,7 +29,7 @@ export function widths() {
   if (!throughStream) {
     const context = new AudioContext();
     most = context.destination.maxChannelCount;
-    context.close();
+    void context.close();
   }
   return [8, 6, 2].filter((channels) => channels === 2 || channels <= most);
 }
@@ -84,6 +84,6 @@ export async function test(channels, now) {
     }
   } finally {
     now("");
-    context.close();
+    await context.close();
   }
 }

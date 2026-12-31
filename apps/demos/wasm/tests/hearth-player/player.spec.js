@@ -13,6 +13,9 @@ const HOST = Object.values(os.networkInterfaces())
     .flat()
     .find((address) => address && address.family === 'IPv4' && !address.internal)?.address;
 
+/** The order for texts that are compared as sets. @param {string} a @param {string} b */
+const byText = (a, b) => a.localeCompare(b);
+
 /** @type {import('child_process').ChildProcess[]} */
 let servers = [];
 
@@ -158,7 +161,9 @@ for (const [channels, choice, tones] of /** @type {[number, string | null, numbe
             const heard = { width: 0, samples: /** @type {number[][]} */ ([]) };
             Object.defineProperty(AudioDestinationNode.prototype, 'maxChannelCount', { get: () => 8 });
             Object.defineProperty(AudioDestinationNode.prototype, 'channelCount', {
-                set: (count) => (heard.width = count),
+                set: (count) => {
+                    heard.width = count;
+                },
             });
             const start = AudioBufferSourceNode.prototype.start;
             AudioBufferSourceNode.prototype.start = function (...rest) {
@@ -192,8 +197,9 @@ for (const [channels, choice, tones] of /** @type {[number, string | null, numbe
                     samples.reduce((sum, sample, n) => sum + sample * Math.sin(turn * n), 0),
                 );
             };
-            return [220, 440, 660, 880, 1100, 1320, 1540, 1760].reduce((best, hertz) =>
-                level(hertz) > level(best) ? hertz : best,
+            return [220, 440, 660, 880, 1100, 1320, 1540, 1760].reduce(
+                (best, hertz) => (level(hertz) > level(best) ? hertz : best),
+                220,
             );
         });
         expect(loudest).toEqual(tones);
@@ -238,11 +244,11 @@ test('the page speaks the languages of Hearth', async ({ browser }, info) => {
         };
     });
     const said = [...script.matchAll(/"([A-Z][^"]*(?:\.|%1\)))"|(?:text|mark)\("([^"]+)"/g)].map((match) => match[1] ?? match[2]);
-    const wanted = [...new Set([...marked, ...said])].sort();
+    const wanted = [...new Set([...marked, ...said])].sort(byText);
     expect(wanted).toContain('Playing.');
-    expect(Object.keys(translations).sort()).toEqual(codes.filter((code) => code !== 'en').sort());
+    expect(Object.keys(translations).sort(byText)).toEqual(codes.filter((code) => code !== 'en').sort(byText));
     for (const [code, sentences] of Object.entries(translations)) {
-        expect(Object.keys(sentences).sort(), code).toEqual(wanted);
+        expect(Object.keys(sentences).sort(byText), code).toEqual(wanted);
         for (const [english, sentence] of Object.entries(sentences)) {
             expect(sentence.includes('%1'), `${code}: ${english}`).toBe(english.includes('%1'));
         }
