@@ -31,8 +31,12 @@ The names of the workloads start with the codec:
 | AC-3 | `plain_51`, `plain_51_fast_mdct` | `ac3_51_decode` |
 | E-AC-3 | `eac3_51_auto`, `eac3_stereo_auto` | `eac3_51_decode` |
 | Atmos | `atmos_4obj`, `atmos_4obj_fast_mdct`, `atmos_4obj_qmf_fast_mdct` | `atmos_4obj_decode` |
-| AC-4 | `ac4_stereo_encode` (192 kbit/s), `ac4_51_encode` (448 kbit/s) | `ac4_stereo_decode`, `ac4_51_decode` |
+| AC-4 | `ac4_stereo_encode` (192 kbit/s), `ac4_51_encode` (448 kbit/s), `ac4_51_low_rate_encode` (128 kbit/s), `ac4_514_encode` (256 kbit/s), `ac4_16obj_encode` (16 objects, 512 kbit/s) | The same names with `_decode` |
 | TrueHD | `truehd_stereo_encode`, `truehd_51_encode`, `truehd_71_encode`, `truehd_51_96k_encode`, `truehd_stereo_192k_encode` | The same names with `_decode` |
+
+`plain_51` and `atmos_4obj` use the slow reference form of the MDCT, which an encode uses only if you select it. The other rows show the speed that you get.
+
+The low rates of AC-4 are workloads of their own, because the encoder then uses advanced coupling, which is most of its work.
 
 The memory series use names such as `ac3_51_encode` and `ecpl_51_encode`. Each decoder reads a stream that the encoder made in the same run.
 
@@ -92,7 +96,7 @@ Scripts in `tools/ci/` add the numbers of each `main` run to the `quality-histor
 
 - The job records the numbers before it fails.
 - The time scripts use only the records of the same CPU model. If there are none, they use the records of all the computers, and the message says so.
-- `append_memory_history.py` also checks the bytes that stay in use. It gives a warning at 4 KiB, and fails at 1 MiB.
+- `append_memory_history.py` also checks the bytes that stay in use. The count starts after the first 64 frames (256 units for TrueHD), because the buffers of a codec get their full size in that time. It gives a warning at 4 KiB, and fails at 1 MiB.
 - A new workload or kernel starts a new series, and has no check in its first run. Do not use an old name for a different measurement.
 
 The series of the old `develop` branch stopped on 2026-08-24. You can open them below each chart.
@@ -540,6 +544,17 @@ These tables show the time for each call of each kernel, from `iclforge-kernelbe
 |---|---|
 | `<name>_fast` | The fast version, which the encoder and the decoder use |
 | `<name>` | The formula of the standard, which `mode=reference` uses ([Validation](verification.md#performance-and-reference-modes)) |
+
+Some rows are not parts of a codec, but whole steps of the other modules:
+
+| Rows | One call |
+|---|---|
+| `render_51_to_714`, `render_12obj_to_714` | 1,536 samples (32 ms) of a 5.1 bed, and of the bed with 12 objects, to 7.1.4 |
+| `render_place_12obj_714` | New positions for the 12 objects |
+| `iamf_write_714_1s`, `iamf_read_714_1s` | One second of 7.1.4 LPCM |
+| `iab_frame_write`, `iab_frame_parse`, `iab_frame_decode_audio` | One frame at 24 fps (41.67 ms) with 10 bed channels and 32 objects |
+| `iab_dlc_encode`, `iab_dlc_decode` | One channel of that frame |
+| `adm_read_15obj_1s`, `adm_to_objects_15obj_1s` | One second of an ADM master with 15 objects. CI builds this tool without ADM, so you see these rows only in your own build with `ICLFORGE_BUILD_ADM=ON`. |
 
 The Δ column compares the row with the mean of the 10 rows before it, from the same CPU model. A mark shows 20% and 100%. A mark here does not fail CI. If a Δ has *(mixed)*, it compares with all the computers. Then a change can be only a change of computer. All the rows before 2026-10-13 are of this type.
 

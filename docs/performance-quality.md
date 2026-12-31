@@ -30,7 +30,7 @@ A change can make one of these better and a different one worse, so CI measures 
 
 CI measures the time for each frame, and compares it with **real time**. An AC-3 frame contains 32 ms of audio. If the encoder needs 0.32 ms for it, the speed is 100x real time. One minute of audio then needs 0.6 s. An AC-4 frame contains 42.67 ms of audio at 48 kHz.
 
-The Speed card shows the slowest workload of each codec. That is usually an encoder. For AC-3 and E-AC-3, it is a workload with the direct MDCT (`plain_51`, `atmos_4obj`). The encoder uses the fast MDCT by default, and is faster (`plain_51_fast_mdct`, `atmos_4obj_fast_mdct`). More than 1x is sufficient for playback. A higher speed is useful to convert many files, to encode live audio, or to use a small computer.
+The Speed card shows the slowest workload of each codec. That is usually an encoder. The card does not include the slow reference form of the MDCT, which an encode uses only if you select it. More than 1x is sufficient for playback. A higher speed is useful to convert many files, to encode live audio, or to use a small computer.
 
 Each line shows the CPU model. GitHub uses different computers for the CI runs, so the number can change with no change in the code. For example, E-AC-3 with the direct MDCT had 4x, 5x and 6x in the fourteen runs before 2026-10-12. On the same CPU model, the results agreed to 0.4%.
 
@@ -63,9 +63,9 @@ There are two measures.
 | Card | What it counts | Limit |
 |---|---|---|
 | **Allocation per frame** | The bytes and the calls that a frame requests from the heap. It is not the memory in use, because it counts a buffer again each time. | None, so the card has no colour |
-| **Live growth** | The bytes that the codec still holds after many frames (199 of 200 for most workloads) | CI gives a warning at 4 KiB, and fails at 1 MiB. The card is amber from 4 KiB. |
+| **Live growth** | The bytes that the codec still holds after many frames (the last 136 of 200 for most workloads) | CI gives a warning at 4 KiB, and fails at 1 MiB. The card is amber from 4 KiB. |
 
-For AC-3 and E-AC-3, a growth of about 2 KiB is usual. AC-4 has more: about 227 KiB for the 5.1 decoder. The decoder requests this memory one time, near the start, and the value is the same after 200 and after 1,000 frames. If the memory use grows with the length of the file, a long file or a small device fails.
+A growth of less than 4 KiB is usual. If the memory use grows with the length of the file, a long file or a small device fails.
 
 [Performance trend](performance-trend.md#memory-trend) has the memory tables, with the maximum memory of the process.
 
@@ -200,8 +200,8 @@ The meaning of an SNR value changes with what you compare. Against the source, i
   // memory-main.jsonl, which record no codec of their own. A config missing here fails
   // loudly (UnknownWorkload) rather than being filed under a guessed codec.
   const WORKLOADS = {
-    "plain_51": ["AC-3", "5.1 encode"],
-    "plain_51_fast_mdct": ["AC-3", "5.1 encode, fast MDCT"],
+    "plain_51": ["AC-3", "5.1 encode, reference MDCT"],
+    "plain_51_fast_mdct": ["AC-3", "5.1 encode"],
     "ac3_51_encode": ["AC-3", "5.1 encode"],
     "ac3_51_decode": ["AC-3", "5.1 decode"],
     "eac3_51_auto": ["E-AC-3", "5.1 encode, automatic tools"],
@@ -209,15 +209,21 @@ The meaning of an SNR value changes with what you compare. Against the source, i
     "eac3_51_encode": ["E-AC-3", "5.1 encode"],
     "eac3_51_decode": ["E-AC-3", "5.1 decode"],
     "ecpl_51_encode": ["E-AC-3", "5.1 enhanced-coupling encode"],
-    "atmos_4obj": ["E-AC-3", "Atmos 4-object encode"],
-    "atmos_4obj_fast_mdct": ["E-AC-3", "Atmos 4-object encode, fast MDCT"],
-    "atmos_4obj_qmf_fast_mdct": ["E-AC-3", "Atmos 4-object encode, QMF, fast MDCT"],
+    "atmos_4obj": ["E-AC-3", "Atmos 4-object encode, reference MDCT"],
+    "atmos_4obj_fast_mdct": ["E-AC-3", "Atmos 4-object encode, MDCT-band matrix"],
+    "atmos_4obj_qmf_fast_mdct": ["E-AC-3", "Atmos 4-object encode"],
     "atmos_4obj_encode": ["E-AC-3", "Atmos 4-object encode"],
     "atmos_4obj_decode": ["E-AC-3", "Atmos 4-object decode"],
     "ac4_stereo_encode": ["AC-4", "stereo encode"],
     "ac4_stereo_decode": ["AC-4", "stereo decode"],
     "ac4_51_encode": ["AC-4", "5.1 encode"],
     "ac4_51_decode": ["AC-4", "5.1 decode"],
+    "ac4_51_low_rate_encode": ["AC-4", "5.1 encode at 128 kbps"],
+    "ac4_51_low_rate_decode": ["AC-4", "5.1 decode at 128 kbps"],
+    "ac4_514_encode": ["AC-4", "5.1.4 encode"],
+    "ac4_514_decode": ["AC-4", "5.1.4 decode"],
+    "ac4_16obj_encode": ["AC-4", "16-object encode"],
+    "ac4_16obj_decode": ["AC-4", "16-object decode"],
     "truehd_stereo_encode": ["TrueHD", "stereo encode"],
     "truehd_stereo_decode": ["TrueHD", "stereo decode"],
     "truehd_51_encode": ["TrueHD", "5.1 encode"],
@@ -229,6 +235,11 @@ The meaning of an SNR value changes with what you compare. Against the source, i
     "truehd_stereo_192k_encode": ["TrueHD", "stereo 192 kHz encode"],
     "truehd_stereo_192k_decode": ["TrueHD", "stereo 192 kHz decode"],
   };
+
+  // The encoders with the standard's transform written out as its formula gives it, which the
+  // fast one is held to. No encode takes it unless asked, and it costs more than ten times as
+  // much, so the speed figure leaves these two out. They stay on the trend page.
+  const REFERENCE_WORKLOADS = ["plain_51", "atmos_4obj"];
 
   const LAYOUTS = { "1": "mono", "2": "stereo", "6": "5.1", "8": "7.1" };
   const CHANNEL_NAMES = { L: "left", R: "right", C: "centre", LFE: "LFE", Ls: "left surround", Rs: "right surround" };
@@ -276,11 +287,13 @@ The meaning of an SNR value changes with what you compare. Against the source, i
   // worst-case question, and an average over ten workloads would hide one of them dropping
   // below real time behind nine that did not. Against its own budget, not by raw ms/frame:
   // an AC-4 frame is 2 048 samples (42.67 ms) against A/52's 1 536 (32 ms). Encode and
-  // decode workloads compete, and the description says which one won.
+  // decode workloads compete, and the description says which one won. The reference
+  // transform's rows take no part.
   function slowestPerCodec(rows) {
     const picked = {};
     for (const row of rows) {
       if (!isNumber(row.ms_per_frame) || !(row.ms_per_frame > 0)) continue;
+      if (REFERENCE_WORKLOADS.includes(row.config)) continue;
       const [codec, words] = classify(row.config);
       const budget = row.real_time_budget_ms_per_frame || 32;
       const times = budget / row.ms_per_frame;

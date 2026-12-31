@@ -473,25 +473,15 @@ int main(int argc, char** argv) {
     if (wanted("atmos_4obj_decode")) {
         results.push_back(bench_eac3_decode("atmos_4obj_decode", atmos_stream));
     }
-    perf::ac4_bench::FrameSource ac4_stereo{audio, perf::ac4_bench::kStereoChannels};
-    perf::ac4_bench::FrameSource ac4_five_one{audio, perf::ac4_bench::kFiveOneChannels};
-    if (wanted("ac4_stereo_encode")) {
-        results.push_back(bench_ac4_encode("ac4_stereo_encode", ac4_stereo,
-                                           perf::ac4_bench::stereo_config()));
-    }
-    if (wanted("ac4_51_encode")) {
-        results.push_back(bench_ac4_encode("ac4_51_encode", ac4_five_one,
-                                           perf::ac4_bench::five_one_config()));
-    }
-    if (wanted("ac4_stereo_decode")) {
-        results.push_back(bench_ac4_decode(
-            "ac4_stereo_decode", perf::ac4_bench::encode_frames(
-                                     ac4_stereo, perf::ac4_bench::stereo_config(), kFrames)));
-    }
-    if (wanted("ac4_51_decode")) {
-        results.push_back(bench_ac4_decode(
-            "ac4_51_decode", perf::ac4_bench::encode_frames(
-                                 ac4_five_one, perf::ac4_bench::five_one_config(), kFrames)));
+    for (const perf::ac4_bench::Workload& w : perf::ac4_bench::workloads()) {
+        perf::ac4_bench::FrameSource source{audio, w.channels};
+        if (wanted(w.name + "_encode")) {
+            results.push_back(bench_ac4_encode(w.name + "_encode", source, w.config));
+        }
+        if (wanted(w.name + "_decode")) {
+            results.push_back(bench_ac4_decode(
+                w.name + "_decode", perf::ac4_bench::encode_frames(source, w.config, kFrames)));
+        }
     }
 
     perf::bench::add_truehd_results(results, audio, only, truehd_fixtures);

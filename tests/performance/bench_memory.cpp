@@ -150,7 +150,8 @@ void reset_peak() {
 
 namespace {
 
-using membench::reset_peak;
+using membench::kWarmFrames;
+using membench::measure;
 using membench::Result;
 using membench::Snap;
 using membench::snap;
@@ -203,9 +204,7 @@ Result run_encode(std::string name, Encoder& encoder, Encode encode,
     Result r{.name = std::move(name), .frames = kFrames};
     (void)encoder;
 
-    const Snap before_first = snap();
-    reset_peak();
-    {
+    measure(r, kFrames, kWarmFrames, [&](int) {
         const auto result = encode();
         if (!result) {
             std::fprintf(stderr, "%s: encode_frame failed\n", r.name.c_str());
@@ -214,29 +213,7 @@ Result run_encode(std::string name, Encoder& encoder, Encode encode,
         if (stream_out != nullptr) {
             stream_out->insert(stream_out->end(), result->begin(), result->end());
         }
-    }
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (int frame = 1; frame < kFrames; ++frame) {
-        const auto result = encode();
-        if (!result) {
-            std::fprintf(stderr, "%s: encode_frame failed\n", r.name.c_str());
-            std::exit(1);
-        }
-        if (stream_out != nullptr) {
-            stream_out->insert(stream_out->end(), result->begin(), result->end());
-        }
-    }
-    const Snap steady_end = snap();
-    r.allocs_per_frame =
-        static_cast<double>(steady_end.allocs - steady_start.allocs) / (kFrames - 1);
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / (kFrames - 1);
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    });
     return r;
 }
 
@@ -337,42 +314,20 @@ Result bench_atmos_4obj_encode(std::vector<std::byte>& stream_out) {
     r.setup_allocs = after.allocs - before.allocs;
     r.setup_bytes = after.bytes - before.bytes;
 
-    const Snap before_first = snap();
-    reset_peak();
-    {
+    measure(r, kFrames, kWarmFrames, [&](int) {
         const auto result = encoder.encode_frame(views, placement);
         if (!result) {
             std::fprintf(stderr, "atmos_4obj_encode: encode_frame failed\n");
             std::exit(1);
         }
         stream_out.insert(stream_out.end(), result->bytes.begin(), result->bytes.end());
-    }
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (int frame = 1; frame < kFrames; ++frame) {
-        const auto result = encoder.encode_frame(views, placement);
-        if (!result) {
-            std::fprintf(stderr, "atmos_4obj_encode: encode_frame failed\n");
-            std::exit(1);
-        }
-        stream_out.insert(stream_out.end(), result->bytes.begin(), result->bytes.end());
-    }
-    const Snap steady_end = snap();
-    r.allocs_per_frame =
-        static_cast<double>(steady_end.allocs - steady_start.allocs) / (kFrames - 1);
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / (kFrames - 1);
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    });
     return r;
 }
 
 Result bench_ac3_51_decode(std::span<const std::byte> stream) {
     const auto frames = iclforge::ac3::split_frames(stream);
-    if (!frames || frames->empty()) {
+    if (!frames || frames->size() <= static_cast<std::size_t>(kWarmFrames)) {
         std::fprintf(stderr, "ac3_51_decode: split_frames failed\n");
         std::exit(1);
     }
@@ -385,40 +340,18 @@ Result bench_ac3_51_decode(std::span<const std::byte> stream) {
     r.setup_allocs = after.allocs - before.allocs;
     r.setup_bytes = after.bytes - before.bytes;
 
-    const Snap before_first = snap();
-    reset_peak();
-    {
-        const auto result = decoder.decode_frame((*frames)[0]);
-        if (!result) {
+    measure(r, r.frames, kWarmFrames, [&](int frame) {
+        if (!decoder.decode_frame((*frames)[static_cast<std::size_t>(frame)])) {
             std::fprintf(stderr, "ac3_51_decode: decode_frame failed\n");
             std::exit(1);
         }
-    }
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (std::size_t i = 1; i < frames->size(); ++i) {
-        const auto result = decoder.decode_frame((*frames)[i]);
-        if (!result) {
-            std::fprintf(stderr, "ac3_51_decode: decode_frame failed\n");
-            std::exit(1);
-        }
-    }
-    const Snap steady_end = snap();
-    const auto steady_frames = static_cast<double>(frames->size() - 1);
-    r.allocs_per_frame = static_cast<double>(steady_end.allocs - steady_start.allocs) / steady_frames;
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / steady_frames;
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    });
     return r;
 }
 
 Result bench_eac3_decode(std::string name, std::span<const std::byte> stream) {
     const auto units = iclforge::ac3::split_access_units(stream);
-    if (!units || units->empty()) {
+    if (!units || units->size() <= static_cast<std::size_t>(kWarmFrames)) {
         std::fprintf(stderr, "%s: split_access_units failed\n", name.c_str());
         std::exit(1);
     }
@@ -431,36 +364,16 @@ Result bench_eac3_decode(std::string name, std::span<const std::byte> stream) {
     r.setup_allocs = after.allocs - before.allocs;
     r.setup_bytes = after.bytes - before.bytes;
 
-    const Snap before_first = snap();
-    reset_peak();
-    {
-        const auto result = decoder.decode_access_unit((*units)[0]);
-        if (!result) {
+    measure(r, r.frames, kWarmFrames, [&](int unit) {
+        if (!decoder.decode_access_unit((*units)[static_cast<std::size_t>(unit)])) {
             std::fprintf(stderr, "%s: decode_access_unit failed\n", r.name.c_str());
             std::exit(1);
         }
-    }
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (std::size_t i = 1; i < units->size(); ++i) {
-        const auto result = decoder.decode_access_unit((*units)[i]);
-        if (!result) {
-            std::fprintf(stderr, "%s: decode_access_unit failed\n", r.name.c_str());
-            std::exit(1);
+        if (unit + 1 == r.frames) {
+            const auto rest = decoder.flush();
+            (void)rest;
         }
-    }
-    const auto rest = decoder.flush();
-    (void)rest;
-    const Snap steady_end = snap();
-    const auto steady_units = static_cast<double>(units->size() - 1);
-    r.allocs_per_frame = static_cast<double>(steady_end.allocs - steady_start.allocs) / steady_units;
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / steady_units;
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    });
     return r;
 }
 
@@ -483,35 +396,17 @@ Result bench_ac4_encode(std::string name, perf::ac4_bench::FrameSource& source,
     r.setup_allocs = after.allocs - before.allocs;
     r.setup_bytes = after.bytes - before.bytes;
 
-    const Snap before_first = snap();
-    reset_peak();
-    if (!encoder->encode(source.frame(0))) {
-        std::fprintf(stderr, "%s: iclforge::ac4::Encoder::encode failed\n", r.name.c_str());
-        std::exit(1);
-    }
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (int frame = 1; frame < kFrames; ++frame) {
+    measure(r, kFrames, kWarmFrames, [&](int frame) {
         if (!encoder->encode(source.frame(static_cast<std::size_t>(frame)))) {
             std::fprintf(stderr, "%s: iclforge::ac4::Encoder::encode failed\n", r.name.c_str());
             std::exit(1);
         }
-    }
-    const Snap steady_end = snap();
-    r.allocs_per_frame =
-        static_cast<double>(steady_end.allocs - steady_start.allocs) / (kFrames - 1);
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / (kFrames - 1);
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    });
     return r;
 }
 
 Result bench_ac4_decode(std::string name, const std::vector<std::vector<std::byte>>& frames) {
-    if (frames.size() < 2) {
+    if (frames.size() <= static_cast<std::size_t>(kWarmFrames)) {
         std::fprintf(stderr, "%s: encoding the AC-4 source stream failed\n", name.c_str());
         std::exit(1);
     }
@@ -524,31 +419,12 @@ Result bench_ac4_decode(std::string name, const std::vector<std::vector<std::byt
     r.setup_allocs = after.allocs - before.allocs;
     r.setup_bytes = after.bytes - before.bytes;
 
-    const Snap before_first = snap();
-    reset_peak();
-    if (!decoder.decode(frames[0])) {
-        std::fprintf(stderr, "%s: iclforge::ac4::Decoder::decode failed\n", r.name.c_str());
-        std::exit(1);
-    }
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (std::size_t i = 1; i < frames.size(); ++i) {
-        if (!decoder.decode(frames[i])) {
+    measure(r, r.frames, kWarmFrames, [&](int frame) {
+        if (!decoder.decode(frames[static_cast<std::size_t>(frame)])) {
             std::fprintf(stderr, "%s: iclforge::ac4::Decoder::decode failed\n", r.name.c_str());
             std::exit(1);
         }
-    }
-    const Snap steady_end = snap();
-    const auto steady_frames = static_cast<double>(frames.size() - 1);
-    r.allocs_per_frame =
-        static_cast<double>(steady_end.allocs - steady_start.allocs) / steady_frames;
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / steady_frames;
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    });
     return r;
 }
 
@@ -597,18 +473,12 @@ int main(int argc, char** argv) {
 
     const iclforge::ac3::io::WavData audio =
         perf::load_real_audio(perf::kReference51Wav, 6, perf::ac4_bench::kSamplesPerFrame);
-    perf::ac4_bench::FrameSource ac4_stereo{audio, perf::ac4_bench::kStereoChannels};
-    perf::ac4_bench::FrameSource ac4_five_one{audio, perf::ac4_bench::kFiveOneChannels};
-    results.push_back(
-        bench_ac4_encode("ac4_stereo_encode", ac4_stereo, perf::ac4_bench::stereo_config()));
-    results.push_back(bench_ac4_decode(
-        "ac4_stereo_decode",
-        perf::ac4_bench::encode_frames(ac4_stereo, perf::ac4_bench::stereo_config(), kFrames)));
-    results.push_back(
-        bench_ac4_encode("ac4_51_encode", ac4_five_one, perf::ac4_bench::five_one_config()));
-    results.push_back(bench_ac4_decode(
-        "ac4_51_decode", perf::ac4_bench::encode_frames(
-                             ac4_five_one, perf::ac4_bench::five_one_config(), kFrames)));
+    for (const perf::ac4_bench::Workload& w : perf::ac4_bench::workloads()) {
+        perf::ac4_bench::FrameSource source{audio, w.channels};
+        results.push_back(bench_ac4_encode(w.name + "_encode", source, w.config));
+        results.push_back(bench_ac4_decode(
+            w.name + "_decode", perf::ac4_bench::encode_frames(source, w.config, kFrames)));
+    }
 
     membench::add_truehd_results(results, audio);
 

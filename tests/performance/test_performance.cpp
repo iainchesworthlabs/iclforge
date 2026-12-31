@@ -309,6 +309,14 @@ TEST_CASE("the AC-4 5.1 encoder stays faster than real time") {
                      perf::ac4_bench::kFiveOneChannels);
 }
 
+// Advanced coupling and the object coder are most of the work in these three, and the 448 kbit/s
+// case above runs neither.
+TEST_CASE("the AC-4 encoder stays faster than real time at low rates and with objects") {
+    for (const auto& workload : perf::ac4_bench::workloads()) {
+        check_ac4_encode(workload.name, workload.config, workload.channels);
+    }
+}
+
 TEST_CASE("the AC-4 stereo decoder stays faster than real time") {
     check_ac4_decode("AC-4 stereo decode", perf::ac4_bench::stereo_config(),
                      perf::ac4_bench::kStereoChannels);
