@@ -112,18 +112,23 @@ A group of network players that gets PCM hears a change of the volume after its 
 ## Hearth for Android
 
 !!! warning "An emulator, and not a device"
-    The emulator had no hardware acceleration, and drew with the processor. The memory is a guide. The frame times show the emulator, and tell you nothing about a TV box.
+    These numbers are a guide only. They tell you nothing about the frame time or the timing of the sound on a TV box.
 
-The app decoded an AC-3 5.0 karaoke stream and showed the lyrics for 74 s on Android 11 at 1080p. We made this build for x86-64.
+The app decoded an AC-3 5.0 karaoke stream and showed the lyrics. We made this build for x86-64, and used two emulators. The first ran on the Linux computer and drew with the processor. The second ran on the Windows computer, with hardware acceleration and its graphics processor.
 
-| Item | Emulator |
-|---|---|
-| Memory (total PSS) | 35.7 MiB |
-| Native heap | 21.2 MiB |
-| Java heap | 3.0 MiB |
-| Change of the memory in the run | 1.3 MiB |
-| Frame time, median | 77 ms |
-| Frame time, 95% of the frames | 150 ms |
+| Item | Android 11, no acceleration | Android 16, with acceleration |
+|---|---|---|
+| Memory (total PSS) | 35.7 MiB | 35.0 MiB |
+| Native heap | 21.2 MiB | 15.6 MiB |
+| Java heap | 3.0 MiB | 4.2 MiB |
+| Change of the memory in the run | 1.3 MiB | 3.8 MiB |
+| Processor time | 102% | 15% |
+| Frame time, median | 77 ms | 17 ms |
+| Frame time, 95% of the frames | 150 ms | 18 ms |
+
+The runs were 60 to 75 s, which is too short to find a leak.
+
+**The sound was not in time in the second emulator.** The app corrected the time of 74% of the bursts, and its queue was short in most of the writes. We do not know if a device has the same fault. There is no recorded test on a device where the app decodes the stream. The recorded test on a Shield sent the stream to a receiver.
 
 ## How to measure again
 

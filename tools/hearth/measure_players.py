@@ -527,6 +527,7 @@ def measure_delay(args: argparse.Namespace, stream: Path) -> dict[str, Any]:
         process, _ = open_hearth(args, environment, stream)
         try:
             wait_for(lambda: bool(listener.levels) and listener.levels[-1][1] > 1e-3, 30, "sound")
+            time.sleep(0.5)  # the block after the first loud one, which first_change() can need
             started = first_change(listener.levels, opened, 1e-2, down=False)
             window = xdotool(
                 "search", "--sync", "--onlyvisible", "--name", "^Hearth$"
