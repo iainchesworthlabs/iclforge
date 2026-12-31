@@ -2937,8 +2937,8 @@ typedef struct iclforge_ac4_encoder iclforge_ac4_encoder_t;
 /* Fails with ICLFORGE_ERROR_AC4_ENCODE_INVALID_CONFIG for a configuration
  * outside what the encoder writes, or whose rate cannot hold its least
  * frame - iclforge::ac4::Encoder::create() - and with ICLFORGE_ERROR_INVALID_ARGUMENT for
- * a NULL pointer where an array has entries, or an enumerator outside its
- * enumeration. */
+ * a NULL pointer where an array has entries, an enumerator outside its
+ * enumeration, or a reserved field that is not 0. */
 ICLFORGE_C_EXPORT iclforge_status_t iclforge_ac4_encoder_create(
     const iclforge_ac4_encoder_config_t* config, iclforge_ac4_encoder_t** out_encoder);
 ICLFORGE_C_EXPORT void iclforge_ac4_encoder_destroy(iclforge_ac4_encoder_t* encoder);

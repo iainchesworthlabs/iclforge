@@ -3932,9 +3932,8 @@ TEST_CASE("the object configuration's limits and refusals are the encoder's", "[
     }
     SECTION("arguments that are not a configuration at all") {
         const std::string not_an_argument =
-            "an array pointer that is NULL where the array has entries, or an enumerator outside "
-            "its "
-            "enumeration";
+            "an array pointer that is NULL where the array has entries, an enumerator outside "
+            "its enumeration, or a reserved field that is not 0";
         scene->objects_config.objects = nullptr;
         CHECK(refusal_of(scene->config) == not_an_argument);
         CHECK(create_status(scene->config) == ICLFORGE_ERROR_INVALID_ARGUMENT);
