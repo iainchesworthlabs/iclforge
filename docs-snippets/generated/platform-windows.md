@@ -6,14 +6,14 @@
 |---|---|---|
 | C++ library | **Published**<br>built and tested in CI<br>release archive | **Published**<br>experimental CI<br>release archive |
 | Forge CLI | **Published**<br>confirmed on hardware<br>ZIP and NSIS installer | **Published**<br>experimental CI<br>ZIP and NSIS installer |
-| Forge GUI | **Published**<br>confirmed on hardware<br>ships with Forge | **Next release**<br>experimental CI<br>ships with Forge; built, tested and started in CI; not run with sound |
-| Crucible | **Published**<br>confirmed on hardware<br>UI/driver run; receiver output untested | **Next release**<br>experimental CI<br>built, tested and started in CI; not run with sound; the driver is built and never loaded |
-| Hearth desktop player | **Published**<br>confirmed on hardware<br>Qt/QML window with seven pages, built and run; ZIP and installer | **Next release**<br>experimental CI<br>ZIP and installer; built, tested and started in CI; not run with sound |
+| Forge GUI | **Published**<br>confirmed on hardware<br>ships with Forge | **Published**<br>experimental CI<br>ships with Forge; built, tested and started in CI; not run with sound |
+| Crucible | **Published**<br>confirmed on hardware<br>UI/driver run; receiver output untested | **Published**<br>experimental CI<br>built, tested and started in CI; not run with sound; the driver is built and never loaded |
+| Hearth desktop player | **Published**<br>confirmed on hardware<br>Qt/QML window with seven pages, built and run; ZIP and installer | **Published**<br>experimental CI<br>ZIP and installer; built, tested and started in CI; not run with sound |
 | hearth-player (Sendspin sink) | **Published**<br>built and tested in CI<br>network sink with no window; ZIP | **Published**<br>experimental CI<br>network sink with no window; ZIP |
 | Live capture and PCM monitor | **Source**<br>confirmed on hardware<br>WASAPI | **Source**<br>experimental CI<br>compiled with the CLI |
 | IEC 61937 output | **Source**<br>confirmed on hardware<br>AC-3, E-AC-3 and signed Atmos | **Source**<br>experimental CI<br>no receiver run |
-| AC-4 decode and encode | **Published**<br>built and tested in CI<br>forge and forge-gui decode and encode, Hearth decodes; decoded AC-4 plays through the PCM monitor | **Published**<br>experimental CI<br>forge; forge-gui and Hearth from the next release |
-| TrueHD and MLP decode and encode | **Published**<br>built and tested in CI<br>library, C and Python APIs, forge and forge-gui; Hearth decodes | **Published**<br>experimental CI<br>library and forge; hearth-player decodes; forge-gui and Hearth from the next release |
+| AC-4 decode and encode | **Published**<br>built and tested in CI<br>forge and forge-gui decode and encode, Hearth decodes; decoded AC-4 plays through the PCM monitor | **Published**<br>experimental CI<br>forge; forge-gui and Hearth since v1.0.0-rc.1 |
+| TrueHD and MLP decode and encode | **Published**<br>built and tested in CI<br>library, C and Python APIs, forge and forge-gui; Hearth decodes | **Published**<br>experimental CI<br>library and forge; hearth-player decodes; forge-gui and Hearth since v1.0.0-rc.1 |
 | AC-4 IEC 61937 output | **Unavailable**<br>WASAPI has no AC-4 subformat | **Unavailable**<br>WASAPI has no AC-4 subformat |
 | TrueHD IEC 61937 (MAT) output | **Limited**<br>not run<br>MAT bursts to a file; the WASAPI output is built, but no receiver test is recorded | **Limited**<br>not run<br>MAT bursts to a file; the WASAPI output is built, but no receiver test is recorded |
 | Per-application capture | **Source**<br>confirmed on hardware<br>Windows process loopback | **Source**<br>experimental CI<br>compiled; runtime untested |

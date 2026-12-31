@@ -1188,7 +1188,7 @@
             "ships with Forge"
           ],
           [
-            "configured",
+            "published",
             "experimental-ci",
             "ships with Forge; built, tested and started in CI; not run with sound"
           ]
@@ -1201,7 +1201,7 @@
             "UI/driver run; receiver output untested"
           ],
           [
-            "configured",
+            "published",
             "experimental-ci",
             "built, tested and started in CI; not run with sound; the driver is built and never loaded"
           ]
@@ -1214,7 +1214,7 @@
             "Qt/QML window with seven pages, built and run; ZIP and installer"
           ],
           [
-            "configured",
+            "published",
             "experimental-ci",
             "ZIP and installer; built, tested and started in CI; not run with sound"
           ]
@@ -1268,7 +1268,7 @@
           [
             "published",
             "experimental-ci",
-            "forge; forge-gui and Hearth from the next release"
+            "forge; forge-gui and Hearth since v1.0.0-rc.1"
           ]
         ],
         [
@@ -1281,7 +1281,7 @@
           [
             "published",
             "experimental-ci",
-            "library and forge; hearth-player decodes; forge-gui and Hearth from the next release"
+            "library and forge; hearth-player decodes; forge-gui and Hearth since v1.0.0-rc.1"
           ]
         ],
         [
@@ -2496,10 +2496,10 @@
       "platform": "Windows",
       "variant": "ARM64",
       "state": "published",
-      "artifact": "NSIS installer or ZIP containing forge",
+      "artifact": "NSIS installer or ZIP containing forge and forge-gui",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "The CI leg is experimental. The next release also contains forge-gui, and Hearth in the installer."
+      "note": "The CI leg is experimental. Since v1.0.0-rc.1, the package also contains forge-gui, and the installer contains Hearth. Nobody has tested them with sound."
     },
     {
       "product": "Forge",
@@ -2545,7 +2545,7 @@
       "product": "Crucible",
       "platform": "Windows",
       "variant": "ARM64",
-      "state": "configured",
+      "state": "published",
       "artifact": "ZIP (iclforge-crucible)",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases",
@@ -2595,7 +2595,7 @@
       "product": "Hearth",
       "platform": "Windows",
       "variant": "ARM64",
-      "state": "configured",
+      "state": "published",
       "artifact": "ZIP, and inside the NSIS installer",
       "action": "Read Hearth status",
       "url": "hearth/",
