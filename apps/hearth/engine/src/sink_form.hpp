@@ -50,7 +50,9 @@
 //   2. Else PCM, if the sink offers `player@v1` with a PCM format that
 //      carries the stream's rate and if the policy allows it. The layout is
 //      the one the sink is configured to (its own reported `layout`, else the
-//      last this app sent, else the player's own, else 2.0) - and where the
+//      last this app sent, else the player's own, else 2.0; for a standard
+//      player, 7.1 or 5.1 where the first PCM format it lists has that many
+//      channels, else the player's own) - and where the
 //      sink lists no PCM format with that many channels, the widest of 7.1,
 //      5.1 and 2.0 it does list that is narrower, so a layout the board
 //      cannot take is folded rather than refused.
@@ -224,6 +226,13 @@ struct GroupFormPlan {
     int coded_substreams = 0;
 };
 
+// The slots of `layout` in the order that a player with no layout of its own takes channels, which
+// is a WAVE file's (left, right, centre, LFE, rear pair, side pair) where this app's is left,
+// centre, right, the surrounds and the LFE last. Nothing for a layout that such a player has no
+// channels for: one with heights, say, whose eight channels it would play as 7.1.
+[[nodiscard]] std::optional<std::vector<std::uint8_t>> player_order(
+    const render::OutputLayout& layout);
+
 // The policy for one sink: whether it may be sent PCM decoded here when it cannot take the
 // stream as it is, and what to say about it. An ESP32-C6 is sent PCM with a caveat, its buffer
 // being short enough that a busy WiFi drops the stream out: the sink does not state that, so it is
@@ -236,7 +245,8 @@ struct GroupFormPlan {
 // Each sink's form for one stream, and the layouts the group needs rendered beyond `master`,
 // the player's own: choose_sink_form() for each sink, then the plan's one rule of its own - a
 // group sends one render of each width, so a sink that wants a layout whose width another's
-// layout (or `master`) already has is held back rather than sent the other's.
+// layout (or `master`) already has is held back rather than sent the other's. A standard player
+// has no layout to keep to, so it is sent the next narrower one that it lists instead.
 [[nodiscard]] GroupFormPlan plan_group_forms(const StreamNeeds& stream,
                                              const render::OutputLayout& master,
                                              std::span<const SinkFacts> sinks);

@@ -16,7 +16,11 @@ On Windows, the firewall can ask for permission for Hearth when you select the s
 
 ## What it plays
 
-The page gets PCM: stereo, 16 bits. Hearth decodes and renders each format for it, as for each other standard Sendspin player.
+The page gets 16-bit PCM in stereo, 5.1 or 7.1. Hearth decodes and renders each format for it, as for each other standard Sendspin player.
+
+If the browser tells the page that the output has six channels or more, the page shows **Speakers**. The page first selects the largest number of speakers that the output has. **Test the speakers** plays a tone from each speaker in turn, and shows its name. If a tone comes from the wrong speaker, select 5.1 or stereo. The browser keeps your selection.
+
+The number of channels comes from the sound settings of the computer. If the page does not show **Speakers**, set the output to 5.1 or 7.1 in the operating system, and load the page again. On Linux, Chromium reads the default number of channels of the audio server (`default-sample-channels` in PulseAudio), and not that of the device.
 
 The page adjusts its speed by a maximum of 0.5% to stay in time with the group. It uses the output delay that the browser reports. If a loudspeaker has more delay, for example a Bluetooth loudspeaker, increase **Delay of the loudspeaker** until the sound agrees with the other players.
 
@@ -33,11 +37,18 @@ If you add or change text on the page, write the six translations in `languages.
 - **Keep the page open and the screen on.** Many phones stop the sound of a page when the screen locks or a different application opens. A page through HTTP cannot keep the screen on.
 - **You must open the page.** Hearth cannot find or start a browser, because a page cannot listen on the network or use mDNS.
 - **The page is HTTP, not HTTPS.** A browser does not let an HTTPS page connect to a computer on the local network that has no certificate. The audio is encrypted, but the page is not. See [the threat model](../threat-model.md#sendspin-hearths-server-and-its-sinks).
+- **7.1 is the maximum.** A browser has no channels for height speakers. It also cannot pass a coded stream, such as E-AC-3, to a receiver in time with the group. If the layout of Hearth has eight speakers and some are height speakers, the page gets 5.1.
+- **An iPhone or an iPad plays stereo.** The player sends the sound through a media stream there. Most Android phones also have only two channels.
+- **A new number of speakers can wait for the next item.** If you change **Speakers** while the group plays, the page can stay silent until the next item starts.
 - **One player for each browser.** If you start the page in a second tab, the first tab stops.
 
 ## Tests
 
-CI plays to the page in Chromium with `hearth-testserver --web`. The test pairs, and compares the time of the sound with the clock of the server. It then starts the server again and makes sure that the page connects without a code. A second test examines the languages (`apps/demos/wasm/tests/hearth-player/`). The time is the time that the browser reports, not a measurement with a microphone. There is no recorded run on a phone, or in Safari or Firefox.
+CI plays to the page in Chromium with `hearth-testserver --web`. The test pairs, and compares the time of the sound with the clock of the server. It then starts the server again and makes sure that the page connects without a code. Other tests examine the languages, and the channel that each tone of a 5.1 or 7.1 programme goes to (`apps/demos/wasm/tests/hearth-player/`). The time is the time that the browser reports, not a measurement with a microphone. There is no recorded run on a phone, or in Safari or Firefox.
+
+CI has no surround output, so its page gets a simulated one. On 2026-12-31, Chromium 159 on Linux played 7.1 from Hearth's server to a virtual PulseAudio device with eight channels. A recording had each tone at its own speaker. The speaker test did the same at 5.1 and 7.1.
+
+Real loudspeakers, Windows and macOS are not tested. The Web Audio standard gives no channel order for 7.1, so a different browser can exchange the side and the rear speakers. The speaker test shows this.
 
 ## The parts
 
