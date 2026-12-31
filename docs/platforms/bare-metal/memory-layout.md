@@ -215,7 +215,7 @@ The P4 has the most internal RAM and 32 MB of PSRAM, but no radio. Wi-Fi comes f
 | I2S queue | In internal RAM: 12 descriptors of 256 frames, 24 KB for 2.0, or 196 KB for a TDM frame of sixteen slots | `profiles.json` |
 | Allocation policy | The policy of ESP-IDF: internal RAM first below 16,384 bytes, and `CONFIG_ICLFORGE_AC4_INTERNAL_BELOW` is also 16,384. A limit of 512 bytes left 281 to 298 KB of internal RAM free, but a frame took 1.08 to 1.24 times as long | 2026-10-02 ([Allocation policy](esp32-p4.md#allocation-policy)) |
 | Panel (`p4-rev3`) | All in PSRAM. The frame buffer has 1,228,800 bytes (1024 by 600 at 16 bits), and the two render buffers have 81,920 each. The LVGL heap has the glyph caches, with about 100 KB maximum for each of four faces. The stack of the screen task has 16,384 bytes | `sdkconfig.panel`; a v1.3 board with no panel ([Memory and time](../../hearth/sink-esp32-p4.md#memory-and-time)) |
-| Floors | No HTTP play floor. PSRAM is sufficient for the AC-4 floor. On Sendspin, the AC-4 image reports 6 channels, so it refuses a 5.1.4 stream, and the server sends PCM. For an E-AC-3 stream with more than 12 objects, the board plays the bed | Board 1, 2026-10-12 ([AC-4 from a server](esp32-p4.md#ac-4-from-a-server)) |
+| Floors | No HTTP play floor. PSRAM is sufficient for the AC-4 floor. On Sendspin, the AC-4 image reports 10 channels, so a 5.1.4 stream plays. For an E-AC-3 stream with more than 12 objects, the board plays the bed | Board 1, 2026-10-12 ([AC-4 from a server](esp32-p4.md#ac-4-from-a-server)) |
 
 This is the memory for each codec:
 
@@ -226,7 +226,7 @@ This is the memory for each codec:
 | E-AC-3 7.1.4 | 167,386 bytes as coded. The eleven files of the stream set have 80,922 to 256,584 | Sendspin: 108 KB or more | Probe, 2026-09-23 ([Stream set](esp32-p4.md#stream-set)); board 1, `ce0e099db`, 2026-10-12 ([AC-3 and E-AC-3 in the Hearth player](esp32-p4.md#ac-3-and-e-ac-3-in-the-hearth-player)) |
 | AC-4 2.0 | HTTP: 0.58 to 0.63 MB of internal RAM and PSRAM | HTTP: 4 KB. Sendspin: 14 to 28 KB, or 2.9 KB with the frame-rate converter | Board 2, 2026-10-02 ([Decode time and memory](esp32-p4.md#decode-time-and-memory)); board 1, 2026-10-12 ([AC-4 from a server](esp32-p4.md#ac-4-from-a-server)) |
 | AC-4 5.1 | HTTP to 5.1: 1.06 to 1.36 MB | HTTP: 2 to 8 KB. Sendspin: 3.9 to 31 KB | The same |
-| AC-4 5.1.4 | HTTP to 5.1.4: 2.06 to 2.18 MB | HTTP: 1 KB. Refused on Sendspin | The same |
+| AC-4 5.1.4 | HTTP to 5.1.4: 2.06 to 2.18 MB | HTTP: 1 KB. Sendspin: 16 KB or more | The same; [5.1.4 from a server](esp32-p4.md#514-from-a-server) |
 
 An AC-4 play fills the internal RAM of this board. The blocks of 8 to 16 KB go to internal RAM until it is full. The large blocks go to PSRAM: 0.24 MB for 2.0, 0.7 to 1.0 MB for 5.1, and 1.7 to 1.8 MB for 5.1.4. This is the faster arrangement. There is no recorded run of a network update or a lyric document during an AC-4 stream ([AC-4 from a server](esp32-p4.md#ac-4-from-a-server)).
 

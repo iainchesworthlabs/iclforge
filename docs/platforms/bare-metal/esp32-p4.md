@@ -17,7 +17,7 @@ Unless a section says different, the board has chip revision v1.3 at 360 MHz. In
 | AC-3 and E-AC-3 real time | **Each fixture and each stream-set file.** The fixtures take 0.027 to 0.448, and the stream set takes a maximum of 0.700 |
 | Memory of the probe | 514,820 bytes free at boot, largest block 385,024. The highest peak is 195,025 (`eac3_atmos_render`) |
 | AC-4 decode | An option, `CONFIG_ICLFORGE_AC4`. It is off in the component, and on in the two release profiles. The PCM is identical to the PCM of the host for all twenty test plays and all six core-decoding plays. The board also places objects ([Objects](#objects)) |
-| AC-4 real time | 2.0 takes 0.15 to 0.38, and 5.1 takes 0.39 to 0.62. 5.1.4 takes 0.71 to 0.87 with two cores. It plays from a file or a URL, but [not from a server](#514-from-a-server) ([What it decodes in real time](#what-it-decodes-in-real-time)) |
+| AC-4 real time | 2.0 takes 0.15 to 0.38, and 5.1 takes 0.39 to 0.62. 5.1.4 takes 0.71 to 0.87 with two cores. It plays from a file, a URL and [a server](#514-from-a-server) ([What it decodes in real time](#what-it-decodes-in-real-time)) |
 | AC-4 memory | The peak heap is 0.58 MB for 2.0 and 2.2 MB for 5.1.4. The decoder fills the internal RAM: 1 to 8 KB stay free at the lowest |
 | TrueHD | `firmware/truehd-probe` measured 0.13 for 2.0 and 0.32 for 5.1 at 24 bits and 48 kHz, on one core with no network. No published image has the decoder. There is no recorded play through the sink on this part |
 | Encode | Not measured. The two encoders use floating point |
@@ -621,10 +621,10 @@ A Sendspin group can send an AC-4 stream to the board without a change, with one
 | Setting | P4 | Meaning |
 |---|---|---|
 | `CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4` | 1 | The board accepts `ac4` |
-| `..._AC4_MAX_CODED_CHANNELS` | 6 | For a stream with more channels, such as 5.1.4, the server sends PCM ([why](#514-from-a-server)) |
-| `..._AC4_MAX_OBJECTS` | 5 | For a presentation with more objects, and no channels, the server sends PCM (`apps/hearth/engine/src/sink_form.cpp`) |
+| `..._AC4_MAX_CODED_CHANNELS` | 10 | 5.1.4 has 10. For a stream with more channels, the server sends PCM ([results](#514-from-a-server)) |
+| `..._AC4_MAX_OBJECTS` | 7 | For a presentation with more objects, and no channels, the server sends PCM (`apps/hearth/engine/src/sink_form.cpp`) |
 
-**These AC-4 streams play in stereo from a server:** 5.1.4, and a presentation that has only objects and has 6 or more. The server decodes them and folds them to 2.0, because the board lists PCM only in stereo. The board plays the same streams on the full layout from a file or a URL, within the limits in [Objects](#objects).
+**Some AC-4 streams play in stereo from a server.** They are streams with more than 10 channels, and presentations that have only objects and have 8 or more. The server decodes them and folds them to 2.0, because the board lists PCM only in stereo. The board plays the same streams on the full layout from a file or a URL, within the limits in [Objects](#objects).
 
 These are the results of 2026-10-12, with streams of 20 s from DEE and a null sink. The time includes the decode and the render, and a frame has 42.7 ms:
 
@@ -637,7 +637,6 @@ These are the results of 2026-10-12, with streams of 20 s from DEE and a null si
 | `ac4-51-music-192` | 5.1 | 0.63 | 0.82 | 0 | 0 | 19 KB |
 | `ac4-51-music-384` | 5.1 | 0.51 | 0.79 | 0 | 0 | 31 KB |
 | `ac4-51-film-96` | 5.1 | 0.73 | 0.84 | 0 | 0 | 3.9 KB |
-| `ac4-514-tones-256` | 7.1.4 | Refused: more channels than 6 | | | | |
 
 The output levels agree with the host decoder to 0.01 dB. The player can change from E-AC-3 to AC-4 and back, and releases the memory of the first decoder.
 
@@ -662,8 +661,8 @@ Three other streams had no late chunks. In a test with a stall of 3.2 s, the new
 
 The player places the objects of an AC-4 presentation on the layout of the board, in blocks of 256 samples (`firmware/esp-idf/iclforge/src/ac4_objects.hpp`). It uses the position, the gain and the ramps, as `forge decode` does. This applies to plays from a file, a URL and a server.
 
-- **A presentation with only objects** can have a maximum of 5 from a server (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS`). The LFE does not count. The board refuses a presentation with more.
-- **A presentation with a bed and objects** has the same limit for its channels and objects together. A channel takes as much time as an object. The LFE does not count. Thus the board places three objects with a stereo bed, and none with a 5.1 bed. If there are more, it plays only the bed, and does not decode the objects.
+- **A presentation with only objects** can have a maximum of 7 from a server (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS`). The LFE does not count. The board refuses a presentation with more.
+- **A presentation with a bed and objects** has the same limit for its channels and objects together. A channel takes as much time as an object. The LFE does not count. Thus the board places five objects with a stereo bed, and two with a 5.1 bed. If there are more, it plays only the bed, and does not decode the objects.
 - **The setting of the listener** can be "never", and then the board plays only the bed. "Always" removes the limit. The default places the objects if the layout has height speakers.
 - **A play from a file or a URL** has no limit, because there is no server that can send PCM as an alternative. With too many objects, the output has underruns.
 
@@ -676,7 +675,6 @@ These are the results of 2026-12-29 on the v1.3 board at 5.1.4, with streams of 
 | 5 objects, A-JOC with decorrelation | Server | Not measured | 0 |
 | 7 objects, A-JOC | URL | 0.79 | 0 |
 | 7 objects, A-JOC with decorrelation | URL | 0.88 | 0 |
-| 7 objects, A-JOC with decorrelation | Server | Not measured | 431 to 440 |
 | 5.1 bed and 4 direct-coded objects | URL | 0.94 | 207 to 215 |
 | 5.1 bed and 4 objects, A-JOC | URL | 1.04 | 228 to 229 |
 | 16 objects, A-JOC | URL | 1.24 | 231 |
@@ -686,15 +684,20 @@ The PCM hashes and the levels of the eight streams are the same as on the host. 
 
 ### 5.1.4 from a server
 
-The board plays 5.1.4 in AC-4 from a file or a URL, but does not accept it from a server. These are the results of 2026-12-29 on the v1.3 board, in three plays of each stream. A frame has 42.7 ms:
+The board accepts 5.1.4 in AC-4 from a server, and a presentation with a maximum of 7 objects. These are the results of 2026-12-31 on the v1.3 board at 5.1.4, in three plays of each stream. A frame has 42.7 ms:
 
-| Stream | URL: underruns | Server: decode and render, ms | Server: sink, ms | Server: underruns |
-|---|---:|---:|---:|---:|
-| `514-tones-256` | 0 | 37.1 to 37.5 | 5.7 to 6.1 | 0 |
-| `514-tones-512` | 0 | 40.5 to 41.2 | 1.9 to 2.5 | 298 to 345 of 360 frames |
-| `514-tones-768` | 0 | 33.7 to 33.8 | 9.2 to 9.3 | 0 |
+| Stream | Volume | Decode and render, ms | Slowest burst, ms | Sink, ms | Underruns | Lowest free internal RAM |
+|---|---:|---:|---:|---:|---:|---:|
+| `514-tones-256` | 100 | 34.1 to 34.8 | 53.3 | 8.3 to 9.0 | 0 | 23 KB |
+| `514-tones-512` | 100 | 37.7 to 37.8 | 58.5 | 5.3 to 5.4 | 0 | 17 KB |
+| `514-tones-768` | 100 | 31.1 to 31.3 | 56.1 | 11.8 to 12.0 | 0 | 16 KB |
+| `514-tones-512` | 60 | 37.8 to 38.5 | 58.4 | 4.6 to 5.3 | 0 | 17 KB |
+| 7 objects, A-JOC | 100 | 35.5 to 35.8 | 44.3 | 7.1 to 7.4 | 0 | 19 KB |
+| 7 objects, A-JOC with decorrelation | 100 | 39.4 to 39.5 | 46.7 | 3.3 to 3.5 | 0 | 21 KB |
 
-The time of the sink includes the wait for the queue. The write itself takes 1.9 to 2.5 ms. The Sendspin player takes 2 to 3 ms more for a frame than the URL player. It also applies the output routing, the volume and the level meters. These steps and the write run on one core. To accept 5.1.4, the player must divide them between the two cores.
+No play had a late chunk. The time of the sink includes the wait for the queue. Thus most of it is spare time.
+
+The player divides the output of each block (routing, volume, level meters and the interleave) between the two cores (`iclforge::render::process_outputs()`). It does so only while the decoder does not use the second core. Before this change, `514-tones-512` took 40.5 to 41.2 ms, and had 298 to 345 underruns in 360 frames.
 
 ## QEMU
 
