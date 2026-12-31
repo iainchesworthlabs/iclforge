@@ -63,7 +63,9 @@ endif()
 # ICLFORGE_BUILD_TRUEHD is on, so a trimmed build without it gets the absent variant and no
 # `iclforge.truehd`.
 if(TARGET iclforge::truehd)
-    target_link_libraries(_iclforge PRIVATE iclforge::truehd)
+    target_link_libraries(_iclforge PRIVATE iclforge::truehd iclforge::objects)
+    # truehd_atmos.hpp, header only: the Atmos encoder that the C API also compiles in.
+    target_include_directories(_iclforge PRIVATE "${PROJECT_SOURCE_DIR}/libs/capi/shared")
     target_sources(_iclforge PRIVATE src/iclforge_ext/truehd/present/truehd_module.cpp)
 else()
     target_sources(_iclforge PRIVATE src/iclforge_ext/truehd/absent/truehd_module.cpp)
