@@ -2240,8 +2240,10 @@ struct BurstPlayer::Impl {
         drop_decoders();
         decoder_config.executor = nullptr;
         lane.reset();
+        // Read before the bit is set: from then on stop() may change it, and the player may be gone.
+        const bool with_caps = task_with_caps;
         xEventGroupSetBits(events, kExited);
-        if (task_with_caps) {
+        if (with_caps) {
             vTaskSuspend(nullptr);
         }
         vTaskDelete(nullptr);

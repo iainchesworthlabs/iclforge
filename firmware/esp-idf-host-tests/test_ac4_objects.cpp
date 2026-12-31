@@ -55,7 +55,7 @@ using Gains = std::array<double, LayoutRenderer::kMaxSlots>;
     wanted.active = p.active;
     renderer.set_objects(std::span(&wanted, 1));
     for (std::size_t s = 0; s < renderer.layout().slots(); ++s) {
-        out[s] = renderer.object_gain(0, s);
+        out[s] = static_cast<double>(renderer.object_gain(0, s));
     }
     return out;
 }
