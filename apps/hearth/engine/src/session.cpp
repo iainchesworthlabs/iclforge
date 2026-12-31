@@ -607,7 +607,7 @@ void Session::choose_associated(std::optional<int> bsmod) {
     }
     const auto programme = std::ranges::find(scanned_.programmes, chosen->id,
                                              &ac3::io::ScannedProgramme::substreamid);
-    const apps::ProgrammeUnits& service =
+    const apps::IndexedProgramme& service =
         programme_units_[static_cast<std::size_t>(programme - scanned_.programmes.begin())];
     associated_units_ = service.units;
     associated_starts_.reserve(associated_units_.size() + 1);

@@ -24,7 +24,7 @@
 namespace iclforge::apps {
 
 // One programme's access units, and the samples each codes.
-struct ProgrammeUnits {
+struct IndexedProgramme {
     std::vector<CodedUnit> units;
     std::vector<std::uint32_t> samples;
 };
@@ -33,7 +33,7 @@ struct Ac3Index {
     // What scan() says of the stream, its programmes included, with no access unit in any list.
     iclforge::ac3::io::ScannedStream stream;
     // The units of stream.programmes, in the same order.
-    std::vector<ProgrammeUnits> programmes;
+    std::vector<IndexedProgramme> programmes;
 };
 
 // Reads the whole stream once. It takes the streams that scan() takes and refuses those that it

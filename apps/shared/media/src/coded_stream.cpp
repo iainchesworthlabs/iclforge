@@ -80,9 +80,9 @@ void merge(Ac3Index& index, const io::ScannedStream& period, std::span<const std
             io::ScannedProgramme fresh = programme;
             fresh.access_units.clear();
             stream.programmes.insert(known, std::move(fresh));
-            index.programmes.insert(index.programmes.begin() + at, ProgrammeUnits{});
+            index.programmes.insert(index.programmes.begin() + at, IndexedProgramme{});
         }
-        ProgrammeUnits& units = index.programmes[static_cast<std::size_t>(at)];
+        IndexedProgramme& units = index.programmes[static_cast<std::size_t>(at)];
         for (const std::span<const std::byte> unit : programme.access_units) {
             units.units.push_back(
                 {.offset = offset + static_cast<std::uint64_t>(unit.data() - bytes.data()),
