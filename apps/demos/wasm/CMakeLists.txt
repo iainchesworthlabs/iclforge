@@ -213,6 +213,32 @@ if(ICLFORGE_BUILD_AC4)
 endif()
 
 # ---------------------------------------------------------------------------
+# The AC-3 and E-AC-3 encoders with their metadata, and the edits of a finished stream's metadata, for
+# the package (bindings/js/src/ac3.ts). A module of its own, and not a part of the encode demo's: that
+# one has the wide layouts and the loudness meter behind an interface made for its page. It has no
+# page, so the directory holds the module alone. The flags are the TrueHD module's, below.
+# ---------------------------------------------------------------------------
+
+add_executable(iclforge_wasm_ac3 ac3_bindings.cpp)
+target_link_libraries(iclforge_wasm_ac3 PRIVATE iclforge::ac3 iclforge::warnings)
+
+target_compile_options(iclforge_wasm_ac3 PRIVATE "-fexceptions")
+target_link_options(iclforge_wasm_ac3 PRIVATE
+    "-fexceptions"
+    "--bind"
+    "-sMODULARIZE=1"
+    "-sEXPORT_NAME=createIclForgeAc3Module"
+    "-sALLOW_MEMORY_GROWTH=1"
+    "-sINITIAL_MEMORY=67108864"
+    "-sMAXIMUM_MEMORY=1073741824"
+    "-sENVIRONMENT=web,node"
+    "-sNO_EXIT_RUNTIME=1")
+
+set_target_properties(iclforge_wasm_ac3 PROPERTIES
+    OUTPUT_NAME "iclforge_ac3"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/wasm_ac3_module")
+
+# ---------------------------------------------------------------------------
 # TrueHD and MLP (libs/truehd): probe, the scan into access units, the scan of a whole stream for its
 # length and its joining points, the decoder, the encoder with the object layer of Atmos, and the
 # edit of the metadata, as a module of its own

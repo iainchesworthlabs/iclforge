@@ -29,6 +29,50 @@ test("every entry of exports names a file the build wrote, with types before def
   }
 });
 
+test(
+    './ac3 is exported, loads through the package\'s own name, and its declarations name its exports',
+    async () => {
+        assert.deepEqual(
+            pkg.exports['./ac3'], {types: './dist/ac3.d.ts', default: './dist/ac3.js'});
+        const ac3 = await import('iclforge-wasm-decoder/ac3');
+        const values = [
+            'ac3EditStreamMetadata', 'ac3InsertStreamMetadata',
+            'ac3ReadFrameMetadata',  'Ac3Acmod',
+            'Ac3AdConverterType',    'Ac3BitstreamMode',
+            'Ac3CentreMixLevel',     'Ac3DownmixMode',
+            'Ac3DrcProfile',         'Ac3EditError',
+            'Ac3EditErrorKind',      'Ac3EncodeError',
+            'Ac3EncodeErrorKind',    'Ac3Encoder',
+            'Ac3HeadphoneMode',      'Ac3MixDefinition',
+            'Ac3MixLevel',           'Ac3RoomType',
+            'Ac3SearchCriterion',    'Ac3SurroundExMode',
+            'Ac3SurroundMixLevel',   'Ac3SurroundMode',
+            'loadAc3Module',
+        ];
+        const types = [
+            'Ac3EditedStream',
+            'Ac3EmbindModule',
+            'Ac3EncoderOptions',
+            'Ac3FrameMetadata',
+            'Ac3InsertedStream',
+            'Ac3MetadataEdit',
+            'Ac3MixMetadata',
+            'Ac3ProgrammeInfo',
+            'Eac3EncoderOptions',
+            'Eac3VariableRate',
+        ];
+        const declarations = readFileSync(join(root, 'dist', 'ac3.d.ts'), 'utf8');
+        for (const name of values) {
+            assert.ok(name in ac3, `${name} is not exported`);
+        }
+        for (const name of [...values, ...types]) {
+            assert.match(
+                declarations,
+                new RegExp(`export (declare )?(class|interface|type|enum|function) ${name}\\b`),
+                name);
+        }
+    });
+
 test("./ac4 is exported, loads through the package's own name, and its declarations name its exports", async () => {
   assert.deepEqual(pkg.exports["./ac4"], { types: "./dist/ac4.d.ts", default: "./dist/ac4.js" });
   // A package may import itself by name through its exports map.

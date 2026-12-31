@@ -8,12 +8,13 @@ This package decodes AC-3 and E-AC-3 (Dolby Digital and Dolby Digital Plus) in t
 | `IclForgeDecoderNode` | An `AudioWorkletNode`. A Worker decodes the audio, and the audio thread only reads it from a `SharedArrayBuffer`. |
 | `decodeFile` | It decodes a complete file. |
 | `attachHlsAudioBridge` | A connection to hls.js, for browsers that cannot decode E-AC-3 |
+| `iclforge-wasm-decoder/ac3` | An AC-3 and E-AC-3 encoder, and changes to the metadata of a stream ([Encode AC-3 and E-AC-3](#encode-ac-3-and-e-ac-3)) |
 | `iclforge-wasm-decoder/ac4` | An AC-4 decoder and encoder ([AC-4](#ac-4)) |
 | `iclforge-wasm-decoder/truehd` | A TrueHD and MLP decoder and encoder, with Atmos objects ([TrueHD and MLP](#truehd-and-mlp)) |
 
 The output has all the channels, or the downmix of §7.8 (Lo/Ro, Lt/Rt or mono). The downmix is that of the library, `iclforge::ac3::OutputStage`.
 
-The package contains the compiled modules `iclforge_decode`, `iclforge_ac4` and `iclforge_truehd`, in its directory `wasm/`. Each module is a `.js` file and a `.wasm` file, and the package exports them as `iclforge-wasm-decoder/wasm/*`. Put the two files of a module in one directory on your own server. Each function here gets the factory of a module, or the URL of its `.js` file, as an argument.
+The package contains the compiled modules `iclforge_decode`, `iclforge_ac3`, `iclforge_ac4` and `iclforge_truehd`, in its directory `wasm/`. Each module is a `.js` file and a `.wasm` file, and the package exports them as `iclforge-wasm-decoder/wasm/*`. Put the two files of a module in one directory on your own server. Each function here gets the factory of a module, or the URL of its `.js` file, as an argument.
 
 ## Install
 
@@ -140,6 +141,39 @@ node.pushAccessUnit(unit);
 - `Cross-Origin-Embedder-Policy: require-corp`
 
 Without them, `IclForgeDecoderNode.create()` throws a clear error.
+
+## Encode AC-3 and E-AC-3
+
+`iclforge-wasm-decoder/ac3` has the class `Ac3Encoder`, and functions that change the metadata of a complete stream. It uses the module `iclforge_ac3.js`, and `loadAc3Module(glueUrl)` loads it. The module also runs in Node.
+
+```ts
+import { Ac3Acmod, Ac3DownmixMode, Ac3Encoder, loadAc3Module } from "iclforge-wasm-decoder/ac3";
+
+const module = await loadAc3Module("/wasm/iclforge_ac3.js");
+const encoder = new Ac3Encoder(module, {
+  eac3: true, // without this, AC-3
+  acmod: Ac3Acmod.Front3Surround2,
+  lfe: true,
+  dialnorm: 27,
+  vbr: { quality: 0.4, maxKbps: 640 },
+  mixing: { dmixmod: Ac3DownmixMode.LoRo },
+});
+// A Float32Array of encoder.samplesPerFrame samples for each channel: L, C, R, Ls, Rs, LFE.
+const frame = encoder.encodeFrame(channels);
+encoder.close();
+```
+
+Each call gives one frame, and the frames together are the stream. The options have the names of the fields in A/52, and an option that you do not set has the default of the C++ library. `blocksPerFrame` makes short E-AC-3 frames of 1, 2 or 3 blocks. An error is an `Ac3EncodeError`.
+
+The encoder writes 1 to 5.1 channels. It does not write the wider layouts or Atmos objects.
+
+```ts
+import { ac3EditStreamMetadata, ac3InsertStreamMetadata, ac3ReadFrameMetadata } from "iclforge-wasm-decoder/ac3";
+
+const { data } = ac3EditStreamMetadata(module, bytes, { dialnorm: 24 }); // the audio stays the same
+const { compr } = ac3ReadFrameMetadata(module, data); // null, if the frame does not have the field
+const longer = ac3InsertStreamMetadata(module, data, { compr: 0x20 }); // adds a field that is not there
+```
 
 ## AC-4
 
@@ -314,6 +348,7 @@ hls.attachMedia(videoElement); // video still decodes natively; only audio is di
 | The hls.js bridge | `hls-bridge.test.js` and `hls-bridge-attach.test.js`, with an artificial `MediaSource` |
 | The TypeScript classes | Unit tests in Node with an artificial module (`tests/fake-embind.js`). The C++ tests examine the decoder itself. |
 | The AC-4 classes | `ac4.test.js` and `package-exports.test.js`, with an artificial module, and `ac4-wasm.test.js` with the real one. The second test encodes the metadata, the presentations and a dialogue signal, and decodes them. It runs only when `ICLFORGE_AC4_WASM` names `iclforge_ac4.js`. |
+| The AC-3 encoder and the metadata functions | `ac3.test.js` with an artificial module, and `ac3-wasm.test.js` with the real one, if `ICLFORGE_AC3_WASM` names `iclforge_ac3.js`. The second test makes sure that each option changes the stream. |
 | The TrueHD classes | `truehd.test.js` with an artificial module, and `truehd-wasm.test.js` with the real one. The second test compares all the files of `testdata/truehd` with the strict decode of FFmpeg. It also encodes the files again. It runs only when `ICLFORGE_TRUEHD_WASM` names `iclforge_truehd.js`. |
 | The AC-4 and TrueHD demo pages | `ac4.spec.js` and `truehd.spec.js` in Chromium (`apps/demos/wasm/tests/`) |
 | The package | `npm run check-package`, which installs it in an empty project and runs its modules |

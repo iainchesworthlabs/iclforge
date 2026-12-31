@@ -1509,7 +1509,7 @@ std::expected<std::vector<std::byte>, FrameError> FrameEncoder::encode_frame(
         }
         if (impl_->config_.acmod == Acmod::kDualMono) {
             const bool send_dynrng2 =
-                impl_->config_.drc.has_value() &&
+                (impl_->config_.drc.has_value() || impl_->config_.drc2.has_value()) &&
                 (first || dynrng2[static_cast<std::size_t>(block)] !=
                               dynrng2[static_cast<std::size_t>(block) - 1]);
             w.put(send_dynrng2 ? 1 : 0, 1);  // dynrng2e

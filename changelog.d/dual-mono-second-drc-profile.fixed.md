@@ -1,0 +1,1 @@
+**The second programme of a dual mono stream gets its dynamic range words.** With a profile for the second programme only (`drc2` without `drc`), the AC-3 and E-AC-3 encoders calculated the words but did not write them.

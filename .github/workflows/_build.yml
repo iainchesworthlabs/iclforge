@@ -1885,17 +1885,18 @@ jobs:
       - name: Build
         run: cmake --build build/config-wasm-emscripten
 
-      # The AC-4 and TrueHD modules are built for Node as well as the web. ac4-wasm.test.js holds every
-      # option of the AC-4 encoder to a change in the stream it writes, and truehd-wasm.test.js holds
+      # The AC-3, AC-4 and TrueHD modules are built for Node as well as the web. ac3-wasm.test.js and
+      # ac4-wasm.test.js hold every option of the encoders to a change in the stream, and truehd-wasm.test.js holds
       # every fixture of testdata/truehd to the samples of FFmpeg's strict decode, decoded and encoded
       # again. Without these variables the tests skip, which is what the `npm test` above did before
       # the modules existed.
-      - name: Test the AC-4 and TrueHD modules in Node
+      - name: Test the AC-3, AC-4 and TrueHD modules in Node
         working-directory: bindings/js
         env:
+          ICLFORGE_AC3_WASM: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_ac3_module/iclforge_ac3.js
           ICLFORGE_AC4_WASM: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_ac4_demo/iclforge_ac4.js
           ICLFORGE_TRUEHD_WASM: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_truehd_demo/iclforge_truehd.js
-        run: node --test tests/ac4-wasm.test.js tests/truehd-wasm.test.js
+        run: node --test tests/ac3-wasm.test.js tests/ac4-wasm.test.js tests/truehd-wasm.test.js
 
       # apps/demos/wasm/CMakeLists.txt only knows how to assemble ITS OWN static
       # files (index.html/demo.js/favicons/the demo bitstream) plus whatever

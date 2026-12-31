@@ -28,7 +28,7 @@ try {
     .flatMap((target) => (typeof target === "string" ? [target] : Object.values(target)))
     .filter((path) => !path.includes("*"))
     .map((path) => path.replace(/^\.\//, ""));
-  const modules = ["decode", "ac4", "truehd"].flatMap((name) => [
+  const modules = ["decode", "ac3", "ac4", "truehd"].flatMap((name) => [
     `wasm/iclforge_${name}.js`,
     `wasm/iclforge_${name}.wasm`,
   ]);
@@ -46,11 +46,16 @@ try {
     `
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { ac3ReadFrameMetadata, Ac3Encoder } from "${pkg.name}/ac3";
 import { Ac4Decoder, Ac4Encoder } from "${pkg.name}/ac4";
 import { TruehdDecoder, TruehdEncoder } from "${pkg.name}/truehd";
 
 const require = createRequire(import.meta.url);
 const tone = Float32Array.from({ length: 8192 }, (_, n) => 0.25 * Math.sin(n * 0.05));
+
+const ac3 = await require("${pkg.name}/wasm/iclforge_ac3.js")();
+const plus = new Ac3Encoder(ac3, { eac3: true, dialnorm: 24 });
+assert.equal(ac3ReadFrameMetadata(ac3, plus.encodeFrame([tone.slice(0, 1536), tone.slice(0, 1536)])).dialnorm, 24);
 
 const ac4 = await require("${pkg.name}/wasm/iclforge_ac4.js")();
 const lossy = new Ac4Encoder(ac4, { channels: 1, bitrateKbps: 96 });

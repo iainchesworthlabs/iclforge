@@ -1,5 +1,5 @@
 // Puts the compiled modules into the package: `npm run embed-wasm -- <build>/bin` copies the
-// decode, AC-4 and TrueHD modules that apps/demos/wasm builds into wasm/, with the licence texts of
+// decode, AC-3, AC-4 and TrueHD modules that apps/demos/wasm builds into wasm/, with the licence texts of
 // what is linked into them. The tree has none of it (.gitignore), so a package made without this step
 // has no codec in it: check-package.mjs refuses one, and `npm publish` runs that first.
 
@@ -19,10 +19,11 @@ if (!bin) {
 const out = join(root, "wasm");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const name of ["decode", "ac4", "truehd"]) {
+const directories = { decode: "wasm_decode_demo", ac3: "wasm_ac3_module", ac4: "wasm_ac4_demo", truehd: "wasm_truehd_demo" };
+for (const [name, directory] of Object.entries(directories)) {
   for (const suffix of ["js", "wasm"]) {
     const file = `iclforge_${name}.${suffix}`;
-    copyFileSync(join(resolve(bin), `wasm_${name}_demo`, file), join(out, file));
+    copyFileSync(join(resolve(bin), directory, file), join(out, file));
   }
 }
 // Emscripten's glue is a classic script that Node reads as CommonJS, in a package of ES modules.
