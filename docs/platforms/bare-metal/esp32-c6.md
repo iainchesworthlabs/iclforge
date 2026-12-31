@@ -15,7 +15,7 @@ The decoder uses less memory now. In CI, the highest peak of the fourteen fixtur
 | Real time, with Wi-Fi and a stream | AC-3 5.1 (0.82), E-AC-3 5.1 with the same tools (0.96) and an Atmos bed (0.71). E-AC-3 5.1 at 192 kbit/s (0.64), and stereo and mono (0.17 to 0.41), are also in real time. E-AC-3 7.1 (1.09) and the other rows are too slow |
 | Memory, no network | Each fixture fits. 383,416 bytes are free, and the largest peak is 234,070 |
 | Memory, with Wi-Fi and a stream | About 236,000 bytes are free. All fixtures fit, other than 7.1.4 (227,662), which needs one large block. With the Wi-Fi code in flash, 7.1.4 also fits, but the decode is slower |
-| Encode | Not measured. The two encoders use floating point, which is slow on this part |
+| Encode | Correct, but too slow for real time: 2.14 for AC-3 2/0, and 2.99 to 12.00 for the other rows. The two encoders use floating point, and this part has no FPU ([Encode time](#encode-time)) |
 | AC-4 | Builds (`CONFIG_ICLFORGE_AC4`), but does not fit beside Wi-Fi. The player refuses it ([AC-4](#ac-4)) |
 | QEMU | Does not emulate this part ([QEMU](#qemu)) |
 | CI | Builds the component, this probe and `hearth_sink` (4 MB and 16 MB flash), and runs none of them. The jobs run each night, and after a merge that changes the ESP32 code ([lane table](../../ci-lanes.md#lane-table), [CI for many agents](../../ci-agentic.md#the-tiers)) |
@@ -83,6 +83,21 @@ The table has microseconds for each frame, and the fraction of the 32,000 micros
 "Not run" is a fixture above the heap limit of the Wi-Fi build (`ICLFORGE_PROBE_HEAP_BUDGET_BYTES`, 215,000).
 
 The fixed-point tier is 2.3 to 4.6 times faster than float. For the two rows with objects it is 1.25 times faster, because the JOC transform is always float. With the network, the fixed-point decode takes 16 % to 53 % longer.
+
+### Encode time
+
+The encoder probe has six rows ([ESP32-S3](esp32-s3.md#encoding)). These are the results of 2026-12-31, with no network. Three runs gave the same times, and each output has the same bytes and hash as on the host:
+
+| Row | ms for each frame | x real time | Largest heap |
+|---|---:|---:|---:|
+| `ac3_stereo` 2/0 | 68.5 | 2.14 | 52,831 |
+| `eac3_stereo` 2/0 | 95.6 | 2.99 | 80,210 |
+| `eac3_tools` 2/0, coupling, spectral extension and AHT | 148.9 | 4.65 | 143,321 |
+| `ac3` 5.1 | 185.0 | 5.78 | 111,042 |
+| `eac3` 5.1 | 241.6 | 7.55 | 158,935 |
+| `eac3_ecpl` 2/0, enhanced coupling | 384.0 | 12.00 | 131,215 |
+
+Enhanced coupling takes the longest on this part. On the ESP32-P4, which has an FPU, it takes less than the row with coupling, spectral extension and AHT. To measure this again, build `firmware/baremetal/platform/esp32c6` with `-DICLFORGE_ESP_PROFILE=encoder`.
 
 ### Where the time goes
 
@@ -370,7 +385,7 @@ with socket.create_connection((host, port)) as s:
 - The levels of the three streams from `firmware/hearth-sink/www/`.
 - Wi-Fi 6, other stream rates, and modem sleep.
 - The float tier with the Wi-Fi code in flash.
-- Encode.
+- Encode with Wi-Fi.
 
 The probe does not play sound. `hearth_sink` runs on this board, and [its README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6) has the clock, the memory and the results with two boards.
 

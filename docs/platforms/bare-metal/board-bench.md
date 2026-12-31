@@ -258,7 +258,7 @@ These figures come from the baseline files. Each is the median of five plays, as
 | `s3-n16r8` | ESP32-S3 | S3a | 2026-12-26 | `v0.14.0-beta.1` |
 | `p4-rev1` | ESP32-P4 | P4b | 2026-12-31 | `v0.15.0-beta.1-15-ge363bb6975` |
 | `p4-rev3` | ESP32-P4 | P4X | 2026-12-29 | `v0.14.0-beta.1-47-g2c7f7e6421-d` |
-| `c6-16mb` | ESP32-C6 | C6 | 2026-12-24 | `v0.11.0-beta.1-516-g7bbb91d873` |
+| `c6-16mb` | ESP32-C6 | C6 | 2026-12-31 | `v0.15.0-beta.1-5-gdc240c966-di`, from a checkout with a local change in the probes |
 
 **With `POST /play`** (the C6 refuses these plays):
 
@@ -277,8 +277,8 @@ These figures come from the baseline files. Each is the median of five plays, as
 
 | Stream | `s3-n16r8` | `p4-rev1` | `p4-rev3` | `c6-16mb` |
 |---|---|---|---|---|
-| AC-3 2.0 | 202 (202–203) | 76 (76–77) | 74 (74–74) | 580 (578–597) |
-| E-AC-3 2.0 | 164 (163–164) | 57 (57–58) | 58 (58–59) | 690 (689–696) |
+| AC-3 2.0 | 202 (202–203) | 76 (76–77) | 74 (74–74) | 587 (584–607) |
+| E-AC-3 2.0 | 164 (163–164) | 57 (57–58) | 58 (58–59) | 692 (688–697) |
 | AC-4 2.0, A-SPX | 506 (504–511) | 171 (169–175) | 200 (196–201) | |
 | AC-4 2.0, A-CPL | 635 (634–638) | | | |
 | AC-4 5.1 | | 458 (454–463) | 567 (565–569) | |
@@ -292,11 +292,11 @@ These figures come from the baseline files. Each is the median of five plays, as
 | `s3-n16r8` | 86,507 | 45,056 | 36,864 | `ok` |
 | `p4-rev1` | 264,343 | 172,032 | 131,072 | `ok` |
 | `p4-rev3` | 103,827 | 73,728 | 65,536 | `ok` |
-| `c6-16mb` | 146,452 | 131,072 | 98,304 | `below-floor` (the floor is 160,796) |
+| `c6-16mb` | 142,996 | 126,976 | 94,208 | `below-floor` (the floor is 160,796) |
 
 These are the results, and their limits:
 
-- Each row decodes in real time on its board. With Sendspin, the S3 uses 51 % to 64 % of real time for AC-4 2.0 and 54 % for TrueHD 2.0. The C6 uses 58 % to 69 % for AC-3 and E-AC-3 2.0.
+- Each row decodes in real time on its board. With Sendspin, the S3 uses 51 % to 64 % of real time for AC-4 2.0 and 54 % for TrueHD 2.0. The C6 uses 59 % to 69 % for AC-3 and E-AC-3 2.0.
 - The AC-4 `/play` rows have only three or four frames. They show that the PCM is correct, but the time varies by up to 16 %. The Sendspin AC-4 rows play for 20 s, and vary less.
 - The lowest free internal heap of the S3 during an E-AC-3 stream on Sendspin was 57,347 bytes.
 - The figures come from one board of each chip.

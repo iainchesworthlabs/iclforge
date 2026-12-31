@@ -146,10 +146,6 @@
       ]
     },
     "c6-16mb": {
-      "baseline_accepted": {
-        "profile_hash": "fdcd7589eb64",
-        "why": "The profile got one key, CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS=0. The firmware before it stated no AC-4 objects on the C6, which is what 0 means, and no other locked value changed."
-      },
       "note": "The C6 refuses an HTTP play on purpose (CONFIG_ICLFORGE_EXAMPLE_PLAY_MIN_FREE_BYTES, #1395): its /play rows are that refusal, clean, with no reboot. Its audio path is Sendspin, so the rows with via sendspin play the same two streams the way the product does: the repository's hearth-testserver pairs the board and sends them as bursts, and the board's sendspin.stream= line is read (tools/hearth/suite_sendspin.py). Both streams are rows, the AC-3 one first and the E-AC-3 one after it, as a user plays them. The E-AC-3 stream used to play with 916 to 4,496 bytes of internal heap spare and, after an AC-3 stream in the same boot, failed to allocate its Wi-Fi receive buffers and ended late: the decoder's feature tables were 27,776 bytes of static RAM, and with them out of it the same plays leave 18,936 to 30,920 bytes at their least (6,836 once in 5, 26,788 the least of 3), against the AC-3 stream's 48,148 to 85,100. With the decoder holding only the spectra its frame codes (PR 1494, 24,576 bytes less on this stream) the E-AC-3 stream's single plays after AC-3 streams read 28,748 to 57,648 (median 52,968), 25,836 as the least of five, and none of fifteen plays glitched.",
       "tolerance": {
         "largest_block_bytes": 12288,
