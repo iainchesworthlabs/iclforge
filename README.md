@@ -116,7 +116,8 @@ sources. It also compares it with librempeg's decoder, which does not decode the
 quality values come from the waveform or from a model.
 
 **TrueHD and MLP.** The main independent checks are FFmpeg's `truehd` and `mlp` encoders and its decoder.
-FFmpeg is the only check for the MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts. 
+FFmpeg is the only check for the MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts.
+
 Atmos in TrueHD is provisional. We compared the objects of three streams from Dolby's encoder with the output of the Dolby Reference Player, and
 the samples are the same. No decoder outside this repository has a recorded decode of the objects that our encoder writes. Heavy DRC is not built.
 
