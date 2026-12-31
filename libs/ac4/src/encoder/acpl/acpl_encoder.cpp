@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "core/ajcc/ajcc.hpp"
+#include "iclforge/dsp/detail/fft_stockham.hpp"
+#include "tiered/fft.hpp"
 
 namespace iclforge::ac4::detail {
 namespace {
@@ -287,31 +289,18 @@ enum JointParam : std::uint8_t {
     return {alpha_q, quantise_beta(beta, alpha.ibeta, quant)};
 }
 
-// The window's DFT weights: Hann, centred on the window's middle, times
-// e^(-i 2 pi k t / kWindowSlots) for bin k.
-using DftWeights = std::array<std::array<std::complex<double>, kWindowSlots>, kWindowSlots>;
+// The window: Hann, centred on its own middle.
+struct HannWindow {
+    std::array<double, kWindowSlots> weights{};
 
-// The table is 36 kB and is filled where it lives: a lambda that built it as a local and returned
-// it would hold a second copy in its frame.
-struct DftWeightTable {
-    DftWeights weights{};
-
-    DftWeightTable() {
+    HannWindow() {
         const auto n = static_cast<double>(kWindowSlots);
-        for (int k = 0; k < kWindowSlots; ++k) {
-            for (int t = 0; t < kWindowSlots; ++t) {
-                const double tt = static_cast<double>(t);
-                const double hann = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * (tt + 0.5) / n);
-                weights[at(k)][at(t)] = std::polar(hann, -2.0 * std::numbers::pi * k * tt / n);
-            }
+        for (int t = 0; t < kWindowSlots; ++t) {
+            weights[at(t)] =
+                0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * (static_cast<double>(t) + 0.5) / n);
         }
     }
 };
-
-[[nodiscard]] const DftWeights& dft_weights() {
-    static const DftWeightTable table;
-    return table.weights;
-}
 
 // Whether a DFT bin lies in subband sb's own band (kBandCentreBin's comment).
 [[nodiscard]] bool own_bin(int sb, int bin) noexcept {
@@ -415,19 +404,31 @@ const AcplEncoder::Slot& AcplEncoder::slot(std::size_t channel, long long index)
 }
 
 std::vector<AcplEncoder::Spectrum> AcplEncoder::spectra(long long first) const {
-    const DftWeights& weights = dft_weights();
+    using Complex = dsp::tiered::Complex<double>;
+    static const HannWindow window;
+    // Shared by every encoder: the passes only read the plan, and work in the buffers below.
+    static const dsp::tiered::Fft<double> plan{at(kWindowSlots)};
+    const dsp::tiered::Fft<double>::View view = plan.view();
     const long long from = first + timing_.qmf_slots - kWindowHalf;
     std::vector<Spectrum> out(analyses_.size());
+    std::array<Complex, kWindowSlots> a{};
+    std::array<Complex, kWindowSlots> b{};
+    std::array<const Slot*, kWindowSlots> slots{};
     for (std::size_t c = 0; c < out.size(); ++c) {
+        for (std::size_t t = 0; t < slots.size(); ++t) {
+            slots[t] = &slot(c, from + static_cast<long long>(t));
+        }
         for (std::size_t sb = 0; sb < kSubbands; ++sb) {
+            const auto windowed = [&](std::size_t t) noexcept {
+                const Complex s = (*slots[t])[sb];
+                const double w = window.weights[t];
+                return Complex{w * s.real(), w * s.imag()};
+            };
+            const Complex* const bins = dsp::tiered::fft_kernels::run_stages<double, false>(
+                view.stages, view.count, view.twiddles, view.roots3, view.roots5, windowed,
+                a.data(), b.data());
             for (std::size_t k = 0; k < at(kWindowSlots); ++k) {
-                std::complex<double> sum{};
-                for (std::size_t t = 0; t < at(kWindowSlots); ++t) {
-                    const dsp::tiered::Complex<double> s =
-                        slot(c, from + static_cast<long long>(t))[sb];
-                    sum += weights[k][t] * std::complex<double>(s.real(), s.imag());
-                }
-                out[c][sb][k] = sum;
+                out[c][sb][k] = {bins[k].real(), bins[k].imag()};
             }
         }
     }

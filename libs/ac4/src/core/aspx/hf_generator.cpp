@@ -489,10 +489,12 @@ template void prediction_coefficients<Real>(std::span<const dsp::tiered::Complex
 // The A-SPX encoder (libs/ac4/src/encoder/aspx/aspx_encoder.cpp) calls
 // generate_high_band at double regardless of the decoder's scalar, to choose
 // its interleaving as a decoder will reconstruct it (see this target's
-// CMakeLists.txt, ICLFORGE_AC4_ALSO_AT_DOUBLE), and libs/ac4/tests/core/test_aspx.cpp
+// CMakeLists.txt, ICLFORGE_AC4_ALSO_AT_DOUBLE), with the cubic fit's vectors made
+// once by prepare_cubic_basis at double, and libs/ac4/tests/core/test_aspx.cpp
 // calls the other two at double: a call inlined into generate_high_band<double>
 // leaves no symbol for GCC to link a test against, where MSVC emits one anyway.
 ICLFORGE_AC4_ALSO_AT_DOUBLE(
+    template void prepare_cubic_basis<double>(int, CubicBasis&);
     template void generate_high_band<double>(const SubbandGroups&, const PatchTables&,
                                              const HfGeneratorInput<double>&,
                                              HfGeneratorState<double>&,

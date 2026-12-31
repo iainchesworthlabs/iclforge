@@ -69,6 +69,7 @@ struct AspxSetup {
     bool interleave = false;
     aspx::SubbandGroups groups;
     aspx::PatchTables patches;
+    aspx::CubicBasis cubic;  // the high frequency generator's fit, for groups.sbx points
     AspxCounts counts;
 };
 
