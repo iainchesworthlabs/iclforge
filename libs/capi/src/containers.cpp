@@ -174,6 +174,27 @@ static_assert(burst::kMatPc == ICLFORGE_BURST_TRUEHD);
            (little && (at(4) & 0x1FU) == ICLFORGE_BURST_TRUEHD);
 }
 
+// iclforge::containers::mpegts::ServiceInfo{}'s defaults, as the test of this file checks. One
+// constant that iclforge_ts_service_init() copies: MSVC 14.52 for Arm64 loses some of the stores
+// when a function sets the structure to {} and then its members, and left channels and bsid at 0.
+constexpr iclforge_ts_service_t kServiceDefaults = [] {
+    iclforge_ts_service_t service{};
+    service.bsmod_present = 1;
+    service.acmod = 2;
+    service.channels = 2;
+    service.bsid = 8;
+    service.independent_substreams = 1;
+    for (auto& substream : service.associated_substreams) {
+        substream.bsmod_present = 1;
+        substream.acmod = 2;
+    }
+    service.full_service = -1;
+    service.mainid = -1;
+    service.priority = 3;
+    service.asvc = -1;
+    return service;
+}();
+
 }  // namespace
 
 struct iclforge_muxer {
@@ -233,25 +254,11 @@ void iclforge_container_track_init(iclforge_container_track_t* track) {
                                         .reserved = {}};
 }
 
-// iclforge::containers::mpegts::ServiceInfo{}'s defaults, as the test of this file checks.
 void iclforge_ts_service_init(iclforge_ts_service_t* service) {
     if (service == nullptr) {
         return;
     }
-    *service = iclforge_ts_service_t{};
-    service->bsmod_present = 1;
-    service->acmod = 2;
-    service->channels = 2;
-    service->bsid = 8;
-    service->independent_substreams = 1;
-    for (auto& substream : service->associated_substreams) {
-        substream.bsmod_present = 1;
-        substream.acmod = 2;
-    }
-    service->full_service = -1;
-    service->mainid = -1;
-    service->priority = 3;
-    service->asvc = -1;
+    *service = kServiceDefaults;
 }
 
 iclforge_status_t iclforge_ts_service_from_scan(const iclforge_scanned_stream_t* stream,
