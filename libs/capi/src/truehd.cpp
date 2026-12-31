@@ -248,7 +248,7 @@ iclforge_status_t iclforge_truehd_scanned_stream_restart_for_sample(
 
 iclforge_status_t iclforge_truehd_decoder_create(const iclforge_truehd_decoder_config_t* config,
                                                  iclforge_truehd_decoder_t** out_decoder) {
-    if (config == nullptr || out_decoder == nullptr) {
+    if (config == nullptr || out_decoder == nullptr || !iclforge_c::reserved_words_clear(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     const int presentation = iclforge_c::stored_value(config->presentation);

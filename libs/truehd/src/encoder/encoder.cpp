@@ -52,7 +52,7 @@ constexpr int kMaxQuantStep = 15;
 constexpr std::uint32_t kTerminatorA = 0xD234E;  // TH spec §16.5; ERRATA.md entry 14
 constexpr int kMaxUnitWords = 4095;              // the 12 bit lengths of TH spec §3.1, §6.1
 constexpr int kFixedUnitBytes = 4;
-constexpr int kMaxShapeBits = 16;  // RateControl::max_shape_bits, the most a retry loop can cost
+constexpr int kMaxShapeBits = 16;  // the most a retry loop can cost
 // RateMode::kShape: an interval ends with at least 1/2 of the buffer free (see code_interval).
 constexpr std::int64_t kShapeReserveDivisor = 2;
 
@@ -157,6 +157,13 @@ constexpr std::array<MlpArrangement, 11> kMlpArrangements{{
     return bits == 16 ? 0U : bits == 20 ? 1U : 2U;
 }
 
+// EncoderConfig with the fields of its AtmosConfig beside its own, the defaults (no object
+// channels) where it has none, so that the encoder reads every setting from one place.
+struct FlatConfig : EncoderConfig, AtmosConfig {
+    explicit FlatConfig(const EncoderConfig& given)
+        : EncoderConfig(given), AtmosConfig(given.atmos ? *given.atmos : AtmosConfig{}) {}
+};
+
 // The substreams of the bed. An MLP stream is one substream of up to six channels, as FFmpeg's
 // encoder writes it (ERRATA.md entry 103).
 [[nodiscard]] std::vector<StageSpec> stages_of(const EncoderConfig& config, unsigned ratebits,
@@ -168,7 +175,7 @@ constexpr std::array<MlpArrangement, 11> kMlpArrangements{{
 }
 
 // Why the encoder does not write this configuration as MLP; empty if it does.
-[[nodiscard]] std::string_view mlp_problem(const EncoderConfig& config) noexcept {
+[[nodiscard]] std::string_view mlp_problem(const FlatConfig& config) noexcept {
     if (config.channels > 6) {
         return "an MLP stream has 1 to 6 channels (TH spec §10.3)";
     }
@@ -754,7 +761,7 @@ struct Encoder::Impl {
                      declared_peak_rate_bps(configuration.peak_data_rate_bps,
                                             configuration.sample_rate)),
           budget_model(configuration.sample_rate, nominal, budget_rate_of(configuration)) {
-        previous_check.assign(stages.size() + (configuration.object_channels > 0 ? 1U : 0U), 0);
+        previous_check.assign(stages.size() + (config.object_channels > 0 ? 1U : 0U), 0);
         // One restart interval of input is what the encoder holds before it writes anything: take
         // the room once, so that a caller giving it an access unit a call allocates nothing
         // after this and the buffer is not a figure that grows over a stream's first interval.
@@ -782,7 +789,7 @@ struct Encoder::Impl {
         }
     }
 
-    EncoderConfig config;
+    FlatConfig config;
     std::uint32_t assignment;
     std::vector<Channel> layout;
     unsigned ratebits;
@@ -809,7 +816,7 @@ struct Encoder::Impl {
     std::vector<IntervalRate> interval_log;
     std::unique_ptr<Decoder> verifier;
     std::unique_ptr<Decoder> object_verifier;  // Presentation::kAll, for substream 3
-    std::optional<detail::DownmixChain> downmix_chain;  // EncoderConfig::object_downmix
+    std::optional<detail::DownmixChain> downmix_chain;  // AtmosConfig::object_downmix
 
     // The values in a frame of the PCM the caller gives: the bed, then the object channels (the
     // object channels alone when the bed is made from them, ObjectLayout::kBedMatrices).
@@ -845,7 +852,8 @@ struct Encoder::Impl {
     void reset_stream();
 };
 
-std::string_view Encoder::refusal_reason(const EncoderConfig& config) {
+std::string_view Encoder::refusal_reason(const EncoderConfig& given) {
+    const FlatConfig config(given);
     if (!is_sample_rate(config.sample_rate)) {
         return "the sample rate is not 44.1, 48, 88.2, 96, 176.4 or 192 kHz (TH spec §1.4)";
     }
@@ -938,11 +946,10 @@ std::string_view Encoder::refusal_reason(const EncoderConfig& config) {
         config.rate_control.target_bitrate_bps < 1'000'000) {
         return "rate_control.target_bitrate_bps below 1 Mbps";
     }
-    if (config.rate_control.max_shape_bits < 0 ||
-        config.rate_control.max_shape_bits > kMaxShapeBits) {
-        return "rate_control.max_shape_bits must be 0..16";
+    if (config.object_max_shape_bits < 0 || config.object_max_shape_bits > kMaxShapeBits) {
+        return "object_max_shape_bits must be 0..16";
     }
-    if (config.rate_control.mode == RateMode::kShape && config.object_channels == 0) {
+    if (config.object_rate_mode == RateMode::kShape && config.object_channels == 0) {
         return "RateMode::kShape gives up bits of the object channels: it needs object_channels";
     }
     if (config.max_fir_order < 0 || config.max_fir_order > kMaxFirOrder) {
@@ -960,9 +967,6 @@ std::string_view Encoder::refusal_reason(const EncoderConfig& config) {
     }
     if (config.channel_meaning.extra_present) {
         return "channel_meaning.extra_present is set by object_channels, not by the caller";
-    }
-    if (config.experimental.iir || config.experimental.lsb_bypass) {
-        return "ExperimentalTools::iir and lsb_bypass are not written yet";
     }
     if (config.kind == StreamKind::kMlp) {
         if (const std::string_view problem = mlp_problem(config); !problem.empty()) {
@@ -1258,14 +1262,13 @@ std::expected<std::vector<EncodedAccessUnit>, EncodeError> Encoder::Impl::schedu
 
     for (std::size_t i = count; i-- > 0;) {
 
-        const std::int64_t deadline = i + 1 < count ? start[i + 1] : held[i].decode_time;
-
-        start[i] = std::min<std::int64_t>(held[i].decode_time - nominal, deadline - held[i].need);
-
-    }
-
-    // Forward again: nothing starts before the unit released last has arrived.
-
+        const std::int64_t deadline = i + 1 < count ? start[i + 1] : held[i].decode_time;
+
+        start[i] = std::min<std::int64_t>(held[i].decode_time - nominal, deadline - held[i].need);
+    }
+
+    // Forward again: nothing starts before the unit released last has arrived.
+
     std::int64_t channel_free = last_arrival_end;
 
     bool late = false;
@@ -1308,24 +1311,22 @@ std::expected<std::vector<EncodedAccessUnit>, EncodeError> Encoder::Impl::schedu
 
     for (std::size_t i = 0; i < settled; ++i) {
 
-        HeldUnit& h = held[i];
-
-        const auto input_timing =
-
-            static_cast<std::uint16_t>(static_cast<std::uint64_t>(start[i]) & 0xFFFFU);
-
-        auto prefix = write_access_unit_prefix(
-
-            h.major_sync, std::span<const SubstreamEntry>(h.entries.data(), h.substreams),
-
-            input_timing, h.total);
-
-        if (!prefix || prefix->size() != h.prefix_bytes) {
-
-            return std::unexpected(
-
-                make_error(EncodeErrorKind::kInternal, "the access unit prefix does not write"));
-
+        HeldUnit& h = held[i];
+
+        const auto input_timing =
+
+            static_cast<std::uint16_t>(static_cast<std::uint64_t>(start[i]) & 0xFFFFU);
+
+        auto prefix = write_access_unit_prefix(
+
+            h.major_sync, std::span<const SubstreamEntry>(h.entries.data(), h.substreams),
+
+            input_timing, h.total);
+
+        if (!prefix || prefix->size() != h.prefix_bytes) {
+            return std::unexpected(
+
+                make_error(EncodeErrorKind::kInternal, "the access unit prefix does not write"));
         }
 
         std::copy(prefix->begin(), prefix->end(), h.unit.bytes.begin());
@@ -1411,7 +1412,7 @@ std::expected<std::vector<HeldUnit>, EncodeError> Encoder::Impl::code_interval(
     }
     // Rate control's one lever: the object channels give up `drop_bits` low bits (ratectl_shape.hpp).
     // Whether another bit could still shrink them is what lets the caller try again.
-    if (config.rate_control.mode == RateMode::kShape && objects > 0) {
+    if (config.object_rate_mode == RateMode::kShape && objects > 0) {
         const std::span<Plane> object_planes(input.data() + channels,
                                              static_cast<std::size_t>(objects));
         const int limit = bed_chain && config.object_lsb_bypass
@@ -1422,7 +1423,7 @@ std::expected<std::vector<HeldUnit>, EncodeError> Encoder::Impl::code_interval(
             const int step = detail::shape_planes(object_planes, drop_bits, limit);
             attempt.dropped_bits = step - clear;
         }
-        attempt.retry_possible = clear < 24 && drop_bits < config.rate_control.max_shape_bits &&
+        attempt.retry_possible = clear < 24 && drop_bits < config.object_max_shape_bits &&
                                  clear + drop_bits < limit;
     }
     const std::size_t stage_count = stages.size() + (objects > 0 ? 1U : 0U);

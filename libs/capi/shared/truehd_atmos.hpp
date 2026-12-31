@@ -157,17 +157,18 @@ struct AtmosOptions {
 [[nodiscard]] inline iclforge::truehd::EncoderConfig with_atmos(
     iclforge::truehd::EncoderConfig config, const std::optional<AtmosOptions>& options) {
     if (options) {
-        config.object_channels = options->channels;
-        config.object_layout = options->layout;
+        iclforge::truehd::AtmosConfig& atmos = config.atmos.emplace();
+        atmos.object_channels = options->channels;
+        atmos.object_layout = options->layout;
         if (options->max_shape_bits != 0) {
-            config.rate_control.mode = iclforge::truehd::RateMode::kShape;
-            config.rate_control.max_shape_bits = options->max_shape_bits;
+            atmos.object_rate_mode = iclforge::truehd::RateMode::kShape;
+            atmos.object_max_shape_bits = options->max_shape_bits;
         }
-        config.object_meaning.dyn_object_only = true;
-        config.object_meaning.lfe_present = options->lfe;
-        config.object_meaning.sixteench_dialogue_norm =
+        atmos.object_meaning.dyn_object_only = true;
+        atmos.object_meaning.lfe_present = options->lfe;
+        atmos.object_meaning.sixteench_dialogue_norm =
             static_cast<std::uint8_t>(options->dialogue_norm);
-        config.object_meaning.sixteench_mix_level = static_cast<std::uint8_t>(options->mix_level);
+        atmos.object_meaning.sixteench_mix_level = static_cast<std::uint8_t>(options->mix_level);
     }
     return config;
 }

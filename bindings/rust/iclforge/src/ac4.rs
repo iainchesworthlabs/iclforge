@@ -665,6 +665,7 @@ impl DecoderConfig {
                 presentation: *presentation,
                 level: self.level,
                 decoding: self.decoding.to_raw(),
+                reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
             };
             f(&raw)
         })
@@ -1270,6 +1271,7 @@ impl Experimental {
             noise_fill: self.noise_fill as i32,
             frame_rate_fraction: self.frame_rate_fraction,
             twenty_two_two: self.twenty_two_two as i32,
+            reserved: [0; 17],
         }
     }
 }
@@ -1389,6 +1391,7 @@ impl EncoderConfig {
                     .collect(),
             ),
             presentation_count: self.presentations.len(),
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
         };
         f(&raw)
     }

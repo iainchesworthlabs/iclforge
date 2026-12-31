@@ -16,7 +16,7 @@
 #include "iclforge/truehd/decoder/decoder.hpp"
 #include "iclforge/truehd/encoder/encoder.hpp"
 
-// ObjectDownmixScaling::kBedSubstreams: the gains of EncoderConfig::object_downmix applied by the
+// ObjectDownmixScaling::kBedSubstreams: the gains of AtmosConfig::object_downmix applied by the
 // lower substreams, so that the rows substream 3 codes stay the objects themselves. Expected values
 // are worked out from the downmix gains and the object samples alone (literals by hand, or gains
 // times samples in doubles); what a chain realises is recovered from the matrices it hands the
@@ -48,14 +48,14 @@ std::vector<double> flatten(const Gains& rows) {
 EncoderConfig config_of(const Gains& rows, int noise_shift = 0) {
     EncoderConfig config;
     config.channels = kBed;
-    config.object_channels = static_cast<int>(rows.front().size());
-    config.object_layout = ObjectLayout::kBedMatrices;
-    config.object_noise_shift = noise_shift;
-    config.object_downmix = flatten(rows);
-    config.object_downmix_scaling = kScaled;
+    config.atmos.emplace().object_channels = static_cast<int>(rows.front().size());
+    config.atmos->object_layout = ObjectLayout::kBedMatrices;
+    config.atmos->object_noise_shift = noise_shift;
+    config.atmos->object_downmix = flatten(rows);
+    config.atmos->object_downmix_scaling = kScaled;
     config.restart_interval_units = kUnits;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
     config.verify = true;
     return config;
 }
@@ -576,7 +576,7 @@ TEST_CASE("scaled downmix streams: the bed in LSBs, zero rows and the lower pres
                     v >>= down;
                 }
                 EncoderConfig config = config_of(rows);
-                config.object_downmix_scaling = scaling;
+                config.atmos->object_downmix_scaling = scaling;
                 if (try_encode(config, pcm).error.empty()) {
                     return down;
                 }

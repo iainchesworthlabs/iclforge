@@ -41,7 +41,7 @@ target_link_libraries(your_target PRIVATE iclforge::c)
 - A result with a variable size is also a handle, for example a decoded frame. Thus you do not have to know the size before the call. Read it with its functions, and then destroy it.
 - If a call fails, it does not change the output pointer.
 
-**Configurations.** Each configuration structure has an `_init()` function, which sets the same defaults as C++. Always call it, because a structure with only zeros is not correct (for example, a `dialnorm` of 0). A `has_*` flag tells the library to read the related field.
+**Configurations.** Each configuration structure has an `_init()` function, which sets the same defaults as C++. Always call it, because a structure with only zeros is not correct (for example, a `dialnorm` of 0). Do not change the `reserved` fields: a `_create()` function refuses a value that is not 0. A `has_*` flag tells the library to read the related field.
 
 **Versions.** Before v1.0, the ABI can change. For a newer version, compile your program again ([API stability](api-stability.md)). `iclforge_version()` gives the version of the library that is loaded.
 

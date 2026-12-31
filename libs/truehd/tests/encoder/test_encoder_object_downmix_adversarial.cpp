@@ -19,7 +19,7 @@
 #include "iclforge/truehd/decoder/decoder.hpp"
 #include "iclforge/truehd/encoder/encoder.hpp"
 
-// Adversarial checks of EncoderConfig::object_downmix (review of 15771fda0). The expected values
+// Adversarial checks of AtmosConfig::object_downmix (review of 15771fda0). The expected values
 // here are worked out from the downmix gains and the object samples alone: literals computed by
 // hand, or gains times samples in doubles; the realised downmix of a chain is recovered from the
 // matrices the chain hands the stream writer, never from the chain builder's own bookkeeping.
@@ -47,13 +47,13 @@ std::vector<double> flatten(const Gains& rows) {
 EncoderConfig config_of(const Gains& rows, int noise_shift = 0) {
     EncoderConfig config;
     config.channels = kBed;
-    config.object_channels = static_cast<int>(rows.front().size());
-    config.object_layout = ObjectLayout::kBedMatrices;
-    config.object_noise_shift = noise_shift;
-    config.object_downmix = flatten(rows);
+    config.atmos.emplace().object_channels = static_cast<int>(rows.front().size());
+    config.atmos->object_layout = ObjectLayout::kBedMatrices;
+    config.atmos->object_noise_shift = noise_shift;
+    config.atmos->object_downmix = flatten(rows);
     config.restart_interval_units = kUnits;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
     config.verify = true;
     return config;
 }

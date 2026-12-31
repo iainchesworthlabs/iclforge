@@ -22,6 +22,7 @@ The [header map](header-map.md) lists the headers that you usually use. This pag
 | `iclforge/base/layout.hpp`, `downmix_target.hpp`, `speaker.hpp` | Public. `Location`, `Layout`, `DownmixTarget` and `Speaker` are in public functions. |
 | `iclforge/base/dynamic_range.hpp`, `iclforge/ac3/decoder/dynamic_range.hpp` | Public. A player applies the choice of its listener to `DecoderConfig` with them. |
 | `iclforge/base/executor.hpp` | Public. `DecoderConfig` has a field for `Executor`. Your program implements the class, so a new virtual function is an incompatible change. |
+| `iclforge/base/boxed_optional.hpp` | Public. The encoder and decoder configurations hold their optional settings in it. |
 | `iclforge/base/wav.hpp` | Public. `iclforge/ac3/io/wav.hpp` uses its types. |
 | `iclforge/base/karaoke.hpp` | Public. `KaraokeReproduction` and `KaraokeVocals` are fields of `OutputConfig`. The header exports no symbol. |
 | `iclforge/base/bitreader.hpp`, `bitwriter.hpp`, `crc16.hpp` | Internal. These read, write and check bits. |
@@ -132,10 +133,12 @@ CMake makes `version.h` from `version.h.in`, and `iclforge.h` includes it.
 
 Your program supplies the memory of an `iclforge_*_config_t` structure, and thus its size is constant in your compiled program.
 
-At the end of these structures there are 8 words of 64 bits for later use (`ICLFORGE_CONFIG_RESERVED_WORDS`): `iclforge_encoder_config_t`, `iclforge_eac3_frame_config_t`, `iclforge_decoder_config_t` and `iclforge_atmos_config_t`. The formats of AC-3 and E-AC-3 are complete, but the encoders and the decoders can get more settings.
+At the end of these structures there are 8 words of 64 bits for later use (`ICLFORGE_CONFIG_RESERVED_WORDS`): `iclforge_encoder_config_t`, `iclforge_eac3_frame_config_t`, `iclforge_decoder_config_t`, `iclforge_atmos_config_t`, and the encoder and decoder configurations of AC-4 and TrueHD. The formats of AC-3 and E-AC-3 are complete, but the encoders and the decoders can get more settings.
 
 - A `1.x` version can use a reserved word for a new field. The value 0 of the new field always has the same effect as before.
 - The `_init()` functions set the words to 0. A library that does not know a new field refuses a configuration that uses it, with `ICLFORGE_ERROR_INVALID_ARGUMENT`.
+
+`iclforge_ac4_experimental_t` is Experimental, but it is a part of `iclforge_ac4_encoder_config_t`. Thus its size is constant: a new flag takes one of its `reserved` fields. The same applies to `EncoderConfig::Experimental` in C++.
 
 The other structures do not have these words. After `v1.0.0`, a new field in one of them needs one of these:
 

@@ -1,6 +1,8 @@
 // iclforge_ac4_decoder_* - see iclforge.h's AC-4 section and iclforge::ac4::Decoder
 // (libs/ac4/include/iclforge/ac4/decoder/decoder.hpp).
 
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string>
@@ -121,11 +123,12 @@ void iclforge_ac4_decoder_config_init(iclforge_ac4_decoder_config_t* config) {
     iclforge_ac4_presentation_choice_init(&config->presentation);
     config->level = defaults.level;
     config->decoding = ICLFORGE_AC4_DECODING_FULL;
+    std::ranges::fill(config->reserved, std::uint64_t{0});
 }
 
 iclforge_status_t iclforge_ac4_decoder_create(const iclforge_ac4_decoder_config_t* config,
                                               iclforge_ac4_decoder_t** out_decoder) {
-    if (config == nullptr || out_decoder == nullptr) {
+    if (config == nullptr || out_decoder == nullptr || !iclforge_c::reserved_words_clear(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&config, &out_decoder] {

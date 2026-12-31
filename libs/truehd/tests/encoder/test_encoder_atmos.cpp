@@ -20,7 +20,7 @@
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "support/stream_builder.hpp"
 
-// The Atmos stream the encoder writes (EncoderConfig::object_channels, ERRATA.md entry 63): a 7.1
+// The Atmos stream the encoder writes (AtmosConfig::object_channels, ERRATA.md entry 63): a 7.1
 // bed in substreams 0 to 2 and twelve object channels in substream 3, from real audio (the DEE
 // gold set's source files). No decoder outside this repository reads restart sync 0x31EC, so the
 // stream is held to this library's decoder and to tools/references/truehd_syntax.py ([no-external-
@@ -128,11 +128,11 @@ Programme make_programme() {
 EncoderConfig atmos_config() {
     EncoderConfig config;
     config.channels = kBedChannels;
-    config.object_channels = kObjects;
-    config.object_meaning.sixteench_dialogue_norm = 31;
-    config.object_meaning.sixteench_mix_level = 35;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
+    config.atmos.emplace().object_channels = kObjects;
+    config.atmos->object_meaning.sixteench_dialogue_norm = 31;
+    config.atmos->object_meaning.sixteench_mix_level = 35;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
     return config;
 }
 
@@ -277,12 +277,12 @@ TEST_CASE("an Atmos configuration the stream cannot carry is refused", "[truehd]
     }
     SECTION("more than sixteen channels") {
         EncoderConfig config = atmos_config();
-        config.object_channels = 17;
+        config.atmos.emplace().object_channels = 17;
         CHECK(refusal(config).find("object_channels") != std::string::npos);
     }
     SECTION("a field of the extension wider than its width") {
         EncoderConfig config = atmos_config();
-        config.object_meaning.sixteench_mix_level = 64;
+        config.atmos->object_meaning.sixteench_mix_level = 64;
         CHECK(refusal(config).find("sixteench_mix_level") != std::string::npos);
     }
     SECTION("the caller does not set extra_present") {

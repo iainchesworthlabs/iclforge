@@ -199,7 +199,7 @@ void put_object_bypass(BitWriter& writer, const ObjectTimeline& timeline,
 
 // --- a general downmix of the objects into the bed ----------------------------------------------
 
-// EncoderConfig::object_downmix: the 7.1 bed rows are an 8 by N matrix of gains on the N objects
+// AtmosConfig::object_downmix: the 7.1 bed rows are an 8 by N matrix of gains on the N objects
 // (a static downmix), N = 9 to 16. The chain of primitive matrices is built the way TH spec 10.2.1d
 // "A chain for an arbitrary downmix" has it: each bed row takes the element of its largest gain
 // (the matrix channel assignment `assign`), a tuning primitive makes the row's pivot exactly 1 and

@@ -17,7 +17,7 @@
 #include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/io/access_unit.hpp"
 
-// The object substream written the way the owner's streams have it (EncoderConfig::object_layout
+// The object substream written the way the owner's streams have it (AtmosConfig::object_layout
 // kBedMatrices, ERRATA.md entry 70): substream 3 has min_chan 8, codes the channels from 8 up, and
 // its primitive matrices rebuild every output channel from the 7.1 bed rows of substreams 0 to 2
 // and those coded channels. The audio is lossless, so the objects come back sample for sample and
@@ -37,13 +37,13 @@ constexpr int kUnitsPerInterval = 8;  // the smallest interval: many restarts in
 EncoderConfig bed_config(int objects, int noise_shift = 0, bool bypass = false) {
     EncoderConfig config;
     config.channels = kBed;
-    config.object_channels = objects;
-    config.object_layout = ObjectLayout::kBedMatrices;
-    config.object_noise_shift = noise_shift;
-    config.object_lsb_bypass = bypass;
+    config.atmos.emplace().object_channels = objects;
+    config.atmos->object_layout = ObjectLayout::kBedMatrices;
+    config.atmos->object_noise_shift = noise_shift;
+    config.atmos->object_lsb_bypass = bypass;
     config.restart_interval_units = kUnitsPerInterval;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
     return config;
 }
 
