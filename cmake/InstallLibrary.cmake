@@ -154,7 +154,10 @@ iclforge_install_library(base
     DESCRIPTION "The family's version, the bit reader and writer, the speaker vocabulary, the CPU feature probe, the signing key, SHA-1, SHA-256 and HMAC-SHA-256, and ECDSA P-256 signature checking with X.509 chains, which the iclforge libraries build on"
     GENERATED_HEADERS iclforge/base/version.hpp)
 iclforge_install_library(dsp
-    DESCRIPTION "The FFT, the QMF bank, the sample-rate converter and the biquad sections the iclforge codecs share")
+    DESCRIPTION "The FFT, the QMF bank, the sample-rate converter and the biquad sections the iclforge codecs share"
+    # The meter of the ESP32 sink and its preview. It runs on dsp/detail/fft_stockham.hpp, which is
+    # not installed, so an installed copy of it could not be compiled.
+    EXCLUDE iclforge/dsp/spectrum.hpp)
 iclforge_install_library(objects
     DESCRIPTION "The object-audio model, its scene readers and the Object Audio Metadata payload of ETSI TS 103 420")
 iclforge_install_library(render
@@ -217,9 +220,9 @@ endif()
 # consumer has no reason to see (or accidentally #include) any C++ header this package ships.
 # iclforge.h includes the generated export.h and version.h, which are installed beside it.
 #
-# STATIC_REQUIRES iclforge-ac3: libiclforge_c_static.a calls into libiclforge_ac3_static.a
-# (capiTargets carries $<LINK_ONLY:iclforge::ac3_static> for it), and only a static-only install
-# names the archive here. iclforge_install_pkgconfig() says why that goes to Requires.private:
+# STATIC_REQUIRES iclforge-ac3 and iclforge-containers: libiclforge_c_static.a calls into
+# libiclforge_ac3_static.a and libiclforge_containers_static.a (capiTargets carries $<LINK_ONLY:...>
+# for each), and only a static-only install names the archives here. iclforge_install_pkgconfig() says why that goes to Requires.private:
 # libiclforge_c.so embeds the codec and needs no libiclforge_ac3.so beside it. iclforge.h declares
 # its AC-4 section either way; with ICLFORGE_BUILD_AC4 off those functions return
 # ICLFORGE_ERROR_UNSUPPORTED (libs/capi/src/ac4_absent.cpp). With it on, the archive also calls into
@@ -229,11 +232,11 @@ if(ICLFORGE_BUILD_CAPI)
     if(ICLFORGE_BUILD_AC4)
         set(_iclforge_capi_pc_description
             "Stable C11 API over the AC-3, E-AC-3 and AC-4 encoders and decoders")
-        set(_iclforge_capi_pc_static_requires iclforge-ac3 iclforge-ac4)
+        set(_iclforge_capi_pc_static_requires iclforge-ac3 iclforge-containers iclforge-ac4)
     else()
         set(_iclforge_capi_pc_description
             "Stable C11 API over the AC-3 and E-AC-3 encoders and decoders")
-        set(_iclforge_capi_pc_static_requires iclforge-ac3)
+        set(_iclforge_capi_pc_static_requires iclforge-ac3 iclforge-containers)
     endif()
     # With ICLFORGE_BUILD_TRUEHD on, libiclforge_c_static.a holds truehd.cpp.o and truehd_encoder.cpp.o,
     # which call into libiclforge_truehd_static.a (capiTargets carries its $<LINK_ONLY:...> too). The

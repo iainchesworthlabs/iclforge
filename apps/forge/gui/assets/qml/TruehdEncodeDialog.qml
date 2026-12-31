@@ -49,7 +49,7 @@ Dialog {
         title: qsTr("Save the TrueHD stream as")
         fileMode: FileDialog.SaveFile
         nameFilters: [qsTr("TrueHD stream (*.thd)"), qsTr("Matroska (*.mkv)"), qsTr("MP4 (*.mp4)"),
-                      qsTr("Blu-ray transport stream (*.m2ts *.ts)")]
+                      qsTr("Blu-ray transport stream (*.m2ts *.ts)"), qsTr("MLP stream (*.mlp)")]
         onAccepted: TruehdEncodeController.chooseOutput(selectedFile)
     }
 
@@ -191,6 +191,7 @@ Dialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV's channel mask names the speakers; a file with none is taken in the order L R C LFE Ls Rs Lrs Rrs. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.")
+                  + " " + qsTr("The name .mlp makes an MLP stream, the format of DVD-Audio, of 1 to 6 channels.")
             font.pixelSize: Theme.fontSmall
             color: Theme.neutral700
         }

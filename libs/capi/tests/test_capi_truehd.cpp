@@ -1585,3 +1585,26 @@ TEST_CASE("TrueHD units go into each container that carries them, and into MAT b
           whole);
     iclforge_bytes_destroy(piece);
 }
+
+TEST_CASE("a TrueHD configuration with a reserved word set is refused", "[capi][truehd]") {
+    iclforge_truehd_decoder_config_t decoder_config;
+    iclforge_truehd_decoder_config_init(&decoder_config);
+    decoder_config.reserved[7] = 1;
+    iclforge_truehd_decoder_t* decoder = nullptr;
+    CHECK(iclforge_truehd_decoder_create(&decoder_config, &decoder) ==
+          ICLFORGE_ERROR_INVALID_ARGUMENT);
+
+    iclforge_truehd_encoder_config_t config;
+    iclforge_truehd_encoder_config_init(&config);
+    iclforge_truehd_atmos_config_t atmos;
+    iclforge_truehd_atmos_config_init(&atmos);
+    iclforge_truehd_encoder_t* encoder = nullptr;
+    config.reserved[0] = 1;
+    CHECK(iclforge_truehd_encoder_create(&config, &encoder) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    CHECK_FALSE(std::string{iclforge_truehd_encoder_refusal_reason(&config)}.empty());
+    config.reserved[0] = 0;
+    config.atmos = &atmos;
+    atmos.reserved[3] = 1;
+    CHECK(iclforge_truehd_encoder_create(&config, &encoder) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    CHECK(encoder == nullptr);
+}

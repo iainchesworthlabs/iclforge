@@ -422,10 +422,11 @@ constexpr std::array<Command, 50> kCommands{{
      Needs::kNothing,
      [](const Args& x) { return run_truehd_encode(x.str(1), x.str(2), x.meta); }},
     {"truehd-atmos", 3,
-     "<objects.wav|master.adm.wav> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts> [paths.txt]",
+     "<objects.wav|master.adm.wav|master.iab|master.mxf> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts> [paths.txt]",
      "Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 "
-     "bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON). An "
-     "ADM master gives its LFE first, then its beds and objects, on their own paths. If there are "
+     "bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64) or IAB master (a bare .iab file "
+     "or an MXF Track File). The masters need -DICLFORGE_BUILD_ADM=ON. A "
+     "master gives its LFE first, then its beds and objects, on their own paths. If there are "
      "more than fit, the command mixes the nearest ones together. The two "
      "higher rates are provisional: there is no record that a Dolby tool read the object metadata "
      "there. At all three rates, the bed is 7.1 and the metadata frame is 1536 samples. The "
@@ -508,25 +509,27 @@ constexpr std::array<Command, 50> kCommands{{
      [](const Args& x) {
          return run_transcode(x.str(1), x.str(2), x.u32(3, 0), x.str(4), x.meta);
      }},
-    {"metadata", 3, "<in.ac3|in.ec3|in.thd> <out.ac3|out.ec3|out.thd>",
+    {"metadata", 3, "<in.ac3|in.ec3|in.ac4|in.thd> <out.ac3|out.ec3|out.ac4|out.thd>",
      "Changes dialnorm, compr, bsmod and dsurmod in a stream, and writes its CRCs again. It "
-     "copies the audio with no change and no new encode. For TrueHD, it sets the channel meaning "
+     "copies the audio with no change and no new encode. For AC-4, it changes dialnorm, the DRC "
+     "profile and the stereo downmix values that the stream has, in each presentation. For TrueHD, it sets the channel meaning "
      "of TH spec section 14 in each major sync, with its CRC. truehd-dialnorm-6ch= and the "
      "options with similar names give the values. This is provisional, with no reference until "
      "the DEE set.",
      topic::kStreamTools | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_metadata(x.str(1), x.str(2), x.meta); }},
-    {"normalize", 3, "<in.ac3|in.ec3|in.thd> <out.ac3|out.ec3|out.thd>",
+    {"normalize", 3, "<in.ac3|in.ec3|in.ac4|in.thd> <out.ac3|out.ec3|out.ac4|out.thd>",
      "Measures the BS.1770-4 loudness, and writes the dialnorm for it (ATSC A/85 §8). The audio "
-     "does not change. For TrueHD, the integrated loudness of each presentation (BS.1770-5 Annex "
+     "does not change. For AC-4, it measures each presentation. For TrueHD, the integrated loudness of each presentation (BS.1770-5 Annex "
      "3) sets its dialogue norm in each major sync. The stream is lossless, so only the field "
      "changes, and there is no gain. This is provisional, with no reference until the DEE set.",
      topic::kStreamTools | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_normalize(x.str(1), x.str(2), x.meta); }},
-    {"cut", 3, "<in.ac3|in.ec3|in.thd|in.mlp> <out> [start_seconds] [duration_seconds]",
-     "Copies a part of a stream, from one access unit to another, with no new encode. For TrueHD "
+    {"cut", 3, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out> [start_seconds] [duration_seconds]",
+     "Copies a part of a stream, from one access unit to another, with no new encode. For AC-4, "
+     "the part starts at the first I-frame at or after the start time. For TrueHD "
      "and MLP, the part starts at the first access unit with a major sync at or after the start "
      "time. The command prints the time that it used.",
      topic::kStreamTools | topic::kTruehd,
@@ -535,6 +538,7 @@ constexpr std::array<Command, 50> kCommands{{
     {"cat", 4, "<out> <in1> <in2> [in3...]",
      "Joins streams, one after the other. The output comes first, because the list of inputs can "
      "have any length. It refuses inputs with a different codec, rate, layout or substream shape. "
+     "For AC-4, it also refuses an input that does not start with an I-frame. "
      "For TrueHD and MLP, it also refuses an input that does not start with a major sync.",
      topic::kStreamTools | topic::kTruehd,
      Needs::kNothing,

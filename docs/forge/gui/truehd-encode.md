@@ -8,7 +8,7 @@ This is a separate dialog, because a lossless encode has no bit rate, coding mod
 source in the workbench.
 
 1. Click **Choose WAV…** and select the source.
-2. Change the **Save as…** name if necessary. The extension selects the file type: `.thd`, `.mkv`, `.mp4`, `.ts` or `.m2ts` (Blu-ray packets).
+2. Change the **Save as…** name if necessary. The extension selects the file type: `.thd`, `.mlp`, `.mkv`, `.mp4`, `.ts` or `.m2ts` (Blu-ray packets).
 3. Set the options that you want.
 4. Click **Encode**.
 
@@ -19,6 +19,9 @@ the 24-bit PCM.
 **The channels.** The channel mask of the WAV file gives the speakers. If the file has no mask, Forge uses the order
 L R C LFE Ls Rs Lrs Rrs. If the speakers are not a TrueHD channel assignment, Forge refuses the file and tells you
 why.
+
+**MLP.** The name `.mlp` makes an MLP stream, the format of DVD-Audio. It has 1 to 6 channels. MLP has no field for the
+folded-down mixes, the stereo presentation or the channel meaning. If you set one of these options, the encode stops with a message.
 
 **The options:**
 

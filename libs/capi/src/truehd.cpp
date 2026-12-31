@@ -42,7 +42,8 @@ void iclforge_truehd_decoder_config_init(iclforge_truehd_decoder_config_t* confi
     const iclforge::truehd::DecoderConfig defaults{};
     *config = iclforge_truehd_decoder_config_t{
         .presentation = static_cast<iclforge_truehd_presentation_t>(defaults.presentation),
-        .lenient = defaults.strictness == iclforge::truehd::Strictness::kLenient ? 1 : 0};
+        .lenient = defaults.strictness == iclforge::truehd::Strictness::kLenient ? 1 : 0,
+        .reserved = {}};
 }
 
 iclforge_status_t iclforge_truehd_probe(const uint8_t* data, size_t size,
@@ -251,7 +252,8 @@ iclforge_status_t iclforge_truehd_decoder_create(const iclforge_truehd_decoder_c
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     const int presentation = iclforge_c::stored_value(config->presentation);
-    if (presentation < ICLFORGE_TRUEHD_PRESENTATION_BEST ||
+    if (!iclforge_c::reserved_words_clear(*config) ||
+        presentation < ICLFORGE_TRUEHD_PRESENTATION_BEST ||
         presentation > ICLFORGE_TRUEHD_PRESENTATION_ALL) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }

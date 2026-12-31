@@ -5082,197 +5082,288 @@
     </message>
     <message>
         <location filename="../qml/QcDialog.qml" line="47"/>
+        <location filename="../qml/QcDialog.qml" line="57"/>
         <source>All files (*)</source>
         <translation>אַלע טעקעס (*)</translation>
     </message>
     <message>
         <location filename="../qml/QcDialog.qml" line="55"/>
+        <source>Choose a certificate or public key that you trust</source>
+        <translation>קלײַבט אויס א צערטיפֿיקאט אדער עפֿנטלעכן שליסל וואס איר געטרויט</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="56"/>
+        <source>Certificates and public keys (*.pem *.crt *.cer *.der *.pub)</source>
+        <translation>צערטיפֿיקאטן און עפֿנטלעכע שליסלען (*.pem *.crt *.cer *.der *.pub)</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="72"/>
+        <source>Valid, by a signer that you trust</source>
+        <translation>גילטיק, פֿון א חתמער וואס איר געטרויט</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="73"/>
+        <source>The file agrees with its signature, but nothing that you trust identifies the signer</source>
+        <translation>די טעקע שטימט מיט איר חתימה, אבער גארנישט וואס איר געטרויט אידענטיפֿיצירט דעם חתמער</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="74"/>
+        <source>The file has no signature</source>
+        <translation>די טעקע האט נישט קיין חתימה</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="75"/>
+        <source>Not valid: the signature cannot be read</source>
+        <translation>נישט גילטיק: מען קען נישט לייענען די חתימה</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="76"/>
+        <source>Not valid: the certificates are not acceptable</source>
+        <translation>נישט גילטיק: די צערטיפֿיקאטן זענען נישט אנגענומען</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="77"/>
+        <source>Not valid: the signature is not from the certificate&apos;s key</source>
+        <translation>נישט גילטיק: די חתימה איז נישט פֿון דעם צערטיפֿיקאטס שליסל</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="78"/>
+        <source>Not valid: the audio stream was changed after signing</source>
+        <translation>נישט גילטיק: דער אודיא־שטראם איז געענדערט געווארן נאכן חתמענען</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="79"/>
+        <source>Not valid: the signer&apos;s information was changed after signing</source>
+        <translation>נישט גילטיק: די אינפֿארמאציע וועגן דעם חתמער איז געענדערט געווארן נאכן חתמענען</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="80"/>
+        <source>Not valid: the signer&apos;s information is not acceptable</source>
+        <translation>נישט גילטיק: די אינפֿארמאציע וועגן דעם חתמער איז נישט אנגענומען</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="89"/>
         <source>Save the QC report</source>
         <translation>אָפּהיטן דעם QC־באַריכט</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="58"/>
+        <location filename="../qml/QcDialog.qml" line="92"/>
         <source>Web page (*.html)</source>
         <translation>וועבזײַט (*.html)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="58"/>
+        <location filename="../qml/QcDialog.qml" line="92"/>
         <source>JSON (*.json)</source>
         <translation>JSON (*.json)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="72"/>
-        <location filename="../qml/QcDialog.qml" line="78"/>
+        <location filename="../qml/QcDialog.qml" line="106"/>
+        <location filename="../qml/QcDialog.qml" line="112"/>
         <source>QC a stream</source>
         <translation>QC אויף אַ סטרים</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="86"/>
+        <location filename="../qml/QcDialog.qml" line="120"/>
         <source>Save report…</source>
         <translation>אָפּהיטן באַריכט…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="92"/>
+        <location filename="../qml/QcDialog.qml" line="126"/>
         <source>Close</source>
         <translation>פֿאַרמאַכן</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="99"/>
+        <location filename="../qml/QcDialog.qml" line="133"/>
         <source>Decodes an encoded file and measures it in the same way as “forge qc”. It compares the values that the stream gives with its real contents, not with the source.</source>
         <translation>דעקאָדירט אַ שוין־קאָדירטע טעקע און מעסט זי פּונקט אַזוי ווי “forge qc” טוט — דעם סטרימס אייגענע טענות, איבערגעפּרוּווט קעגן דעם וואָס איז טאַקע אין אים, ניט קעגן דעם מקור וואָס האָט אים געמאַכט.</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="112"/>
+        <location filename="../qml/QcDialog.qml" line="146"/>
         <source>Choose file…</source>
         <translation>אויסקלײַבן אַ טעקע…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="119"/>
+        <location filename="../qml/QcDialog.qml" line="153"/>
         <source>No file chosen yet</source>
         <translation>נאָך קיין טעקע ניט אויסגעקליבן</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="131"/>
+        <location filename="../qml/QcDialog.qml" line="165"/>
         <source>Measuring…</source>
         <translation>מעסט…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="139"/>
-        <location filename="../qml/QcDialog.qml" line="164"/>
+        <location filename="../qml/QcDialog.qml" line="173"/>
+        <location filename="../qml/QcDialog.qml" line="198"/>
         <source>DELIVERY PRESET</source>
         <translation>פֿאָרויס־אײַנשטעלונג פֿאַר צושטעל</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="181"/>
+        <location filename="../qml/QcDialog.qml" line="215"/>
         <source>PRESENTATION</source>
         <translation>פּרעזענטאַציע</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="191"/>
+        <location filename="../qml/QcDialog.qml" line="225"/>
         <source>The decoder&apos;s choice</source>
         <translation>דעם דעקאָדירערס ברירה</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="224"/>
+        <location filename="../qml/QcDialog.qml" line="246"/>
+        <source>CONTENT SIGNATURE</source>
+        <translation>אינהאלט־חתימה</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="268"/>
+        <source>Signed by %1 on %2 (UTC)</source>
+        <translation>געחתמעט פֿון %1 אום %2 (UTC)</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="288"/>
+        <source>Trust a certificate or key…</source>
+        <translation>געטרויען א צערטיפֿיקאט אדער שליסל…</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="296"/>
+        <source>Nothing is trusted yet</source>
+        <translation>נאך גארנישט געטרויט</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="302"/>
+        <source>Clear</source>
+        <translation>אויסמעקן</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="304"/>
+        <source>Trust nothing</source>
+        <translation>גארנישט געטרויען</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="309"/>
+        <source>Judge at the date of signing</source>
+        <translation>אפשאצן לויט דער דאטע פֿון חתמענען</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="349"/>
         <source>Choose a file above to measure it against these gates.</source>
         <translation>קלײַבט אויס אַ טעקע אויבן כּדי זי צו מעסטן קעגן די דאָזיקע טויערן.</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="258"/>
+        <location filename="../qml/QcDialog.qml" line="383"/>
         <source>Integrity: PASS</source>
         <translation>אינטעגריטעט: דורכגעגאַנגען</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="258"/>
+        <location filename="../qml/QcDialog.qml" line="383"/>
         <source>Integrity: FAIL</source>
         <translation>אינטעגריטעט: דורכגעפֿאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="274"/>
+        <location filename="../qml/QcDialog.qml" line="399"/>
         <source>Programme %1</source>
         <translation>פּראָגראַם %1</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="275"/>
+        <location filename="../qml/QcDialog.qml" line="400"/>
         <source>Programme</source>
         <translation>פּראָגראַם</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="283"/>
+        <location filename="../qml/QcDialog.qml" line="408"/>
         <source>Integrated loudness</source>
         <translation>אינטעגרירטע הילכיקייט</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="309"/>
+        <location filename="../qml/QcDialog.qml" line="434"/>
         <source>Loudness range</source>
         <translation>הילכיקייט־תּחום</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="319"/>
+        <location filename="../qml/QcDialog.qml" line="444"/>
         <source>True peak</source>
         <translation>אמתער שפּיץ</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="338"/>
+        <location filename="../qml/QcDialog.qml" line="463"/>
         <source>dialnorm %1  (claims dialogue at %2 LKFS)</source>
         <translation>dialnorm %1  (טענהט אַז דיאַלאָג איז בײַ %2 LKFS)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="348"/>
+        <location filename="../qml/QcDialog.qml" line="473"/>
         <source>delta %1 dB  (measured − claimed; derived dialnorm would be %2%3)</source>
         <translation>דעלטאַ %1 dB  (געמאָסטן − געטענהט; אַרויסגעפֿירטער dialnorm וואָלט געווען %2%3)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="351"/>
+        <location filename="../qml/QcDialog.qml" line="476"/>
         <source> — matches</source>
         <translation> — שטימט</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="361"/>
+        <location filename="../qml/QcDialog.qml" line="486"/>
         <source>stated loudness %1 LKFS (further loudness information)</source>
         <translation>דערקלערטע הילכיקייט %1 LKFS (ווײַטערדיקע הילכיקייט־אינפֿאָרמאַציע)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="351"/>
+        <location filename="../qml/QcDialog.qml" line="476"/>
         <source></source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="370"/>
+        <location filename="../qml/QcDialog.qml" line="495"/>
         <source>compr present, %1 dB</source>
         <translation>compr פֿאַראַן, %1 dB</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="371"/>
+        <location filename="../qml/QcDialog.qml" line="496"/>
         <source>compr absent</source>
         <translation>compr פֿעלט</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="404"/>
+        <location filename="../qml/QcDialog.qml" line="529"/>
         <source>loudness %1, true peak %2, overall %3</source>
         <translation>הילכיקייט %1, אמתער שפּיץ %2, בסך־הכּל %3</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="405"/>
-        <location filename="../qml/QcDialog.qml" line="406"/>
-        <location filename="../qml/QcDialog.qml" line="407"/>
+        <location filename="../qml/QcDialog.qml" line="530"/>
+        <location filename="../qml/QcDialog.qml" line="531"/>
+        <location filename="../qml/QcDialog.qml" line="532"/>
         <source>pass</source>
         <translation>דורך</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="405"/>
-        <location filename="../qml/QcDialog.qml" line="406"/>
-        <location filename="../qml/QcDialog.qml" line="407"/>
+        <location filename="../qml/QcDialog.qml" line="530"/>
+        <location filename="../qml/QcDialog.qml" line="531"/>
+        <location filename="../qml/QcDialog.qml" line="532"/>
         <source>fail</source>
         <translation>געפֿאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="418"/>
+        <location filename="../qml/QcDialog.qml" line="543"/>
         <source>loudness PASS</source>
         <translation>הילכיקייט דורך</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="418"/>
+        <location filename="../qml/QcDialog.qml" line="543"/>
         <source>loudness FAIL</source>
         <translation>הילכיקייט געפֿאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="425"/>
+        <location filename="../qml/QcDialog.qml" line="550"/>
         <source>true peak PASS</source>
         <translation>אמתער שפּיץ דורך</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="425"/>
+        <location filename="../qml/QcDialog.qml" line="550"/>
         <source>true peak FAIL</source>
         <translation>אמתער שפּיץ געפֿאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="437"/>
+        <location filename="../qml/QcDialog.qml" line="562"/>
         <source>PASS</source>
         <translation>דורך</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="437"/>
+        <location filename="../qml/QcDialog.qml" line="562"/>
         <source>FAIL</source>
         <translation>געפֿאַלן</translation>
     </message>
@@ -5615,6 +5706,11 @@
         <translation>Blu-ray טראַנספּאָרט־שטראָם (*.m2ts *.ts)</translation>
     </message>
     <message>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="52"/>
+        <source>MLP stream (*.mlp)</source>
+        <translation>MLP שטראָם (*.mlp)</translation>
+    </message>
+    <message>
         <location filename="../qml/TruehdEncodeDialog.qml" line="110"/>
         <location filename="../qml/TruehdEncodeDialog.qml" line="159"/>
         <source>default</source>
@@ -5636,237 +5732,242 @@
         <translation>קאָדירט אַ WAV טעקע אָן פֿאַרלוסט ווי TrueHD: דער שטראָם דעקאָדירט זיך צו גענוי די סאַמפּלס וואָס זענען אַרײַנגעגאַנגען. די קאַנאַל־מאַסקע פֿון דער WAV נעמט די הויכרעדער; אַ טעקע אָן מאַסקע ווערט גענומען אין דער סדר L R C LFE Ls Rs Lrs Rrs. דער רעזולטאַט איז אַ בלויזער .thd שטראָם, אָדער Matroska (.mkv), MP4 (.mp4) אָדער אַ Blu-ray טראַנספּאָרט־שטראָם (.m2ts, .ts), לויט וואָס זײַן נאָמען פֿאָדערט.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="202"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="194"/>
+        <source>The name .mlp makes an MLP stream, the format of DVD-Audio, of 1 to 6 channels.</source>
+        <translation>דער נאָמען ‎.mlp מאַכט אַ MLP שטראָם, דער פֿאָרמאַט פֿון DVD-Audio, פֿון 1 ביז 6 קאַנאַלן.</translation>
+    </message>
+    <message>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="203"/>
         <source>Choose WAV…</source>
         <translation>אויסקלײַבן WAV…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="211"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="212"/>
         <source>No file chosen</source>
         <translation>קיין טעקע נישט אויסגעקליבן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="221"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="222"/>
         <source>Save as…</source>
         <translation>ראַטעווע אַלס…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="230"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="231"/>
         <source>Not chosen yet</source>
         <translation>נאָך נישט אויסגעקליבן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="238"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="239"/>
         <source>Verify: decode every access unit and compare it with the input</source>
         <translation>אָפּשטימען: דעקאָדירן יעדע צוטריטס־איינהייט און פֿאַרגלײַכן מיט דעם אינפּוט</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="246"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="247"/>
         <source>Write the 2 and 6 channel presentations as folded-down mixes (truehd-downmix=standard)</source>
         <translation>שרײַב די 2- און 6־קאַנאַל פּרעזענטאַציעס ווי אַראָפּגעמישטע מישונגען (truehd-downmix=standard)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="254"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="255"/>
         <source>Hide the sources</source>
         <translation>באַהאַלט די קוועלן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="254"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="255"/>
         <source>Several sources…</source>
         <translation>עטלעכע קוועלן…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="268"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="269"/>
         <source>Each WAV is a source; the one chosen above is source 0. The map says where each channel of each source goes, as source.channel:place with the places named as TrueHD names them, separated by commas. A source can start some seconds in; a shorter one is padded with silence.</source>
         <translation>יעדע WAV טעקע איז אַ קוואַל; די אויבן אויסגעקליבענע איז קוואַל 0. די מאַפּע זאָגט וווהין יעדער קאַנאַל פֿון יעדער קוואַל גייט, ווי קוואַל.קאַנאַל:אָרט מיט די ערטער אַזוי ווי TrueHD רופֿט זיי, צעטיילט מיט קאָמאַס. אַ קוואַל קאָן אָנהייבן עטלעכע סעקונדעס שפּעטער; אַ קירצערע ווערט אָנגעפֿילט מיט שטילקייט.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="283"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="284"/>
         <source>Source %1</source>
         <translation>קוואַל %1</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="297"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="298"/>
         <source>Starts at (s)</source>
         <translation>הייבט אָן ביי (סעק)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="313"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="314"/>
         <source>Remove</source>
         <translation>אַוועקנעמען</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="331"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="332"/>
         <source>Add a WAV…</source>
         <translation>צולייגן אַ WAV…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="339"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="340"/>
         <source>Where each channel goes</source>
         <translation>וווהין יעדער קאַנאַל גייט</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="366"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="367"/>
         <source>Fewer options</source>
         <translation>ווייניקער אָפּציעס</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="366"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="367"/>
         <source>More options…</source>
         <translation>מער אָפּציעס…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="380"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="381"/>
         <source>These are the truehd- options of forge truehd-encode. Leave one empty for the encoder&apos;s own choice.</source>
         <translation>דאָס זענען די truehd- אָפּציעס פֿון forge truehd-encode. לאָזט איינע ליידיק, כּדי דער קאָדירער זאָל אַליין קלײַבן.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="386"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="387"/>
         <source>Access units between restarts</source>
         <translation>אַקסעס־איינהייטן צווישן ריסטאַרטס</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="387"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="388"/>
         <source>1 or 8 to 4096</source>
         <translation>1 אָדער 8 ביז 4096</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="391"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="392"/>
         <source>Access units between major syncs</source>
         <translation>אַקסעס־איינהייטן צווישן הויפּט־סינכראָנען</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="392"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="393"/>
         <source>0 or a multiple of the restart, up to 65536</source>
         <translation>0 אָדער אַ מערפֿאַכיקער פֿון דער ריסטאַרט, ביז 65536</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="396"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="397"/>
         <source>Peak data rate (kbit/s)</source>
         <translation>שפּיץ דאַטן־ראַטע (kbit/s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="397"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="398"/>
         <source>1 to 100000</source>
         <translation>1 ביז 100000</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="401"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="402"/>
         <source>Hold the rate to (kbit/s)</source>
         <translation>האַלטן די ראַטע אויף (kbit/s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="402"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="403"/>
         <source>1000 to 100000</source>
         <translation>1000 ביז 100000</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="406"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="407"/>
         <source>Highest prediction filter order</source>
         <translation>העכסטע אָרדענונג פֿון דער פּרעדיקציע־פֿילטער</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="407"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="408"/>
         <source>0 to 8</source>
         <translation>0 ביז 8</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="411"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="412"/>
         <source>Downmix gains in dB</source>
         <translation>דאַונמיקס־געווינס אין dB</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="412"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="413"/>
         <source>C, Ls and Rs, LFE, Lrs and Rrs: -3,-3,off,-3</source>
         <translation>C, Ls און Rs, LFE, Lrs און Rrs: -3,-3,off,-3</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="416"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="417"/>
         <source>Peak rate check</source>
         <translation>פּרוּוו פֿון שפּיץ־ראַטע</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="421"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="422"/>
         <source>Matrix search</source>
         <translation>מאַטריץ־זוך</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="426"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="427"/>
         <source>Stereo presentation</source>
         <translation>סטערעא־פּרעזענטאַציע</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="431"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="432"/>
         <source>Back to the defaults</source>
         <translation>צוריק צו די ברירת־מחדלן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="439"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="440"/>
         <source>Hide channel meaning</source>
         <translation>באַהאַלטן קאַנאַל־באַטײַטונג</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="439"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="440"/>
         <source>Channel meaning…</source>
         <translation>קאַנאַל־באַטײַטונג…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="453"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="454"/>
         <source>The channel meaning of each presentation (TH spec §14.1), written into every major sync of the stream. Provisional: no decoder here applies it and what the values mean is not settled, so there is no oracle until the DEE set. A field left empty is written as zero.</source>
         <translation>די קאַנאַל־באַטײַטונג פֿון יעדער פּרעזענטאַציע (TH־ספּעציפֿיקאַציע §14.1), געשריבן אין יעדן הויפּט־סינק פֿון דעם סטרים. פּראָווויזאָריש: קיין דעקאָדער דאָ ווענדט עס נישט אָן און וואָס די ווערטן מיינען איז נישט באַשטימט, דעריבער איז פֿאַראַן קיין אָראַקל ביז דער DEE־סעט. אַ פֿעלד וואָס בלײַבט ליידיק ווערט געשריבן ווי נול.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="465"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="466"/>
         <source>Dialogue norm</source>
         <translation>דיאַלאָג־נאָרם</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="466"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="467"/>
         <source>Mix level</source>
         <translation>מיקס־ניוואָ</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="467"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="468"/>
         <source>Source format</source>
         <translation>קוואַלער־פֿאָרמאַט</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="468"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="469"/>
         <source>Control</source>
         <translation>קאָנטראָל</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="470"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="471"/>
         <source>2 channel</source>
         <translation>2 קאַנאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="476"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="477"/>
         <source>6 channel</source>
         <translation>6 קאַנאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="482"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="483"/>
         <source>8 channel</source>
         <translation>8 קאַנאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="495"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="496"/>
         <source>Heavy DRC start-up gain</source>
         <translation>שווערע DRC־אָנהייב־פֿאַרשטאַרקונג</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="497"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="498"/>
         <source>DRC start-up gain</source>
         <translation>DRC־אָנהייב־פֿאַרשטאַרקונג</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="506"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="507"/>
         <source>Encode</source>
         <translation>קאָדירן</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="512"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="513"/>
         <source>Stop</source>
         <translation>אָפּשטעלן</translation>
     </message>

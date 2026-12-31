@@ -3958,6 +3958,50 @@
             <translation>[Àll fîlés (*) ~~~~~]</translation>
         </message>
         <message>
+            <source>Choose a certificate or public key that you trust</source>
+            <translation>[Chõõsé à cértîfîcàté õr pûblîc kéy thàt yõû trûst ~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Certificates and public keys (*.pem *.crt *.cer *.der *.pub)</source>
+            <translation>[Cértîfîcàtés ànd pûblîc kéys (*.pém *.crt *.cér *.dér *.pûb) ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Valid, by a signer that you trust</source>
+            <translation>[Vàlîd, by à sîgnér thàt yõû trûst ~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The file agrees with its signature, but nothing that you trust identifies the signer</source>
+            <translation>[Thé fîlé àgréés wîth îts sîgnàtûré, bût nõthîng thàt yõû trûst îdéntîfîés thé sîgnér ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The file has no signature</source>
+            <translation>[Thé fîlé hàs nõ sîgnàtûré ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signature cannot be read</source>
+            <translation>[Nõt vàlîd: thé sîgnàtûré cànnõt bé réàd ~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the certificates are not acceptable</source>
+            <translation>[Nõt vàlîd: thé cértîfîcàtés àré nõt àccéptàblé ~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signature is not from the certificate's key</source>
+            <translation>[Nõt vàlîd: thé sîgnàtûré îs nõt frõm thé cértîfîcàté's kéy ~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the audio stream was changed after signing</source>
+            <translation>[Nõt vàlîd: thé àûdîõ stréàm wàs chàngéd àftér sîgnîng ~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signer's information was changed after signing</source>
+            <translation>[Nõt vàlîd: thé sîgnér's înfõrmàtîõn wàs chàngéd àftér sîgnîng ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signer's information is not acceptable</source>
+            <translation>[Nõt vàlîd: thé sîgnér's înfõrmàtîõn îs nõt àccéptàblé ~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Save the QC report</source>
             <translation>[Sàvé thé QC répõrt ~~~~~~~]</translation>
         </message>
@@ -4008,6 +4052,34 @@
         <message>
             <source>The decoder's choice</source>
             <translation>[Thé décõdér's chõîcé ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>CONTENT SIGNATURE</source>
+            <translation>[CÕNTÉNT SÎGNÀTÛRÉ ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Signed by %1 on %2 (UTC)</source>
+            <translation>[Sîgnéd by %1 õn %2 (ÛTC) ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Trust a certificate or key…</source>
+            <translation>[Trûst à cértîfîcàté õr kéy… ~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Nothing is trusted yet</source>
+            <translation>[Nõthîng îs trûstéd yét ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Clear</source>
+            <translation>[Cléàr ~~]</translation>
+        </message>
+        <message>
+            <source>Trust nothing</source>
+            <translation>[Trûst nõthîng ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Judge at the date of signing</source>
+            <translation>[Jûdgé àt thé dàté õf sîgnîng ~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose a file above to measure it against these gates.</source>
@@ -4374,6 +4446,10 @@
             <translation>[Blû-rày trànspõrt stréàm (*.m2ts *.ts) ~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
+            <source>MLP stream (*.mlp)</source>
+            <translation>[MLP stréàm (*.mlp) ~~~~~~~]</translation>
+        </message>
+        <message>
             <source>default</source>
             <translation>[défàûlt ~~~]</translation>
         </message>
@@ -4388,6 +4464,10 @@
         <message>
             <source>Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV's channel mask names the speakers; a file with none is taken in the order L R C LFE Ls Rs Lrs Rrs. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.</source>
             <translation>[Cõdés à WÀV fîlé lõssléssly às TrûéHD: thé stréàm décõdés tõ éxàctly thé sàmplés thàt wént în. Thé WÀV's chànnél màsk nàmés thé spéàkérs; à fîlé wîth nõné îs tàkén în thé õrdér L R C LFÉ Ls Rs Lrs Rrs. Thé õûtpût îs à bàré .thd stréàm, õr Màtrõskà (.mkv), MP4 (.mp4) õr à Blû-rày trànspõrt stréàm (.m2ts, .ts), whîchévér îts nàmé àsks fõr. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The name .mlp makes an MLP stream, the format of DVD-Audio, of 1 to 6 channels.</source>
+            <translation>[Thé nàmé .mlp màkés àn MLP stréàm, thé fõrmàt õf DVD-Àûdîõ, õf 1 tõ 6 chànnéls. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose WAV…</source>

@@ -19,11 +19,16 @@ static_assert(static_cast<int>(ts::BroadcastProfile::kBluray) == ICLFORGE_TS_PRO
 [[nodiscard]] Failure failure(ts::MuxError error) {
     const auto status = [error] {
         switch (error) {
-            case ts::MuxError::kNoFrames: return ICLFORGE_ERROR_MUX_NO_FRAMES;
-            case ts::MuxError::kInvalidTrack: return ICLFORGE_ERROR_MUX_INVALID_TRACK;
-            case ts::MuxError::kInvalidOptions: return ICLFORGE_ERROR_MUX_INVALID_OPTIONS;
-            case ts::MuxError::kFrameTooLarge: return ICLFORGE_ERROR_MUX_FRAME_TOO_LARGE;
-            case ts::MuxError::kNoCoreHere: return ICLFORGE_ERROR_MUX_NO_CORE;
+            case ts::MuxError::kNoFrames:
+                return ICLFORGE_ERROR_MUX_NO_FRAMES;
+            case ts::MuxError::kInvalidTrack:
+                return ICLFORGE_ERROR_MUX_INVALID_TRACK;
+            case ts::MuxError::kInvalidOptions:
+                return ICLFORGE_ERROR_MUX_INVALID_OPTIONS;
+            case ts::MuxError::kFrameTooLarge:
+                return ICLFORGE_ERROR_MUX_FRAME_TOO_LARGE;
+            case ts::MuxError::kNoCoreHere:
+                return ICLFORGE_ERROR_MUX_NO_CORE;
         }
         return ICLFORGE_ERROR_INTERNAL;
     }();
@@ -33,15 +38,22 @@ static_assert(static_cast<int>(ts::BroadcastProfile::kBluray) == ICLFORGE_TS_PRO
 [[nodiscard]] Failure failure(ts::DemuxError error) {
     const auto status = [error] {
         switch (error) {
-            case ts::DemuxError::kNotTransportStream: return ICLFORGE_ERROR_DEMUX_WRONG_FORMAT;
+            case ts::DemuxError::kNotTransportStream:
+                return ICLFORGE_ERROR_DEMUX_WRONG_FORMAT;
             case ts::DemuxError::kNoProgramme:
-            case ts::DemuxError::kNoAudioStream: return ICLFORGE_ERROR_DEMUX_NO_AUDIO;
-            case ts::DemuxError::kMalformed: return ICLFORGE_ERROR_DEMUX_MALFORMED;
-            case ts::DemuxError::kLimitExceeded: return ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED;
+            case ts::DemuxError::kNoAudioStream:
+                return ICLFORGE_ERROR_DEMUX_NO_AUDIO;
+            case ts::DemuxError::kMalformed:
+                return ICLFORGE_ERROR_DEMUX_MALFORMED;
+            case ts::DemuxError::kLimitExceeded:
+                return ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED;
             case ts::DemuxError::kScrambled:
-            case ts::DemuxError::kSampleAes: return ICLFORGE_ERROR_DEMUX_ENCRYPTED;
-            case ts::DemuxError::kMissingKey: return ICLFORGE_ERROR_DEMUX_MISSING_KEY;
-            case ts::DemuxError::kWrongKey: return ICLFORGE_ERROR_DEMUX_WRONG_KEY;
+            case ts::DemuxError::kSampleAes:
+                return ICLFORGE_ERROR_DEMUX_ENCRYPTED;
+            case ts::DemuxError::kMissingKey:
+                return ICLFORGE_ERROR_DEMUX_MISSING_KEY;
+            case ts::DemuxError::kWrongKey:
+                return ICLFORGE_ERROR_DEMUX_WRONG_KEY;
             case ts::DemuxError::kUnsupportedScrambling:
                 return ICLFORGE_ERROR_DEMUX_UNSUPPORTED_ENCRYPTION;
         }
@@ -51,18 +63,18 @@ static_assert(static_cast<int>(ts::BroadcastProfile::kBluray) == ICLFORGE_TS_PRO
 }
 
 [[nodiscard]] ts::ServiceInfo to_cpp(const iclforge_ts_service_t& service) {
-    ts::ServiceInfo out{.bsmod = service.bsmod,
-                        .bsmod_present = service.bsmod_present != 0,
-                        .acmod = service.acmod,
-                        .lfe = service.lfe != 0,
-                        .channels = service.channels,
-                        .bsid = service.bsid,
-                        .dsurmod = service.dsurmod,
-                        .bit_rate_code = service.bit_rate_code,
-                        .sample_rate_code = service.sample_rate_code,
-                        .mix_metadata = service.mix_metadata != 0,
-                        .independent_substreams =
-                            static_cast<std::uint8_t>(service.independent_substreams)};
+    ts::ServiceInfo out{
+        .bsmod = service.bsmod,
+        .bsmod_present = service.bsmod_present != 0,
+        .acmod = service.acmod,
+        .lfe = service.lfe != 0,
+        .channels = service.channels,
+        .bsid = service.bsid,
+        .dsurmod = service.dsurmod,
+        .bit_rate_code = service.bit_rate_code,
+        .sample_rate_code = service.sample_rate_code,
+        .mix_metadata = service.mix_metadata != 0,
+        .independent_substreams = static_cast<std::uint8_t>(service.independent_substreams)};
     for (std::size_t i = 0; i < out.associated_substreams.size(); ++i) {
         const auto& from = service.associated_substreams[i];
         out.associated_substreams[i] = {.present = from.present != 0,
@@ -124,12 +136,21 @@ static_assert(static_cast<int>(ts::BroadcastProfile::kBluray) == ICLFORGE_TS_PRO
                        .channels = track.channels,
                        .samples_per_frame = track.samples_per_frame};
     switch (track.codec) {
-        case ICLFORGE_CONTAINER_CODEC_AC3: out.codec = ts::AudioCodec::kAc3; break;
-        case ICLFORGE_CONTAINER_CODEC_EAC3: out.codec = ts::AudioCodec::kEac3; break;
-        case ICLFORGE_CONTAINER_CODEC_AC4: out.codec = ts::AudioCodec::kAc4; break;
-        case ICLFORGE_CONTAINER_CODEC_TRUEHD: out.codec = ts::AudioCodec::kTruehd; break;
+        case ICLFORGE_CONTAINER_CODEC_AC3:
+            out.codec = ts::AudioCodec::kAc3;
+            break;
+        case ICLFORGE_CONTAINER_CODEC_EAC3:
+            out.codec = ts::AudioCodec::kEac3;
+            break;
+        case ICLFORGE_CONTAINER_CODEC_AC4:
+            out.codec = ts::AudioCodec::kAc4;
+            break;
+        case ICLFORGE_CONTAINER_CODEC_TRUEHD:
+            out.codec = ts::AudioCodec::kTruehd;
+            break;
         case ICLFORGE_CONTAINER_CODEC_MLP:
-        case ICLFORGE_CONTAINER_CODEC_OTHER: return fail(ICLFORGE_ERROR_MUX_INVALID_TRACK);
+        case ICLFORGE_CONTAINER_CODEC_OTHER:
+            return fail(ICLFORGE_ERROR_MUX_INVALID_TRACK);
     }
     if (options.service != nullptr) {
         out.service = to_cpp(*options.service);
@@ -187,12 +208,11 @@ static_assert(static_cast<int>(ts::BroadcastProfile::kBluray) == ICLFORGE_TS_PRO
         out.service = from_cpp(*stream.service);
     }
     for (const auto& other : others) {
-        out.others.push_back(
-            {.info = {.track = other.elementary_pid,
-                      .kind = ICLFORGE_CONTAINER_TRACK_AUDIO,
-                      .codec = codec_of(other),
-                      .encrypted = other.sample_aes || other.descrambled ? 1 : 0},
-             .language = other.language});
+        out.others.push_back({.info = {.track = other.elementary_pid,
+                                       .kind = ICLFORGE_CONTAINER_TRACK_AUDIO,
+                                       .codec = codec_of(other),
+                                       .encrypted = other.sample_aes || other.descrambled ? 1 : 0},
+                              .language = other.language});
     }
     return out;
 }

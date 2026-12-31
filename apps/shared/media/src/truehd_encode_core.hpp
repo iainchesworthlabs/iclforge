@@ -148,6 +148,14 @@ struct Settings {
 [[nodiscard]] std::expected<void, std::string> apply(const Settings& settings,
                                                      iclforge::truehd::EncoderConfig& config);
 
+// Whether an output of this name is an MLP stream: `.mlp`, in any case. MLP has a name of its own and
+// no container that forge writes, so the name is what asks for it.
+[[nodiscard]] bool is_mlp_name(std::string_view path);
+
+// Makes `config` an MLP stream's: the kind, and the peak rate such a stream declares unless the
+// settings say otherwise, so call it before apply().
+void make_mlp(iclforge::truehd::EncoderConfig& config);
+
 struct Outcome {
     std::vector<std::byte> stream;
     std::uint64_t frames = 0;  // samples per channel

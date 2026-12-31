@@ -78,6 +78,7 @@ public:
      // to it here.
      std::uint32_t group_rate = format.sample_rate;
      int coded_substreams = 0;
+     bool sends_coded = true;
      if (plan_) {
          const GroupPlan group_plan =
              plan_({.group_name = group_name,
@@ -96,6 +97,7 @@ public:
              group_rate = group_plan.pcm_rate;
          }
          coded_substreams = group_plan.coded_substreams;
+         sends_coded = group_plan.sends_coded;
          for (const render::OutputLayout& layout : planned) {
              // One variant per width: a player lists a width, not a layout,
              // and the group refuses two of one.
@@ -134,6 +136,7 @@ public:
      sample_rate_ = format.sample_rate;
      group_rate_ = group_rate;
      coded_substreams_ = coded_substreams;
+     sends_coded_ = bursts.has_value() && sends_coded;
      converters_.clear();
      pending_.clear();
      pending_frames_ = 0;
@@ -227,6 +230,7 @@ public:
 
     [[nodiscard]] std::vector<render::OutputLayout> variants() const override { return variants_; }
     [[nodiscard]] int coded_substreams() const override { return coded_substreams_; }
+    [[nodiscard]] bool sends_coded() const override { return sends_coded_; }
 
     std::size_t submit_pcm(std::span<const std::span<const float>> slots, std::size_t frames) override {
         if (!group_) {
@@ -479,6 +483,7 @@ private:
     // has made that the group has not yet taken, interleaved, and its frames.
     std::uint32_t group_rate_ = 0;
     int coded_substreams_ = 0;
+    bool sends_coded_ = false;
     std::vector<dsp::StreamResampler> converters_;
     mutable std::vector<std::vector<std::int32_t>> pending_;
     mutable std::size_t pending_frames_ = 0;

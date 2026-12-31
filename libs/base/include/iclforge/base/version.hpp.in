@@ -2,7 +2,7 @@
 
 // NOTE: this header is generated from version.hpp.in by cmake/GenerateVersion.cmake.
 // Do not edit the generated copy; edit the template instead. The family's version: every
-// library of the package has the one (iclforge/ac3/version.hpp names it too, for a release).
+// library of the package has the one (iclforge/ac3/version.hpp names it too).
 
 #include <string>
 #include <string_view>

@@ -1071,77 +1071,77 @@
 <context>
     <name>Room3DView</name>
     <message>
-        <location filename="../qml/Room3DView.qml" line="67"/>
+        <location filename="../qml/Room3DView.qml" line="71"/>
         <source>front left</source>
         <translation>delante izquierda</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="68"/>
+        <location filename="../qml/Room3DView.qml" line="72"/>
         <source>front right</source>
         <translation>delante derecha</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="69"/>
+        <location filename="../qml/Room3DView.qml" line="73"/>
         <source>centre</source>
         <translation>central</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="72"/>
+        <location filename="../qml/Room3DView.qml" line="76"/>
         <source>left surround</source>
         <translation>envolvente izquierdo</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="73"/>
+        <location filename="../qml/Room3DView.qml" line="77"/>
         <source>right surround</source>
         <translation>envolvente derecho</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="76"/>
+        <location filename="../qml/Room3DView.qml" line="80"/>
         <source>side left</source>
         <translation>lateral izquierdo</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="77"/>
+        <location filename="../qml/Room3DView.qml" line="81"/>
         <source>side right</source>
         <translation>lateral derecho</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="78"/>
+        <location filename="../qml/Room3DView.qml" line="82"/>
         <source>rear left</source>
         <translation>detrás izquierda</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="79"/>
+        <location filename="../qml/Room3DView.qml" line="83"/>
         <source>rear right</source>
         <translation>detrás derecha</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="84"/>
+        <location filename="../qml/Room3DView.qml" line="88"/>
         <source>top front left</source>
         <translation>superior frontal izquierdo</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="85"/>
+        <location filename="../qml/Room3DView.qml" line="89"/>
         <source>top front right</source>
         <translation>superior frontal derecho</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="86"/>
+        <location filename="../qml/Room3DView.qml" line="90"/>
         <source>top rear left</source>
         <translation>superior trasero izquierdo</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="87"/>
+        <location filename="../qml/Room3DView.qml" line="91"/>
         <source>top rear right</source>
         <translation>superior trasero derecho</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="100"/>
+        <location filename="../qml/Room3DView.qml" line="104"/>
         <source>drag an application to move it · right-drag or Shift for height · drag space to orbit · wheel to zoom · arrow keys move the selected application</source>
         <translation>arrastra una aplicación para moverla · arrastra con el botón derecho o Mayús para la altura · arrastra el espacio para orbitar · rueda para acercar · las teclas de flecha mueven la aplicación seleccionada</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="131"/>
+        <location filename="../qml/Room3DView.qml" line="135"/>
         <source>%1 placed. Choose an application in the applications list and use the arrow keys to move it; the picture follows.</source>
         <translation>%1 colocadas. Elige una aplicación en la lista de aplicaciones y usa las teclas de flecha para moverla; la imagen la sigue.</translation>
     </message>
@@ -1204,298 +1204,298 @@
 <context>
     <name>RoomPage</name>
     <message>
-        <location filename="../qml/RoomPage.qml" line="100"/>
+        <location filename="../qml/RoomPage.qml" line="107"/>
         <source>APPLICATIONS</source>
         <translation>APLICACIONES</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="104"/>
+        <location filename="../qml/RoomPage.qml" line="111"/>
         <source>no applications</source>
         <translation>sin aplicaciones</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="192"/>
+        <location filename="../qml/RoomPage.qml" line="199"/>
         <source>Full-screen applications stay in the bed; the lock lifts when they leave full-screen.</source>
         <translation>Las aplicaciones a pantalla completa se quedan en la cama; el bloqueo se levanta cuando salen de pantalla completa.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="226"/>
+        <location filename="../qml/RoomPage.qml" line="233"/>
         <source>ROOM</source>
         <translation>SALA</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="244"/>
+        <location filename="../qml/RoomPage.qml" line="251"/>
         <source>No signing key, so objects are off: the stream is the 5.1 bed only. Placing an application pans it between the five bed speakers; height and size have no effect, and a receiver renders nothing you place. Load a key in Settings to send objects.</source>
         <translation>Sin clave de firma no hay objetos: el flujo es solo la cama 5.1. Colocar una aplicación la reparte entre los cinco altavoces de la cama; la altura y el tamaño no tienen efecto, y un receptor no renderiza nada de lo que coloques. Carga una clave en Ajustes para enviar objetos.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="258"/>
+        <location filename="../qml/RoomPage.qml" line="265"/>
         <source>Plan + elevation</source>
         <translation>Planta + alzado</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="258"/>
+        <location filename="../qml/RoomPage.qml" line="265"/>
         <source>3D</source>
         <translation>3D</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="260"/>
+        <location filename="../qml/RoomPage.qml" line="267"/>
         <source>Room view</source>
         <translation>Vista de la sala</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="296"/>
+        <location filename="../qml/RoomPage.qml" line="303"/>
         <source>Room (3D)</source>
         <translation>Sala (3D)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="315"/>
+        <location filename="../qml/RoomPage.qml" line="324"/>
         <source>Plan (top-down)</source>
         <translation>Planta (vista superior)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="316"/>
+        <location filename="../qml/RoomPage.qml" line="325"/>
         <source>drag to place</source>
         <translation>arrastra para colocar</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="334"/>
+        <location filename="../qml/RoomPage.qml" line="345"/>
         <source>Elevation (side-on)</source>
         <translation>Alzado (vista lateral)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="335"/>
+        <location filename="../qml/RoomPage.qml" line="346"/>
         <source>drag: depth + height</source>
         <translation>arrastra: profundidad + altura</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="335"/>
+        <location filename="../qml/RoomPage.qml" line="346"/>
         <source>height: objects only</source>
         <translation>altura: solo objetos</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="349"/>
+        <location filename="../qml/RoomPage.qml" line="361"/>
         <source>Bed only: depth still pans front to rear; height is carried in object metadata, which is off.</source>
         <translation>Solo cama: la profundidad sigue repartiendo de delante a atrás; la altura va en los metadatos de objetos, que están desactivados.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="394"/>
+        <location filename="../qml/RoomPage.qml" line="406"/>
         <source>Send to bed</source>
         <translation>Enviar a la cama</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="394"/>
+        <location filename="../qml/RoomPage.qml" line="406"/>
         <source>Place in the room</source>
         <translation>Colocar en la sala</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="396"/>
-        <location filename="../qml/RoomPage.qml" line="407"/>
-        <location filename="../qml/RoomPage.qml" line="414"/>
-        <location filename="../qml/RoomPage.qml" line="421"/>
+        <location filename="../qml/RoomPage.qml" line="408"/>
+        <location filename="../qml/RoomPage.qml" line="419"/>
+        <location filename="../qml/RoomPage.qml" line="426"/>
+        <location filename="../qml/RoomPage.qml" line="433"/>
         <source>for %1</source>
         <translation>para %1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="405"/>
+        <location filename="../qml/RoomPage.qml" line="417"/>
         <source>Centre</source>
         <extracomment>Button: move the selected application to the centre of the room. A verb.</extracomment>
         <translation>Centrar</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="412"/>
+        <location filename="../qml/RoomPage.qml" line="424"/>
         <source>Mono</source>
         <translation>Mono</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="412"/>
+        <location filename="../qml/RoomPage.qml" line="424"/>
         <source>Split</source>
         <translation>Dividir</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="419"/>
+        <location filename="../qml/RoomPage.qml" line="431"/>
         <source>Standard stereo</source>
         <translation>Estéreo estándar</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="430"/>
+        <location filename="../qml/RoomPage.qml" line="442"/>
         <source>Put</source>
         <translation>Poner</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="434"/>
+        <location filename="../qml/RoomPage.qml" line="446"/>
         <source>in front</source>
         <extracomment>Placement button: in front of the listener</extracomment>
         <translation>delante</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="436"/>
+        <location filename="../qml/RoomPage.qml" line="448"/>
         <source>behind</source>
         <extracomment>Placement button: behind the listener</extracomment>
         <translation>detrás</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="442"/>
+        <location filename="../qml/RoomPage.qml" line="454"/>
         <source>overhead</source>
         <extracomment>Placement button: above the listener</extracomment>
         <translation>arriba</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="444"/>
+        <location filename="../qml/RoomPage.qml" line="456"/>
         <source>front left</source>
         <extracomment>Placement button: the front left corner of the room</extracomment>
         <translation>delante izquierda</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="446"/>
+        <location filename="../qml/RoomPage.qml" line="458"/>
         <source>front right</source>
         <extracomment>Placement button: the front right corner of the room</extracomment>
         <translation>delante derecha</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="448"/>
+        <location filename="../qml/RoomPage.qml" line="460"/>
         <source>rear left</source>
         <extracomment>Placement button: the rear left corner of the room</extracomment>
         <translation>detrás izquierda</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="450"/>
+        <location filename="../qml/RoomPage.qml" line="462"/>
         <source>rear right</source>
         <extracomment>Placement button: the rear right corner of the room</extracomment>
         <translation>detrás derecha</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="456"/>
+        <location filename="../qml/RoomPage.qml" line="468"/>
         <source>put %1 %2</source>
         <translation>coloca %1 %2</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="463"/>
+        <location filename="../qml/RoomPage.qml" line="475"/>
         <source>full-screen: stays in the bed</source>
         <translation>pantalla completa: se queda en la cama</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="471"/>
+        <location filename="../qml/RoomPage.qml" line="483"/>
         <source>Size</source>
         <translation>Tamaño</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="500"/>
+        <location filename="../qml/RoomPage.qml" line="512"/>
         <source>Object size</source>
         <translation>Tamaño del objeto</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="504"/>
-        <location filename="../qml/RoomPage.qml" line="527"/>
+        <location filename="../qml/RoomPage.qml" line="516"/>
+        <location filename="../qml/RoomPage.qml" line="539"/>
         <source>point</source>
         <extracomment>Object size readout: the object is a point source rather than a percentage of the room</extracomment>
         <translation>punto</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="504"/>
+        <location filename="../qml/RoomPage.qml" line="516"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="530"/>
+        <location filename="../qml/RoomPage.qml" line="542"/>
         <source>extent the receiver&apos;s renderer spreads the object over; the bed hears a point</source>
         <translation>extensión sobre la que el renderizador del receptor reparte el objeto; la cama oye un punto</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="530"/>
+        <location filename="../qml/RoomPage.qml" line="542"/>
         <source>object metadata: no effect while the stream is bed only</source>
         <translation>metadatos de objeto: sin efecto mientras el flujo sea solo la cama</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="541"/>
+        <location filename="../qml/RoomPage.qml" line="553"/>
         <source>BED</source>
         <translation>CAMA</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="543"/>
+        <location filename="../qml/RoomPage.qml" line="555"/>
         <source>unplaced applications, mixed to the 5.1 bed</source>
         <translation>aplicaciones sin colocar, mezcladas en la cama 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="579"/>
+        <location filename="../qml/RoomPage.qml" line="595"/>
         <source>every application is placed</source>
         <translation>todas las aplicaciones están colocadas</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="579"/>
+        <location filename="../qml/RoomPage.qml" line="595"/>
         <source>drag one into the room to place it · drag a marker back here, or double-click it, to return it</source>
         <translation>arrastra una a la sala para colocarla · arrastra un marcador de vuelta aquí, o haz doble clic en él, para devolverla</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="691"/>
+        <location filename="../qml/RoomPage.qml" line="703"/>
         <source>SIGNING</source>
         <translation>FIRMA</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="692"/>
+        <location filename="../qml/RoomPage.qml" line="704"/>
         <source>key loaded · objects on</source>
         <translation>clave cargada · objetos activados</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="692"/>
+        <location filename="../qml/RoomPage.qml" line="704"/>
         <source>no key · 5.1 bed only</source>
         <translation>sin clave · solo cama 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="693"/>
+        <location filename="../qml/RoomPage.qml" line="705"/>
         <source>load one in Settings</source>
         <translation>carga una en Ajustes</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="694"/>
+        <location filename="../qml/RoomPage.qml" line="706"/>
         <source>LYRICS</source>
         <translation>LETRA</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="438"/>
+        <location filename="../qml/RoomPage.qml" line="450"/>
         <source>left</source>
         <extracomment>Placement button: to the listener&apos;s left</extracomment>
         <translation>a la izquierda</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="105"/>
+        <location filename="../qml/RoomPage.qml" line="112"/>
         <source>%1 applications · %2 with sound</source>
         <translation>%1 aplicaciones · %2 con sonido</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="140"/>
+        <location filename="../qml/RoomPage.qml" line="147"/>
         <source>Applications</source>
         <translation>Aplicaciones</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="159"/>
-        <location filename="../qml/RoomPage.qml" line="570"/>
+        <location filename="../qml/RoomPage.qml" line="166"/>
+        <location filename="../qml/RoomPage.qml" line="586"/>
         <source>%1 placed in the centre of the room</source>
         <translation>%1 colocada en el centro de la sala</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="191"/>
+        <location filename="../qml/RoomPage.qml" line="198"/>
         <source>The full-screen rule is off here: %1.</source>
         <translation>Aquí la regla de pantalla completa está desactivada: %1.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="228"/>
+        <location filename="../qml/RoomPage.qml" line="235"/>
         <source>%1 of 10 slots placed</source>
         <translation>%1 de 10 ranuras colocadas</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="440"/>
+        <location filename="../qml/RoomPage.qml" line="452"/>
         <source>right</source>
         <extracomment>Placement button: to the listener&apos;s right</extracomment>
         <translation>a la derecha</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="681"/>
+        <location filename="../qml/RoomPage.qml" line="693"/>
         <source>SIGNAL PATH</source>
         <translation>RUTA DE LA SEÑAL</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="684"/>
+        <location filename="../qml/RoomPage.qml" line="696"/>
         <source>applications → this app → what you hear</source>
         <translation>aplicaciones → esta app → lo que oyes</translation>
     </message>
@@ -1503,69 +1503,69 @@
 <context>
     <name>RoomView</name>
     <message>
-        <location filename="../qml/RoomView.qml" line="66"/>
+        <location filename="../qml/RoomView.qml" line="71"/>
         <source>ceiling</source>
         <translation>techo</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="66"/>
-        <location filename="../qml/RoomView.qml" line="69"/>
+        <location filename="../qml/RoomView.qml" line="71"/>
+        <location filename="../qml/RoomView.qml" line="74"/>
         <source>front</source>
         <translation>delante</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="67"/>
+        <location filename="../qml/RoomView.qml" line="72"/>
         <source>floor</source>
         <translation>suelo</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="67"/>
-        <location filename="../qml/RoomView.qml" line="70"/>
+        <location filename="../qml/RoomView.qml" line="72"/>
+        <location filename="../qml/RoomView.qml" line="75"/>
         <source>rear</source>
         <translation>detrás</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="68"/>
+        <location filename="../qml/RoomView.qml" line="73"/>
         <source>ear level</source>
         <translation>altura del oído</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="81"/>
+        <location filename="../qml/RoomView.qml" line="86"/>
         <source>L</source>
         <extracomment>Speaker abbreviation: left. Keep the standard abbreviation.</extracomment>
         <translation>L</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="83"/>
+        <location filename="../qml/RoomView.qml" line="88"/>
         <source>R</source>
         <extracomment>Speaker abbreviation: right. Keep the standard abbreviation.</extracomment>
         <translation>R</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="85"/>
+        <location filename="../qml/RoomView.qml" line="90"/>
         <source>C</source>
         <extracomment>Speaker abbreviation: centre. Keep the standard abbreviation.</extracomment>
         <translation>C</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="87"/>
+        <location filename="../qml/RoomView.qml" line="92"/>
         <source>Ls</source>
         <extracomment>Speaker abbreviation: left surround. Keep the standard abbreviation.</extracomment>
         <translation>Ls</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="89"/>
+        <location filename="../qml/RoomView.qml" line="94"/>
         <source>Rs</source>
         <extracomment>Speaker abbreviation: right surround. Keep the standard abbreviation.</extracomment>
         <translation>Rs</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="99"/>
+        <location filename="../qml/RoomView.qml" line="104"/>
         <source>%1 speaker</source>
         <translation>altavoz %1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="133"/>
+        <location filename="../qml/RoomView.qml" line="138"/>
         <source>, split pair</source>
         <translation>, par dividido</translation>
     </message>

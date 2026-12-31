@@ -188,7 +188,7 @@ Need read_vint(Cursor& c, std::uint64_t& out) {
            id == kSamplingFrequency || id == kChannels || id == kSimpleBlock || id == kBlock ||
            id == kContentCompAlgo || id == kContentCompSettings || id == kContentEncodingScope ||
            id == kContentEncodingOrder || id == kContentEncAlgo || id == kContentEncKeyId ||
-           id == kAesSettingsCipherMode;
+           id == kAesSettingsCipherMode || id == kCodecDelay;
 }
 
 // A Segment-level id, i.e. one that cannot appear inside a Cluster. This is
@@ -890,6 +890,11 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
             case kContentCompSettings:
                 if (!s.pending_encodings.empty()) {
                     s.pending_encodings.back().set_settings(body);
+                }
+                break;
+            case kCodecDelay:
+                if (!read_uint(body, s.pending.codec_delay_ns)) {
+                    return std::unexpected(DemuxError::kMalformed);
                 }
                 break;
             case kLanguage:

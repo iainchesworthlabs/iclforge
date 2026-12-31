@@ -39,7 +39,7 @@ which comes from a specification that the owner of the project supplied.
 | Component | What it is | Docs |
 |---|---|---|
 | **The library**: `iclforge::<library>` | Decodes and encodes AC-3, E-AC-3 with Atmos objects (JOC), AC-4, TrueHD and MLP. It also has container, metadata, quality, and platform-audio libraries. There are C, Python, Rust, and WebAssembly interfaces. | [Library](docs/library/index.md), [capabilities](docs/library/capabilities.md) |
-| **Forge**: `forge` + `forge-gui` | A CLI and a GUI to encode, decode, inspect and check streams, and to work with live audio. The two programs read and write AC-3, E-AC-3, AC-4 and TrueHD, and read MLP. The CLI also writes MLP. They also make AC-3 and E-AC-3 karaoke streams. The GUI can sign an AC-4 stream with your key. Some functions are only in the CLI, for example `cut`, `cat` and `remux`. | [Forge](docs/forge/index.md), [CLI](docs/forge/cli/index.md), [GUI](docs/forge/gui/index.md) |
+| **Forge**: `forge` + `forge-gui` | A CLI and a GUI to encode, decode, inspect and check streams, and to work with live audio. The two programs read and write AC-3, E-AC-3, AC-4, TrueHD and MLP. They also make AC-3 and E-AC-3 karaoke streams. The GUI can sign an AC-4 stream with your key. Some functions are only in the CLI, for example `cut`, `cat` and `remux`. | [Forge](docs/forge/index.md), [CLI](docs/forge/cli/index.md), [GUI](docs/forge/gui/index.md) |
 | **Crucible**: `crucible` | Captures each desktop application and puts it at a position in an Atmos scene. It runs on Windows and Linux. The macOS code builds in CI, but there is no test of it with audio hardware. The output is AC-3, E-AC-3, Atmos or TrueHD 5.1. There is no AC-4. | [Crucible](docs/crucible/index.md), [install](docs/crucible/install.md) |
 | **Hearth**: `hearth` | Plays streams through speakers, a receiver, or network sinks. The desktop player decodes AC-3, E-AC-3, AC-4, TrueHD and MLP. It can send AC-3, E-AC-3 and TrueHD to a receiver without decoding. It also has a Karaoke page with timed lyrics and a microphone. ESP32 sinks, `hearth-player` and Hearth for Android play in Sendspin groups. `hearth-player` makes a Windows, Linux or macOS computer a sink with no window. Hearth for Android sends the stream to a receiver, or decodes it if the receiver does not accept it. | [Hearth](docs/hearth/index.md), [user guide](docs/hearth/desktop-player.md), [hearth-player](docs/hearth/player.md), [Android](docs/hearth/android.md), [Karaoke](docs/karaoke/index.md) |
 
@@ -116,8 +116,10 @@ sources. It also compares it with librempeg's decoder, which does not decode the
 quality values come from the waveform or from a model.
 
 **TrueHD and MLP.** The main independent checks are FFmpeg's `truehd` and `mlp` encoders and its decoder.
-FFmpeg is the only check for the MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts. Atmos in TrueHD is
-provisional, because no decoder outside this repository reads the objects. Heavy DRC is not built.
+FFmpeg is the only check for the MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts.
+
+Atmos in TrueHD is provisional. We compared the objects of three streams from Dolby's encoder with the output of the Dolby Reference Player, and
+the samples are the same. No decoder outside this repository has a recorded decode of the objects that our encoder writes. Heavy DRC is not built.
 
 See [Capabilities](docs/library/capabilities.md#truehd-and-mlp) and
 [Validation: TrueHD](docs/verification.md#truehd-and-mlp).
@@ -153,11 +155,11 @@ last two columns show the results in emulation and on real hardware:
 | Raspberry Pi 4B | Everything Linux arm64 runs | — | ✅³ |
 | macOS arm64 / Intel | Library, `forge`, `forge-gui`, Hearth. Crucible only compiles | — | ✗⁴ |
 | Android (NVIDIA Shield) | Shield Atmos Demo (sideload only) and Hearth for Android, a Sendspin sink | — | ✅⁵ |
-| WebAssembly | Decode and encode AC-3 and E-AC-3 in a browser page. The AC-4 and TrueHD modules have no page | — | ✅⁶ |
-| ESP32-S3 | Hearth (`hearth_sink` Sendspin player, `i2s_player`). Decode (all layouts and tools, Atmos objects) or encode (2/0, 5.1). AC-4 decode with `CONFIG_ICLFORGE_AC4`. An ESP-IDF component for other projects | ✅ correct | ✅⁷ |
+| WebAssembly | Decode and encode AC-3, E-AC-3, AC-4 and TrueHD in browser pages. The player page of Hearth plays in a group | — | ✅⁶ |
+| ESP32-S3 | Hearth (`hearth_sink` Sendspin player, `i2s_player`). Decode (all layouts and tools, Atmos objects) or encode (2/0, 5.1). AC-4 and TrueHD decode with `CONFIG_ICLFORGE_AC4` and `CONFIG_ICLFORGE_TRUEHD`. An ESP-IDF component for other projects | ✅ correct | ✅⁷ |
 | ESP32-C3 | Decode only, fixed-point tier (no FPU), with the same component | ✅ correct | —⁸ |
 | ESP32-C6 | Decode, fixed-point tier, with the same component. Measured on a board with and without Wi-Fi | — | ✅⁹ |
-| ESP32-P4 | Decode, float tier, with the same component. AC-4 decode with `CONFIG_ICLFORGE_AC4`. `hearth_sink` | — | ✅¹⁰ |
+| ESP32-P4 | Decode, float tier, with the same component. AC-4 and TrueHD decode with `CONFIG_ICLFORGE_AC4` and `CONFIG_ICLFORGE_TRUEHD`. `hearth_sink` | — | ✅¹⁰ |
 | Bare metal (`arm-none-eabi`) | Decode or encode with `iclforge::ac3_minimal`. AC-4 decode in a different probe | ✅ correct | —¹¹ |
 
 1. An Onkyo TX-RZ740 receiver on HDMI confirmed capture, monitor playback, `spatial` rendering and
@@ -167,7 +169,7 @@ last two columns show the results in emulation and on real hardware:
 4. There is no test with real sound. The Core Audio process tap was never created on hardware.
 5. Live objects through HDMI to a receiver, on a 2017 Shield. Hearth for Android also played on a Shield
    with a receiver.
-6. The demo pages are published.
+6. The demo pages are published. CI tests the player page in Chromium. There is no recorded run on a phone.
 7. The board decodes all the fixtures in real time, and encodes AC-3 2/0 and E-AC-3 2/0 in real time.
    The AC-3 5.1 encode is at the real-time limit. The other encodes are 1.3 to 1.7 times too slow. See
    [the capability table](docs/platforms/bare-metal/esp32-s3.md#what-the-part-can-and-cannot-do).
@@ -177,7 +179,7 @@ last two columns show the results in emulation and on real hardware:
    the network on, AC-3 and E-AC-3 5.1 decode in real time, but E-AC-3 7.1 does not. QEMU does not emulate
    this part. See [ESP32-C6](docs/platforms/bare-metal/esp32-c6.md).
 10. A board at 360 MHz, with no network, decodes all the fixtures in real time. With Wi-Fi on, it decodes
-    AC-4 2.0 and 5.1 in real time. AC-4 5.1.4 is near the real-time limit. QEMU does not emulate this
+    AC-4 2.0 and 5.1 in real time. It decodes AC-4 5.1.4 in real time from a file or a URL, but not from a server. QEMU does not emulate this
     part. [ESP32-P4](docs/platforms/bare-metal/esp32-p4.md) gives the measurements.
 11. Correct in QEMU's `mps2-an385`. There is no test on real silicon.
 
@@ -240,7 +242,7 @@ writes a provisional Atmos stream.
 - make karaoke streams
 - save projects.
 
-You can use AC-4 for all of these except live audio and karaoke. See [Forge](docs/forge/index.md).
+You can use AC-4 for all of these except karaoke. A live session with objects uses E-AC-3. See [Forge](docs/forge/index.md).
 
 With the C++ API, you include two headers and write about 12 lines of code to encode a frame. See
 [Quick start](docs/quickstart.md) and [Library conventions](docs/library/index.md).

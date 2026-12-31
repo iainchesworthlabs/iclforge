@@ -520,6 +520,23 @@ TEST_CASE("read_wav walks the chunk list rather than searching for a tag anywher
     CHECK(result->channels[0][1] == Approx(0.5));
 }
 
+TEST_CASE("read_wav ends its walk at a chunk size that would wrap 32 bits", "[wav]") {
+    // fuzz_wav_read found it: 8 + 0xFFFFFFF7 + 1 is 0 in 32 bits, so the walk stayed at one chunk
+    // for ever. The other sizes wrap to a step backwards or a short step forwards.
+    for (const std::uint32_t declared : {0xFFFFFFF7U, 0xFFFFFFF6U, 0xFFFFFFF8U, 0xFFFFFFFEU}) {
+        std::string bytes = "RIFF";
+        put_le32(bytes, 40);
+        bytes += "WAVE";
+        bytes += "junk";
+        put_le32(bytes, declared);
+        bytes.append(32, '\0');
+        std::istringstream in{bytes, std::ios::binary};
+        const auto wav = iclforge::ac3::io::read_wav(in);
+        REQUIRE_FALSE(wav.has_value());
+        CHECK(wav.error() == iclforge::ac3::io::WavError::kNotRiffWave);
+    }
+}
+
 TEST_CASE("read_wav refuses a chunk tag too close to the end to carry its own fields",
           "[wav]") {
     // parse_wav locates "fmt " and "data" by searching the whole buffer, then

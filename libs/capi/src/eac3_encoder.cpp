@@ -14,6 +14,31 @@ using iclforge_c::to_cpp;
 // -Wreturn-type-c-linkage.
 namespace {
 
+// The values iclforge::ac3::eac3::validate() does not look at: see encoder_codes_in_range().
+bool frame_config_in_range(const iclforge_eac3_frame_config_t& config) {
+    // Written so that a quality that is not a number fails it too.
+    const bool quality_ok = config.has_vbr == 0 || config.vbr.has_abr != 0 ||
+                            (config.vbr.quality >= 0.0 && config.vbr.quality <= 1.0);
+    return quality_ok && iclforge_c::encoder_codes_in_range(config) &&
+           iclforge_c::code_in_range(config.strmtyp, ICLFORGE_STREAM_TYPE_RESERVED) &&
+           (config.mixing == nullptr || iclforge_c::codes_in_range(*config.mixing));
+}
+
+iclforge::ac3::eac3::VbrConfig vbr_config_to_cpp(const iclforge_eac3_vbr_config_t& config) {
+    const auto rate = [](int has, std::uint32_t kbps) {
+        return has != 0 ? std::optional<std::uint32_t>(kbps) : std::nullopt;
+    };
+    iclforge::ac3::eac3::VbrConfig out;
+    out.quality = config.quality;
+    out.min_kbps = rate(config.has_min_kbps, config.min_kbps);
+    out.max_kbps = rate(config.has_max_kbps, config.max_kbps);
+    out.nominal_kbps = rate(config.has_nominal_kbps, config.nominal_kbps);
+    if (config.has_abr != 0) {
+        out.abr = {.target_kbps = config.abr_target_kbps, .window_frames = config.abr_window_frames};
+    }
+    return out;
+}
+
 iclforge::ac3::eac3::FrameConfig eac3_frame_config_to_cpp(
     const iclforge_eac3_frame_config_t& config) {
     iclforge::ac3::eac3::FrameConfig out;
@@ -39,6 +64,32 @@ iclforge::ac3::eac3::FrameConfig eac3_frame_config_to_cpp(
     out.strmtyp = to_cpp(config.strmtyp);
     out.substreamid = config.substreamid;
     out.chanmap = config.has_chanmap ? std::optional<std::uint16_t>(config.chanmap) : std::nullopt;
+    if (config.has_ac3_frmsizecod != 0) {
+        out.ac3_frmsizecod = config.ac3_frmsizecod;
+    }
+
+    out.numblkscod = config.numblkscod;
+    if (config.has_vbr != 0) {
+        out.vbr = vbr_config_to_cpp(config.vbr);
+    }
+
+    out.chbwcod = config.chbwcod;
+    out.fgaincod = config.fgaincod;
+    out.dither = config.dither != 0;
+    out.delta_allocation = config.delta_allocation != 0;
+    out.search = static_cast<iclforge::ac3::quality::Criterion>(config.search);
+
+    if (config.has_dialnorm2 != 0) {
+        out.dialnorm2 = config.dialnorm2;
+    }
+    iclforge_c::range_control_to_cpp(config, out);
+
+    if (config.mixing != nullptr) {
+        out.mixing = to_cpp(*config.mixing);
+    }
+    if (config.info != nullptr) {
+        out.info = to_cpp(*config.info);
+    }
     return out;
 }
 
@@ -60,6 +111,8 @@ void iclforge_eac3_frame_config_init(iclforge_eac3_frame_config_t* config) {
         return;
     }
     const iclforge::ac3::eac3::FrameConfig defaults{};
+    const iclforge::ac3::eac3::VbrConfig vbr_defaults{};
+    const iclforge::ac3::eac3::AbrConfig abr_defaults{};
     *config = iclforge_eac3_frame_config_t{
         .sample_rate = iclforge_c::from_cpp(defaults.sample_rate),
         .bitrate_kbps = defaults.bitrate_kbps,
@@ -81,7 +134,41 @@ void iclforge_eac3_frame_config_init(iclforge_eac3_frame_config_t* config) {
         .strmtyp = iclforge_c::from_cpp(defaults.strmtyp),
         .substreamid = defaults.substreamid,
         .has_chanmap = 0,
-        .chanmap = 0};
+        .chanmap = 0,
+        .has_ac3_frmsizecod = 0,
+        .ac3_frmsizecod = 0,
+        .numblkscod = defaults.numblkscod,
+        .has_vbr = 0,
+        .vbr = {.quality = vbr_defaults.quality,
+                .has_min_kbps = 0,
+                .min_kbps = 0,
+                .has_max_kbps = 0,
+                .max_kbps = 0,
+                .has_nominal_kbps = 0,
+                .nominal_kbps = 0,
+                .has_abr = 0,
+                .abr_target_kbps = abr_defaults.target_kbps,
+                .abr_window_frames = abr_defaults.window_frames},
+        .chbwcod = defaults.chbwcod,
+        .fgaincod = defaults.fgaincod,
+        .dither = defaults.dither ? 1 : 0,
+        .delta_allocation = defaults.delta_allocation ? 1 : 0,
+        .search = static_cast<iclforge_encoder_search_t>(defaults.search),
+        .has_dialnorm2 = 0,
+        .dialnorm2 = 0,
+        .has_drc = 0,
+        .drc_profile = ICLFORGE_DRC_FILM_STANDARD,
+        .has_heavy = 0,
+        .heavy = {},
+        .has_drc2 = 0,
+        .drc2_profile = ICLFORGE_DRC_FILM_STANDARD,
+        .has_heavy2 = 0,
+        .heavy2 = {},
+        .mixing = nullptr,
+        .info = nullptr,
+        .reserved = {}};
+    iclforge_heavy_config_init(&config->heavy);
+    iclforge_heavy_config_init(&config->heavy2);
 }
 
 void iclforge_eac3_frame_metadata_init(iclforge_eac3_frame_metadata_t* metadata) {
@@ -93,7 +180,7 @@ void iclforge_eac3_frame_metadata_init(iclforge_eac3_frame_metadata_t* metadata)
 
 iclforge_status_t iclforge_eac3_encoder_create(const iclforge_eac3_frame_config_t* config,
                                                 iclforge_eac3_encoder_t** out_encoder) {
-    if (config == nullptr || out_encoder == nullptr) {
+    if (config == nullptr || out_encoder == nullptr || !frame_config_in_range(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&config, &out_encoder] {
@@ -173,7 +260,8 @@ iclforge_status_t iclforge_eac3_access_unit_encoder_create(
     // before the reserve() below, which would otherwise size itself from an
     // unchecked caller count - SIZE_MAX threw std::length_error there - and
     // before the loop reads past the caller's array.
-    if (dependent_count > 8) {
+    if (dependent_count > 8 || !frame_config_in_range(*independent) ||
+        !std::all_of(dependents, dependents + dependent_count, frame_config_in_range)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&independent, &dependents, &dependent_count, &out_encoder] {
@@ -195,6 +283,16 @@ void iclforge_eac3_access_unit_encoder_destroy(iclforge_eac3_access_unit_encoder
 size_t iclforge_eac3_access_unit_encoder_channel_count(
     const iclforge_eac3_access_unit_encoder_t* encoder) {
     return encoder == nullptr ? 0 : static_cast<size_t>(encoder->impl.channel_count());
+}
+
+size_t iclforge_eac3_access_unit_encoder_samples_per_frame(
+    const iclforge_eac3_access_unit_encoder_t* encoder) {
+    if (encoder == nullptr) {
+        return 0;
+    }
+    const int blocks =
+        iclforge::ac3::eac3::blocks_per_syncframe(encoder->impl.config().independent.numblkscod);
+    return static_cast<size_t>(blocks) * ICLFORGE_SAMPLES_PER_BLOCK;
 }
 
 void iclforge_eac3_access_unit_encoder_latency(const iclforge_eac3_access_unit_encoder_t* encoder,
@@ -224,7 +322,7 @@ iclforge_status_t iclforge_eac3_access_unit_encoder_encode(
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     if (channel_count != iclforge_eac3_access_unit_encoder_channel_count(encoder) ||
-        samples_per_channel != ICLFORGE_SAMPLES_PER_FRAME) {
+        samples_per_channel != iclforge_eac3_access_unit_encoder_samples_per_frame(encoder)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&encoder, &channels, &channel_count, &samples_per_channel, &aux, &aux_size,

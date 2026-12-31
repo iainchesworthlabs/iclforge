@@ -11,13 +11,13 @@ import textwrap
 import unittest
 from pathlib import Path
 
-WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_ci-core.yml"
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_abi.yml"
 
 
 def find_so_source() -> str:
     text = WORKFLOW.read_text(encoding="utf-8")
     match = re.search(r"^( +)find_so\(\) \{\n.*?^\1\}\n", text, re.DOTALL | re.MULTILINE)
-    assert match, "find_so() is not in _ci-core.yml any more"
+    assert match, "find_so() is not in _abi.yml any more"
     return textwrap.dedent(match.group(0))
 
 

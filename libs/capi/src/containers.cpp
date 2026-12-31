@@ -45,11 +45,14 @@ using iclforge_c::stored_value;
 // Null for one that is not in this build.
 [[nodiscard]] const cc::Format* format_of(iclforge_container_t container) {
     switch (container) {
-        case ICLFORGE_CONTAINER_MATROSKA: return cc::matroska_format();
+        case ICLFORGE_CONTAINER_MATROSKA:
+            return cc::matroska_format();
         case ICLFORGE_CONTAINER_MP4:
-        case ICLFORGE_CONTAINER_FRAGMENTED_MP4: return cc::mp4_format();
+        case ICLFORGE_CONTAINER_FRAGMENTED_MP4:
+            return cc::mp4_format();
         case ICLFORGE_CONTAINER_MPEGTS:
-        case ICLFORGE_CONTAINER_M2TS: return cc::mpegts_format();
+        case ICLFORGE_CONTAINER_M2TS:
+            return cc::mpegts_format();
     }
     return nullptr;
 }
@@ -57,12 +60,14 @@ using iclforge_c::stored_value;
 [[nodiscard]] bool valid(const iclforge_container_track_t& track) {
     const int codec = stored_value(track.codec);
     return codec >= ICLFORGE_CONTAINER_CODEC_AC3 && codec <= ICLFORGE_CONTAINER_CODEC_OTHER &&
-           (track.codec_config != nullptr || track.codec_config_size == 0);
+           (track.codec_config != nullptr || track.codec_config_size == 0) &&
+           iclforge_c::reserved_words_clear(track);
 }
 
 [[nodiscard]] bool valid(const iclforge_mux_options_t& options) {
     const int profile = stored_value(options.ts_profile);
-    return profile >= ICLFORGE_TS_PROFILE_DVB && profile <= ICLFORGE_TS_PROFILE_BLURAY;
+    return profile >= ICLFORGE_TS_PROFILE_DVB && profile <= ICLFORGE_TS_PROFILE_BLURAY &&
+           iclforge_c::reserved_words_clear(options);
 }
 
 // A decoder can start at each AC-3 and E-AC-3 frame, and at a TrueHD or MLP unit that has a major
@@ -91,7 +96,8 @@ using iclforge_c::stored_value;
                                         : container == ICLFORGE_CONTAINER_MATROSKA
                                             ? std::numeric_limits<std::uint64_t>::max()
                                             : std::numeric_limits<std::uint32_t>::max();
-    if (options->track > largest_track || (options->keys == nullptr && options->keys_size != 0)) {
+    if (!iclforge_c::reserved_words_clear(*options) || options->track > largest_track ||
+        (options->keys == nullptr && options->keys_size != 0)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     if (options->keys != nullptr) {
@@ -101,39 +107,49 @@ using iclforge_c::stored_value;
             detail = keys.error().message;
             return ICLFORGE_ERROR_DEMUX_BAD_KEYS;
         }
-        out.keys =
-            std::make_shared<const iclforge::base::crypto::DecryptionKeys>(*std::move(keys));
+        out.keys = std::make_shared<const iclforge::base::crypto::DecryptionKeys>(*std::move(keys));
     }
     return ICLFORGE_OK;
 }
 
 [[nodiscard]] iclforge_status_t from_cpp(burst::WrapError error) {
     switch (error) {
-        case burst::WrapError::kNotAFrame: return ICLFORGE_ERROR_BURST_NOT_A_FRAME;
-        case burst::WrapError::kFrameTooLarge: return ICLFORGE_ERROR_BURST_FRAME_TOO_LARGE;
-        case burst::WrapError::kUnsupportedRate: return ICLFORGE_ERROR_BURST_UNSUPPORTED_RATE;
-        case burst::WrapError::kRateChanged: return ICLFORGE_ERROR_BURST_RATE_CHANGED;
+        case burst::WrapError::kNotAFrame:
+            return ICLFORGE_ERROR_BURST_NOT_A_FRAME;
+        case burst::WrapError::kFrameTooLarge:
+            return ICLFORGE_ERROR_BURST_FRAME_TOO_LARGE;
+        case burst::WrapError::kUnsupportedRate:
+            return ICLFORGE_ERROR_BURST_UNSUPPORTED_RATE;
+        case burst::WrapError::kRateChanged:
+            return ICLFORGE_ERROR_BURST_RATE_CHANGED;
     }
     return ICLFORGE_ERROR_INTERNAL;
 }
 
 [[nodiscard]] iclforge_status_t from_cpp(burst::UnwrapError error) {
     switch (error) {
-        case burst::UnwrapError::kNoSync: return ICLFORGE_ERROR_BURST_NO_SYNC;
-        case burst::UnwrapError::kTruncatedBurst: return ICLFORGE_ERROR_BURST_TRUNCATED;
-        case burst::UnwrapError::kPayloadTooLarge: return ICLFORGE_ERROR_BURST_INVALID;
+        case burst::UnwrapError::kNoSync:
+            return ICLFORGE_ERROR_BURST_NO_SYNC;
+        case burst::UnwrapError::kTruncatedBurst:
+            return ICLFORGE_ERROR_BURST_TRUNCATED;
+        case burst::UnwrapError::kPayloadTooLarge:
+            return ICLFORGE_ERROR_BURST_INVALID;
     }
     return ICLFORGE_ERROR_INTERNAL;
 }
 
 [[nodiscard]] iclforge_status_t from_cpp(burst::MatError error) {
     switch (error) {
-        case burst::MatError::kNotAnAccessUnit: return ICLFORGE_ERROR_BURST_NOT_A_FRAME;
-        case burst::MatError::kNoSync: return ICLFORGE_ERROR_BURST_NO_SYNC;
-        case burst::MatError::kTruncatedBurst: return ICLFORGE_ERROR_BURST_TRUNCATED;
+        case burst::MatError::kNotAnAccessUnit:
+            return ICLFORGE_ERROR_BURST_NOT_A_FRAME;
+        case burst::MatError::kNoSync:
+            return ICLFORGE_ERROR_BURST_NO_SYNC;
+        case burst::MatError::kTruncatedBurst:
+            return ICLFORGE_ERROR_BURST_TRUNCATED;
         case burst::MatError::kNotMat:
         case burst::MatError::kBadCode:
-        case burst::MatError::kBadAccessUnit: return ICLFORGE_ERROR_BURST_INVALID;
+        case burst::MatError::kBadAccessUnit:
+            return ICLFORGE_ERROR_BURST_INVALID;
     }
     return ICLFORGE_ERROR_INTERNAL;
 }
@@ -213,7 +229,8 @@ void iclforge_container_track_init(iclforge_container_track_t* track) {
                                         .bit_depth = 0,
                                         .language = nullptr,
                                         .codec_config = nullptr,
-                                        .codec_config_size = 0};
+                                        .codec_config_size = 0,
+                                        .reserved = {}};
 }
 
 // iclforge::containers::mpegts::ServiceInfo{}'s defaults, as the test of this file checks.
@@ -316,8 +333,7 @@ iclforge_status_t iclforge_mux(iclforge_container_t container,
             list.key.push_back(key_frames != nullptr ? key_frames[i] != 0
                                                      : starts_decoder(track->codec, frame));
         }
-        auto file =
-            format->mux(container, *track, options != nullptr ? *options : defaults, list);
+        auto file = format->mux(container, *track, options != nullptr ? *options : defaults, list);
         if (!file) {
             return file.error().status;
         }

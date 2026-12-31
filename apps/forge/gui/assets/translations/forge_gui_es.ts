@@ -5082,197 +5082,288 @@
     </message>
     <message>
         <location filename="../qml/QcDialog.qml" line="47"/>
+        <location filename="../qml/QcDialog.qml" line="57"/>
         <source>All files (*)</source>
         <translation>Todos los archivos (*)</translation>
     </message>
     <message>
         <location filename="../qml/QcDialog.qml" line="55"/>
+        <source>Choose a certificate or public key that you trust</source>
+        <translation>Elija un certificado o una clave pública de su confianza</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="56"/>
+        <source>Certificates and public keys (*.pem *.crt *.cer *.der *.pub)</source>
+        <translation>Certificados y claves públicas (*.pem *.crt *.cer *.der *.pub)</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="72"/>
+        <source>Valid, by a signer that you trust</source>
+        <translation>Válida, de un firmante de su confianza</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="73"/>
+        <source>The file agrees with its signature, but nothing that you trust identifies the signer</source>
+        <translation>El archivo concuerda con su firma, pero nada de lo que usted confía identifica al firmante</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="74"/>
+        <source>The file has no signature</source>
+        <translation>El archivo no tiene firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="75"/>
+        <source>Not valid: the signature cannot be read</source>
+        <translation>No válida: no se puede leer la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="76"/>
+        <source>Not valid: the certificates are not acceptable</source>
+        <translation>No válida: los certificados no son aceptables</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="77"/>
+        <source>Not valid: the signature is not from the certificate&apos;s key</source>
+        <translation>No válida: la firma no procede de la clave del certificado</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="78"/>
+        <source>Not valid: the audio stream was changed after signing</source>
+        <translation>No válida: el flujo de audio cambió después de la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="79"/>
+        <source>Not valid: the signer&apos;s information was changed after signing</source>
+        <translation>No válida: la información del firmante cambió después de la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="80"/>
+        <source>Not valid: the signer&apos;s information is not acceptable</source>
+        <translation>No válida: la información del firmante no es aceptable</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="89"/>
         <source>Save the QC report</source>
         <translation>Guardar el informe de QC</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="58"/>
+        <location filename="../qml/QcDialog.qml" line="92"/>
         <source>Web page (*.html)</source>
         <translation>Página web (*.html)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="58"/>
+        <location filename="../qml/QcDialog.qml" line="92"/>
         <source>JSON (*.json)</source>
         <translation>JSON (*.json)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="72"/>
-        <location filename="../qml/QcDialog.qml" line="78"/>
+        <location filename="../qml/QcDialog.qml" line="106"/>
+        <location filename="../qml/QcDialog.qml" line="112"/>
         <source>QC a stream</source>
         <translation>QC de un flujo</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="86"/>
+        <location filename="../qml/QcDialog.qml" line="120"/>
         <source>Save report…</source>
         <translation>Guardar informe…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="92"/>
+        <location filename="../qml/QcDialog.qml" line="126"/>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="99"/>
+        <location filename="../qml/QcDialog.qml" line="133"/>
         <source>Decodes an encoded file and measures it in the same way as “forge qc”. It compares the values that the stream gives with its real contents, not with the source.</source>
         <translation>Decodifica un archivo ya codificado y lo mide igual que lo hace “forge qc” — lo que el propio flujo afirma, contrastado con lo que hay realmente en él, no con la fuente que lo creó.</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="112"/>
+        <location filename="../qml/QcDialog.qml" line="146"/>
         <source>Choose file…</source>
         <translation>Elegir archivo…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="119"/>
+        <location filename="../qml/QcDialog.qml" line="153"/>
         <source>No file chosen yet</source>
         <translation>Todavía no hay ningún archivo elegido</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="131"/>
+        <location filename="../qml/QcDialog.qml" line="165"/>
         <source>Measuring…</source>
         <translation>Midiendo…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="139"/>
-        <location filename="../qml/QcDialog.qml" line="164"/>
+        <location filename="../qml/QcDialog.qml" line="173"/>
+        <location filename="../qml/QcDialog.qml" line="198"/>
         <source>DELIVERY PRESET</source>
         <translation>PREAJUSTE DE ENTREGA</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="181"/>
+        <location filename="../qml/QcDialog.qml" line="215"/>
         <source>PRESENTATION</source>
         <translation>PRESENTACIÓN</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="191"/>
+        <location filename="../qml/QcDialog.qml" line="225"/>
         <source>The decoder&apos;s choice</source>
         <translation>La elección del decodificador</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="224"/>
+        <location filename="../qml/QcDialog.qml" line="246"/>
+        <source>CONTENT SIGNATURE</source>
+        <translation>FIRMA DE CONTENIDO</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="268"/>
+        <source>Signed by %1 on %2 (UTC)</source>
+        <translation>Firmado por %1 el %2 (UTC)</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="288"/>
+        <source>Trust a certificate or key…</source>
+        <translation>Confiar en un certificado o una clave…</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="296"/>
+        <source>Nothing is trusted yet</source>
+        <translation>Aún no se confía en nada</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="302"/>
+        <source>Clear</source>
+        <translation>Borrar</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="304"/>
+        <source>Trust nothing</source>
+        <translation>No confiar en nada</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="309"/>
+        <source>Judge at the date of signing</source>
+        <translation>Evaluar en la fecha de la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="349"/>
         <source>Choose a file above to measure it against these gates.</source>
         <translation>Elige arriba un archivo para medirlo contra estos límites.</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="258"/>
+        <location filename="../qml/QcDialog.qml" line="383"/>
         <source>Integrity: PASS</source>
         <translation>Integridad: APROBADO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="258"/>
+        <location filename="../qml/QcDialog.qml" line="383"/>
         <source>Integrity: FAIL</source>
         <translation>Integridad: FALLÓ</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="274"/>
+        <location filename="../qml/QcDialog.qml" line="399"/>
         <source>Programme %1</source>
         <translation>Programa %1</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="275"/>
+        <location filename="../qml/QcDialog.qml" line="400"/>
         <source>Programme</source>
         <translation>Programa</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="283"/>
+        <location filename="../qml/QcDialog.qml" line="408"/>
         <source>Integrated loudness</source>
         <translation>Sonoridad integrada</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="309"/>
+        <location filename="../qml/QcDialog.qml" line="434"/>
         <source>Loudness range</source>
         <translation>Rango de sonoridad</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="319"/>
+        <location filename="../qml/QcDialog.qml" line="444"/>
         <source>True peak</source>
         <translation>Pico real</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="338"/>
+        <location filename="../qml/QcDialog.qml" line="463"/>
         <source>dialnorm %1  (claims dialogue at %2 LKFS)</source>
         <translation>dialnorm %1  (afirma diálogo a %2 LKFS)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="348"/>
+        <location filename="../qml/QcDialog.qml" line="473"/>
         <source>delta %1 dB  (measured − claimed; derived dialnorm would be %2%3)</source>
         <translation>delta %1 dB  (medido − afirmado; el dialnorm derivado sería %2%3)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="351"/>
+        <location filename="../qml/QcDialog.qml" line="476"/>
         <source> — matches</source>
         <translation> — coincide</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="361"/>
+        <location filename="../qml/QcDialog.qml" line="486"/>
         <source>stated loudness %1 LKFS (further loudness information)</source>
         <translation>sonoridad declarada %1 LKFS (información adicional de sonoridad)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="351"/>
+        <location filename="../qml/QcDialog.qml" line="476"/>
         <source></source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="370"/>
+        <location filename="../qml/QcDialog.qml" line="495"/>
         <source>compr present, %1 dB</source>
         <translation>compr presente, %1 dB</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="371"/>
+        <location filename="../qml/QcDialog.qml" line="496"/>
         <source>compr absent</source>
         <translation>compr ausente</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="404"/>
+        <location filename="../qml/QcDialog.qml" line="529"/>
         <source>loudness %1, true peak %2, overall %3</source>
         <translation>sonoridad %1, pico real %2, total %3</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="405"/>
-        <location filename="../qml/QcDialog.qml" line="406"/>
-        <location filename="../qml/QcDialog.qml" line="407"/>
+        <location filename="../qml/QcDialog.qml" line="530"/>
+        <location filename="../qml/QcDialog.qml" line="531"/>
+        <location filename="../qml/QcDialog.qml" line="532"/>
         <source>pass</source>
         <translation>apto</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="405"/>
-        <location filename="../qml/QcDialog.qml" line="406"/>
-        <location filename="../qml/QcDialog.qml" line="407"/>
+        <location filename="../qml/QcDialog.qml" line="530"/>
+        <location filename="../qml/QcDialog.qml" line="531"/>
+        <location filename="../qml/QcDialog.qml" line="532"/>
         <source>fail</source>
         <translation>no apto</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="418"/>
+        <location filename="../qml/QcDialog.qml" line="543"/>
         <source>loudness PASS</source>
         <translation>sonoridad APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="418"/>
+        <location filename="../qml/QcDialog.qml" line="543"/>
         <source>loudness FAIL</source>
         <translation>sonoridad NO APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="425"/>
+        <location filename="../qml/QcDialog.qml" line="550"/>
         <source>true peak PASS</source>
         <translation>pico real APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="425"/>
+        <location filename="../qml/QcDialog.qml" line="550"/>
         <source>true peak FAIL</source>
         <translation>pico real NO APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="437"/>
+        <location filename="../qml/QcDialog.qml" line="562"/>
         <source>PASS</source>
         <translation>APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="437"/>
+        <location filename="../qml/QcDialog.qml" line="562"/>
         <source>FAIL</source>
         <translation>NO APTO</translation>
     </message>
@@ -5615,6 +5706,11 @@
         <translation>Flujo de transporte Blu-ray (*.m2ts *.ts)</translation>
     </message>
     <message>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="52"/>
+        <source>MLP stream (*.mlp)</source>
+        <translation>Flujo MLP (*.mlp)</translation>
+    </message>
+    <message>
         <location filename="../qml/TruehdEncodeDialog.qml" line="110"/>
         <location filename="../qml/TruehdEncodeDialog.qml" line="159"/>
         <source>default</source>
@@ -5636,237 +5732,242 @@
         <translation>Codifica un archivo WAV sin pérdidas como TrueHD: el flujo se decodifica exactamente en las muestras que entraron. La máscara de canales del WAV nombra los altavoces; un archivo sin máscara se toma en el orden L R C LFE Ls Rs Lrs Rrs. La salida es un flujo .thd simple, o Matroska (.mkv), MP4 (.mp4) o un flujo de transporte Blu-ray (.m2ts, .ts), según lo que pida su nombre.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="202"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="194"/>
+        <source>The name .mlp makes an MLP stream, the format of DVD-Audio, of 1 to 6 channels.</source>
+        <translation>El nombre .mlp crea un flujo MLP, el formato del DVD-Audio, de 1 a 6 canales.</translation>
+    </message>
+    <message>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="203"/>
         <source>Choose WAV…</source>
         <translation>Elegir WAV…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="211"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="212"/>
         <source>No file chosen</source>
         <translation>Ningún archivo elegido</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="221"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="222"/>
         <source>Save as…</source>
         <translation>Guardar como…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="230"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="231"/>
         <source>Not chosen yet</source>
         <translation>Aún sin elegir</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="238"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="239"/>
         <source>Verify: decode every access unit and compare it with the input</source>
         <translation>Verificar: decodificar cada unidad de acceso y compararla con la entrada</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="246"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="247"/>
         <source>Write the 2 and 6 channel presentations as folded-down mixes (truehd-downmix=standard)</source>
         <translation>Escribir las presentaciones de 2 y 6 canales como mezclas reducidas (truehd-downmix=standard)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="254"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="255"/>
         <source>Hide the sources</source>
         <translation>Ocultar las fuentes</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="254"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="255"/>
         <source>Several sources…</source>
         <translation>Varias fuentes…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="268"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="269"/>
         <source>Each WAV is a source; the one chosen above is source 0. The map says where each channel of each source goes, as source.channel:place with the places named as TrueHD names them, separated by commas. A source can start some seconds in; a shorter one is padded with silence.</source>
         <translation>Cada archivo WAV es una fuente; el elegido arriba es la fuente 0. El mapa dice adónde va cada canal de cada fuente, como fuente.canal:lugar con los lugares nombrados como los nombra TrueHD, separados por comas. Una fuente puede empezar unos segundos después; una más corta se rellena con silencio.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="283"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="284"/>
         <source>Source %1</source>
         <translation>Fuente %1</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="297"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="298"/>
         <source>Starts at (s)</source>
         <translation>Empieza en (s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="313"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="314"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="331"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="332"/>
         <source>Add a WAV…</source>
         <translation>Añadir un WAV…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="339"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="340"/>
         <source>Where each channel goes</source>
         <translation>Adónde va cada canal</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="366"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="367"/>
         <source>Fewer options</source>
         <translation>Menos opciones</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="366"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="367"/>
         <source>More options…</source>
         <translation>Más opciones…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="380"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="381"/>
         <source>These are the truehd- options of forge truehd-encode. Leave one empty for the encoder&apos;s own choice.</source>
         <translation>Estas son las opciones truehd- de forge truehd-encode. Deja una vacía para que el codificador elija.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="386"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="387"/>
         <source>Access units between restarts</source>
         <translation>Unidades de acceso entre reinicios</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="387"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="388"/>
         <source>1 or 8 to 4096</source>
         <translation>1 u 8 a 4096</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="391"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="392"/>
         <source>Access units between major syncs</source>
         <translation>Unidades de acceso entre sincronizaciones principales</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="392"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="393"/>
         <source>0 or a multiple of the restart, up to 65536</source>
         <translation>0 o un múltiplo del reinicio, hasta 65536</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="396"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="397"/>
         <source>Peak data rate (kbit/s)</source>
         <translation>Tasa de datos máxima (kbit/s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="397"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="398"/>
         <source>1 to 100000</source>
         <translation>1 a 100000</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="401"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="402"/>
         <source>Hold the rate to (kbit/s)</source>
         <translation>Mantener la tasa en (kbit/s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="402"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="403"/>
         <source>1000 to 100000</source>
         <translation>1000 a 100000</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="406"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="407"/>
         <source>Highest prediction filter order</source>
         <translation>Orden máximo del filtro de predicción</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="407"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="408"/>
         <source>0 to 8</source>
         <translation>0 a 8</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="411"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="412"/>
         <source>Downmix gains in dB</source>
         <translation>Ganancias del downmix en dB</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="412"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="413"/>
         <source>C, Ls and Rs, LFE, Lrs and Rrs: -3,-3,off,-3</source>
         <translation>C, Ls y Rs, LFE, Lrs y Rrs: -3,-3,off,-3</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="416"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="417"/>
         <source>Peak rate check</source>
         <translation>Comprobación de la tasa máxima</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="421"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="422"/>
         <source>Matrix search</source>
         <translation>Búsqueda de matriz</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="426"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="427"/>
         <source>Stereo presentation</source>
         <translation>Presentación estéreo</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="431"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="432"/>
         <source>Back to the defaults</source>
         <translation>Volver a los valores predeterminados</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="439"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="440"/>
         <source>Hide channel meaning</source>
         <translation>Ocultar el significado de los canales</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="439"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="440"/>
         <source>Channel meaning…</source>
         <translation>Significado de los canales…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="453"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="454"/>
         <source>The channel meaning of each presentation (TH spec §14.1), written into every major sync of the stream. Provisional: no decoder here applies it and what the values mean is not settled, so there is no oracle until the DEE set. A field left empty is written as zero.</source>
         <translation>El significado de los canales de cada presentación (especificación TH §14.1), escrito en cada sincronización mayor del flujo. Provisional: ningún decodificador de aquí lo aplica y no está establecido lo que significan los valores, así que no hay referencia hasta el conjunto DEE. Un campo vacío se escribe como cero.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="465"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="466"/>
         <source>Dialogue norm</source>
         <translation>Norma de diálogo</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="466"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="467"/>
         <source>Mix level</source>
         <translation>Nivel de mezcla</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="467"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="468"/>
         <source>Source format</source>
         <translation>Formato de origen</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="468"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="469"/>
         <source>Control</source>
         <translation>Control</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="470"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="471"/>
         <source>2 channel</source>
         <translation>2 canales</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="476"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="477"/>
         <source>6 channel</source>
         <translation>6 canales</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="482"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="483"/>
         <source>8 channel</source>
         <translation>8 canales</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="495"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="496"/>
         <source>Heavy DRC start-up gain</source>
         <translation>Ganancia inicial de DRC intensa</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="497"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="498"/>
         <source>DRC start-up gain</source>
         <translation>Ganancia inicial de DRC</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="506"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="507"/>
         <source>Encode</source>
         <translation>Codificar</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="512"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="513"/>
         <source>Stop</source>
         <translation>Detener</translation>
     </message>

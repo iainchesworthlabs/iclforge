@@ -16,10 +16,14 @@ namespace mkv = iclforge::containers::matroska;
 [[nodiscard]] Failure failure(mkv::MuxError error) {
     const auto status = [error] {
         switch (error) {
-            case mkv::MuxError::kNoFrames: return ICLFORGE_ERROR_MUX_NO_FRAMES;
-            case mkv::MuxError::kInvalidTrack: return ICLFORGE_ERROR_MUX_INVALID_TRACK;
-            case mkv::MuxError::kFrameTooLarge: return ICLFORGE_ERROR_MUX_FRAME_TOO_LARGE;
-            case mkv::MuxError::kInvalidOptions: return ICLFORGE_ERROR_MUX_INVALID_OPTIONS;
+            case mkv::MuxError::kNoFrames:
+                return ICLFORGE_ERROR_MUX_NO_FRAMES;
+            case mkv::MuxError::kInvalidTrack:
+                return ICLFORGE_ERROR_MUX_INVALID_TRACK;
+            case mkv::MuxError::kFrameTooLarge:
+                return ICLFORGE_ERROR_MUX_FRAME_TOO_LARGE;
+            case mkv::MuxError::kInvalidOptions:
+                return ICLFORGE_ERROR_MUX_INVALID_OPTIONS;
         }
         return ICLFORGE_ERROR_INTERNAL;
     }();
@@ -28,16 +32,24 @@ namespace mkv = iclforge::containers::matroska;
 
 [[nodiscard]] iclforge_status_t status_of(mkv::DemuxError error) {
     switch (error) {
-        case mkv::DemuxError::kNotMatroska: return ICLFORGE_ERROR_DEMUX_WRONG_FORMAT;
-        case mkv::DemuxError::kTruncated: return ICLFORGE_ERROR_DEMUX_TRUNCATED;
-        case mkv::DemuxError::kMalformed: return ICLFORGE_ERROR_DEMUX_MALFORMED;
-        case mkv::DemuxError::kNoAudioTrack: return ICLFORGE_ERROR_DEMUX_NO_AUDIO;
-        case mkv::DemuxError::kLimitExceeded: return ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED;
-        case mkv::DemuxError::kEncryptedTrack: return ICLFORGE_ERROR_DEMUX_ENCRYPTED;
+        case mkv::DemuxError::kNotMatroska:
+            return ICLFORGE_ERROR_DEMUX_WRONG_FORMAT;
+        case mkv::DemuxError::kTruncated:
+            return ICLFORGE_ERROR_DEMUX_TRUNCATED;
+        case mkv::DemuxError::kMalformed:
+            return ICLFORGE_ERROR_DEMUX_MALFORMED;
+        case mkv::DemuxError::kNoAudioTrack:
+            return ICLFORGE_ERROR_DEMUX_NO_AUDIO;
+        case mkv::DemuxError::kLimitExceeded:
+            return ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED;
+        case mkv::DemuxError::kEncryptedTrack:
+            return ICLFORGE_ERROR_DEMUX_ENCRYPTED;
         case mkv::DemuxError::kCompressedTrack:
             return ICLFORGE_ERROR_DEMUX_UNSUPPORTED_COMPRESSION;
-        case mkv::DemuxError::kMissingKey: return ICLFORGE_ERROR_DEMUX_MISSING_KEY;
-        case mkv::DemuxError::kWrongKey: return ICLFORGE_ERROR_DEMUX_WRONG_KEY;
+        case mkv::DemuxError::kMissingKey:
+            return ICLFORGE_ERROR_DEMUX_MISSING_KEY;
+        case mkv::DemuxError::kWrongKey:
+            return ICLFORGE_ERROR_DEMUX_WRONG_KEY;
         case mkv::DemuxError::kUnsupportedEncryption:
             return ICLFORGE_ERROR_DEMUX_UNSUPPORTED_ENCRYPTION;
     }
@@ -57,12 +69,17 @@ namespace mkv = iclforge::containers::matroska;
 
 [[nodiscard]] std::string_view codec_id_of(iclforge_container_codec_t codec) {
     switch (codec) {
-        case ICLFORGE_CONTAINER_CODEC_AC3: return mkv::kCodecAc3;
-        case ICLFORGE_CONTAINER_CODEC_EAC3: return mkv::kCodecEac3;
-        case ICLFORGE_CONTAINER_CODEC_TRUEHD: return mkv::kCodecTruehd;
-        case ICLFORGE_CONTAINER_CODEC_MLP: return mkv::kCodecMlp;
+        case ICLFORGE_CONTAINER_CODEC_AC3:
+            return mkv::kCodecAc3;
+        case ICLFORGE_CONTAINER_CODEC_EAC3:
+            return mkv::kCodecEac3;
+        case ICLFORGE_CONTAINER_CODEC_TRUEHD:
+            return mkv::kCodecTruehd;
+        case ICLFORGE_CONTAINER_CODEC_MLP:
+            return mkv::kCodecMlp;
         case ICLFORGE_CONTAINER_CODEC_AC4:
-        case ICLFORGE_CONTAINER_CODEC_OTHER: break;
+        case ICLFORGE_CONTAINER_CODEC_OTHER:
+            break;
     }
     return {};
 }
@@ -121,13 +138,13 @@ namespace mkv = iclforge::containers::matroska;
     out.codec_id = track.codec_id;
     out.language = track.language;
     for (const auto& other : skipped) {
-        out.others.push_back({.info = {.track = other.track_number,
-                                       .kind = static_cast<iclforge_container_track_kind_t>(
-                                           other.kind),
-                                       .codec = codec_of(other.codec_id),
-                                       .encrypted = other.encryption.has_value() ? 1 : 0},
-                              .codec_id = other.codec_id,
-                              .language = other.language});
+        out.others.push_back(
+            {.info = {.track = other.track_number,
+                      .kind = static_cast<iclforge_container_track_kind_t>(other.kind),
+                      .codec = codec_of(other.codec_id),
+                      .encrypted = other.encryption.has_value() ? 1 : 0},
+             .codec_id = other.codec_id,
+             .language = other.language});
     }
     return out;
 }

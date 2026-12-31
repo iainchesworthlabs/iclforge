@@ -18,10 +18,14 @@ namespace mp4 = iclforge::containers::mp4;
 [[nodiscard]] Failure failure(mp4::MuxError error) {
     const auto status = [error] {
         switch (error) {
-            case mp4::MuxError::kNoFrames: return ICLFORGE_ERROR_MUX_NO_FRAMES;
-            case mp4::MuxError::kInvalidTrack: return ICLFORGE_ERROR_MUX_INVALID_TRACK;
-            case mp4::MuxError::kFileTooLarge: return ICLFORGE_ERROR_MUX_FILE_TOO_LARGE;
-            case mp4::MuxError::kInvalidOptions: return ICLFORGE_ERROR_MUX_INVALID_OPTIONS;
+            case mp4::MuxError::kNoFrames:
+                return ICLFORGE_ERROR_MUX_NO_FRAMES;
+            case mp4::MuxError::kInvalidTrack:
+                return ICLFORGE_ERROR_MUX_INVALID_TRACK;
+            case mp4::MuxError::kFileTooLarge:
+                return ICLFORGE_ERROR_MUX_FILE_TOO_LARGE;
+            case mp4::MuxError::kInvalidOptions:
+                return ICLFORGE_ERROR_MUX_INVALID_OPTIONS;
         }
         return ICLFORGE_ERROR_INTERNAL;
     }();
@@ -30,15 +34,24 @@ namespace mp4 = iclforge::containers::mp4;
 
 [[nodiscard]] iclforge_status_t status_of(mp4::DemuxError error) {
     switch (error) {
-        case mp4::DemuxError::kNotIsobmff: return ICLFORGE_ERROR_DEMUX_WRONG_FORMAT;
-        case mp4::DemuxError::kTruncated: return ICLFORGE_ERROR_DEMUX_TRUNCATED;
-        case mp4::DemuxError::kMalformed: return ICLFORGE_ERROR_DEMUX_MALFORMED;
-        case mp4::DemuxError::kNoAudioTrack: return ICLFORGE_ERROR_DEMUX_NO_AUDIO;
-        case mp4::DemuxError::kLimitExceeded: return ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED;
-        case mp4::DemuxError::kMoovAfterMdat: return ICLFORGE_ERROR_DEMUX_INDEX_AT_END;
-        case mp4::DemuxError::kProtectedTrack: return ICLFORGE_ERROR_DEMUX_ENCRYPTED;
-        case mp4::DemuxError::kMissingKey: return ICLFORGE_ERROR_DEMUX_MISSING_KEY;
-        case mp4::DemuxError::kWrongKey: return ICLFORGE_ERROR_DEMUX_WRONG_KEY;
+        case mp4::DemuxError::kNotIsobmff:
+            return ICLFORGE_ERROR_DEMUX_WRONG_FORMAT;
+        case mp4::DemuxError::kTruncated:
+            return ICLFORGE_ERROR_DEMUX_TRUNCATED;
+        case mp4::DemuxError::kMalformed:
+            return ICLFORGE_ERROR_DEMUX_MALFORMED;
+        case mp4::DemuxError::kNoAudioTrack:
+            return ICLFORGE_ERROR_DEMUX_NO_AUDIO;
+        case mp4::DemuxError::kLimitExceeded:
+            return ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED;
+        case mp4::DemuxError::kMoovAfterMdat:
+            return ICLFORGE_ERROR_DEMUX_INDEX_AT_END;
+        case mp4::DemuxError::kProtectedTrack:
+            return ICLFORGE_ERROR_DEMUX_ENCRYPTED;
+        case mp4::DemuxError::kMissingKey:
+            return ICLFORGE_ERROR_DEMUX_MISSING_KEY;
+        case mp4::DemuxError::kWrongKey:
+            return ICLFORGE_ERROR_DEMUX_WRONG_KEY;
         case mp4::DemuxError::kUnsupportedProtection:
             return ICLFORGE_ERROR_DEMUX_UNSUPPORTED_ENCRYPTION;
     }
@@ -54,12 +67,17 @@ namespace mp4 = iclforge::containers::mp4;
 
 [[nodiscard]] std::string_view codec_id_of(iclforge_container_codec_t codec) {
     switch (codec) {
-        case ICLFORGE_CONTAINER_CODEC_AC3: return mp4::kCodecAc3;
-        case ICLFORGE_CONTAINER_CODEC_EAC3: return mp4::kCodecEac3;
-        case ICLFORGE_CONTAINER_CODEC_AC4: return mp4::kCodecAc4;
-        case ICLFORGE_CONTAINER_CODEC_TRUEHD: return mp4::kCodecTruehd;
+        case ICLFORGE_CONTAINER_CODEC_AC3:
+            return mp4::kCodecAc3;
+        case ICLFORGE_CONTAINER_CODEC_EAC3:
+            return mp4::kCodecEac3;
+        case ICLFORGE_CONTAINER_CODEC_AC4:
+            return mp4::kCodecAc4;
+        case ICLFORGE_CONTAINER_CODEC_TRUEHD:
+            return mp4::kCodecTruehd;
         case ICLFORGE_CONTAINER_CODEC_MLP:
-        case ICLFORGE_CONTAINER_CODEC_OTHER: break;
+        case ICLFORGE_CONTAINER_CODEC_OTHER:
+            break;
     }
     return {};
 }
@@ -93,7 +111,8 @@ namespace mp4 = iclforge::containers::mp4;
     out.frames_per_fragment = options.frames_per_fragment;
     out.object_audio_brand = options.object_audio_brand != 0;
     out.playlist_window_segments = 1;  // nothing here reads the window, so it keeps the least
-    // An empty name between two commas is refused with the other names that are not four characters.
+    // An empty name between two commas is refused with the other names that are not four
+    // characters.
     for (std::string_view rest = options.brands != nullptr ? options.brands : ""; !rest.empty();) {
         const auto comma = rest.find(',');
         out.brands.emplace_back(rest.substr(0, comma));
@@ -132,13 +151,13 @@ namespace mp4 = iclforge::containers::mp4;
                              .media_rate = static_cast<double>(edit.media_rate) / 65536.0});
     }
     for (const auto& other : skipped) {
-        out.others.push_back({.info = {.track = other.track_id,
-                                       .kind = static_cast<iclforge_container_track_kind_t>(
-                                           other.kind),
-                                       .codec = codec_of(other.codec_id),
-                                       .encrypted = other.protection.has_value() ? 1 : 0},
-                              .codec_id = other.codec_id,
-                              .language = other.language});
+        out.others.push_back(
+            {.info = {.track = other.track_id,
+                      .kind = static_cast<iclforge_container_track_kind_t>(other.kind),
+                      .codec = codec_of(other.codec_id),
+                      .encrypted = other.protection.has_value() ? 1 : 0},
+             .codec_id = other.codec_id,
+             .language = other.language});
     }
     return out;
 }

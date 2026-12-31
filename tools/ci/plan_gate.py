@@ -19,6 +19,9 @@ ready for `$GITHUB_OUTPUT`:
     compare    true when the change touches the library (COMPARE_PREFIXES), so a queue entry
                also runs the performance and memory comparisons (_compare.yml); the
                workflow decides whether the event is one that runs them
+    abi        true when the change can alter what the shared libraries export (`compare`'s
+               libraries, and ABI_PREFIXES), so a queue entry also runs the ABI gate (_abi.yml);
+               the workflow decides whether the event is one that runs it
     esp        true when the change touches the ESP32 sinks' profiles, their Kconfig or
                their fragments (ESP_PREFIXES), so the gate configures every profile
                in the IDF container and holds it to its definition (_profiles.yml);
@@ -68,6 +71,7 @@ DOCS_SUFFIX = ".md"
 # GUI included, so it never takes the skip paths below.
 GATE_MACHINERY = (
     ".github/workflows/pr-gate.yml",
+    ".github/workflows/_abi.yml",
     ".github/workflows/_compare.yml",
     ".github/workflows/_static.yml",
     ".github/workflows/_toolchain-versions.yml",
@@ -104,6 +108,18 @@ ESP_IMAGE_PREFIXES = (
 # and are tests all the same.
 COMPARE_KINDS = ("library", "vendored")
 LIBRARY_CONSUMERS = re.compile(r"^libs/[^/]+/(?:tests|fuzz)/")
+
+# What else can change the exported interface of the libraries, or what the ABI gate makes of it:
+# the build rules (SOVERSION, visibility, the options) and the gate's lists and scripts.
+ABI_PREFIXES = (
+    "CMakeLists.txt",
+    "CMakePresets.json",
+    "cmake/",
+    "tools/ci/abi-allowlist/",
+    "tools/ci/abi-suppressions.ini",
+    "tools/ci/abi_base.py",
+    "tools/ci/check_abi_symbols.py",
+)
 
 # Trees a Linux C++ build has nothing to say about. Their own lanes run in the
 # post-merge verification (docs/ci-agentic.md), and the static checks already
@@ -206,6 +222,7 @@ def plan(
             "docs_only": "false",
             "machinery": "false",
             "compare": "false",
+            "abi": "false",
             "esp": "true",
             "esp_reason": "full run (queue entry, push to main or dispatch)",
             "esp_size": "true",
@@ -218,6 +235,7 @@ def plan(
     all_docs = True
     machinery = False
     compare = False
+    abi = False
     esp_reason = ""
     esp_size_reason = ""
     build_reason = ""
@@ -232,6 +250,8 @@ def plan(
         if _is_docs(path):
             continue
         all_docs = False
+        if path.startswith(ABI_PREFIXES):
+            abi = True
         if path.startswith(ESP_PREFIXES):
             esp_reason = esp_reason or path
         if path.startswith(ESP_IMAGE_PREFIXES) and not LIBRARY_CONSUMERS.match(path):
@@ -282,6 +302,7 @@ def plan(
             "docs_only": "false",
             "machinery": "false",
             "compare": "false",
+            "abi": "false",
             "esp": "true",
             "esp_reason": "no file list; running everything",
             "esp_size": "true",
@@ -297,6 +318,7 @@ def plan(
             "docs_only": "true",
             "machinery": "false",
             "compare": "false",
+            "abi": "false",
             "esp": "false",
             "esp_reason": "",
             "esp_size": "false",
@@ -314,6 +336,7 @@ def plan(
         "docs_only": "false",
         "machinery": "true" if machinery else "false",
         "compare": "true" if compare else "false",
+        "abi": "true" if compare or abi else "false",
         "esp": "true" if esp_reason else "false",
         "esp_reason": esp_reason,
         "esp_size": "true" if esp_size_reason else "false",
@@ -348,6 +371,7 @@ def main(argv: list[str]) -> int:
         "docs_only",
         "machinery",
         "compare",
+        "abi",
         "esp",
         "esp_size",
         "reason",

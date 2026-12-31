@@ -1,0 +1,343 @@
+# The ABI gate: the shared libraries of this commit against a release, and against the reviewed
+# lists of exported symbols. Two callers:
+#
+#   pr-gate.yml    a merge queue entry that changes what the libraries export (plan_gate.py's
+#                  `abi`), so an incompatible change stops before it is on main; and a pull
+#                  request that changes the gate's own machinery
+#   _ci-core.yml   the nightly run, which also keeps the build of the release for the queue
+#
+# Two independent checks, both on the libraries of config-linux-llvm-shared (Debug, so with DWARF):
+#   - abidiff: does HEAD change anything that abigail sees in the public interface of a library
+#     that existed at the comparison point.
+#   - check_abi_symbols.py: is the set of exported dynamic symbols (nm -D --defined-only, which is
+#     what CXX_VISIBILITY_PRESET hidden leaves) still the one in tools/ci/abi-allowlist/.
+#
+# What fails the job. ABI_ENFORCE is the single switch, and tools/release/freeze_abi.py sets it to
+# 'true' with the API freeze. From then:
+#   - an exported symbol that is not in its list, or is missing, fails;
+#   - an incompatible change against a release from v1.0.0 on fails. Against a 0.x release or a
+#     release candidate it only reports, because those promise nothing (tools/ci/abi_base.py).
+# Until then both checks write to the job summary and the job is green. It is not
+# continue-on-error: that would show a red job that blocks nothing, and would hide a broken build
+# among the expected changes. With the switch, anything unexpected here is red.
+#
+# abidiff fails only on ABIDIFF_ABI_INCOMPATIBLE_CHANGE (exit bit 8). An addition sets bit 4 alone
+# and passes, because a minor release may add. Bit 1 is abidiff itself failing, which is a broken
+# check and always fails.
+name: Reusable ABI Gate
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: 'Runner labels as a JSON array, e.g. ["ubuntu-latest"].'
+        type: string
+        required: true
+      vcpkg_commit:
+        description: "needs.toolchain-versions.outputs.vcpkg_commit, at the call site."
+        type: string
+        required: true
+      llvm_version:
+        description: "needs.toolchain-versions.outputs.llvm_version: a step name and the cache key."
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  abi:
+    name: ABI gate
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    container: ubuntu:26.04
+    timeout-minutes: 60
+    env:
+      # The API freeze sets this to 'true' (tools/release/freeze_abi.py). Nothing else in this
+      # job needs to change.
+      ABI_ENFORCE: 'false'
+      LIBRARIES_ONLY: >-
+        -DICLFORGE_BUILD_CLI=OFF -DICLFORGE_BUILD_TESTS=OFF -DICLFORGE_BUILD_EXAMPLES=OFF
+        -DICLFORGE_BUILD_HEARTH=OFF -DICLFORGE_BUILD_GUI=OFF -DVCPKG_MANIFEST_FEATURES=
+    steps:
+      - name: Bootstrap container
+        run: |
+          set -eu
+          export DEBIAN_FRONTEND=noninteractive
+          attempt=1
+          until apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+            abigail-tools build-essential ca-certificates cmake curl git gnupg lsb-release \
+            ninja-build pkg-config python3 software-properties-common tar unzip wget zip
+          do
+            echo "::warning title=apt-get::attempt $attempt of 3 failed"
+            [ "$attempt" -lt 3 ] || exit 1
+            attempt=$((attempt + 1))
+            sleep 30
+          done
+
+      # fetch-depth: 0 so the comparison point (a merge base on a PR, the
+      # last release tag otherwise) and its history are in the object store
+      # for the worktree below - the default shallow clone has neither.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install LLVM ${{ inputs.llvm_version }}
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
+
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          vcpkg-commit: ${{ inputs.vcpkg_commit }}
+
+      # A pull request is compared with its merge base: what does this change do to the ABI.
+      # Every other run is compared with a release, which abi_base.py chooses, and only that
+      # comparison can break a promise. On a pull_request event the checked-out HEAD is the
+      # merge commit, so BASE_SHA is normally the answer itself; asking git keeps it right if
+      # GitHub hands over a base tip that has moved on.
+      - name: Resolve the comparison point
+        id: base
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory '*'
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            ref="$(git merge-base "$BASE_SHA" HEAD)"
+            label="merge base $(git rev-parse --short "$ref")"
+            promised=false
+          else
+            chosen="$(git tag -l 'v*' | python3 tools/ci/abi_base.py)"
+            ref="$(sed -n 's/^ref=//p' <<<"$chosen")"
+            promised="$(sed -n 's/^promised=//p' <<<"$chosen")"
+            label="$ref"
+          fi
+          if [ -z "$ref" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "No release to compare with."
+            exit 0
+          fi
+          {
+            echo "skip=false"
+            echo "ref=$ref"
+            echo "sha=$(git rev-parse "$ref^{commit}")"
+            echo "label=$label"
+            echo "promised=$promised"
+          } >> "$GITHUB_OUTPUT"
+          echo "Comparing HEAD with $label (promised: $promised)"
+
+      # The libraries of a release do not change, so its build is kept: the nightly run on main
+      # saves it, and a queue entry, which can read main's caches, restores it. A merge base is
+      # used once and is not kept.
+      - name: Restore the libraries of the comparison point
+        if: steps.base.outputs.skip == 'false' && github.event_name != 'pull_request'
+        id: base-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/abi-base
+          key: abi-base-${{ runner.arch }}-llvm${{ inputs.llvm_version }}-${{ steps.base.outputs.sha }}
+
+      # The libraries alone: the nightly Linux LLVM leg builds and tests everything else
+      # against them.
+      - name: Build HEAD (config-linux-llvm-shared)
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -ra options <<<"$LIBRARIES_ONLY"
+          cmake --preset config-linux-llvm-shared "${options[@]}"
+          cmake --build build/config-linux-llvm-shared -- -k 0
+
+      # A worktree, as _compare.yml builds its base: this checkout's build tree stays as it is.
+      # The libraries are then copied into this checkout, where the cache steps can name them.
+      - name: Build the comparison point (config-linux-llvm-shared)
+        if: steps.base.outputs.skip == 'false' && steps.base-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          BASE_REF: ${{ steps.base.outputs.ref }}
+        run: |
+          set -euo pipefail
+          read -ra options <<<"$LIBRARIES_ONLY"
+          rm -rf build/abi-base
+          mkdir -p build/abi-base
+          kept="$PWD/build/abi-base"
+          git worktree add --detach ../abi-base "$BASE_REF"
+          cd ../abi-base
+          cmake --preset config-linux-llvm-shared "${options[@]}"
+          cmake --build build/config-linux-llvm-shared -- -k 0
+          cd build/config-linux-llvm-shared
+          find libs -name '*.so' -exec cp -L --parents {} "$kept" \;
+
+      - name: Save the libraries of the comparison point
+        if: >-
+          steps.base.outputs.skip == 'false' && github.event_name != 'pull_request'
+          && github.ref == 'refs/heads/main' && steps.base-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/abi-base
+          key: abi-base-${{ runner.arch }}-llvm${{ inputs.llvm_version }}-${{ steps.base.outputs.sha }}
+
+      # Both steps below discover libraries dynamically - `find .../libs -name '*.so'` - rather
+      # than a hardcoded `for lib in ...` list: this project's own SHARED targets each produce a
+      # bare, unversioned libFOO.so symlink (alongside the real, version-suffixed libFOO.so.X.Y.Z)
+      # directly in the build tree under libs/<component>/, with no install step needed to see it.
+      # (src/<component>/ before the move to libs/, which is what an older comparison point
+      # has, so each build is searched in whichever of the two it has.)
+      # Scoped to those directories specifically - not the whole build tree - so a FetchContent'd
+      # third-party dependency's own .so (e.g. a hypothetical libadm.so, if ICLFORGE_BUILD_ADM
+      # were ever turned on for this preset) is never picked up: those build under .../_deps/,
+      # a disjoint subtree, and this project never install()s them in their own right regardless.
+      # A hardcoded list is exactly what let libac3iab.so go uncovered by both steps below (and
+      # unrepresented in tools/ci/abi-allowlist/) from the day ac3iab landed until this fix.
+      - name: abidiff each shared library against the comparison point
+        if: steps.base.outputs.skip == 'false'
+        shell: bash
+        env:
+          BASE_LABEL: ${{ steps.base.outputs.label }}
+          PROMISED: ${{ steps.base.outputs.promised }}
+        run: |
+          set -uo pipefail
+          fence='```'
+          {
+            echo "## ABI diff vs $BASE_LABEL"
+            echo
+            if [ "$ABI_ENFORCE" != "true" ] || [ "$PROMISED" != "true" ]; then
+              echo "_Advisory: there is no ABI promise against $BASE_LABEL."
+              echo "This reports; it does not fail the build._"
+              echo
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # tools/ci/abi-suppressions.ini drops the libstdc++/runtime
+          # template instantiations that are not part of any ABI this
+          # project controls - see that file's header for why they show up
+          # in the first place.
+          errors=0
+          incompatible=0
+          changed=0
+          # find_so <build dir> <find arguments>: the library directories of one build.
+          # An absent directory is not a failure: the step runs under bash -e, and a
+          # `[ -d ] && find` that ends the function with the test's status 1 would end the
+          # step at the first assignment from it (a release from before the
+          # move to libs/ has src/ alone). tools/ci/test_abi_find_so.py runs this function.
+          find_so() {
+            local build="$1" dir
+            shift
+            for dir in libs src; do
+              if [ -d "$build/$dir" ]; then
+                find "$build/$dir" "$@"
+              fi
+            done
+          }
+          mapfile -t libs < <(
+            { find_so build/config-linux-llvm-shared -name '*.so' -exec basename {} \;
+              find_so build/abi-base -name '*.so' -exec basename {} \;
+            } 2>/dev/null | sort -u)
+          for lib in "${libs[@]}"; do
+            head_lib="$(find_so build/config-linux-llvm-shared -name "$lib" -print | head -n 1)"
+            base_lib="$(find_so build/abi-base -name "$lib" -print | head -n 1)"
+            if [ -z "$head_lib" ]; then
+              echo "### $lib" >> "$GITHUB_STEP_SUMMARY"
+              echo "(not built at HEAD)" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if [ -z "$base_lib" ]; then
+              echo "### $lib" >> "$GITHUB_STEP_SUMMARY"
+              echo "(not present at $BASE_LABEL - new library)" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            out="$(abidiff --suppressions tools/ci/abi-suppressions.ini \
+                     "$base_lib" "$head_lib" 2>&1)" && rc=0 || rc=$?
+
+            # abidiff's exit status is a bitfield: 1 ABIDIFF_ERROR,
+            # 4 ABIDIFF_ABI_CHANGE, 8 ABIDIFF_ABI_INCOMPATIBLE_CHANGE.
+            if [ "$(( rc & 1 ))" -ne 0 ]; then
+              errors=1
+              verdict="abidiff errored"
+            elif [ "$(( rc & 8 ))" -ne 0 ]; then
+              incompatible=1
+              verdict="incompatible change"
+            elif [ "$(( rc & 4 ))" -ne 0 ]; then
+              changed=1
+              verdict="additive change"
+            else
+              verdict="no change"
+            fi
+
+            echo "$lib: $verdict"
+            echo "### $lib - $verdict" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$rc" -ne 0 ]; then
+              echo "$out"
+              {
+                echo "$fence"
+                echo "$out"
+                echo "$fence"
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+          if [ "$errors" -ne 0 ]; then
+            echo "::error title=ABI gate::abidiff failed to run - that is a broken check, not a finding about the code."
+            exit 1
+          fi
+          if [ "$incompatible" -ne 0 ]; then
+            if [ "$ABI_ENFORCE" = "true" ] && [ "$PROMISED" = "true" ]; then
+              echo "::error title=ABI gate::Incompatible ABI change vs $BASE_LABEL."
+              exit 1
+            fi
+            echo "::notice title=ABI gate::Incompatible ABI change vs $BASE_LABEL - advisory, because nothing is promised against it."
+          elif [ "$changed" -ne 0 ]; then
+            echo "::notice title=ABI gate::Additive ABI change vs $BASE_LABEL - passes even when enforcing."
+          fi
+          exit 0
+
+      - name: Exported-symbol allowlist check
+        # Independent of the abidiff step above (see this job's header
+        # comment) - must run even when abidiff already reported a diff,
+        # which pre-1.0 it does on plenty of PRs. Without this, GitHub
+        # Actions' default success()-only condition means an abidiff failure
+        # silently skips the one check here that catches a real regression.
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          fence='```'
+          libs=()
+          while IFS= read -r found; do
+            libs+=(--lib "$found")
+          done < <(find build/config-linux-llvm-shared/libs -name '*.so' | sort)
+          if [ "${#libs[@]}" -eq 0 ]; then
+            echo "::error title=ABI gate::No shared libraries were built - nothing to check."
+            exit 1
+          fi
+          out="$(python3 tools/ci/check_abi_symbols.py \
+                   --allowlist-dir tools/ci/abi-allowlist "${libs[@]}" 2>&1)" && rc=0 || rc=$?
+          echo "$out"
+          {
+            echo "## Exported-symbol allowlist"
+            echo
+            echo "$fence"
+            echo "$out"
+            echo "$fence"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$ABI_ENFORCE" = "true" ]; then
+            echo "::error title=ABI gate::Exported symbols no longer match the allowlist."
+            exit 1
+          fi
+          echo "::notice title=ABI gate::Exported symbols no longer match the allowlist - advisory pre-1.0, would fail once ABI_ENFORCE is true. Regenerate with --update if the change is deliberate."
+          exit 0
+
+      # Saved even when a step above failed, so the packages vcpkg had already
+      # built survive for the next attempt (actions/cache's own post-job save
+      # runs only on success). continue-on-error: a cache that cannot be saved
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
+      - name: Save vcpkg caches
+        if: always()
+        continue-on-error: true
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49

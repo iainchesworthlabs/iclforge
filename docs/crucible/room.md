@@ -148,14 +148,12 @@ receiver uses it. The bed of the encoder uses each object as a point. Thus the s
 decodes its own stream. With the keyboard, `Left` and `Right` change it by 5%, or by 1% with `Shift`. `Home` sets a point,
 and `End` sets the full room.
 
-**There are three ways to put an application back in the bed**:
+**There are four ways to put an application back in the bed**:
 
 - Click **Send to bed**.
 - Double-click the marker.
+- Drag the marker to the bed. The border of the bed changes colour when you can release it.
 - Press `Delete` or `Backspace` while the room has the focus.
-
-The text in the bed also tells you to drag a marker back to it. This does not operate at this time, because that part of the
-code is not complete.
 
 ## 03 The bed, and the ten slots
 

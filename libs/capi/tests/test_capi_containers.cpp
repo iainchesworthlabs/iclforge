@@ -270,7 +270,8 @@ Bytes protected_file(std::string_view name) {
     return read_file(std::string{ICLFORGE_PROTECTED_DIR} + "/" + std::string{name});
 }
 
-constexpr std::string_view kKey = "a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90:00112233445566778899aabbccddeeff";
+constexpr std::string_view kKey =
+    "a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90:00112233445566778899aabbccddeeff";
 constexpr std::string_view kWrongKey =
     "a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90:00112233445566778899aabbccddeefe";
 constexpr std::string_view kSampleAes =
@@ -475,24 +476,23 @@ TEST_CASE("a transport stream from C is the C++ library's, with the stream's own
 
         const auto cpp_scan = iclforge::ac3::io::scan(std::as_bytes(std::span{stream}));
         REQUIRE(cpp_scan.has_value());
-        const ts::ServiceInfo cpp_service{.bsmod = cpp_scan->bsmod,
-                                          .bsmod_present = cpp_scan->bsmod_present,
-                                          .acmod = static_cast<int>(cpp_scan->acmod),
-                                          .lfe = cpp_scan->lfe,
-                                          .channels = cpp_scan->channels,
-                                          .bsid = cpp_scan->bsid,
-                                          .dsurmod = cpp_scan->dsurmod,
-                                          .bit_rate_code = cpp_scan->bit_rate_code,
-                                          .sample_rate_code =
-                                              static_cast<int>(cpp_scan->sample_rate),
-                                          .mainid = 3,
-                                          .priority = 1};
-        const auto expected =
-            ts::mux(ts::AudioTrack{.codec = ts::AudioCodec::kAc3, .service = cpp_service},
-                    frames.views(),
-                    container == ICLFORGE_CONTAINER_M2TS
-                        ? ts::m2ts_options()
-                        : ts::MuxOptions{.profile = ts::BroadcastProfile::kAtsc});
+        const ts::ServiceInfo cpp_service{
+            .bsmod = cpp_scan->bsmod,
+            .bsmod_present = cpp_scan->bsmod_present,
+            .acmod = static_cast<int>(cpp_scan->acmod),
+            .lfe = cpp_scan->lfe,
+            .channels = cpp_scan->channels,
+            .bsid = cpp_scan->bsid,
+            .dsurmod = cpp_scan->dsurmod,
+            .bit_rate_code = cpp_scan->bit_rate_code,
+            .sample_rate_code = static_cast<int>(cpp_scan->sample_rate),
+            .mainid = 3,
+            .priority = 1};
+        const auto expected = ts::mux(
+            ts::AudioTrack{.codec = ts::AudioCodec::kAc3, .service = cpp_service}, frames.views(),
+            container == ICLFORGE_CONTAINER_M2TS
+                ? ts::m2ts_options()
+                : ts::MuxOptions{.profile = ts::BroadcastProfile::kAtsc});
         REQUIRE(expected.has_value());
         CHECK(file == from_std(*expected));
         CHECK(file == mux_piecewise(container, track, &options, frames));
@@ -607,8 +607,8 @@ TEST_CASE("the container functions refuse what they cannot use", "[capi][contain
                             &out);
     };
 
-    CHECK(iclforge_mux(ICLFORGE_CONTAINER_MATROSKA, nullptr, nullptr, pointers.data(),
-                       sizes.data(), 2, nullptr, &out) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    CHECK(iclforge_mux(ICLFORGE_CONTAINER_MATROSKA, nullptr, nullptr, pointers.data(), sizes.data(),
+                       2, nullptr, &out) == ICLFORGE_ERROR_INVALID_ARGUMENT);
     CHECK(iclforge_mux(ICLFORGE_CONTAINER_MATROSKA, &track, nullptr, nullptr, sizes.data(), 2,
                        nullptr, &out) == ICLFORGE_ERROR_INVALID_ARGUMENT);
     CHECK(iclforge_mux(ICLFORGE_CONTAINER_MATROSKA, &track, nullptr, pointers.data(), sizes.data(),
@@ -626,6 +626,12 @@ TEST_CASE("the container functions refuse what they cannot use", "[capi][contain
     iclforge_mux_options_init(&options, ICLFORGE_CONTAINER_MPEGTS);
     options.ts_audio_pid = options.ts_pmt_pid;
     CHECK(mux(ICLFORGE_CONTAINER_MPEGTS, &options) == ICLFORGE_ERROR_MUX_INVALID_OPTIONS);
+    iclforge_mux_options_init(&options, ICLFORGE_CONTAINER_MPEGTS);
+    options.reserved[0] = 1;
+    CHECK(mux(ICLFORGE_CONTAINER_MPEGTS, &options) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    track.reserved[0] = 1;
+    CHECK(mux(ICLFORGE_CONTAINER_MPEGTS, nullptr) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    track.reserved[0] = 0;
     CHECK(out == nullptr);
 
     iclforge_muxer_t* muxer = nullptr;
@@ -640,8 +646,8 @@ TEST_CASE("the container functions refuse what they cannot use", "[capi][contain
 
     const Bytes junk(4096, 0x55);
     iclforge_demuxed_t* demuxed = nullptr;
-    for (const auto container : {ICLFORGE_CONTAINER_MATROSKA, ICLFORGE_CONTAINER_MP4,
-                                 ICLFORGE_CONTAINER_MPEGTS}) {
+    for (const auto container :
+         {ICLFORGE_CONTAINER_MATROSKA, ICLFORGE_CONTAINER_MP4, ICLFORGE_CONTAINER_MPEGTS}) {
         INFO(static_cast<int>(container));
         CHECK(iclforge_demux(container, junk.data(), junk.size(), nullptr, &demuxed, &out) ==
               ICLFORGE_ERROR_DEMUX_WRONG_FORMAT);
@@ -726,8 +732,8 @@ TEST_CASE("metadata of a finished stream is edited in place", "[capi][metadata]"
         CHECK(summary.added_bytes == 0);
 
         auto expected = original;
-        REQUIRE(iclforge::ac3::io::edit_stream_metadata(
-                    std::as_writable_bytes(std::span{expected}), {.dialnorm = 24})
+        REQUIRE(iclforge::ac3::io::edit_stream_metadata(std::as_writable_bytes(std::span{expected}),
+                                                        {.dialnorm = 24})
                     .has_value());
         CHECK(edited == expected);
 

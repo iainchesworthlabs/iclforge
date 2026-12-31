@@ -10,7 +10,7 @@
 #                  reference; the Qt GUI too when the change touches it)
 #   merge queue    the same on the merged tree, with Qt always, plus Windows MSVC,
 #                  plus the performance and memory comparisons for an entry that
-#                  changes src/ (_compare.yml)
+#                  changes src/ (_compare.yml) and the ABI gate (_abi.yml)
 #   push to main   the same jobs again, only to save the compiler caches every
 #                  other run restores from (cache entries are only visible to
 #                  runs on the branch that saved them, and to pull requests
@@ -94,6 +94,7 @@ jobs:
       compare_pr: ${{ steps.plan.outputs.compare_pr }}
       esp: ${{ steps.plan.outputs.esp }}
       esp_size: ${{ steps.plan.outputs.esp_size }}
+      abi: ${{ steps.plan.outputs.abi }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,9 +168,9 @@ jobs:
               args=(--force-all) ;;
           esac
           printf '%s\n' "$files" | python3 tools/ci/plan_gate.py "${args[@]}" > plan.out
-          # The planner's `compare` is only half the answer (whether the change touches
-          # the library); the event decides the rest, below.
-          sed '/^compare=/d' plan.out >> "$GITHUB_OUTPUT"
+          # The planner's `compare` and `abi` are only half the answer (whether the change
+          # touches the library); the event decides the rest, below.
+          sed -e '/^compare=/d' -e '/^abi=/d' plan.out >> "$GITHUB_OUTPUT"
           build="$(sed -n 's/^build=//p' plan.out)"
           gui="$(sed -n 's/^gui=//p' plan.out)"
           docs_only="$(sed -n 's/^docs_only=//p' plan.out)"
@@ -210,6 +211,14 @@ jobs:
               compare_pr="$INPUT_COMPARE_PR" ;;
           esac
           if [ "$build" != true ]; then compare=false; fi
+          # The ABI gate: a queue entry that can change what the libraries export, on request
+          # with the comparisons, and a change to the gate itself, for Windows' reason above.
+          abi=false
+          if [ "$EVENT_NAME" = merge_group ]; then abi="$(sed -n 's/^abi=//p' plan.out)"; fi
+          if [ "$WANT_COMPARE" = true ] || { [ "$machinery" = true ] && [ "$EVENT_NAME" = pull_request ]; }; then
+            abi=true
+          fi
+          echo "abi=$abi" >> "$GITHUB_OUTPUT"
           {
             echo "compare=$compare"
             echo "compare_base=$compare_base"
@@ -224,6 +233,7 @@ jobs:
             echo "| Qt GUI | ${gui} (${gui_reason:-not needed}) |"
             echo "| Windows MSVC | ${windows} |"
             echo "| Performance and memory comparisons | ${compare}${compare_pr:+ (pull request ${compare_pr})} |"
+            echo "| ABI gate | ${abi} |"
             echo "| Documentation only | ${docs_only} |"
             echo "| ESP32 profiles (configure-only guard) | $(sed -n 's/^esp=//p' plan.out) ($(sed -n 's/^esp_reason=//p' plan.out)) |"
             echo "| ESP32 4 MB C6 image against its slot | $(sed -n 's/^esp_size=//p' plan.out) ($(sed -n 's/^esp_size_reason=//p' plan.out)) |"
@@ -281,7 +291,7 @@ jobs:
   toolchain-versions:
     name: Toolchain versions
     needs: plan
-    if: needs.plan.outputs.build == 'true'
+    if: needs.plan.outputs.build == 'true' || needs.plan.outputs.abi == 'true'
     uses: ./.github/workflows/_toolchain-versions.yml
     permissions:
       contents: read
@@ -578,13 +588,27 @@ jobs:
       base_sha: ${{ needs.plan.outputs.compare_base }}
       pr_number: ${{ needs.plan.outputs.compare_pr }}
 
+  # The exported interface of the shared libraries against the last release and the reviewed
+  # symbol lists (_abi.yml), before the entry is on main.
+  abi:
+    name: ABI
+    needs: [plan, toolchain-versions]
+    if: needs.plan.outputs.abi == 'true'
+    uses: ./.github/workflows/_abi.yml
+    permissions:
+      contents: read
+    with:
+      runner: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && '["ubuntu-latest"]' || vars.GATE_RUNNER_JSON || '["ubuntu-latest"]' }}
+      vcpkg_commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
+      llvm_version: ${{ needs.toolchain-versions.outputs.llvm_version }}
+
   # The one check branch protection points at. It fails closed: a job that was
   # meant to run and was skipped is a failure here, not a pass. Skipped is only
   # a pass for a job the plan did not ask for.
   ci-status:
     name: CI Status
     if: ${{ !cancelled() }}
-    needs: [plan, branch-name, static, toolchain-versions, linux-gcc, windows-msvc, compare, profiles, esp-size]
+    needs: [plan, branch-name, static, toolchain-versions, linux-gcc, windows-msvc, compare, abi, profiles, esp-size]
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && fromJSON('["ubuntu-latest"]') || fromJSON(vars.GATE_RUNNER_JSON || '["ubuntu-latest"]') }}
     timeout-minutes: 5
     steps:
@@ -598,11 +622,13 @@ jobs:
           R_LINUX: ${{ needs.linux-gcc.result }}
           R_WINDOWS: ${{ needs.windows-msvc.result }}
           R_COMPARE: ${{ needs.compare.result }}
+          R_ABI: ${{ needs.abi.result }}
           R_PROFILES: ${{ needs.profiles.result }}
           R_ESP_SIZE: ${{ needs.esp-size.result }}
           WANT_BUILD: ${{ needs.plan.outputs.build }}
           WANT_WINDOWS: ${{ needs.plan.outputs.windows }}
           WANT_COMPARE: ${{ needs.plan.outputs.compare }}
+          WANT_ABI: ${{ needs.plan.outputs.abi }}
           WANT_ESP: ${{ needs.plan.outputs.esp }}
           WANT_ESP_SIZE: ${{ needs.plan.outputs.esp_size }}
           EVENT_NAME: ${{ github.event_name }}
@@ -627,10 +653,11 @@ jobs:
           check plan "$R_PLAN" true
           check branch-name "$R_BRANCH" "$([ "$EVENT_NAME" = pull_request ] && echo true || echo false)"
           check static "$R_STATIC" "$([ "$EVENT_NAME" != push ] && echo true || echo false)"
-          check toolchain-versions "$R_TOOLCHAIN" "$([ "$WANT_BUILD" = true ] && echo true || echo false)"
+          check toolchain-versions "$R_TOOLCHAIN" "$([ "$WANT_BUILD" = true ] || [ "$WANT_ABI" = true ] && echo true || echo false)"
           check linux-gcc "$R_LINUX" "$([ "$WANT_BUILD" = true ] && echo true || echo false)"
           check windows-msvc "$R_WINDOWS" "$([ "$WANT_WINDOWS" = true ] && echo true || echo false)"
           check compare "$R_COMPARE" "$([ "$WANT_COMPARE" = true ] && echo true || echo false)"
+          check abi "$R_ABI" "$([ "$WANT_ABI" = true ] && echo true || echo false)"
           check profiles "$R_PROFILES" "$([ "$WANT_ESP" = true ] && echo true || echo false)"
           check esp-size "$R_ESP_SIZE" "$([ "$WANT_ESP_SIZE" = true ] && echo true || echo false)"
           if [ "$fail" -ne 0 ]; then

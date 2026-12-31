@@ -1071,77 +1071,77 @@
 <context>
     <name>Room3DView</name>
     <message>
-        <location filename="../qml/Room3DView.qml" line="67"/>
+        <location filename="../qml/Room3DView.qml" line="71"/>
         <source>front left</source>
         <translation>פֿאָרנט לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="68"/>
+        <location filename="../qml/Room3DView.qml" line="72"/>
         <source>front right</source>
         <translation>פֿאָרנט רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="69"/>
+        <location filename="../qml/Room3DView.qml" line="73"/>
         <source>centre</source>
         <translation>צענטער</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="72"/>
+        <location filename="../qml/Room3DView.qml" line="76"/>
         <source>left surround</source>
         <translation>סעראַונד לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="73"/>
+        <location filename="../qml/Room3DView.qml" line="77"/>
         <source>right surround</source>
         <translation>סעראַונד רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="76"/>
+        <location filename="../qml/Room3DView.qml" line="80"/>
         <source>side left</source>
         <translation>זײַט לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="77"/>
+        <location filename="../qml/Room3DView.qml" line="81"/>
         <source>side right</source>
         <translation>זײַט רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="78"/>
+        <location filename="../qml/Room3DView.qml" line="82"/>
         <source>rear left</source>
         <translation>הינטן לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="79"/>
+        <location filename="../qml/Room3DView.qml" line="83"/>
         <source>rear right</source>
         <translation>הינטן רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="84"/>
+        <location filename="../qml/Room3DView.qml" line="88"/>
         <source>top front left</source>
         <translation>אויבן פֿאָרנט לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="85"/>
+        <location filename="../qml/Room3DView.qml" line="89"/>
         <source>top front right</source>
         <translation>אויבן פֿאָרנט רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="86"/>
+        <location filename="../qml/Room3DView.qml" line="90"/>
         <source>top rear left</source>
         <translation>אויבן הינטן לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="87"/>
+        <location filename="../qml/Room3DView.qml" line="91"/>
         <source>top rear right</source>
         <translation>אויבן הינטן רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="100"/>
+        <location filename="../qml/Room3DView.qml" line="104"/>
         <source>drag an application to move it · right-drag or Shift for height · drag space to orbit · wheel to zoom · arrow keys move the selected application</source>
         <translation>שלעפּט אַן אַפּליקאַציע כּדי זי צו רוקן · רעכט־שלעפּ אָדער Shift פֿאַר דער הייך · שלעפּט דעם ליידיקן אָרט כּדי אַרומצוקרײַזן · ראָד פֿאַר זום · פֿײַל־קנעפּלעך רוקן די אויסגעקליבענע אַפּליקאַציע</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="131"/>
+        <location filename="../qml/Room3DView.qml" line="135"/>
         <source>%1 placed. Choose an application in the applications list and use the arrow keys to move it; the picture follows.</source>
         <translation>%1 געשטעלט. קלײַבט אויס אַן אַפּליקאַציע אין דער אַפּליקאַציע־רשימה און ניצט די פֿײַל־קנעפּלעך זי צו רוקן; דאָס בילד גייט נאָך.</translation>
     </message>
@@ -1204,298 +1204,298 @@
 <context>
     <name>RoomPage</name>
     <message>
-        <location filename="../qml/RoomPage.qml" line="100"/>
+        <location filename="../qml/RoomPage.qml" line="107"/>
         <source>APPLICATIONS</source>
         <translation>אַפּליקאַציעס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="104"/>
+        <location filename="../qml/RoomPage.qml" line="111"/>
         <source>no applications</source>
         <translation>קיין אַפּליקאַציעס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="192"/>
+        <location filename="../qml/RoomPage.qml" line="199"/>
         <source>Full-screen applications stay in the bed; the lock lifts when they leave full-screen.</source>
         <translation>פֿולער-עקראַן אַפּליקאַציעס בלײַבן אין בעט; דער שלאָס הייבט זיך ווען זיי פֿאַרלאָזן דעם פֿולן עקראַן.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="226"/>
+        <location filename="../qml/RoomPage.qml" line="233"/>
         <source>ROOM</source>
         <translation>צימער</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="244"/>
+        <location filename="../qml/RoomPage.qml" line="251"/>
         <source>No signing key, so objects are off: the stream is the 5.1 bed only. Placing an application pans it between the five bed speakers; height and size have no effect, and a receiver renders nothing you place. Load a key in Settings to send objects.</source>
         <translation>קיין אונטערשריפֿט־שליסל, דעריבער זענען די אָביעקטן אָפּ: דער סטרים איז בלויז דאָס 5.1 בעט. שטעלן אַן אַפּליקאַציע פֿאַרטיילט זי צווישן די פֿינף בעט־רעדנערס; הייך און גרייס האָבן קיין ווירקונג, און אַ רעסיווער רענדערט גאָרנישט וואָס איר שטעלט. לאָדט אַ שליסל אין אײַנשטעלונגען צו שיקן אָביעקטן.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="258"/>
+        <location filename="../qml/RoomPage.qml" line="265"/>
         <source>Plan + elevation</source>
         <translation>פּלאַן + עלעוואַציע</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="258"/>
+        <location filename="../qml/RoomPage.qml" line="265"/>
         <source>3D</source>
         <translation>3D</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="260"/>
+        <location filename="../qml/RoomPage.qml" line="267"/>
         <source>Room view</source>
         <translation>צימער-אָנבליק</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="296"/>
+        <location filename="../qml/RoomPage.qml" line="303"/>
         <source>Room (3D)</source>
         <translation>צימער (3D)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="315"/>
+        <location filename="../qml/RoomPage.qml" line="324"/>
         <source>Plan (top-down)</source>
         <translation>פּלאַן (פֿון אויבן)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="316"/>
+        <location filename="../qml/RoomPage.qml" line="325"/>
         <source>drag to place</source>
         <translation>שלעפּ צו שטעלן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="334"/>
+        <location filename="../qml/RoomPage.qml" line="345"/>
         <source>Elevation (side-on)</source>
         <translation>הייך (פֿון דער זײַט)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="335"/>
+        <location filename="../qml/RoomPage.qml" line="346"/>
         <source>drag: depth + height</source>
         <translation>שלעפּ: טיפֿקייט + הייך</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="335"/>
+        <location filename="../qml/RoomPage.qml" line="346"/>
         <source>height: objects only</source>
         <translation>הייך: בלויז אָביעקטן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="349"/>
+        <location filename="../qml/RoomPage.qml" line="361"/>
         <source>Bed only: depth still pans front to rear; height is carried in object metadata, which is off.</source>
         <translation>בלויז בעט: די טיפֿקייט פֿאַרטיילט נאָך פֿון פֿאָרנט צו הינטן; די הייך ווערט געטראָגן אין אָביעקט־מעטאַדאַטן, וואָס זענען אָפּ.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="394"/>
+        <location filename="../qml/RoomPage.qml" line="406"/>
         <source>Send to bed</source>
         <translation>שיק צום בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="394"/>
+        <location filename="../qml/RoomPage.qml" line="406"/>
         <source>Place in the room</source>
         <translation>שטעל אין צימער</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="396"/>
-        <location filename="../qml/RoomPage.qml" line="407"/>
-        <location filename="../qml/RoomPage.qml" line="414"/>
-        <location filename="../qml/RoomPage.qml" line="421"/>
+        <location filename="../qml/RoomPage.qml" line="408"/>
+        <location filename="../qml/RoomPage.qml" line="419"/>
+        <location filename="../qml/RoomPage.qml" line="426"/>
+        <location filename="../qml/RoomPage.qml" line="433"/>
         <source>for %1</source>
         <translation>פֿאַר %1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="405"/>
+        <location filename="../qml/RoomPage.qml" line="417"/>
         <source>Centre</source>
         <extracomment>Button: move the selected application to the centre of the room. A verb.</extracomment>
         <translation>צענטרירן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="412"/>
+        <location filename="../qml/RoomPage.qml" line="424"/>
         <source>Mono</source>
         <translation>מאָנאָ</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="412"/>
+        <location filename="../qml/RoomPage.qml" line="424"/>
         <source>Split</source>
         <translation>צעטיילן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="419"/>
+        <location filename="../qml/RoomPage.qml" line="431"/>
         <source>Standard stereo</source>
         <translation>סטאַנדאַרד סטערעאָ</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="430"/>
+        <location filename="../qml/RoomPage.qml" line="442"/>
         <source>Put</source>
         <translation>שטעל</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="434"/>
+        <location filename="../qml/RoomPage.qml" line="446"/>
         <source>in front</source>
         <extracomment>Placement button: in front of the listener</extracomment>
         <translation>פֿאָרנט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="436"/>
+        <location filename="../qml/RoomPage.qml" line="448"/>
         <source>behind</source>
         <extracomment>Placement button: behind the listener</extracomment>
         <translation>הינטן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="442"/>
+        <location filename="../qml/RoomPage.qml" line="454"/>
         <source>overhead</source>
         <extracomment>Placement button: above the listener</extracomment>
         <translation>איבערן קאָפּ</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="444"/>
+        <location filename="../qml/RoomPage.qml" line="456"/>
         <source>front left</source>
         <extracomment>Placement button: the front left corner of the room</extracomment>
         <translation>פֿאָרנט לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="446"/>
+        <location filename="../qml/RoomPage.qml" line="458"/>
         <source>front right</source>
         <extracomment>Placement button: the front right corner of the room</extracomment>
         <translation>פֿאָרנט רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="448"/>
+        <location filename="../qml/RoomPage.qml" line="460"/>
         <source>rear left</source>
         <extracomment>Placement button: the rear left corner of the room</extracomment>
         <translation>הינטן לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="450"/>
+        <location filename="../qml/RoomPage.qml" line="462"/>
         <source>rear right</source>
         <extracomment>Placement button: the rear right corner of the room</extracomment>
         <translation>הינטן רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="456"/>
+        <location filename="../qml/RoomPage.qml" line="468"/>
         <source>put %1 %2</source>
         <translation>שטעלט %1 %2</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="463"/>
+        <location filename="../qml/RoomPage.qml" line="475"/>
         <source>full-screen: stays in the bed</source>
         <translation>פֿולער עקראַן: בלײַבט אין בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="471"/>
+        <location filename="../qml/RoomPage.qml" line="483"/>
         <source>Size</source>
         <translation>גרייס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="500"/>
+        <location filename="../qml/RoomPage.qml" line="512"/>
         <source>Object size</source>
         <translation>אָביעקט-גרייס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="504"/>
-        <location filename="../qml/RoomPage.qml" line="527"/>
+        <location filename="../qml/RoomPage.qml" line="516"/>
+        <location filename="../qml/RoomPage.qml" line="539"/>
         <source>point</source>
         <extracomment>Object size readout: the object is a point source rather than a percentage of the room</extracomment>
         <translation>פּונקט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="504"/>
+        <location filename="../qml/RoomPage.qml" line="516"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="530"/>
+        <location filename="../qml/RoomPage.qml" line="542"/>
         <source>extent the receiver&apos;s renderer spreads the object over; the bed hears a point</source>
         <translation>אויסשפּרייט איבער וועלכן דעם רעסיווערס רענדערער צעשפּרייט דעם אָביעקט; דאָס בעט הערט אַ פּונקט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="530"/>
+        <location filename="../qml/RoomPage.qml" line="542"/>
         <source>object metadata: no effect while the stream is bed only</source>
         <translation>אָביעקט מעטאַדאַטן: קיין ווירקונג בשעת דער סטרים איז בלויז בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="541"/>
+        <location filename="../qml/RoomPage.qml" line="553"/>
         <source>BED</source>
         <translation>בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="543"/>
+        <location filename="../qml/RoomPage.qml" line="555"/>
         <source>unplaced applications, mixed to the 5.1 bed</source>
         <translation>ניט־געשטעלטע אַפּליקאַציעס, געמישט אין 5.1 בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="579"/>
+        <location filename="../qml/RoomPage.qml" line="595"/>
         <source>every application is placed</source>
         <translation>יעדע אַפּליקאַציע איז געשטעלט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="579"/>
+        <location filename="../qml/RoomPage.qml" line="595"/>
         <source>drag one into the room to place it · drag a marker back here, or double-click it, to return it</source>
         <translation>שלעפּ איינע אין צימער אַרײַן זי צו שטעלן · שלעפּ אַ צייכן צוריק אַהער, אָדער קליק אים טאָפּל, זי צוריקצוברענגען</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="691"/>
+        <location filename="../qml/RoomPage.qml" line="703"/>
         <source>SIGNING</source>
         <translation>אונטערשרײַבונג</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="692"/>
+        <location filename="../qml/RoomPage.qml" line="704"/>
         <source>key loaded · objects on</source>
         <translation>שליסל געלאָדן · אָביעקטן אָן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="692"/>
+        <location filename="../qml/RoomPage.qml" line="704"/>
         <source>no key · 5.1 bed only</source>
         <translation>קיין שליסל · נאָר 5.1 בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="693"/>
+        <location filename="../qml/RoomPage.qml" line="705"/>
         <source>load one in Settings</source>
         <translation>לאָד איינעם אין אײַנשטעלונגען</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="694"/>
+        <location filename="../qml/RoomPage.qml" line="706"/>
         <source>LYRICS</source>
         <translation>ווערטער</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="438"/>
+        <location filename="../qml/RoomPage.qml" line="450"/>
         <source>left</source>
         <extracomment>Placement button: to the listener&apos;s left</extracomment>
         <translation>לינקס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="105"/>
+        <location filename="../qml/RoomPage.qml" line="112"/>
         <source>%1 applications · %2 with sound</source>
         <translation>%1 אַפּליקאַציעס · %2 מיט קלאַנג</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="140"/>
+        <location filename="../qml/RoomPage.qml" line="147"/>
         <source>Applications</source>
         <translation>אַפּליקאַציעס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="159"/>
-        <location filename="../qml/RoomPage.qml" line="570"/>
+        <location filename="../qml/RoomPage.qml" line="166"/>
+        <location filename="../qml/RoomPage.qml" line="586"/>
         <source>%1 placed in the centre of the room</source>
         <translation>%1 געשטעלט אין מיטן צימער</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="191"/>
+        <location filename="../qml/RoomPage.qml" line="198"/>
         <source>The full-screen rule is off here: %1.</source>
         <translation>דער פֿול־עקראַן־כּלל איז דאָ אויסגעשאַלטן: %1.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="228"/>
+        <location filename="../qml/RoomPage.qml" line="235"/>
         <source>%1 of 10 slots placed</source>
         <translation>%1 פֿון 10 שטעלן געשטעלט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="440"/>
+        <location filename="../qml/RoomPage.qml" line="452"/>
         <source>right</source>
         <extracomment>Placement button: to the listener&apos;s right</extracomment>
         <translation>רעכטס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="681"/>
+        <location filename="../qml/RoomPage.qml" line="693"/>
         <source>SIGNAL PATH</source>
         <translation>סיגנאַל־וועג</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="684"/>
+        <location filename="../qml/RoomPage.qml" line="696"/>
         <source>applications → this app → what you hear</source>
         <translation>אַפּליקאַציעס ← די אַפּ ← וואָס איר הערט</translation>
     </message>
@@ -1503,69 +1503,69 @@
 <context>
     <name>RoomView</name>
     <message>
-        <location filename="../qml/RoomView.qml" line="66"/>
+        <location filename="../qml/RoomView.qml" line="71"/>
         <source>ceiling</source>
         <translation>סטעליע</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="66"/>
-        <location filename="../qml/RoomView.qml" line="69"/>
+        <location filename="../qml/RoomView.qml" line="71"/>
+        <location filename="../qml/RoomView.qml" line="74"/>
         <source>front</source>
         <translation>פֿאָרנט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="67"/>
+        <location filename="../qml/RoomView.qml" line="72"/>
         <source>floor</source>
         <translation>פּאָדלאָגע</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="67"/>
-        <location filename="../qml/RoomView.qml" line="70"/>
+        <location filename="../qml/RoomView.qml" line="72"/>
+        <location filename="../qml/RoomView.qml" line="75"/>
         <source>rear</source>
         <translation>הינטן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="68"/>
+        <location filename="../qml/RoomView.qml" line="73"/>
         <source>ear level</source>
         <translation>אויער-הייך</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="81"/>
+        <location filename="../qml/RoomView.qml" line="86"/>
         <source>L</source>
         <extracomment>Speaker abbreviation: left. Keep the standard abbreviation.</extracomment>
         <translation>L</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="83"/>
+        <location filename="../qml/RoomView.qml" line="88"/>
         <source>R</source>
         <extracomment>Speaker abbreviation: right. Keep the standard abbreviation.</extracomment>
         <translation>R</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="85"/>
+        <location filename="../qml/RoomView.qml" line="90"/>
         <source>C</source>
         <extracomment>Speaker abbreviation: centre. Keep the standard abbreviation.</extracomment>
         <translation>C</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="87"/>
+        <location filename="../qml/RoomView.qml" line="92"/>
         <source>Ls</source>
         <extracomment>Speaker abbreviation: left surround. Keep the standard abbreviation.</extracomment>
         <translation>Ls</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="89"/>
+        <location filename="../qml/RoomView.qml" line="94"/>
         <source>Rs</source>
         <extracomment>Speaker abbreviation: right surround. Keep the standard abbreviation.</extracomment>
         <translation>Rs</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="99"/>
+        <location filename="../qml/RoomView.qml" line="104"/>
         <source>%1 speaker</source>
         <translation>%1 לאַוטשפּרעכער</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="133"/>
+        <location filename="../qml/RoomView.qml" line="138"/>
         <source>, split pair</source>
         <translation>, צעטיילטע פּאָר</translation>
     </message>

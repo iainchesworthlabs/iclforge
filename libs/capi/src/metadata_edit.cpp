@@ -15,14 +15,22 @@ using iclforge_c::guard;
 
 [[nodiscard]] iclforge_status_t from_cpp(io::EditError error) {
     switch (error) {
-        case io::EditError::kBadSyncWord: return ICLFORGE_ERROR_EDIT_BAD_SYNC_WORD;
-        case io::EditError::kTruncated: return ICLFORGE_ERROR_EDIT_TRUNCATED;
-        case io::EditError::kUnsupportedBsid: return ICLFORGE_ERROR_EDIT_UNSUPPORTED_BSID;
-        case io::EditError::kReservedValue: return ICLFORGE_ERROR_EDIT_RESERVED_VALUE;
-        case io::EditError::kFieldAbsent: return ICLFORGE_ERROR_EDIT_FIELD_ABSENT;
-        case io::EditError::kOutOfRange: return ICLFORGE_ERROR_EDIT_OUT_OF_RANGE;
-        case io::EditError::kCannotInsert: return ICLFORGE_ERROR_EDIT_CANNOT_INSERT;
-        case io::EditError::kNoSpareBits: return ICLFORGE_ERROR_EDIT_NO_SPARE_BITS;
+        case io::EditError::kBadSyncWord:
+            return ICLFORGE_ERROR_EDIT_BAD_SYNC_WORD;
+        case io::EditError::kTruncated:
+            return ICLFORGE_ERROR_EDIT_TRUNCATED;
+        case io::EditError::kUnsupportedBsid:
+            return ICLFORGE_ERROR_EDIT_UNSUPPORTED_BSID;
+        case io::EditError::kReservedValue:
+            return ICLFORGE_ERROR_EDIT_RESERVED_VALUE;
+        case io::EditError::kFieldAbsent:
+            return ICLFORGE_ERROR_EDIT_FIELD_ABSENT;
+        case io::EditError::kOutOfRange:
+            return ICLFORGE_ERROR_EDIT_OUT_OF_RANGE;
+        case io::EditError::kCannotInsert:
+            return ICLFORGE_ERROR_EDIT_CANNOT_INSERT;
+        case io::EditError::kNoSpareBits:
+            return ICLFORGE_ERROR_EDIT_NO_SPARE_BITS;
     }
     return ICLFORGE_ERROR_INTERNAL;
 }

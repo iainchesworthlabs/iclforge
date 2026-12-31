@@ -288,6 +288,7 @@ impl DecoderConfig {
         sys::iclforge_decoder_config_t {
             drc_scale: self.drc_scale,
             heavy_compression: self.heavy_compression as i32,
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
         }
     }
 }

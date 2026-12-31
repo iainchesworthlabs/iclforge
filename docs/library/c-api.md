@@ -27,11 +27,13 @@ target_link_libraries(your_target PRIVATE iclforge::c)
 |---|---|
 | `ICLFORGE_ERROR_INVALID_ARGUMENT` (1) | An incorrect argument |
 | `ICLFORGE_ERROR_OUT_OF_MEMORY` (2), `ICLFORGE_ERROR_INTERNAL` (3) | An exception in the library. No exception goes to your program. |
-| `ICLFORGE_ERROR_UNSUPPORTED` (4) | The library does not contain this codec |
+| `ICLFORGE_ERROR_UNSUPPORTED` (4) | The library does not contain this codec or container |
 | `ICLFORGE_ERROR_ENCODE_*`, `ICLFORGE_ERROR_DECODE_*` | `iclforge::ac3::FrameError` and `iclforge::ac3::DecodeError` |
-| `ICLFORGE_ERROR_SCAN_*` | `iclforge::ac3::io::ScanError` |
+| `ICLFORGE_ERROR_SCAN_*`, `ICLFORGE_ERROR_EDIT_*` | `iclforge::ac3::io::ScanError` and `EditError` |
 | `ICLFORGE_ERROR_AC4_DECODE_*`, `ICLFORGE_ERROR_AC4_ENCODE_*` | `iclforge::ac4::DecodeError` and `iclforge::ac4::EncodeError` |
 | `ICLFORGE_ERROR_TRUEHD_*`, `ICLFORGE_ERROR_TRUEHD_ENCODE_*` | `iclforge::truehd::ErrorKind` and `EncodeErrorKind` |
+| `ICLFORGE_ERROR_MUX_*`, `ICLFORGE_ERROR_DEMUX_*` | A container that the library cannot write or read |
+| `ICLFORGE_ERROR_BURST_*` | An IEC 61937 burst |
 
 **Handles.** Each `..._t` handle, such as `iclforge_encoder_t`, is a pointer to a hidden structure:
 
@@ -61,13 +63,16 @@ The other fields of `iclforge_encoder_config_t` are:
 |---|---|
 | `sample_rate`, `lfe` | The sample rate and the LFE |
 | `dialnorm` | 1 to 31 |
-| `chbwcod` | The bandwidth code. -1 selects it from the bit rate. |
+| `chbwcod`, `fgaincod` | The bandwidth code and the fast gain code. -1 selects them from the bit rate. |
 | `coupling`, `cplbegf`, `cplendf` | Coupling. -1 selects the value automatically. |
 | `fast_mdct` | The fast transform |
 | `cmixlev`, `surmixlev` | The downmix levels |
 | `drc_profile` | One of five DRC profiles (`ICLFORGE_DRC_FILM_STANDARD`, `..._SPEECH` and others), as in `forge` ([Metadata](metadata.md)). Special curves are only in C++. |
 | `has_heavy`, `heavy` | Heavy compression (§7.7.2), as an `iclforge_heavy_config_t` |
 | `has_drc2`, `drc2_profile`, `has_heavy2`, `heavy2` | The same for the second channel of dual mono |
+| `dither`, `delta_allocation` | Dither and delta bit allocation. The two are on by default. |
+| `search` | `ICLFORGE_ENCODER_SEARCH_NONE` (the default), `_DISTORTION` or `_PERCEPTUAL` |
+| `info`, `alternate_bsi` | The service metadata ([below](#service-metadata)), or `NULL` |
 
 `iclforge_encoder_encode_frame` takes one pointer for each of the `iclforge_encoder_channel_count(encoder)` channels. Each channel has exactly `ICLFORGE_SAMPLES_PER_FRAME` (1536) samples. The result is one syncframe:
 
@@ -84,7 +89,10 @@ status = iclforge_encoder_encode_frame(encoder, channels, 2, ICLFORGE_SAMPLES_PE
 
 - the sample rate (also the three reduced rates of `fscod2`), the bit rate, `acmod` and `lfe`
 - the Annex E tools (`auto_tools`, and flags such as `coupling`, `spx` and `aht`)
-- the substream (`strmtyp`, `substreamid`, `chanmap`).
+- the substream (`strmtyp`, `substreamid`, `chanmap`, `ac3_frmsizecod`)
+- the length of the frame (`numblkscod`) and a variable bit rate (`has_vbr`, `vbr`)
+- the bit allocation, the search, DRC and heavy compression, as in `iclforge_encoder_config_t`
+- the service metadata (`mixing`, `info`).
 
 ```c
 iclforge_eac3_frame_config_t config;
@@ -96,7 +104,7 @@ iclforge_eac3_encoder_t* encoder = NULL;
 iclforge_status_t status = iclforge_eac3_encoder_create(&config, &encoder);
 ```
 
-`iclforge_eac3_encoder_encode_frame` has two optional inputs. One is an `iclforge_eac3_frame_metadata_t*` (with `NULL`, the encoder calculates the values of §7.7). The other is an EMDF payload. A frame always has `ICLFORGE_SAMPLES_PER_FRAME` samples, because `numblkscod` is not in the C API.
+`iclforge_eac3_encoder_encode_frame` has two optional inputs. One is an `iclforge_eac3_frame_metadata_t*` (with `NULL`, the encoder calculates the values of §7.7). The other is an EMDF payload. With the default `numblkscod`, a frame has `ICLFORGE_SAMPLES_PER_FRAME` samples. A smaller value gives 256, 512 or 768 samples. `iclforge_eac3_encoder_samples_per_frame()` and `iclforge_eac3_access_unit_encoder_samples_per_frame()` give the number for your configuration.
 
 ```c
 const float* channels[2] = {left, right};
@@ -176,6 +184,8 @@ iclforge_decoder_destroy(decoder);
 - **A decoded frame** also gives its sample rate, bit rate, `acmod`, `lfe`, `dialnorm`, `compr`, `dynrng`, `samples_per_channel` and `block_switched`. `has_compr` tells you if the stream has a `compr`. For 1+1, there is a second set (`..._dialnorm2`, `..._compr2`, `..._dynrng2`).
 - **E-AC-3 can hold a frame.** If the result is `ICLFORGE_OK` and the pointer is `NULL`, the transient pre-noise processing holds the PCM ([Decoding](decoding.md)). This is not an error. At the end of the stream, call `iclforge_eac3_decoder_flush()`.
 
+- **Short frames.** An E-AC-3 frame can have less than 1536 samples. `iclforge_decoded_substream_samples_per_channel()` and `iclforge_decoded_access_unit_samples_per_channel()` give the length of the PCM.
+
 ### Caller-buffer decode (no per-call allocation)
 
 `iclforge_decoder_decode_frame_into` and `iclforge_eac3_decoder_decode_access_unit_into` write the PCM into your memory. Use them if your program cannot allocate during a decode. The handle has all the other data of the frame:
@@ -195,6 +205,35 @@ status = iclforge_decoder_decode_frame_into(decoder, data, size, channels,
 - Always supply the maximum number of channels, because the header of the frame gives the correct number. This is `ICLFORGE_DECODER_MAX_CHANNELS` (6) or `ICLFORGE_EAC3_DECODER_MAX_CHANNELS` (16). Each has `ICLFORGE_SAMPLES_PER_FRAME` samples. The decoder does not change the channels that it does not need.
 - If the E-AC-3 decoder holds a frame, it returns `ICLFORGE_OK` and `NULL`, and does not change your memory.
 - `iclforge_eac3_decoder_flush()` always returns memory of the library. It gives the result for each substream, and not for a full programme.
+
+## Service metadata
+
+The encoders write these structures, and the decoders fill the same ones. [Metadata](metadata.md) describes the fields.
+
+| Structure | Contents | AC-3 encoder | E-AC-3 encoder | Decoders |
+|---|---|---|---|---|
+| `iclforge_bsi_info_t` | The type of service, Dolby Surround, the mixing room, copyright, the time code | `info` | `info` | `iclforge_decoded_frame_info()`, `..._substream_info()`, `..._access_unit_info()` |
+| `iclforge_mix_metadata_t` | The downmix levels, the programme gains, the mixing data, pan | No | `mixing` | `iclforge_decoded_substream_mixing()`, `..._access_unit_mixing()` |
+| `iclforge_alternate_bsi_t` | Annex D: the downmix levels, Surround EX, headphones | `alternate_bsi` | No | `iclforge_decoded_frame_alternate_bsi()` |
+
+```c
+iclforge_mix_metadata_t mixing;
+iclforge_mix_metadata_init(&mixing);
+mixing.dmixmod = ICLFORGE_DOWNMIX_MODE_LORO;
+mixing.has_lfemixlevcod = 1;
+mixing.lfemixlevcod = 10;                    /* 0 dB */
+
+iclforge_bsi_info_t info;
+iclforge_bsi_info_init(&info);
+info.bsmod = ICLFORGE_BITSTREAM_MODE_COMMENTARY;
+
+config.mixing = &mixing;                     /* read only while _create() runs */
+config.info = &info;
+```
+
+- **Not sent.** With `NULL`, an E-AC-3 stream does not have that group. An AC-3 stream always has the information fields, and `NULL` gives the defaults.
+- **Errors.** `_create()` returns `ICLFORGE_ERROR_INVALID_ARGUMENT` for a value that an enumeration does not have. A number out of its range gives `ICLFORGE_ERROR_ENCODE_INVALID_BSI` or `..._INVALID_MIX_LEVEL` at the first frame.
+- **Reading.** A function for an optional group returns 1 and fills your structure, or returns 0 and does not change it.
 
 ## Karaoke streams (Annex C)
 
@@ -702,24 +741,92 @@ status = iclforge_truehd_edit_channel_meaning(stream, size, ICLFORGE_TRUEHD_MEAN
 
 If a value is too large for its field, the stream does not change. `iclforge_truehd_channel_meaning_problem()` gives the reason.
 
+## Containers
+
+These functions write and read a Matroska, MP4, fragmented MP4 or MPEG-2 transport stream file with one audio track. A frame is one access unit, and the library does not change it. [Containers and sinks](muxing-and-sinks.md) has the details of each format.
+
+Write a file in one call:
+
+```c
+iclforge_container_track_t track;
+iclforge_container_track_init(&track);           /* E-AC-3, 48 kHz, 2 channels, 1536 samples */
+track.channels = 6;
+
+iclforge_bytes_t* config_box = NULL;             /* only an MP4 needs it */
+status = iclforge_scanned_stream_codec_config(scanned, &config_box);
+track.codec_config = iclforge_bytes_data(config_box);
+track.codec_config_size = iclforge_bytes_size(config_box);
+
+iclforge_bytes_t* file = NULL;
+status = iclforge_mux(ICLFORGE_CONTAINER_MP4, &track, NULL, frames, frame_sizes, frame_count,
+                      NULL, &file);
+```
+
+- **Configuration box.** For TrueHD, use `iclforge_truehd_codec_config()`. For AC-4, use `iclforge_ac4_build_dac4()`.
+- **Options.** `iclforge_mux_options_init(&options, container)` sets the defaults for one container. These are the edit list of an MP4, the length of a cluster or segment, and the PIDs and service of a transport stream.
+- **Frame by frame.** `iclforge_muxer_create()`, `iclforge_muxer_header()`, `iclforge_muxer_push()` and `iclforge_muxer_finish()` give the bytes as they become complete. A full MP4 needs all the frames, so use `ICLFORGE_CONTAINER_FRAGMENTED_MP4` here.
+- **Blu-ray.** With `ICLFORGE_CONTAINER_M2TS` and TrueHD, `iclforge_muxer_push_core()` adds the AC-3 frames that a disc has beside the TrueHD units.
+
+Read a file in one call:
+
+```c
+iclforge_demuxed_t* demuxed = NULL;
+iclforge_bytes_t* detail = NULL;                 /* a sentence, if the call fails */
+status = iclforge_demux(ICLFORGE_CONTAINER_MATROSKA, file, file_size, NULL, &demuxed, &detail);
+for (size_t i = 0; i < iclforge_demuxed_frame_count(demuxed); ++i) {
+    size_t size = 0;
+    const uint8_t* frame = iclforge_demuxed_frame(demuxed, i, &size);   /* points into `file` */
+}
+iclforge_demuxed_destroy(demuxed);
+```
+
+- **The track.** `iclforge_demux_options_t` selects the track, the codecs that you accept, and the programme of a transport stream. `iclforge_demuxed_contents()` gives the codec, language, configuration box, edit list, service and other tracks.
+- **Encrypted tracks.** Put the text of a key file in `keys`. The frames are then decrypted.
+- **Transport streams.** A frame here is the payload of a PES packet, which can hold a part of a unit or more than one. Join the payloads, then split them with `iclforge_scan()` or `iclforge_truehd_scan()`.
+- **In pieces.** `iclforge_demuxer_push()` takes the file in pieces of any size, and does not keep it. An MP4 with its index at the end gives `ICLFORGE_ERROR_DEMUX_INDEX_AT_END`, and only `iclforge_demux()` can read it.
+
+### IEC 61937 bursts
+
+`iclforge_burst_packer_t` puts AC-3, E-AC-3, AC-4 or TrueHD units into bursts for S/PDIF or HDMI. The result is 16-bit little-endian words. `iclforge_burst_unwrap()` gives the coded stream back:
+
+```c
+iclforge_burst_packer_t* packer = NULL;
+status = iclforge_burst_packer_create(ICLFORGE_BURST_TRUEHD, &packer);
+status = iclforge_burst_packer_push(packer, unit, unit_size, &bytes);  /* empty until a burst is full */
+status = iclforge_burst_packer_finish(packer, &bytes);
+```
+
+## AC-3 and E-AC-3 metadata edits
+
+These functions change the metadata of a complete stream and calculate the CRCs again. The coded audio does not change.
+
+```c
+iclforge_metadata_edit_t edit = {0};
+edit.has_dialnorm = 1;
+edit.dialnorm = 27;
+iclforge_metadata_edit_summary_t summary;
+status = iclforge_metadata_edit_stream(stream, size, &edit, &summary);   /* in place */
+```
+
+- **Fields.** `dialnorm`, `compr`, `bsmod` and `dsurmod`, with `dialnorm2` and `compr2` for dual mono.
+- **A field that the stream does not have.** `iclforge_metadata_edit_stream()` returns `ICLFORGE_ERROR_EDIT_FIELD_ABSENT`. `iclforge_metadata_insert_stream()` adds the field and gives a new stream. An AC-3 frame must have sufficient padding for it, or use `next_ac3_bit_rate`.
+- **Reading.** `iclforge_read_frame_metadata()` gives the metadata of one syncframe, with no decode.
+- **Errors.** If an edit fails, the stream does not change.
+
 ## What is deliberately out of scope
 
 These functions are only in C++:
 
 **General.** The trace of the encoder (`iclforge::ac3::verify::FrameTrace`, [Header map](header-map.md)), special DRC curves (`iclforge::ac3::meta::Profile`), and internal functions such as `iclforge::ac3::oba::band_energy`.
 
-**E-AC-3.** `iclforge_eac3_frame_config_t` does not have these fields. They keep the defaults of `FrameConfig`.
+**E-AC-3.** `iclforge_eac3_frame_config_t` does not have these fields:
 
 | Field | Result |
 |---|---|
-| The `mixmdate` and `infomdat` metadata | Not in the stream |
-| `dialnorm2`, `drc`, `heavy` | The defaults |
-| `vbr` | CBR only |
-| `numblkscod` | Frames of six blocks only |
-| `search`, `dither` | No search. The content controls the dither. |
-| `chbwcod`, `fgaincod` | From the bit rate |
 | `oba_complexity_index` | `iclforge_atmos_encoder_t` sets it |
 | `last_dependent` (§E3.8.5) | `iclforge_eac3_access_unit_encoder_t` sets it. `iclforge_decoded_substream_last_dependent()` reads it. |
+
+An access unit with more than one programme (`AccessUnitConfig::additional`) is also only in C++.
 
 **AC-4.** The C API has all the configuration of the encoder. These are not in it:
 
@@ -732,6 +839,6 @@ These functions are only in C++:
 - your own source of extra data, the signatures of evolution frames, and the research settings of the object matrices (paths, slopes and a general downmix)
 - the details of a stream other than `iclforge_truehd_probe()`, and the cut of a stream to its lower presentations.
 
-**Containers.** MP4, Matroska and MPEG-TS are not in this header.
+**Containers.** HLS and DASH manifests, IAMF, and reading a file through a callback.
 
 **Scenes.** `iclforge::objects::oba::ObjectScene` is not here ([Spatial & Atmos objects](spatial-and-atmos.md#the-scene-iclforgeobjectsobaobjectscene)). We do not want to make an experimental type part of a stable interface. Read and write the JSON in your own language, and give the placements to the encoder.

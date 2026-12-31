@@ -4,7 +4,8 @@ iclforge_add_test_binary(iclforge-capi-tests PROJECT capi SOURCES
     test_capi_ac4_arguments.cpp
     test_capi_ac4_presentations.cpp
     test_capi_ac4_signature.cpp
-    test_capi_containers.cpp)
+    test_capi_containers.cpp
+    test_capi_metadata.cpp)
 
 target_link_libraries(iclforge-capi-tests PRIVATE iclforge::c iclforge::ac3 iclforge::ac4 iclforge::base iclforge::containers)
 target_compile_definitions(iclforge-capi-tests PRIVATE

@@ -84,14 +84,14 @@ TestCase {
     // in any case, and a name that is none of those (or no name at all) is the bare stream.
     function test_aContainerNameIsKeptAndAnyOtherIsMadeThd() {
         TruehdEncodeController.chooseSource(speakers51Url);
-        const kept = ["a.mkv", "a.MP4", "a.m2ts", "a.ts", "a.mka", "a.thd"];
+        const kept = ["a.mkv", "a.MP4", "a.m2ts", "a.ts", "a.mka", "a.thd", "a.mlp", "a.MLP"];
         for (const name of kept) {
             TruehdEncodeController.chooseOutput(Qt.resolvedUrl("_test_output/" + name));
             verify(TruehdEncodeController.outputPath.slice(-name.length) === name,
                    TruehdEncodeController.outputPath);
         }
-        TruehdEncodeController.chooseOutput(Qt.resolvedUrl("_test_output/a.mlp"));
-        verify(TruehdEncodeController.outputPath.slice(-9) === "a.mlp.thd",
+        TruehdEncodeController.chooseOutput(Qt.resolvedUrl("_test_output/a.dts"));
+        verify(TruehdEncodeController.outputPath.slice(-9) === "a.dts.thd",
                TruehdEncodeController.outputPath);
     }
 
@@ -135,6 +135,37 @@ TestCase {
         tryCompare(TruehdEncodeController, "busy", false, 60000);
         compare(TruehdEncodeController.error, "");
         compare(TruehdEncodeController.summary.indexOf(" · in "), -1);
+    }
+
+    // The name .mlp writes an MLP stream, which the player names as one, and an option MLP has no
+    // field for is refused by the encoder with nothing written over the stream that is there.
+    function test_theNameMlpWritesAnMlpStream() {
+        const win = createTemporaryObject(mainWindowComponent, testCase);
+        verify(win !== null);
+        const url = Qt.resolvedUrl("_test_output/tst_truehd_encode.mlp");
+        TruehdEncodeController.verify = true;
+        TruehdEncodeController.chooseSource(speakers51Url);
+        TruehdEncodeController.chooseOutput(url);
+        TruehdEncodeController.encode();
+        tryCompare(TruehdEncodeController, "busy", false, 60000);
+        compare(TruehdEncodeController.error, "");
+        verify(TruehdEncodeController.summary.indexOf(" · an MLP stream") > 0,
+               TruehdEncodeController.summary);
+        StreamPlayerController.openFile(url);
+        tryCompare(StreamPlayerController, "busy", false, 15000);
+        compare(StreamPlayerController.error, "");
+        verify(StreamPlayerController.summaryLine.indexOf("MLP") === 0,
+               StreamPlayerController.summaryLine);
+
+        TruehdEncodeController.standardDownmix = true;
+        TruehdEncodeController.encode();
+        tryCompare(TruehdEncodeController, "busy", false, 60000);
+        verify(TruehdEncodeController.error.indexOf("The encode failed: ") === 0,
+               TruehdEncodeController.error);
+        compare(TruehdEncodeController.summary, "");
+        StreamPlayerController.openFile(url);
+        tryCompare(StreamPlayerController, "busy", false, 15000);
+        compare(StreamPlayerController.error, "");
     }
 
     // The options of the "More options" panel are the truehd- options of the command line: each
