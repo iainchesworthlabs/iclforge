@@ -341,4 +341,30 @@ std::expected<Ac4Packaged, Ac4PackageError> package_ac4(
     return out;
 }
 
+std::optional<iclforge::ac4::EmdfPayload> parse_ac4_emdf_payload(std::string_view value) {
+    const std::size_t colon = value.find(':');
+    if (colon == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const std::string_view id_text = value.substr(0, colon);
+    const std::string_view hex = value.substr(colon + 1);
+    int id = 0;
+    const auto [ptr, ec] = std::from_chars(id_text.data(), id_text.data() + id_text.size(), id);
+    if (id_text.empty() || ec != std::errc{} || ptr != id_text.data() + id_text.size() || id < 1 ||
+        hex.size() % 2 != 0) {
+        return std::nullopt;
+    }
+    iclforge::ac4::EmdfPayload payload;
+    payload.id = id;
+    for (std::size_t i = 0; i < hex.size(); i += 2) {
+        unsigned byte = 0;
+        const auto [end, error] = std::from_chars(hex.data() + i, hex.data() + i + 2, byte, 16);
+        if (error != std::errc{} || end != hex.data() + i + 2) {
+            return std::nullopt;
+        }
+        payload.bytes.push_back(static_cast<std::uint8_t>(byte));
+    }
+    return payload;
+}
+
 }  // namespace iclforge::apps

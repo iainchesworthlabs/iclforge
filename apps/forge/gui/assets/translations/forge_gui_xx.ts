@@ -63,6 +63,10 @@
             <translation>[Àll fîlés (*) ~~~~~]</translation>
         </message>
         <message>
+            <source>Choose the dialogue stem</source>
+            <translation>[Chõõsé thé dîàlõgûé stém ~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Choose the certificates for your key</source>
             <translation>[Chõõsé thé cértîfîcàtés fõr yõûr kéy ~~~~~~~~~~~~~~]</translation>
         </message>
@@ -175,12 +179,28 @@
             <translation>[Dîàlõgûé în %1 ~~~~~~]</translation>
         </message>
         <message>
-            <source>Raise the Mid of L and R</source>
-            <translation>[Ràîsé thé Mîd õf L ànd R ~~~~~~~~~~]</translation>
+            <source>The substreams are numbers from the list above, in the order the kind names them. A gain is in dB, 0 or below, or off. A payload is its id and its bytes, as 1:0a0b.</source>
+            <translation>[Thé sûbstréàms àré nûmbérs frõm thé lîst àbõvé, în thé õrdér thé kînd nàmés thém. À gàîn îs în dB, 0 õr bélõw, õr õff. À pàylõàd îs îts îd ànd îts bytés, às 1:0à0b. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Substream gains</source>
+            <translation>[Sûbstréàm gàîns ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF payloads</source>
+            <translation>[ÉMDF pàylõàds ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Left to “forge ac4-encode”: hybrid dialogue enhancement, how a dialogue substream is mixed, a presentation's identifiers, a DRC profile per decoder mode and the LFE mix.</source>
+            <translation>[Léft tõ “fõrgé àc4-éncõdé”: hybrîd dîàlõgûé énhàncémént, hõw à dîàlõgûé sûbstréàm îs mîxéd, à préséntàtîõn's îdéntîfîérs, à DRC prõfîlé pér décõdér mõdé ànd thé LFÉ mîx. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Largest dialogue boost</source>
             <translation>[Làrgést dîàlõgûé bõõst ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>WAV audio (*.wav)</source>
+            <translation>[WÀV àûdîõ (*.wàv) ~~~~~~~]</translation>
         </message>
         <message>
             <source>Substreams</source>
@@ -215,10 +235,6 @@
             <translation>[Préséntàtîõns ~~~~~]</translation>
         </message>
         <message>
-            <source>The substreams are numbers from the list above, in the order the kind names them.</source>
-            <translation>[Thé sûbstréàms àré nûmbérs frõm thé lîst àbõvé, în thé õrdér thé kînd nàmés thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
-        </message>
-        <message>
             <source>One source plays by itself. Several sources need a presentation.</source>
             <translation>[Õné sõûrcé plàys by îtsélf. Sévéràl sõûrcés nééd à préséntàtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -243,8 +259,64 @@
             <translation>[Rémõvé ~~]</translation>
         </message>
         <message>
+            <source>Dialogue stem…</source>
+            <translation>[Dîàlõgûé stém… ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>No stem chosen</source>
+            <translation>[Nõ stém chõsén ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Remove the dialogue stem</source>
+            <translation>[Rémõvé thé dîàlõgûé stém ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>What a decoder raises</source>
+            <translation>[Whàt à décõdér ràîsés ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF payloads of substream %1</source>
+            <translation>[ÉMDF pàylõàds õf sûbstréàm %1 ~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF, as 1:0a0b 2:ff</source>
+            <translation>[ÉMDF, às 1:0à0b 2:ff ~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Remove presentation %1</source>
             <translation>[Rémõvé préséntàtîõn %1 ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of each substream of presentation %1</source>
+            <translation>[Gàîn õf éàch sûbstréàm õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of the main audio beside the associated audio of presentation %1</source>
+            <translation>[Gàîn õf thé màîn àûdîõ bésîdé thé àssõcîàtéd àûdîõ õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Main gain</source>
+            <translation>[Màîn gàîn ~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of the main C beside the associated audio of presentation %1</source>
+            <translation>[Gàîn õf thé màîn C bésîdé thé àssõcîàtéd àûdîõ õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Main C gain</source>
+            <translation>[Màîn C gàîn ~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of the main L and R beside the associated audio of presentation %1</source>
+            <translation>[Gàîn õf thé màîn L ànd R bésîdé thé àssõcîàtéd àûdîõ õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Main L and R gain</source>
+            <translation>[Màîn L ànd R gàîn ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF payloads of presentation %1</source>
+            <translation>[ÉMDF pàylõàds õf préséntàtîõn %1 ~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Add a presentation</source>
@@ -281,10 +353,6 @@
         <message>
             <source>A strict check refuses a signature without one</source>
             <translation>[À strîct chéck réfûsés à sîgnàtûré wîthõût õné ~~~~~~~~~~~~~~~~~~]</translation>
-        </message>
-        <message>
-            <source>Left to “forge ac4-encode”: dialogue stems, EMDF payloads, a presentation's gains and identifiers, a DRC profile per decoder mode and the LFE mix.</source>
-            <translation>[Léft tõ “fõrgé àc4-éncõdé”: dîàlõgûé stéms, ÉMDF pàylõàds, à préséntàtîõn's gàîns ànd îdéntîfîérs, à DRC prõfîlé pér décõdér mõdé ànd thé LFÉ mîx. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
     </context>
     <context>

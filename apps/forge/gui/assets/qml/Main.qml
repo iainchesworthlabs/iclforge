@@ -1378,7 +1378,8 @@ ApplicationWindow {
         const heldKeys = ProjectFile.optionKeys();
         const baseOptions = base.options || {};
         for (const key of Object.keys(baseOptions)) {
-            if (heldKeys.indexOf(key) < 0) {
+            if (heldKeys.indexOf(key) < 0 && options[key] === undefined
+                    && !ProjectFile.holdsAc4Option(key, baseOptions[key])) {
                 options[key] = baseOptions[key];
             }
         }

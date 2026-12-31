@@ -111,6 +111,10 @@ struct Opened {
 [[nodiscard]] std::expected<void, Message> write_project(const std::filesystem::path& file,
                                                          Json project);
 
+// Whether `key`, of `encode.options`, holds a file's path, which a project keeps as it keeps a
+// source's: `dialogue-stem`, and a further substream's.
+[[nodiscard]] bool names_file(std::string_view key);
+
 // `file` as a path to keep in a project that lives in `folder`: relative to it, with `/` as the
 // separator, where there is a relative form (another drive has none), absolute otherwise.
 [[nodiscard]] std::string stored_path(const std::filesystem::path& folder,

@@ -854,6 +854,53 @@ TestCase {
         });
     }
 
+    function test_forgeProjectWritesWhatTheWindowWritesForAnAc4WithADialogueStem() {
+        windowAndForgeWriteTheSameBytes("eq-ac4-stem", ".ac4", () => {
+            EncoderController.codecIndex = 2;
+            EncoderController.setAc4DialogueStem(backing);
+            EncoderController.ac4DialogueMethodIndex = 2;
+            verify(EncoderController.setAc4SubstreamEmdf(0, "3:0a0b 9:"));
+        });
+        // The project keeps the stem as it keeps a source, and each payload apart.
+        const text = audioFixtures.readText(inTheFolder("eq-ac4-stem.forgeproj"));
+        const kept = JSON.parse(text);
+        compare(kept.encode.options["dialogue-stem"], kept.sources[0].path);
+        compare(kept.encode.options["substream1-emdf"].join(" "), "3:0a0b 9:");
+
+        // And the window puts both back.
+        const read = readProject(inTheFolder("eq-ac4-stem.forgeproj"));
+        const captured = JSON.parse(ProjectFile.captureEncode(EncoderController)).options;
+        EncoderController.resetEncodeSettings();
+        compare(EncoderController.ac4DialogueStemName, "");
+        EncoderController.codecIndex = 2;
+        compare(ProjectFile.applyEncode(EncoderController, { options: read.encode.options }, 1).length,
+                0);
+        compare(JSON.stringify(JSON.parse(ProjectFile.captureEncode(EncoderController)).options),
+                JSON.stringify(captured));
+    }
+
+    function test_whatTheAc4TabHoldsIsWrittenOverWhatTheOpenedProjectHad() {
+        const file = writeProject("ac4-again.forgeproj", {
+            format: "iclforge-project", version: 1, sources: [{ path: "kp-backing.wav" }],
+            encode: { codec: "ac4", bitrateKbps: 192,
+                      options: { "frame-rate": 25, "rate-mode": "average", "dialogue-stem": "gone.wav",
+                                 "substream1-emdf": ["1:0a", "2:"], "substream1-pan": 30,
+                                 "codec-mode": "scpl" } } });
+        const win = openWindow();
+        verify(win.openProjectFile(file));
+        compare(EncoderController.ac4DialogueStemName, "gone.wav");
+        EncoderController.ac4FrameRateIndex = 13;
+        EncoderController.ac4RateModeIndex = 2;
+        EncoderController.setAc4DialogueStem("");
+        verify(EncoderController.setAc4SubstreamEmdf(0, ""));
+        const again = inTheFolder("ac4-saved.forgeproj");
+        verify(win.saveProjectFile(again));
+        // What the tab was changed to, and the two it has no control for as they came.
+        compare(JSON.stringify(readProject(again).encode.options),
+                JSON.stringify({ "rate-mode": "variable", "substream1-pan": 30,
+                                 "codec-mode": "scpl" }));
+    }
+
     function test_forgeProjectWritesWhatTheWindowWritesForAnAc4InAnMp4File() {
         windowAndForgeWriteTheSameBytes("eq-ac4-mp4", ".mp4", () => {
             EncoderController.codecIndex = 2;

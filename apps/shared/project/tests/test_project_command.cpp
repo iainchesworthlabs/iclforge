@@ -297,6 +297,26 @@ TEST_CASE("project command: AC-4's further sources are substreams, with no routi
     CHECK(std::ranges::count(argv, "presentation1=1,2") == 1);
 }
 
+TEST_CASE(
+    "project command: AC-4's dialogue stem is found from the project, and a list is an option "
+    "given again",
+    "[project][command][ac4]") {
+    const Folder folder;
+    folder.touch("main.wav");
+    const auto doc = Json::parse(R"({
+        "sources": [{"path": "main.wav"}],
+        "encode": {"codec": "ac4", "bitrateKbps": 192,
+                   "options": {"dialogue-stem": "stems/talk.wav",
+                               "substream1-emdf": ["1:0a", "2:"]}}
+    })");
+    const auto plan = project::command_plan(doc, request(folder));
+    REQUIRE(plan.has_value());
+    const auto& argv = plan->steps[0].argv;
+    CHECK(std::vector<std::string>(argv.begin() + 4, argv.end()) ==
+          std::vector<std::string>{"dialogue-stem=" + g(folder.path() / "stems" / "talk.wav"),
+                                   "substream1-emdf=1:0a", "substream1-emdf=2:"});
+}
+
 TEST_CASE("project command: AC-4 objects are atmos-encode with codec=ac4, as the window's line is",
           "[project][command]") {
     const Folder folder;

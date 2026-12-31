@@ -29,6 +29,45 @@ ColumnLayout {
         return EncoderController.ac4Substreams;
     }
 
+    // A text field under its label. `take` answers whether the text was taken; if not, the field
+    // goes back to what is held.
+    component LabelledField: ColumnLayout {
+        id: labelled
+        property string fieldName
+        property string label
+        property string description
+        property string held
+        property var take
+        Layout.fillWidth: true
+        spacing: 2
+
+        PlainText {
+            text: labelled.label
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontSmall
+        }
+        TextField {
+            objectName: labelled.fieldName
+            Accessible.name: labelled.description
+            Layout.fillWidth: true
+            enabled: panel.idle
+            text: labelled.held
+            onEditingFinished: {
+                if (!labelled.take(text)) {
+                    text = labelled.held;
+                }
+            }
+        }
+    }
+
+    FileDialog {
+        id: dialogueStemDialog
+        objectName: "ac4DialogueStemDialog"
+        title: qsTr("Choose the dialogue stem")
+        nameFilters: [qsTr("WAV audio (*.wav)"), qsTr("All files (*)")]
+        onAccepted: EncoderController.setAc4DialogueStem(selectedFile)
+    }
+
     // The key and its certificates are read for each encode and kept nowhere: neither a
     // project nor the settings holds their paths.
     FileDialog {
@@ -462,19 +501,56 @@ ColumnLayout {
                     }
                 }
 
-                CheckBox {
-                    objectName: "ac4DialogueMid"
+                // Or the dialogue by itself in a file, where no channel carries it alone.
+                RowLayout {
                     Layout.fillWidth: true
-                    text: qsTr("Raise the Mid of L and R")
-                    enabled: panel.idle
-                    checked: EncoderController.ac4DialogueMid
-                    onToggled: EncoderController.ac4DialogueMid = checked
+                    spacing: Theme.gap
+
+                    Button {
+                        objectName: "ac4ChooseDialogueStem"
+                        text: qsTr("Dialogue stem…")
+                        enabled: panel.idle
+                        onClicked: dialogueStemDialog.open()
+                    }
+                    PlainText {
+                        objectName: "ac4DialogueStemName"
+                        Layout.fillWidth: true
+                        text: EncoderController.ac4DialogueStemName.length > 0
+                              ? EncoderController.ac4DialogueStemName : qsTr("No stem chosen")
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideMiddle
+                    }
+                    Button {
+                        objectName: "ac4ClearDialogueStem"
+                        text: qsTr("Remove")
+                        Accessible.name: qsTr("Remove the dialogue stem")
+                        visible: EncoderController.ac4DialogueStemName.length > 0
+                        enabled: panel.idle
+                        onClicked: EncoderController.setAc4DialogueStem("")
+                    }
                 }
 
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
                     columnSpacing: Theme.gap
+
+                    Text {
+                        id: dialogueMethodLabel
+                        text: qsTr("What a decoder raises")
+                        color: Theme.text
+                        font.pixelSize: Theme.fontNormal
+                    }
+                    PlainComboBox {
+                        objectName: "ac4DialogueMethod"
+                        Accessible.name: dialogueMethodLabel.text
+                        Layout.fillWidth: true
+                        enabled: panel.idle
+                        model: EncoderController.ac4DialogueMethodNames
+                        currentIndex: EncoderController.ac4DialogueMethodIndex
+                        onActivated: EncoderController.ac4DialogueMethodIndex = currentIndex
+                    }
 
                     Text {
                         id: maxGainLabel
@@ -560,6 +636,19 @@ ColumnLayout {
                     }
                     onValueModified: EncoderController.setAc4SubstreamBitrate(substreamRow.index, value)
                 }
+                TextField {
+                    objectName: "ac4SubstreamEmdf-" + substreamRow.modelData.number
+                    Accessible.name: qsTr("EMDF payloads of substream %1").arg(substreamRow.modelData.number)
+                    Layout.preferredWidth: 170
+                    enabled: panel.idle
+                    placeholderText: qsTr("EMDF, as 1:0a0b 2:ff")
+                    text: substreamRow.modelData.emdf
+                    onEditingFinished: {
+                        if (!EncoderController.setAc4SubstreamEmdf(substreamRow.index, text)) {
+                            text = substreamRow.modelData.emdf;
+                        }
+                    }
+                }
             }
         }
     }
@@ -574,7 +663,7 @@ ColumnLayout {
         Text {
             Layout.fillWidth: true
             text: EncoderController.ac4Presentations.length > 0
-                  ? qsTr("The substreams are numbers from the list above, in the order the kind names them.")
+                  ? qsTr("The substreams are numbers from the list above, in the order the kind names them. A gain is in dB, 0 or below, or off. A payload is its id and its bytes, as 1:0a0b.")
                   : qsTr("One source plays by itself. Several sources need a presentation.")
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
@@ -583,54 +672,100 @@ ColumnLayout {
 
         Repeater {
             model: EncoderController.ac4Presentations
-            delegate: RowLayout {
+            delegate: ColumnLayout {
                 id: presentationRow
                 required property int index
                 required property var modelData
                 Layout.fillWidth: true
-                spacing: Theme.gap
+                spacing: Theme.gap / 2
 
-                PlainText {
-                    text: String(presentationRow.modelData.number)
-                    color: Theme.text
-                    font.pixelSize: Theme.fontNormal
-                }
-                PlainComboBox {
-                    objectName: "ac4PresentationConfig-" + presentationRow.modelData.number
-                    Accessible.name: qsTr("Kind of presentation %1").arg(presentationRow.modelData.number)
+                RowLayout {
                     Layout.fillWidth: true
-                    enabled: panel.idle
-                    model: EncoderController.ac4PresentationConfigNames
-                    currentIndex: presentationRow.modelData.configIndex
-                    onActivated: EncoderController.setAc4PresentationConfig(presentationRow.index, currentIndex)
-                }
-                TextField {
-                    objectName: "ac4PresentationSubstreams-" + presentationRow.modelData.number
-                    Accessible.name: qsTr("Substreams of presentation %1").arg(presentationRow.modelData.number)
-                    Layout.preferredWidth: 90
-                    enabled: panel.idle
-                    text: presentationRow.modelData.substreams
-                    onEditingFinished: {
-                        if (!EncoderController.setAc4PresentationSubstreams(presentationRow.index, text)) {
-                            text = presentationRow.modelData.substreams;
+                    spacing: Theme.gap
+
+                    PlainText {
+                        text: String(presentationRow.modelData.number)
+                        color: Theme.text
+                        font.pixelSize: Theme.fontNormal
+                    }
+                    PlainComboBox {
+                        objectName: "ac4PresentationConfig-" + presentationRow.modelData.number
+                        Accessible.name: qsTr("Kind of presentation %1").arg(presentationRow.modelData.number)
+                        Layout.fillWidth: true
+                        enabled: panel.idle
+                        model: EncoderController.ac4PresentationConfigNames
+                        currentIndex: presentationRow.modelData.configIndex
+                        onActivated: EncoderController.setAc4PresentationConfig(presentationRow.index, currentIndex)
+                    }
+                    TextField {
+                        objectName: "ac4PresentationSubstreams-" + presentationRow.modelData.number
+                        Accessible.name: qsTr("Substreams of presentation %1").arg(presentationRow.modelData.number)
+                        Layout.preferredWidth: 90
+                        enabled: panel.idle
+                        text: presentationRow.modelData.substreams
+                        onEditingFinished: {
+                            if (!EncoderController.setAc4PresentationSubstreams(presentationRow.index, text)) {
+                                text = presentationRow.modelData.substreams;
+                            }
                         }
                     }
+                    TextField {
+                        objectName: "ac4PresentationName-" + presentationRow.modelData.number
+                        Accessible.name: qsTr("Name of presentation %1").arg(presentationRow.modelData.number)
+                        Layout.preferredWidth: 160
+                        enabled: panel.idle
+                        placeholderText: qsTr("Name (optional)")
+                        text: presentationRow.modelData.name
+                        onEditingFinished: EncoderController.setAc4PresentationName(presentationRow.index, text)
+                    }
+                    Button {
+                        objectName: "ac4RemovePresentation-" + presentationRow.modelData.number
+                        text: qsTr("Remove")
+                        Accessible.name: qsTr("Remove presentation %1").arg(presentationRow.modelData.number)
+                        enabled: panel.idle
+                        onClicked: EncoderController.removeAc4Presentation(presentationRow.index)
+                    }
                 }
-                TextField {
-                    objectName: "ac4PresentationName-" + presentationRow.modelData.number
-                    Accessible.name: qsTr("Name of presentation %1").arg(presentationRow.modelData.number)
-                    Layout.preferredWidth: 160
-                    enabled: panel.idle
-                    placeholderText: qsTr("Name (optional)")
-                    text: presentationRow.modelData.name
-                    onEditingFinished: EncoderController.setAc4PresentationName(presentationRow.index, text)
-                }
-                Button {
-                    objectName: "ac4RemovePresentation-" + presentationRow.modelData.number
-                    text: qsTr("Remove")
-                    Accessible.name: qsTr("Remove presentation %1").arg(presentationRow.modelData.number)
-                    enabled: panel.idle
-                    onClicked: EncoderController.removeAc4Presentation(presentationRow.index)
+                // Gains in dB, 0 or below, or "off".
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.gap
+
+                    LabelledField {
+                        fieldName: "ac4PresentationGains-" + presentationRow.modelData.number
+                        label: qsTr("Substream gains")
+                        description: qsTr("Gain of each substream of presentation %1").arg(presentationRow.modelData.number)
+                        held: presentationRow.modelData.gains
+                        take: (text) => EncoderController.setAc4PresentationGains(presentationRow.index, text)
+                    }
+                    LabelledField {
+                        fieldName: "ac4PresentationMainGain-" + presentationRow.modelData.number
+                        label: qsTr("Main gain")
+                        description: qsTr("Gain of the main audio beside the associated audio of presentation %1").arg(presentationRow.modelData.number)
+                        held: presentationRow.modelData.mainGain
+                        take: (text) => EncoderController.setAc4PresentationMainGain(presentationRow.index, text)
+                    }
+                    LabelledField {
+                        fieldName: "ac4PresentationMainCentreGain-" + presentationRow.modelData.number
+                        label: qsTr("Main C gain")
+                        description: qsTr("Gain of the main C beside the associated audio of presentation %1").arg(presentationRow.modelData.number)
+                        held: presentationRow.modelData.mainCentreGain
+                        take: (text) => EncoderController.setAc4PresentationMainCentreGain(presentationRow.index, text)
+                    }
+                    LabelledField {
+                        fieldName: "ac4PresentationMainFrontGain-" + presentationRow.modelData.number
+                        label: qsTr("Main L and R gain")
+                        description: qsTr("Gain of the main L and R beside the associated audio of presentation %1").arg(presentationRow.modelData.number)
+                        held: presentationRow.modelData.mainFrontGain
+                        take: (text) => EncoderController.setAc4PresentationMainFrontGain(presentationRow.index, text)
+                    }
+                    LabelledField {
+                        fieldName: "ac4PresentationEmdf-" + presentationRow.modelData.number
+                        label: qsTr("EMDF payloads")
+                        description: qsTr("EMDF payloads of presentation %1").arg(presentationRow.modelData.number)
+                        held: presentationRow.modelData.emdf
+                        take: (text) => EncoderController.setAc4PresentationEmdf(presentationRow.index, text)
+                    }
                 }
             }
         }
@@ -716,7 +851,7 @@ ColumnLayout {
         Layout.leftMargin: 24
         Layout.rightMargin: 24
         visible: !panel.objects
-        text: qsTr("Left to “forge ac4-encode”: dialogue stems, EMDF payloads, a presentation's gains and identifiers, a DRC profile per decoder mode and the LFE mix.")
+        text: qsTr("Left to “forge ac4-encode”: hybrid dialogue enhancement, how a dialogue substream is mixed, a presentation's identifiers, a DRC profile per decoder mode and the LFE mix.")
         color: Theme.textMuted
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.WordWrap

@@ -142,10 +142,12 @@ QString signed_note(const Ac4Outcome& outcome) {
 // (apps/forge/cli/src/commands/ac4_encode.cpp): the configuration checked with loudness
 // values in place, then the programme measured for dialnorm=auto and
 // loudness=, the encode, and the sync frames or MP4 file written to `path`.
-// `planes` are the WAV file's channels as read.
+// `sources` are the WAV files' channels as read, and `stem` the dialogue in the first one's, null
+// without a stem.
 Ac4Outcome encode_ac4_file(const QString& path, const forge_gui::Ac4EncodeSettings& settings,
                            const std::vector<std::vector<std::vector<float>>>& sources,
-                           std::uint32_t sample_rate, int bitrate_kbps, bool mp4,
+                           const iclforge::ac3::io::WavData* stem, std::uint32_t sample_rate,
+                           int bitrate_kbps, bool mp4,
                            const std::optional<iclforge::apps::ContentSigner>& signer) {
     Ac4Outcome out;
     std::vector<std::size_t> channels;
@@ -172,11 +174,19 @@ Ac4Outcome encode_ac4_file(const QString& path, const forge_gui::Ac4EncodeSettin
         return out;
     }
     // Every source's channels in the encoder's order, one source after the other.
+    // With a stem the dialogue goes beside them: the first source's, and silence for the others.
     std::vector<std::span<const float>> views;
+    std::vector<std::span<const float>> stem_views;
+    const std::vector<float> silence(stem != nullptr ? stem->frame_count() : 0, 0.0F);
     for (const auto& planes : sources) {
         const auto speakers = forge_gui::ac4_source_speakers(settings, planes.size());
         for (const std::size_t w : iclforge::apps::ac4_wav_index(speakers)) {
             views.emplace_back(planes[w]);
+            if (stem != nullptr) {
+                stem_views.emplace_back(&planes == &sources.front()
+                                            ? std::span<const float>{stem->channels[w]}
+                                            : std::span<const float>{silence});
+            }
         }
     }
     if (settings.measure_dialnorm || practice) {
@@ -201,7 +211,7 @@ Ac4Outcome encode_ac4_file(const QString& path, const forge_gui::Ac4EncodeSettin
                           .arg(to_qstring(iclforge::ac4::Encoder::refusal_reason(config)));
         return out;
     }
-    auto frames = encoder->encode(views);
+    auto frames = stem != nullptr ? encoder->encode(views, stem_views) : encoder->encode(views);
     if (!frames.has_value()) {
         out.problem = to_qstring(iclforge::ac4::describe(frames.error()));
         return out;
@@ -1062,9 +1072,12 @@ QStringList EncoderController::ac4ObjectCodingNames() const {
 QString EncoderController::ac4Tokens() const {
     QStringList tokens;
     const bool mp4 = container_index_ == kContainerMp4;
+    // The line names files as the command bar does, without their folder.
+    forge_gui::Ac4EncodeSettings named = ac4_;
+    named.dialogue_stem = ac4DialogueStemName().toStdString();
     // Object mode echoes atmos-encode's tokens: the coding, a dialnorm off 31 and the CRC.
-    const auto listed = ac4Objects() ? forge_gui::ac4_object_cli_tokens(ac4_, mp4)
-                                     : forge_gui::ac4_cli_tokens(ac4_, mp4);
+    const auto listed = ac4Objects() ? forge_gui::ac4_object_cli_tokens(named, mp4)
+                                     : forge_gui::ac4_cli_tokens(named, mp4);
     // Quoted as the command bar quotes a file name with a space.
     const auto put = [&tokens](const QString& token) {
         const qsizetype equals = token.indexOf(QLatin1Char('='));
@@ -1083,14 +1096,14 @@ QString EncoderController::ac4Tokens() const {
     }
     if (ac4_sign_) {
         tokens.append(QStringLiteral("sign-content"));
-        const auto named = [&put](QLatin1String key, const QString& value) {
+        const auto name_file = [&put](QLatin1String key, const QString& value) {
             if (!value.isEmpty()) {
                 put(key + value);
             }
         };
-        named(QLatin1String("content-key="), QFileInfo(ac4_sign_key_).fileName());
-        named(QLatin1String("content-chain="), QFileInfo(ac4_sign_chain_).fileName());
-        named(QLatin1String("publisher-uuid="), ac4_sign_publisher_);
+        name_file(QLatin1String("content-key="), QFileInfo(ac4_sign_key_).fileName());
+        name_file(QLatin1String("content-chain="), QFileInfo(ac4_sign_chain_).fileName());
+        name_file(QLatin1String("publisher-uuid="), ac4_sign_publisher_);
     }
     return tokens.join(QLatin1Char(' '));
 }
@@ -1195,7 +1208,9 @@ QVariantList EncoderController::ac4Substreams() const {
                  : QString::fromStdString(forge_gui::ac4_source_layout(ac4_, shapes[n].channels))},
             {QStringLiteral("contentIndex"), optional_index(settings.content)},
             {QStringLiteral("language"), QString::fromStdString(settings.language)},
-            {QStringLiteral("bitrateKbps"), settings.bitrate_kbps}});
+            {QStringLiteral("bitrateKbps"), settings.bitrate_kbps},
+            {QStringLiteral("emdf"),
+             QString::fromStdString(forge_gui::ac4_emdf_text(settings.emdf))}});
     }
     return out;
 }
@@ -1242,7 +1257,23 @@ void EncoderController::setAc4SubstreamBitrate(int row, int kbps) {
     }
 }
 
+bool EncoderController::setAc4SubstreamEmdf(int row, const QString& payloads) {
+    const auto list = forge_gui::ac4_emdf_list(payloads.toStdString());
+    auto* const substream = list ? ac4SubstreamAt(row) : nullptr;
+    if (substream == nullptr) {
+        return false;
+    }
+    if (forge_gui::ac4_emdf_text(substream->emdf) != forge_gui::ac4_emdf_text(*list)) {
+        substream->emdf = *list;
+        emit planChanged();
+    }
+    return true;
+}
+
 QVariantList EncoderController::ac4Presentations() const {
+    const auto main_gain = [](const std::optional<double>& db) {
+        return db ? QString::fromStdString(forge_gui::ac4_gain_text(*db)) : QString();
+    };
     QVariantList out;
     for (std::size_t n = 0; n < ac4_.presentations.size(); ++n) {
         const forge_gui::Ac4PresentationSettings& p = ac4_.presentations[n];
@@ -1250,10 +1281,17 @@ QVariantList EncoderController::ac4Presentations() const {
         for (const int substream : p.substreams) {
             plays.append(QString::number(substream));
         }
-        out.append(QVariantMap{{QStringLiteral("number"), static_cast<int>(n) + 1},
-                               {QStringLiteral("substreams"), plays.join(QLatin1Char(','))},
-                               {QStringLiteral("configIndex"), static_cast<int>(p.config)},
-                               {QStringLiteral("name"), QString::fromStdString(p.name)}});
+        out.append(QVariantMap{
+            {QStringLiteral("number"), static_cast<int>(n) + 1},
+            {QStringLiteral("substreams"), plays.join(QLatin1Char(','))},
+            {QStringLiteral("configIndex"), static_cast<int>(p.config)},
+            {QStringLiteral("name"), QString::fromStdString(p.name)},
+            {QStringLiteral("gains"),
+             QString::fromStdString(forge_gui::ac4_gains_text(p.gains_db))},
+            {QStringLiteral("mainGain"), main_gain(p.main_db)},
+            {QStringLiteral("mainCentreGain"), main_gain(p.main_centre_db)},
+            {QStringLiteral("mainFrontGain"), main_gain(p.main_front_db)},
+            {QStringLiteral("emdf"), QString::fromStdString(forge_gui::ac4_emdf_text(p.emdf))}});
     }
     return out;
 }
@@ -1315,6 +1353,113 @@ void EncoderController::setAc4PresentationName(int row, const QString& name) {
         presentation->name = name.toStdString();
         emit planChanged();
     }
+}
+
+bool EncoderController::setAc4PresentationGains(int row, const QString& gains) {
+    const std::string text = gains.trimmed().toStdString();
+    const auto list = text.empty() ? std::vector<double>{} : forge_gui::ac4_cut_gains(text);
+    auto* const presentation = list ? ac4PresentationAt(row) : nullptr;
+    if (presentation == nullptr) {
+        return false;
+    }
+    if (presentation->gains_db != *list) {
+        presentation->gains_db = *list;
+        emit planChanged();
+    }
+    return true;
+}
+
+bool EncoderController::setAc4MainGain(
+    int row, std::optional<double> forge_gui::Ac4PresentationSettings::*gain, const QString& text) {
+    const std::string word = text.trimmed().toStdString();
+    const auto db = forge_gui::ac4_cut_gain(word);
+    auto* const presentation = db || word.empty() ? ac4PresentationAt(row) : nullptr;
+    if (presentation == nullptr) {
+        return false;
+    }
+    if (presentation->*gain != db) {
+        presentation->*gain = db;
+        emit planChanged();
+    }
+    return true;
+}
+
+bool EncoderController::setAc4PresentationMainGain(int row, const QString& gain) {
+    return setAc4MainGain(row, &forge_gui::Ac4PresentationSettings::main_db, gain);
+}
+
+bool EncoderController::setAc4PresentationMainCentreGain(int row, const QString& gain) {
+    return setAc4MainGain(row, &forge_gui::Ac4PresentationSettings::main_centre_db, gain);
+}
+
+bool EncoderController::setAc4PresentationMainFrontGain(int row, const QString& gain) {
+    return setAc4MainGain(row, &forge_gui::Ac4PresentationSettings::main_front_db, gain);
+}
+
+bool EncoderController::setAc4PresentationEmdf(int row, const QString& payloads) {
+    const auto list = forge_gui::ac4_emdf_list(payloads.toStdString());
+    auto* const presentation = list ? ac4PresentationAt(row) : nullptr;
+    if (presentation == nullptr) {
+        return false;
+    }
+    if (forge_gui::ac4_emdf_text(presentation->emdf) != forge_gui::ac4_emdf_text(*list)) {
+        presentation->emdf = *list;
+        emit planChanged();
+    }
+    return true;
+}
+
+QStringList EncoderController::ac4DialogueMethodNames() const {
+    return choice_labels(forge_gui::kAc4DialogueMethods);
+}
+
+QString EncoderController::ac4DialogueStemName() const {
+    return QFileInfo(QString::fromStdString(ac4_.dialogue_stem)).fileName();
+}
+
+void EncoderController::setAc4DialogueStem(const QUrl& file) {
+    if (busy_) {
+        return;
+    }
+    ac4_.dialogue_stem = file.toLocalFile().toStdString();
+    readAc4Stem();
+    emit planChanged();
+}
+
+void EncoderController::readAc4Stem() {
+    ac4_stem_.reset();
+    if (ac4_.dialogue_stem.empty()) {
+        return;
+    }
+    if (auto wav = iclforge::ac3::io::read_wav(ac4_.dialogue_stem)) {
+        ac4_stem_ = std::make_shared<const iclforge::ac3::io::WavData>(std::move(*wav));
+    }
+}
+
+QString EncoderController::ac4StemRefusal() const {
+    if (ac4_.dialogue_stem.empty()) {
+        return {};
+    }
+    if (!ac4_stem_) {
+        return QStringLiteral("The dialogue stem %1 could not be read as a WAV file.")
+            .arg(ac4DialogueStemName());
+    }
+    const auto& main = source_->wav;
+    if (ac4_stem_->channels.size() == main.channels.size() &&
+        ac4_stem_->sample_rate == main.sample_rate &&
+        ac4_stem_->frame_count() == main.frame_count()) {
+        return {};
+    }
+    return QStringLiteral(
+               "A dialogue stem has the first source's channels, rate and length (%1 "
+               "channels, %2 Hz, %3 samples); %4 has %5 channels, %6 Hz, %7 samples.")
+        .arg(main.channels.size())
+        .arg(main.sample_rate)
+        .arg(main.frame_count())
+        .arg(ac4DialogueStemName())
+        .arg(ac4_stem_->channels.size())
+        .arg(ac4_stem_->sample_rate)
+        .arg(ac4_stem_->frame_count());
 }
 
 void EncoderController::setAc4Sign(bool on) {
@@ -1508,11 +1653,13 @@ void EncoderController::setAc4DialogueCentre(bool on) {
     emit planChanged();
 }
 
-void EncoderController::setAc4DialogueMid(bool on) {
-    if (busy_ || on == ac4_.dialogue_mid) {
+void EncoderController::setAc4DialogueMethodIndex(int index) {
+    if (busy_ || index < 0 ||
+        static_cast<std::size_t>(index) >= forge_gui::kAc4DialogueMethods.size() ||
+        static_cast<std::size_t>(index) == ac4_.dialogue_method) {
         return;
     }
-    ac4_.dialogue_mid = on;
+    ac4_.dialogue_method = static_cast<std::size_t>(index);
     emit planChanged();
 }
 
@@ -1599,6 +1746,9 @@ QString EncoderController::ac4Refusal() const {
     if (const auto refused = forge_gui::ac4_settings_refusal(
             ac4_, channels, static_cast<int>(source_->wav.sample_rate))) {
         return QStringLiteral("ac4-encode refuses this: %1.").arg(QString::fromStdString(*refused));
+    }
+    if (const QString stem = ac4StemRefusal(); !stem.isEmpty()) {
+        return stem;
     }
     for (const auto& extra : extra_sources_) {
         if (extra->wav.frame_count() != source_->wav.frame_count()) {
@@ -3076,6 +3226,7 @@ void EncoderController::resetEncodeSettings() {
     // The AC-4 tab's choices are the same kind of setting, and `ac4-encode`'s own defaults are the
     // struct's.
     ac4_ = forge_gui::Ac4EncodeSettings{};
+    ac4_stem_.reset();
     emit planChanged();
     refreshRouting();
 }
@@ -3093,7 +3244,11 @@ int EncoderController::setAc4Option(const QString& key, const QString& value) {
         case forge_gui::Ac4OptionResult::kNotHeld:
             return 2;
     }
+    const bool other_stem = next.dialogue_stem != ac4_.dialogue_stem;
     ac4_ = next;
+    if (other_stem) {
+        readAc4Stem();
+    }
     emit planChanged();
     return 0;
 }
@@ -8190,6 +8345,13 @@ void EncoderController::removeSource(int index) {
         ac4_.substreams.erase(ac4_.substreams.begin() + index);
     }
     for (auto& presentation : ac4_.presentations) {
+        // Its gain is the one at its place in the list.
+        for (std::size_t at = presentation.gains_db.size(); at-- > 0;) {
+            if (at < presentation.substreams.size() && presentation.substreams[at] == index + 1) {
+                presentation.gains_db.erase(presentation.gains_db.begin() +
+                                            static_cast<std::ptrdiff_t>(at));
+            }
+        }
         std::erase(presentation.substreams, index + 1);
         for (int& number : presentation.substreams) {
             number -= number > index + 1 ? 1 : 0;
@@ -9036,9 +9198,9 @@ void EncoderController::encodeAc4(const QString& path) {
                                               : QString::fromStdString(forge_gui::ac4_source_layout(
                                                     settings, sources.front().size()));
     jobs_.run([this, path, settings, mp4, kbps, sample_rate, layout, signer = ac4Signer(),
-               sources = std::move(sources)] {
+               stem = ac4_stem_, sources = std::move(sources)] {
         const Ac4Outcome outcome =
-            encode_ac4_file(path, settings, sources, sample_rate, kbps, mp4, signer);
+            encode_ac4_file(path, settings, sources, stem.get(), sample_rate, kbps, mp4, signer);
         QMetaObject::invokeMethod(this, [this, outcome, layout, kbps] {
             const bool ok = outcome.problem.isEmpty();
             setBusy(false);
