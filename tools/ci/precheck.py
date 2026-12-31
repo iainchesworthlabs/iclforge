@@ -143,6 +143,7 @@ def main(argv: list[str]) -> int:
         run([py, "tools/checks/check_gradle_forced_versions.py"], name="forced android versions")
     )
     results.append(run([py, "tools/checks/check_layering.py"], name="project layering"))
+    results.append(run([py, "tools/checks/check_qml_plain_text.py"], name="qml plain text"))
     results.append(run([py, "tools/checks/check_workflow_paths.py"], name="workflow path filters"))
     results.append(
         run([py, "tools/checks/generate_project_pages.py", "--check"], name="project pages")

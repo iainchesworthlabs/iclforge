@@ -147,7 +147,7 @@ Dialog {
                 enabled: !QcController.busy
                 onClicked: qcFileDialog.open()
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: QcController.filePath.length > 0 ? QcController.filePath : qsTr("No file chosen yet")
@@ -217,7 +217,7 @@ Dialog {
                 font.letterSpacing: 1.2
                 color: Theme.textMuted
             }
-            ComboBox {
+            PlainComboBox {
                 objectName: "qcPresentation"
                 Accessible.name: qcPresentationLabel.text
                 Layout.fillWidth: true
@@ -242,13 +242,13 @@ Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space3
-                Text {
+                PlainText {
                     text: qsTr("CONTENT SIGNATURE")
                     font.pixelSize: Theme.fontMicro
                     font.letterSpacing: 1.2
                     color: Theme.textMuted
                 }
-                Text {
+                PlainText {
                     objectName: "qcSignatureVerdict"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -260,7 +260,7 @@ Dialog {
                              || SignatureCheck.outcome === "no-signature" ? Theme.text : Theme.bad
                 }
             }
-            Text {
+            PlainText {
                 objectName: "qcSignatureSigner"
                 Layout.fillWidth: true
                 visible: SignatureCheck.signer.length > 0
@@ -269,7 +269,7 @@ Dialog {
                 font.pixelSize: Theme.fontSmall
                 color: Theme.neutral700
             }
-            Text {
+            PlainText {
                 objectName: "qcSignatureFindings"
                 Layout.fillWidth: true
                 visible: SignatureCheck.findings.length > 0
@@ -288,7 +288,7 @@ Dialog {
                     text: qsTr("Trust a certificate or key…")
                     onClicked: qcTrustDialog.open()
                 }
-                Text {
+                PlainText {
                     objectName: "qcSignatureTrustName"
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
@@ -311,7 +311,7 @@ Dialog {
                     onToggled: SignatureCheck.atSignedDate = checked
                 }
             }
-            Text {
+            PlainText {
                 objectName: "qcSignatureTrustError"
                 Layout.fillWidth: true
                 visible: SignatureCheck.trustError.length > 0
@@ -322,7 +322,7 @@ Dialog {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "qcErrorText"
             Layout.fillWidth: true
             visible: QcController.error.length > 0
@@ -332,7 +332,7 @@ Dialog {
             font.pixelSize: Theme.fontSmall
         }
 
-        Text {
+        PlainText {
             objectName: "qcReportText"
             Layout.fillWidth: true
             visible: QcController.reportText.length > 0
@@ -363,7 +363,7 @@ Dialog {
                 width: parent ? parent.width : 0
                 spacing: Theme.space4
 
-                Text {
+                PlainText {
                     objectName: "qcSummaryText"
                     Layout.fillWidth: true
                     text: QcController.summaryLine
@@ -375,7 +375,7 @@ Dialog {
 
                 // TrueHD and MLP: the integrity gate `forge qc` runs, as a verdict and what it
                 // counted. Other streams have none.
-                Text {
+                PlainText {
                     objectName: "qcIntegrityText"
                     visible: QcController.hasIntegrity
                     Layout.fillWidth: true
@@ -457,7 +457,7 @@ Dialog {
                             Layout.topMargin: Theme.space2
                             spacing: 2
 
-                            Text {
+                            PlainText {
                                 objectName: "qcDialnormLine"
                                 visible: programmeCard.modelData.hasDialnorm
                                 text: qsTr("dialnorm %1  (claims dialogue at %2 LKFS)")
@@ -467,7 +467,7 @@ Dialog {
                                 font.family: Theme.monoFamily
                                 color: Theme.text
                             }
-                            Text {
+                            PlainText {
                                 objectName: "qcDeltaLine"
                                 visible: programmeCard.modelData.hasLoudness && programmeCard.modelData.hasDialnorm
                                 text: qsTr("delta %1 dB  (measured − claimed; derived dialnorm would be %2%3)")
@@ -531,7 +531,7 @@ Dialog {
                                         .arg(presetRow.modelData.truePeakPass ? qsTr("pass") : qsTr("fail"))
                                         .arg(presetRow.modelData.pass ? qsTr("pass") : qsTr("fail"))
 
-                                    Text {
+                                    PlainText {
                                         Layout.preferredWidth: 140
                                         text: presetRow.modelData.name
                                         font.pixelSize: Theme.fontMono
@@ -568,7 +568,7 @@ Dialog {
                                     // Which edition each verdict was judged against.
                                     // Doubles as the row's trailing stretch, so the
                                     // layout is unchanged when it elides away.
-                                    Text {
+                                    PlainText {
                                         objectName: "qcPresetSource-" + presetRow.modelData.id
                                         Layout.fillWidth: true
                                         text: presetRow.modelData.source

@@ -64,7 +64,7 @@ Dialog {
         spacing: 2
         RowLayout {
             Layout.fillWidth: true
-            Text {
+            PlainText {
                 Layout.preferredWidth: 220
                 text: field.label
                 font.pixelSize: Theme.fontSmall
@@ -80,7 +80,7 @@ Dialog {
                 onTextEdited: TruehdEncodeController.setOption(field.optionName, text)
             }
         }
-        Text {
+        PlainText {
             objectName: "truehdEncodeOptionError_" + field.optionName
             Layout.fillWidth: true
             visible: text.length > 0
@@ -98,13 +98,13 @@ Dialog {
         property string label
         property var choices: []
         Layout.fillWidth: true
-        Text {
+        PlainText {
             Layout.preferredWidth: 220
             text: choice.label
             font.pixelSize: Theme.fontSmall
             color: Theme.text
         }
-        ComboBox {
+        PlainComboBox {
             objectName: "truehdEncodeOption_" + choice.optionName
             Layout.fillWidth: true
             model: [qsTr("default")].concat(choice.choices)
@@ -134,7 +134,7 @@ Dialog {
             font.pixelSize: Theme.fontSmall
             onTextEdited: TruehdEncodeController.setOption(cell.optionName, text)
         }
-        Text {
+        PlainText {
             objectName: "truehdEncodeOptionError_" + cell.optionName
             Layout.fillWidth: true
             visible: text.length > 0
@@ -204,7 +204,7 @@ Dialog {
                 enabled: !TruehdEncodeController.busy
                 onClicked: sourceDialog.open()
             }
-            Text {
+            PlainText {
                 objectName: "truehdEncodeSourceText"
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
@@ -223,7 +223,7 @@ Dialog {
                 enabled: !TruehdEncodeController.busy
                 onClicked: outputDialog.open()
             }
-            Text {
+            PlainText {
                 objectName: "truehdEncodeOutputText"
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
@@ -279,13 +279,13 @@ Dialog {
                     spacing: 2
                     RowLayout {
                         Layout.fillWidth: true
-                        Text {
+                        PlainText {
                             Layout.preferredWidth: 90
                             text: qsTr("Source %1").arg(sourceRow.index)
                             font.pixelSize: Theme.fontSmall
                             color: Theme.text
                         }
-                        Text {
+                        PlainText {
                             objectName: "truehdEncodeSourceName_" + sourceRow.index
                             Layout.fillWidth: true
                             elide: Text.ElideMiddle
@@ -316,7 +316,7 @@ Dialog {
                             onClicked: TruehdEncodeController.removeSource(sourceRow.index - 1)
                         }
                     }
-                    Text {
+                    PlainText {
                         objectName: "truehdEncodeOffsetError_" + sourceRow.index
                         Layout.fillWidth: true
                         visible: text.length > 0
@@ -351,7 +351,7 @@ Dialog {
                     onTextEdited: TruehdEncodeController.setMap(text)
                 }
             }
-            Text {
+            PlainText {
                 objectName: "truehdEncodeMapError"
                 Layout.fillWidth: true
                 visible: text.length > 0
@@ -522,7 +522,7 @@ Dialog {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "truehdEncodeSummary"
             Layout.fillWidth: true
             visible: TruehdEncodeController.summary.length > 0
@@ -532,7 +532,7 @@ Dialog {
             color: Theme.good
         }
 
-        Text {
+        PlainText {
             objectName: "truehdEncodeError"
             Layout.fillWidth: true
             visible: TruehdEncodeController.error.length > 0
@@ -542,7 +542,7 @@ Dialog {
             color: Theme.bad
         }
 
-        Text {
+        PlainText {
             objectName: "truehdEncodeCommand"
             Layout.fillWidth: true
             wrapMode: Text.WrapAnywhere

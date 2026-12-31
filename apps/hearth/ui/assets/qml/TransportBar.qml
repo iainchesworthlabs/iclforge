@@ -74,7 +74,7 @@ Rectangle {
             accessibleName: qsTr("Next")
         }
 
-        Text {
+        PlainText {
             objectName: "transportElapsed"
             text: formatMs(HearthController.positionMs)
             color: Theme.textMuted
@@ -131,7 +131,7 @@ Rectangle {
         // footer reads "03:12 ... 12:14" against a 12:14 item
         // (main-play.png), elapsed beside total, the pair every transport
         // shows.
-        Text {
+        PlainText {
             objectName: "transportDuration"
             text: formatMs(HearthController.durationMs)
             color: Theme.textMuted
@@ -144,7 +144,7 @@ Rectangle {
         // pause button that already shows the same thing is noise - but an
         // error or a note still needs somewhere to land, so this keeps those
         // and drops only the idle state.
-        Text {
+        PlainText {
             id: stateText
             objectName: "transportState"
             visible: text.length > 0
@@ -161,7 +161,7 @@ Rectangle {
             // is Settings > Diagnostics.
             HoverHandler { id: stateHover }
             ToolTip.visible: stateHover.hovered && stateText.truncated
-            ToolTip.text: stateText.text
+            ToolTip.text: Theme.plain(stateText.text)
             ToolTip.delay: 400
         }
 
@@ -215,7 +215,7 @@ Rectangle {
         // on the Speakers page. -60..0 dB matches Player::kMinVolumeDb/
         // kMaxVolumeDb; a literal here rather than a shared binding, the way
         // Speakers.qml's own DoubleValidator ranges already are.
-        Text {
+        PlainText {
             text: Theme.iconVolumeUp
             font.family: Theme.iconFamily
             font.pixelSize: Theme.iconSize
@@ -246,7 +246,7 @@ Rectangle {
             target: HearthController
             function onStateChanged() { volumeSlider.value = HearthController.volumeDb; }
         }
-        Text {
+        PlainText {
             objectName: "transportVolumeReadout"
             Layout.preferredWidth: 56
             horizontalAlignment: Text.AlignRight

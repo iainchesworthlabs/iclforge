@@ -929,7 +929,7 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: Theme.space3
 
-            Text {
+            PlainText {
                 Layout.preferredWidth: 440
                 Layout.fillWidth: true
                 text: window.projectNoticeTitle
@@ -940,7 +940,7 @@ ApplicationWindow {
             }
             Repeater {
                 model: window.projectNotes
-                delegate: Text {
+                delegate: PlainText {
                     required property var modelData
                     objectName: "projectNote"
                     Layout.fillWidth: true
@@ -1815,7 +1815,7 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: Theme.space3
 
-            Text {
+            PlainText {
                 // The preferred width that sizes the whole dialog (matching
                 // codecWarnDialog's own convention: a plain ColumnLayout used
                 // as contentItem has no Layout parent of its own to read an
@@ -1838,19 +1838,19 @@ ApplicationWindow {
                 rowSpacing: 4
 
                 Text { text: qsTr("Status"); font.pixelSize: Theme.fontMono; color: Theme.textMuted }
-                Text {
+                PlainText {
                     text: window.detailsRun ? window.detailsRun.status : ""
                     font.pixelSize: Theme.fontSmall
                     color: Theme.text
                 }
                 Text { text: qsTr("Rate"); font.pixelSize: Theme.fontMono; color: Theme.textMuted }
-                Text {
+                PlainText {
                     text: window.detailsRun ? window.detailsRun.rateText : ""
                     font.pixelSize: Theme.fontSmall
                     color: Theme.text
                 }
                 Text { text: qsTr("Duration"); font.pixelSize: Theme.fontMono; color: Theme.textMuted }
-                Text {
+                PlainText {
                     text: window.detailsRun ? window.detailsRun.durationText : ""
                     font.pixelSize: Theme.fontSmall
                     color: Theme.text
@@ -1861,7 +1861,7 @@ ApplicationWindow {
                     font.pixelSize: Theme.fontMono
                     color: Theme.textMuted
                 }
-                Text {
+                PlainText {
                     visible: window.detailsRun && (window.detailsRun.sizeText || "").length > 0
                     text: window.detailsRun ? window.detailsRun.sizeText : ""
                     font.pixelSize: Theme.fontSmall
@@ -1873,7 +1873,7 @@ ApplicationWindow {
                     font.pixelSize: Theme.fontMono
                     color: Theme.textMuted
                 }
-                Text {
+                PlainText {
                     visible: window.detailsRun && (window.detailsRun.framesText || "").length > 0
                     text: window.detailsRun ? window.detailsRun.framesText : ""
                     font.pixelSize: Theme.fontSmall
@@ -1885,7 +1885,7 @@ ApplicationWindow {
                     font.pixelSize: Theme.fontMono
                     color: Theme.textMuted
                 }
-                Text {
+                PlainText {
                     objectName: "runDetailsPath"
                     visible: window.detailsRun && (window.detailsRun.path || "").length > 0
                     Layout.fillWidth: true
@@ -1900,7 +1900,7 @@ ApplicationWindow {
             // The failure/cancellation text - the same string the top-of-
             // panel banner shows for a failed run, but here for ANY run this
             // popover opens on, not only the most recent failure.
-            Text {
+            PlainText {
                 visible: window.detailsRun && (window.detailsRun.detail || "").length > 0
                 Layout.fillWidth: true
                 text: window.detailsRun ? window.detailsRun.detail : ""
@@ -1922,7 +1922,7 @@ ApplicationWindow {
                 border.color: Theme.divider
                 border.width: 1
 
-                Text {
+                PlainText {
                     id: runDetailsCliLine
                     objectName: "runDetailsCliLine"
                     anchors.fill: parent
@@ -1975,7 +1975,7 @@ ApplicationWindow {
                     model: 3
                     Rectangle { width: 11; height: 11; color: Theme.neutral400 }
                 }
-                Text {
+                PlainText {
                     Layout.leftMargin: Theme.space2
                     text: window.title.toUpperCase()
                     font.pixelSize: Theme.fontMono
@@ -2187,7 +2187,7 @@ ApplicationWindow {
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 1
-                                            Text {
+                                            PlainText {
                                                 Layout.fillWidth: true
                                                 text: sourceRow.modelData.label
                                                 elide: Text.ElideMiddle
@@ -2196,7 +2196,7 @@ ApplicationWindow {
                                                 font.weight: Font.DemiBold
                                                 color: Theme.text
                                             }
-                                            Text {
+                                            PlainText {
                                                 // "6 ch · 0:08 · feeds the bed · 44.1→48 k" -
                                                 // the mockup's row says what the source DOES,
                                                 // not whether it was added second; the
@@ -2390,13 +2390,13 @@ ApplicationWindow {
                                     delegate: ColumnLayout {
                                         required property var modelData
                                         spacing: 1
-                                        Text {
+                                        PlainText {
                                             text: modelData.label
                                             font.pixelSize: Theme.fontMicro
                                             font.letterSpacing: 1
                                             color: Theme.textMuted
                                         }
-                                        Text {
+                                        PlainText {
                                             text: modelData.value
                                             font.pixelSize: Theme.fontBody
                                             font.family: Theme.monoFamily
@@ -2459,7 +2459,7 @@ ApplicationWindow {
                                         Layout.topMargin: 8
                                         Layout.bottomMargin: 8
 
-                                        Text {
+                                        PlainText {
                                             objectName: "liveDeviceName" + deviceRow.modelData.slotIndex
                                             Layout.fillWidth: true
                                             text: deviceRow.modelData.isMaster
@@ -2511,7 +2511,7 @@ ApplicationWindow {
                                             }
                                         }
                                     }
-                                    Text {
+                                    PlainText {
                                         objectName: "liveDeviceMeta" + deviceRow.modelData.slotIndex
                                         text: deviceRow.modelData.rateText
                                         color: Theme.textMuted
@@ -2545,7 +2545,7 @@ ApplicationWindow {
                                 Layout.bottomMargin: 8
                                 spacing: Theme.space2
 
-                                ComboBox {
+                                PlainComboBox {
                                     id: addDeviceBox
                                     Accessible.name: qsTr("Add input")
                                     Layout.fillWidth: true
@@ -2587,7 +2587,7 @@ ApplicationWindow {
                                 font.pixelSize: Theme.fontMono
                                 color: Theme.textMuted
                             }
-                            Text {
+                            PlainText {
                                 objectName: "captureDeviceTotals"
                                 visible: EncoderController.captureDeviceCount > 0
                                 Layout.fillWidth: true
@@ -2736,7 +2736,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: Theme.space2
 
-                            Text {
+                            PlainText {
                                 text: EncoderController.hasLevels ? EncoderController.layoutName
                                                                   : EncoderController.channelShapeName
                                 font.pixelSize: Math.round(20 * Theme.fontScale)
@@ -2794,7 +2794,7 @@ ApplicationWindow {
 
                             Repeater {
                                 model: [-60, -48, -36, -24, -12, 0]
-                                delegate: Text {
+                                delegate: PlainText {
                                     required property var modelData
                                     x: parent.trackLeft
                                        + EncoderController.meterFraction(modelData) * parent.trackWidth
@@ -2859,7 +2859,7 @@ ApplicationWindow {
                             color: levelsBlock.fedCount < levelsBlock.rowCount ? Theme.accent : Theme.neutral300
                             visible: EncoderController.hasLevels
                         }
-                        Text {
+                        PlainText {
                             visible: EncoderController.hasLevels
                             Layout.fillWidth: true
                             text: {
@@ -2946,7 +2946,7 @@ ApplicationWindow {
                                         Rectangle { width: 10; height: 10; color: Theme.text }
                                         ColumnLayout {
                                             spacing: 1
-                                            Text {
+                                            PlainText {
                                                 text: programmeCard.modelData
                                                 font.pixelSize: Theme.fontBody
                                                 font.weight: Font.DemiBold
@@ -3067,7 +3067,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 2
 
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: failureBanner.causeText
                                 font.pixelSize: Theme.fontNormal
@@ -3075,7 +3075,7 @@ ApplicationWindow {
                                 color: Theme.text
                                 wrapMode: Text.WordWrap
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 visible: text.length > 0
                                 text: failureBanner.detailText
@@ -3175,7 +3175,7 @@ ApplicationWindow {
                             font.letterSpacing: 1.5
                             color: Theme.textMuted
                         }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: window.planLine
                             font.pixelSize: Math.round(26 * Theme.fontScale)
@@ -3184,7 +3184,7 @@ ApplicationWindow {
                             elide: Text.ElideRight
                             color: Theme.text
                         }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: window.planSubLine
                             font.pixelSize: Theme.fontSmall
@@ -3212,7 +3212,7 @@ ApplicationWindow {
                             implicitHeight: toolsChip.implicitHeight + 8
                             color: Theme.neutral200
 
-                            Text {
+                            PlainText {
                                 id: toolsChip
                                 anchors.centerIn: parent
                                 text: {
@@ -3282,7 +3282,7 @@ ApplicationWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 6
 
-                                Text {
+                                PlainText {
                                     text: tabItem.modelData.label.toUpperCase()
                                     font.pixelSize: Theme.fontBody
                                     font.weight: Font.DemiBold
@@ -3295,7 +3295,7 @@ ApplicationWindow {
                                     implicitWidth: Math.max(16, badgeText.implicitWidth + 8)
                                     implicitHeight: 14
                                     color: Theme.accentFill
-                                    Text {
+                                    PlainText {
                                         id: badgeText
                                         anchors.centerIn: parent
                                         text: tabItem.modelData.badge
@@ -3402,7 +3402,7 @@ ApplicationWindow {
                                             required property string modelData
                                             objectName: "preset-" + modelData
                                             Layout.fillWidth: true
-                                            text: modelData
+                                            text: Theme.plain(modelData)
                                             // During a live session a preset is still a real
                                             // act - the mockup's own interaction table has it
                                             // renegotiate the running stream, which is what
@@ -3489,7 +3489,7 @@ ApplicationWindow {
                                             required property var modelData
                                             required property int index
                                             width: codecBox.width
-                                            text: modelData
+                                            text: Theme.plain(modelData)
                                             enabled: !(EncoderController.atmosEnabled && index === 0)
                                             highlighted: codecBox.highlightedIndex === index
                                         }
@@ -3505,7 +3505,7 @@ ApplicationWindow {
                                         delegate: ItemDelegate {
                                             required property var modelData
                                             width: bitrateBox.width
-                                            text: qsTr("%1 kbps").arg(modelData)
+                                            text: qsTr("%1 kbps").arg(Theme.plain(modelData))
                                             onClicked: {
                                                 EncoderController.bitrateKbps = modelData;
                                                 EncoderController.formatDefaultsTouched = true;
@@ -3513,7 +3513,7 @@ ApplicationWindow {
                                             }
                                         }
                                     }
-                                    ComboBox {
+                                    PlainComboBox {
                                         Accessible.name: qsTr("Container")
                                         Layout.fillWidth: true
                                         enabled: !EncoderController.busy
@@ -3532,7 +3532,7 @@ ApplicationWindow {
                                     // below), so this one steps aside for it rather than
                                     // showing two competing warnings.
                                     Item {}
-                                    Text {
+                                    PlainText {
                                         objectName: "bitrateFloorAdvisory"
                                         Layout.fillWidth: true
                                         visible: !EncoderController.atmosEnabled
@@ -3578,7 +3578,7 @@ ApplicationWindow {
                                         color: Theme.textMuted
                                     }
                                     Item { Layout.fillWidth: true }
-                                    Text {
+                                    PlainText {
                                         text: qsTr("%1 of %2 positions used · %3 coded channels")
                                               .arg(EncoderController.channelBudgetUsed)
                                               .arg(EncoderController.channelBudgetMax)
@@ -3680,7 +3680,7 @@ ApplicationWindow {
                                                 id: bedLabels
                                                 anchors.centerIn: parent
                                                 spacing: 0
-                                                Text {
+                                                PlainText {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     text: bedButton.dual
                                                           ? qsTr("1+1 · dual") : bedButton.modelData.id
@@ -3689,7 +3689,7 @@ ApplicationWindow {
                                                     font.weight: Font.DemiBold
                                                     color: bedButton.active ? Theme.bg : Theme.text
                                                 }
-                                                Text {
+                                                PlainText {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     text: bedButton.dual
                                                           ? qsTr("2 progs") : bedButton.modelData.channels
@@ -3834,7 +3834,7 @@ ApplicationWindow {
                                                 }
                                             }
 
-                                            Text {
+                                            PlainText {
                                                 id: lfeLabel
                                                 anchors.centerIn: parent
                                                 text: lfeButton.modelData.label
@@ -3858,7 +3858,7 @@ ApplicationWindow {
                                     }
                                     Item { Layout.fillWidth: true }
                                 }
-                                Text {
+                                PlainText {
                                     // Same right-hand-column convention as the Extras rows
                                     // below (extraRow.modelData.reason) - "Two" is really a
                                     // checkbox for the same "lfe2" extra, so an unreachable
@@ -3944,13 +3944,13 @@ ApplicationWindow {
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 0
-                                                    Text {
+                                                    PlainText {
                                                         text: extraRow.modelData.label
                                                         font.pixelSize: Theme.fontBody
                                                         font.weight: Font.DemiBold
                                                         color: Theme.text
                                                     }
-                                                    Text {
+                                                    PlainText {
                                                         // The channel tokens themselves ("Lw Rw"),
                                                         // the same names the channel map prints -
                                                         // not a count.
@@ -3960,7 +3960,7 @@ ApplicationWindow {
                                                         color: Theme.textMuted
                                                     }
                                                 }
-                                                Text {
+                                                PlainText {
                                                     text: {
                                                         if (extraRow.modelData.reason.length > 0) {
                                                             return extraRow.modelData.reason;
@@ -4078,7 +4078,7 @@ ApplicationWindow {
                                                 font.letterSpacing: 1
                                                 color: Theme.textMuted
                                             }
-                                            Text {
+                                            PlainText {
                                                 Layout.alignment: Qt.AlignHCenter
                                                 text: {
                                                     const sources = EncoderController.sourceModel;
@@ -4121,7 +4121,7 @@ ApplicationWindow {
                                                 font.letterSpacing: 1
                                                 color: Theme.textMuted
                                             }
-                                            Text {
+                                            PlainText {
                                                 Layout.alignment: Qt.AlignHCenter
                                                 text: {
                                                     if (EncoderController.dualMono && !EncoderController.atmosEnabled) {
@@ -4148,7 +4148,7 @@ ApplicationWindow {
                                     }
                                 }
 
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     text: EncoderController.routingSummary
                                     wrapMode: Text.WordWrap
@@ -4175,7 +4175,7 @@ ApplicationWindow {
                                             border.color: modelData.fed !== false ? Theme.neutral800 : Theme.neutral400
                                             border.width: 1
 
-                                            Text {
+                                            PlainText {
                                                 id: chipText
                                                 anchors.centerIn: parent
                                                 text: parent.modelData.token
@@ -4287,7 +4287,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     spacing: Theme.space2
 
-                                    ComboBox {
+                                    PlainComboBox {
                                         id: outputBox
                                         Accessible.name: qsTr("PASSTHROUGH TO A RECEIVER")
                                         Layout.fillWidth: true
@@ -4471,7 +4471,7 @@ ApplicationWindow {
                                     visible: EncoderController.aht
                                 }
 
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     text: qsTr("forge tools token:  %1").arg(EncoderController.toolsToken)
                                     color: Theme.textMuted
@@ -4517,7 +4517,7 @@ ApplicationWindow {
                                             color: Theme.text
                                             font.pixelSize: Theme.fontNormal
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             Accessible.name: qsTr("Centre downmix")
                                             Layout.fillWidth: true
                                             enabled: !EncoderController.busy
@@ -4531,7 +4531,7 @@ ApplicationWindow {
                                             color: Theme.text
                                             font.pixelSize: Theme.fontNormal
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             Accessible.name: qsTr("Surround downmix")
                                             Layout.fillWidth: true
                                             enabled: !EncoderController.busy
@@ -4760,7 +4760,7 @@ ApplicationWindow {
                                                     color: Theme.textMuted
                                                     font.pixelSize: Theme.fontSmall
                                                 }
-                                                ComboBox {
+                                                PlainComboBox {
                                                     Accessible.name: qsTr("preferred downmix")
                                                     enabled: !EncoderController.busy
                                                     model: EncoderController.dmixNames
@@ -4815,7 +4815,7 @@ ApplicationWindow {
                                             color: Theme.textMuted
                                             font.pixelSize: Theme.fontSmall
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             objectName: "bsmodCombo"
                                             Accessible.name: qsTr("service")
                                             enabled: !EncoderController.busy
@@ -4842,7 +4842,7 @@ ApplicationWindow {
                                             onValueModified: EncoderController.mixLevelDbSpl = value
                                             Accessible.name: qsTr("mixed at")
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             objectName: "roomTypeCombo"
                                             Accessible.name: qsTr("room type")
                                             enabled: !EncoderController.busy
@@ -4865,7 +4865,7 @@ ApplicationWindow {
                                             color: Theme.textMuted
                                             font.pixelSize: Theme.fontSmall
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             objectName: "dsurmodCombo"
                                             Accessible.name: qsTr("Dolby Surround")
                                             visible: EncoderController.surroundModeAvailable
@@ -4881,7 +4881,7 @@ ApplicationWindow {
                                             color: Theme.textMuted
                                             font.pixelSize: Theme.fontSmall
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             objectName: "dheadphonCombo"
                                             Accessible.name: qsTr("Dolby Headphone")
                                             visible: EncoderController.surroundModeAvailable
@@ -4897,7 +4897,7 @@ ApplicationWindow {
                                             color: Theme.textMuted
                                             font.pixelSize: Theme.fontSmall
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             objectName: "dsurexCombo"
                                             Accessible.name: qsTr("Surround EX")
                                             visible: EncoderController.surroundExAvailable
@@ -4912,7 +4912,7 @@ ApplicationWindow {
                                             color: Theme.textMuted
                                             font.pixelSize: Theme.fontSmall
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             objectName: "adConvCombo"
                                             Accessible.name: qsTr("A/D")
                                             enabled: !EncoderController.busy
@@ -5163,7 +5163,7 @@ ApplicationWindow {
                                             elide: Text.ElideRight
                                             color: Theme.text
                                         }
-                                        Text {
+                                        PlainText {
                                             objectName: "objectsSummary"
                                             Layout.fillWidth: true
                                             text: EncoderController.ac4Objects
@@ -5236,7 +5236,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     spacing: Theme.space2
 
-                                    Text {
+                                    PlainText {
                                         objectName: "ac4ObjectsLimits"
                                         Layout.fillWidth: true
                                         text: qsTr("AC-4 objects use 2 048 samples a frame, with "
@@ -5253,7 +5253,7 @@ ApplicationWindow {
                                         color: Theme.textMuted
                                         font.pixelSize: Theme.fontSmall
                                     }
-                                    Text {
+                                    PlainText {
                                         objectName: "ac4ObjectsRefusal"
                                         Layout.fillWidth: true
                                         // Read from the sources and the assignments, which
@@ -5334,13 +5334,13 @@ ApplicationWindow {
                                                     anchors.centerIn: parent
                                                     spacing: 6
 
-                                                    Text {
+                                                    PlainText {
                                                         text: soundChip.modelData.label
                                                         font.pixelSize: Theme.fontMono
                                                         font.family: Theme.monoFamily
                                                         color: Theme.text
                                                     }
-                                                    Text {
+                                                    PlainText {
                                                         text: qsTr("%1 ch · in use").arg(soundChip.modelData.channels)
                                                         font.pixelSize: Theme.fontMicro
                                                         color: Theme.textMuted
@@ -5540,7 +5540,7 @@ ApplicationWindow {
                                                         height: chip.implicitHeight + 2
                                                         color: Theme.bg
 
-                                                        Text {
+                                                        PlainText {
                                                             id: chip
                                                             anchors.centerIn: parent
                                                             text: qsTr("obj %1").arg(marker.index + 1)
@@ -5761,7 +5761,7 @@ ApplicationWindow {
                                                     height: elevationChip.implicitHeight + 2
                                                     color: Theme.bg
 
-                                                    Text {
+                                                    PlainText {
                                                         id: elevationChip
                                                         anchors.centerIn: parent
                                                         text: qsTr("obj %1 · z %2")
@@ -5791,13 +5791,13 @@ ApplicationWindow {
                                                     Layout.fillWidth: true
                                                     spacing: 2
 
-                                                    Text {
+                                                    PlainText {
                                                         text: parent.modelData
                                                         color: Theme.neutral600
                                                         font.pixelSize: Theme.fontFine
                                                         font.capitalization: Font.AllUppercase
                                                     }
-                                                    Text {
+                                                    PlainText {
                                                         text: (parent.modelData === "x" ? objectsTab.selX
                                                                : parent.modelData === "y" ? objectsTab.selY
                                                                                           : objectsTab.selZ).toFixed(2)
@@ -5863,7 +5863,7 @@ ApplicationWindow {
                                                     qsTr("Object"), qsTr("Sound"), qsTr("x"), qsTr("y"),
                                                     qsTr("z"), qsTr("Path"), qsTr("LFE"), qsTr("Keys")
                                                 ]
-                                                Text {
+                                                PlainText {
                                                     required property string modelData
                                                     Layout.fillWidth: true
                                                     text: modelData
@@ -5908,14 +5908,14 @@ ApplicationWindow {
                                                         width: parent.width
                                                         spacing: Theme.space2
 
-                                                        Text {
+                                                        PlainText {
                                                             Layout.fillWidth: true
                                                             text: objRow.index + 1
                                                             font.family: Theme.monoFamily
                                                             font.pixelSize: Theme.fontSmall
                                                             color: Theme.text
                                                         }
-                                                        Text {
+                                                        PlainText {
                                                             Layout.fillWidth: true
                                                             text: objRow.obj ? objRow.obj.sourceLabel : ""
                                                             font.pixelSize: Theme.fontSmall
@@ -5943,7 +5943,7 @@ ApplicationWindow {
                                                             font.pixelSize: Theme.fontSmall
                                                             color: Theme.text
                                                         }
-                                                        Text {
+                                                        PlainText {
                                                             Layout.fillWidth: true
                                                             // The shape's name when a preset
                                                             // authored it ("orbit"), the key
@@ -5966,7 +5966,7 @@ ApplicationWindow {
                                                             font.pixelSize: Theme.fontSmall
                                                             color: Theme.text
                                                         }
-                                                        Text {
+                                                        PlainText {
                                                             Layout.fillWidth: true
                                                             text: objRow.obj ? objRow.obj.keyCount : ""
                                                             font.family: Theme.monoFamily
@@ -5998,7 +5998,7 @@ ApplicationWindow {
                                                 onClicked: window.goAssign()
                                             }
                                             Item { Layout.fillWidth: true }
-                                            Text {
+                                            PlainText {
                                                 objectName: "objectsCountLine"
                                                 // The bed's LFE is the sixteenth object,
                                                 // and every bed-pinned channel spends a
@@ -6035,7 +6035,7 @@ ApplicationWindow {
 
                                             RowLayout {
                                                 Layout.fillWidth: true
-                                                Text {
+                                                PlainText {
                                                     text: qsTr("LFE send — object %1")
                                                           .arg((objectsTab.selectedObj
                                                                 ? objectsTab.selectedObj.index : 0) + 1)
@@ -6043,7 +6043,7 @@ ApplicationWindow {
                                                     font.pixelSize: Theme.fontMicro
                                                 }
                                                 Item { Layout.fillWidth: true }
-                                                Text {
+                                                PlainText {
                                                     text: (objectsTab.selectedObj
                                                            ? objectsTab.selectedObj.lfeSend : 0).toFixed(2)
                                                     color: Theme.text
@@ -6113,7 +6113,7 @@ ApplicationWindow {
                                             color: Theme.neutral600
                                             font.pixelSize: Theme.fontMicro
                                         }
-                                        Text {
+                                        PlainText {
                                             text: objectsTab.formatTime(objectsTab.playheadTime)
                                                   + " / " + objectsTab.formatTime(objectsTab.timelineLength)
                                             color: Theme.textMuted
@@ -6138,7 +6138,7 @@ ApplicationWindow {
                                                            objectsTab.zoomFactor / 1.5,
                                                            objectsTab.panOffset + objectsTab.visibleSeconds / 2)
                                         }
-                                        Text {
+                                        PlainText {
                                             objectName: "zoomReadout"
                                             text: Math.round(objectsTab.zoomFactor * 100) + "%"
                                             color: Theme.neutral600
@@ -6379,7 +6379,7 @@ ApplicationWindow {
                                                     Layout.fillWidth: true
                                                     spacing: 0
 
-                                                    Text {
+                                                    PlainText {
                                                         Layout.preferredWidth: 70
                                                         Layout.leftMargin: 8
                                                         text: clipRow.modelData.label
@@ -6485,7 +6485,7 @@ ApplicationWindow {
                                                     Layout.fillWidth: true
                                                     spacing: 0
 
-                                                    Text {
+                                                    PlainText {
                                                         Layout.preferredWidth: 70
                                                         Layout.leftMargin: 8
                                                         text: qsTr("obj %1").arg(laneRow.index + 1)
@@ -6704,7 +6704,7 @@ ApplicationWindow {
                                         // is re-locking.
                                         text: EncoderController.liveReceiverName.length > 0
                                               ? qsTr("<b>Renegotiating with %1.</b> The receiver is re-locking to the new bitstream format — expect a second of silence. This is normal AVR behaviour on a format change.")
-                                                .arg(EncoderController.liveReceiverName)
+                                                .arg(Theme.plain(EncoderController.liveReceiverName))
                                               : qsTr("Renegotiating with the receiver. It is re-locking to the new bitstream format — expect a second of silence. This is normal AVR behaviour on a format change.")
                                         color: Theme.accent800
                                         font.pixelSize: Theme.fontSmall
@@ -6742,7 +6742,7 @@ ApplicationWindow {
                                         color: Theme.neutral600
                                         font.pixelSize: Theme.fontSmall
                                     }
-                                    ComboBox {
+                                    PlainComboBox {
                                         id: liveReceiverBox
                                         objectName: "liveReceiverBox"
                                         Accessible.name: qsTr("Receiver")
@@ -6862,7 +6862,7 @@ ApplicationWindow {
                                             onActivated: index => EncoderController.livePositionScheme = schemes[index]
                                             Accessible.name: qsTr("Move objects with")
                                         }
-                                        ComboBox {
+                                        PlainComboBox {
                                             id: livePositionDeviceBox
                                             objectName: "livePositionDeviceBox"
                                             visible: livePositionBox.scheme === "midi" || livePositionBox.scheme === "gamepad"
@@ -6945,7 +6945,7 @@ ApplicationWindow {
                                     ColumnLayout {
                                         spacing: 2
                                         Text { text: qsTr("RUNNING"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
-                                        Text {
+                                        PlainText {
                                             text: {
                                                 const s = EncoderController.liveRunningSeconds;
                                                 const m = Math.floor(s / 60);
@@ -6961,7 +6961,7 @@ ApplicationWindow {
                                     ColumnLayout {
                                         spacing: 2
                                         Text { text: qsTr("FRAMES"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
-                                        Text {
+                                        PlainText {
                                             text: EncoderController.groupDigits(EncoderController.liveFramesEncoded)
                                             color: Theme.text
                                             font.pixelSize: Theme.fontHeading
@@ -6971,7 +6971,7 @@ ApplicationWindow {
                                     ColumnLayout {
                                         spacing: 2
                                         Text { text: qsTr("DROPPED"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
-                                        Text {
+                                        PlainText {
                                             text: EncoderController.groupDigits(EncoderController.liveFramesDropped)
                                             color: EncoderController.liveFramesDropped > 0 ? Theme.accent700 : Theme.text
                                             font.pixelSize: Theme.fontHeading
@@ -6984,7 +6984,7 @@ ApplicationWindow {
                                         visible: EncoderController.livePositionsActive
                                         spacing: 2
                                         Text { text: qsTr("POSITIONS"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
-                                        Text {
+                                        PlainText {
                                             objectName: "livePositionStats"
                                             readonly property bool trouble: !EncoderController.livePositionConnected
                                                                             || EncoderController.livePositionsDropped > 0
@@ -7027,7 +7027,7 @@ ApplicationWindow {
                                         objectName: "chainCaptureCell"
                                         Layout.fillWidth: true
                                         Text { text: qsTr("CAPTURE"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
-                                        Text {
+                                        PlainText {
                                             objectName: "chainCaptureName"
                                             Layout.fillWidth: true
                                             text: window.liveMasterCaptureName.length > 0
@@ -7036,7 +7036,7 @@ ApplicationWindow {
                                             font.pixelSize: Theme.fontNormal
                                             wrapMode: Text.WordWrap
                                         }
-                                        Text {
+                                        PlainText {
                                             visible: EncoderController.liveCaptureDetail.length > 0
                                             text: EncoderController.liveCaptureDetail
                                             color: Theme.textMuted
@@ -7047,7 +7047,7 @@ ApplicationWindow {
                                         // updated with the same ~30 Hz cadence as every
                                         // other live stat, empty (and this row hidden)
                                         // outside a two-device session.
-                                        Text {
+                                        PlainText {
                                             objectName: "chainCaptureDrift"
                                             visible: EncoderController.liveDriftText.length > 0
                                             text: EncoderController.liveDriftText
@@ -7066,7 +7066,7 @@ ApplicationWindow {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: qsTr("LIVE ENCODE"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
-                                        Text {
+                                        PlainText {
                                             Layout.fillWidth: true
                                             // Suffix-free: a session may write no file,
                                             // so ".ec3" here would describe nothing.
@@ -7092,7 +7092,7 @@ ApplicationWindow {
                                         objectName: "chainReceiverCell"
                                         Layout.fillWidth: true
                                         Text { text: qsTr("RECEIVER LEG — IEC 61937"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
-                                        Text {
+                                        PlainText {
                                             objectName: "chainReceiverPlanText"
                                             Layout.fillWidth: true
                                             text: EncoderController.liveReceiverPlanText
@@ -7144,7 +7144,7 @@ ApplicationWindow {
                                     width: 2
                                     color: Theme.accent
                                 }
-                                Text {
+                                PlainText {
                                     id: gapMsg
                                     objectName: "liveGapMessage"
                                     anchors.fill: parent
@@ -7200,7 +7200,7 @@ ApplicationWindow {
                                     width: 2
                                     color: Theme.accent
                                 }
-                                Text {
+                                PlainText {
                                     id: noPassMsg
                                     anchors.fill: parent
                                     anchors.margins: Theme.space3
@@ -7239,7 +7239,7 @@ ApplicationWindow {
                                             font.letterSpacing: 1
                                         }
                                         Item { Layout.fillWidth: true }
-                                        Text {
+                                        PlainText {
                                             objectName: "liveObjectSlotsCounter"
                                             text: EncoderController.liveActive
                                                   ? qsTr("%1 of %2 slots live")
@@ -7278,7 +7278,7 @@ ApplicationWindow {
                                                 Accessible.onPressAction: EncoderController.selectedObjectIndex =
                                                     sessionObjChip.modelData.index
 
-                                                Text {
+                                                PlainText {
                                                     id: sessionObjText
                                                     anchors.centerIn: parent
                                                     text: sessionObjChip.isSelected
@@ -7312,7 +7312,7 @@ ApplicationWindow {
                                         visible: EncoderController.liveActive
                                         spacing: Theme.space2
 
-                                        ComboBox {
+                                        PlainComboBox {
                                             id: liveObjectChannelPicker
                                             objectName: "liveObjectChannelPicker"
                                             Accessible.name: qsTr("Live object channel")
@@ -7479,7 +7479,7 @@ ApplicationWindow {
                                                     height: liveChipText.implicitHeight + 2
                                                     color: Theme.bg
 
-                                                    Text {
+                                                    PlainText {
                                                         id: liveChipText
                                                         anchors.centerIn: parent
                                                         text: qsTr("obj %1").arg(liveMarker.index + 1)
@@ -7529,13 +7529,13 @@ ApplicationWindow {
                                                 Layout.fillWidth: true
                                                 spacing: 2
 
-                                                Text {
+                                                PlainText {
                                                     text: parent.modelData
                                                     color: Theme.neutral600
                                                     font.pixelSize: Theme.fontFine
                                                     font.capitalization: Font.AllUppercase
                                                 }
-                                                Text {
+                                                PlainText {
                                                     text: {
                                                         const list = EncoderController.objectModel;
                                                         const sel = EncoderController.selectedObjectIndex;
@@ -7584,7 +7584,7 @@ ApplicationWindow {
                                     Card {
                                         title: qsTr("Layout — switching re-locks the receiver")
 
-                                        Text {
+                                        PlainText {
                                             Layout.fillWidth: true
                                             text: EncoderController.atmosEnabled
                                                   ? (EncoderController.ac4Objects
@@ -7636,7 +7636,7 @@ ApplicationWindow {
                                                         anchors.centerIn: parent
                                                         spacing: 5
 
-                                                        Text {
+                                                        PlainText {
                                                             text: liveLayoutButton.modelData
                                                             font.pixelSize: Theme.fontSmall
                                                             font.family: Theme.monoFamily
@@ -7671,7 +7671,7 @@ ApplicationWindow {
                                                 height: 6
                                                 color: Theme.accent
                                             }
-                                            Text {
+                                            PlainText {
                                                 objectName: "liveLayoutLegendCapped"
                                                 Layout.fillWidth: true
                                                 // The capped downmix leg means a dotted
@@ -7686,7 +7686,7 @@ ApplicationWindow {
                                                 wrapMode: Text.WordWrap
                                             }
                                         }
-                                        Text {
+                                        PlainText {
                                             objectName: "liveLayoutLegendAc4"
                                             visible: window.ac4Selected
                                                      && !EncoderController.atmosEnabled
@@ -7699,7 +7699,7 @@ ApplicationWindow {
                                             font.family: Theme.monoFamily
                                             wrapMode: Text.WordWrap
                                         }
-                                        Text {
+                                        PlainText {
                                             objectName: "liveLayoutLegendFull"
                                             visible: !EncoderController.atmosEnabled
                                                      && !window.ac4Selected
@@ -7763,7 +7763,7 @@ ApplicationWindow {
                                                 font.pixelSize: Theme.fontMicro
                                             }
                                             Item { Layout.fillWidth: true }
-                                            Text {
+                                            PlainText {
                                                 objectName: "receiverReportInput"
                                                 text: !EncoderController.livePassthrough ? "—"
                                                       : (EncoderController.atmosEnabled
@@ -7799,7 +7799,7 @@ ApplicationWindow {
                                                 color: Theme.neutral600
                                                 font.pixelSize: Theme.fontMicro
                                             }
-                                            Text {
+                                            PlainText {
                                                 text: EncoderController.liveUnderruns
                                                 color: EncoderController.liveUnderruns > 0 ? Theme.accent700 : Theme.text
                                                 font.pixelSize: Theme.fontNormal
@@ -7930,7 +7930,7 @@ ApplicationWindow {
                                              : failed ? Theme.accent700
                                                       : Theme.neutral400
                                     }
-                                    Text {
+                                    PlainText {
                                         objectName: "runChipSummary-" + modelData.id
                                         font.family: Theme.monoFamily
                                         font.pixelSize: Theme.fontSmall
@@ -8121,7 +8121,7 @@ ApplicationWindow {
                                 }
                             }
 
-                            Text {
+                            PlainText {
                                 visible: EncoderController.runs.length === 0
                                 Layout.leftMargin: 16
                                 Layout.alignment: Qt.AlignVCenter
@@ -8244,7 +8244,7 @@ ApplicationWindow {
                                     font.letterSpacing: 1
                                     color: Theme.textMuted
                                 }
-                                Text {
+                                PlainText {
                                     objectName: "cliPopupLine"
                                     Layout.fillWidth: true
                                     text: window.cliLine
@@ -8294,7 +8294,7 @@ ApplicationWindow {
                             // EncoderController.outputIsFolder().
                             return EncoderController.outputIsFolder()
                                    ? qsTr("Encode to folder")
-                                   : qsTr("Encode to .%1").arg(EncoderController.outputSuffix());
+                                   : qsTr("Encode to .%1").arg(Theme.plain(EncoderController.outputSuffix()));
                         }
                         // What the press will actually do, in a sentence: the
                         // label is only the extension, and "Encode to .ec3" on

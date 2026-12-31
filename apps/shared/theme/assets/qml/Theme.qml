@@ -323,6 +323,15 @@ QtObject {
     property string motionChoice: "system"
     readonly property bool reducedMotion: motionChoice === "reduced"
                                            || (motionChoice !== "full" && SystemMotion.reduced)
+
+    // Text that a device, a stream, a file or a driver gave, for a place that has no textFormat of its
+    // own (a stock control) or that has markup around it. Qt reads "<" and a name after it as HTML,
+    // and gets the images that the HTML names; the word joiner after "<" is not visible and stops that.
+    // Everywhere else, use PlainText.
+    function plain(text) {
+        return String(text).replace(/</g, "<\u2060");
+    }
+
     // The duration of every animation in the family goes through this, so
     // reduced motion is one switch and not a hunt: a Behavior or a
     // NumberAnimation with duration 0 still ends where it would have ended,

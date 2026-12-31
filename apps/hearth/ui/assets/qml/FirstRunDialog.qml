@@ -52,7 +52,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.gap
-            Text {
+            PlainText {
                 text: step.ordinal
                 font.family: Theme.monoFamily
                 font.pixelSize: Theme.fontBody
@@ -62,7 +62,7 @@ Dialog {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     text: step.heading
                     wrapMode: Text.WordWrap
@@ -70,7 +70,7 @@ Dialog {
                     font.bold: true
                     color: Theme.text
                 }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     text: step.body
                     wrapMode: Text.WordWrap
@@ -168,7 +168,7 @@ Dialog {
                     border.width: 1
                     radius: Theme.radius
                 }
-                contentItem: Text {
+                contentItem: PlainText {
                     text: notNowButton.text
                     color: Theme.accentInk
                     font.pixelSize: Theme.fontBody
@@ -186,7 +186,7 @@ Dialog {
                     color: Theme.accentFill
                     radius: Theme.radius
                 }
-                contentItem: Text {
+                contentItem: PlainText {
                     text: openSpeakersButton.text
                     color: Theme.accentText
                     font.pixelSize: Theme.fontBody

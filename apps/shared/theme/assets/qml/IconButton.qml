@@ -48,7 +48,7 @@ Rectangle {
         }
     }
 
-    Text {
+    PlainText {
         id: label
         anchors.centerIn: parent
         text: root.glyph

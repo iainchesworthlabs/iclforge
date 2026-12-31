@@ -75,7 +75,7 @@ Item {
                 }
             }
         }
-        Text {
+        PlainText {
             objectName: "lineMarkText"
             text: root.label
             color: root.notSung ? root.restColor : root.color

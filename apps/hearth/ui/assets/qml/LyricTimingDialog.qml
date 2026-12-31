@@ -284,7 +284,7 @@ Dialog {
             Layout.fillWidth: true
             spacing: Theme.space3
 
-            Text {
+            PlainText {
                 objectName: "timingNoWords"
                 Layout.fillWidth: true
                 text: KaraokeController.timingError.length > 0
@@ -383,7 +383,7 @@ Dialog {
                     text: qsTr("Forward 5 s")
                     onClicked: HearthController.seek(Math.round(root.position) + 5000)
                 }
-                Text {
+                PlainText {
                     objectName: "timingPosition"
                     text: root.clockText(root.position)
                     color: Theme.text
@@ -402,7 +402,7 @@ Dialog {
             }
 
             // What the next press is for.
-            Text {
+            PlainText {
                 objectName: "timingNext"
                 Layout.fillWidth: true
                 text: root.nextText()
@@ -472,7 +472,7 @@ Dialog {
                             anchors.rightMargin: Theme.space3
                             spacing: Theme.space3
 
-                            Text {
+                            PlainText {
                                 Layout.preferredWidth: Math.round(70 * Theme.fontScale)
                                 Layout.alignment: Qt.AlignTop
                                 text: row.modelData.stamped ? root.clockText(row.modelData.startMs) : "-:--.--"
@@ -482,7 +482,7 @@ Dialog {
                             }
 
                             // Who sings it, when the file says: the marker as it is written.
-                            Text {
+                            PlainText {
                                 objectName: "timingLineSinger"
                                 visible: row.modelData.singer.length > 0
                                 Layout.preferredWidth: Math.round(46 * Theme.fontScale)
@@ -500,7 +500,7 @@ Dialog {
                                 spacing: 0
                                 // A line with no words yet is its text; with words, each in its
                                 // own state.
-                                Text {
+                                PlainText {
                                     visible: row.modelData.words.length === 0
                                     Layout.fillWidth: true
                                     text: row.modelData.text
@@ -545,7 +545,7 @@ Dialog {
                                                 border.color: Theme.accent
                                                 border.width: 2
                                             }
-                                            Text {
+                                            PlainText {
                                                 id: wordText
                                                 objectName: "timingWord"
                                                 anchors.centerIn: parent
@@ -570,7 +570,7 @@ Dialog {
             }
 
             // Which word, and when it starts, so that a nudge of 10 ms can be told from none.
-            Text {
+            PlainText {
                 objectName: "timingChosenWord"
                 visible: root.wordSelected
                 Layout.fillWidth: true
@@ -589,7 +589,7 @@ Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space3
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     objectName: "timingProgress"
                     text: qsTr("%1 of %2 lines have a time").arg(KaraokeController.stampedLines)
@@ -710,7 +710,7 @@ Dialog {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "timingNotice"
             Layout.fillWidth: true
             // Without a session the same words are already above, as the reason.

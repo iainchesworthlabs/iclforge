@@ -60,7 +60,7 @@ RowLayout {
                 ? qsTr("%1 dBFS, clipped").arg(root.peakDb.toFixed(1))
                 : qsTr("%1 dBFS").arg(root.peakDb.toFixed(1))))
 
-    Text {
+    PlainText {
         Layout.preferredWidth: 56
         text: root.channelName
         color: Theme.text
