@@ -17,6 +17,17 @@
   <form id="setup">
     <label for="name" data-text>Name of this player</label>
     <input id="name" type="text" maxlength="60" autocomplete="off" spellcheck="false" dir="auto">
+    <div id="output" hidden>
+      <label for="channels" data-text>Speakers</label>
+      <select id="channels" aria-describedby="channels-hint">
+        <option value="2" data-text>Stereo</option>
+        <option value="6">5.1</option>
+        <option value="8">7.1</option>
+      </select>
+      <button id="test" type="button" class="quiet" data-text>Test the speakers</button>
+      <p id="speaker" role="status"></p>
+      <p id="channels-hint" class="hint" data-text>If a tone comes from the wrong loudspeaker, select a smaller number of speakers.</p>
+    </div>
     <button id="start" type="submit" data-text>Start</button>
     <p id="stopped" role="status" hidden></p>
   </form>
@@ -39,7 +50,7 @@
     <input id="delay" type="number" min="0" max="5000" step="5" aria-describedby="delay-hint">
     <p id="delay-hint" class="hint" data-text>If this player is late, for example with a Bluetooth loudspeaker, increase the value.</p>
 
-    <button id="stop" type="button" data-text>Stop</button>
+    <button id="stop" type="button" class="quiet" data-text>Stop</button>
   </section>
 
   <p class="hint" data-text>Keep this page open and the screen on. Many phones stop the sound of a page in the background.</p>

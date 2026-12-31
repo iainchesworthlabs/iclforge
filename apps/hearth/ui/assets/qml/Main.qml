@@ -243,7 +243,7 @@ ApplicationWindow {
                     anchors.rightMargin: Theme.gap
                     spacing: Theme.gap / 2
 
-                    Text {
+                    PlainText {
                         id: summaryLabel
                         Layout.fillWidth: true
                         text: HearthController.waitingForGroup

@@ -60,7 +60,7 @@ ColumnLayout {
     }
 
     // What an object encode cannot do now, in the words Encode would refuse with.
-    Text {
+    PlainText {
         objectName: "ac4TabRefusal"
         Layout.fillWidth: true
         Layout.leftMargin: 24
@@ -102,7 +102,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4FrameRate"
                         Accessible.name: frameRateLabel.text
                         Layout.fillWidth: true
@@ -120,7 +120,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4RateMode"
                         Accessible.name: rateModeLabel.text
                         Layout.fillWidth: true
@@ -136,7 +136,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4CodecMode"
                         Accessible.name: codecModeLabel.text
                         Layout.fillWidth: true
@@ -230,7 +230,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4Loudness"
                         Accessible.name: loudnessLabel.text
                         Layout.fillWidth: true
@@ -246,7 +246,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4Drc"
                         Accessible.name: drcLabel.text
                         Layout.fillWidth: true
@@ -280,7 +280,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4ObjectCoding"
                         Accessible.name: objectCodingLabel.text
                         Layout.fillWidth: true
@@ -324,7 +324,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4SevenX"
                         Accessible.name: sevenXLabel.text
                         Layout.fillWidth: true
@@ -354,7 +354,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4Centre"
                         Accessible.name: centreLabel.text
                         Layout.fillWidth: true
@@ -370,7 +370,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4Surround"
                         Accessible.name: surroundLabel.text
                         Layout.fillWidth: true
@@ -386,7 +386,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4PreferredDownmix"
                         Accessible.name: preferredLabel.text
                         Layout.fillWidth: true
@@ -402,7 +402,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4HeightDownmix"
                         Accessible.name: heightLabel.text
                         Layout.fillWidth: true
@@ -418,7 +418,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4HeightGain"
                         Accessible.name: heightGainLabel.text
                         Layout.fillWidth: true
@@ -482,7 +482,7 @@ ColumnLayout {
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                     }
-                    ComboBox {
+                    PlainComboBox {
                         objectName: "ac4DialogueMaxGain"
                         Accessible.name: maxGainLabel.text
                         Layout.fillWidth: true
@@ -512,7 +512,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.gap
 
-                Text {
+                PlainText {
                     Layout.preferredWidth: 220
                     text: qsTr("%1. %2 (%3)").arg(substreamRow.modelData.number)
                               .arg(substreamRow.modelData.name).arg(substreamRow.modelData.layout)
@@ -520,7 +520,7 @@ ColumnLayout {
                     font.pixelSize: Theme.fontNormal
                     elide: Text.ElideMiddle
                 }
-                ComboBox {
+                PlainComboBox {
                     objectName: "ac4SubstreamContent-" + substreamRow.modelData.number
                     Accessible.name: qsTr("Content of substream %1").arg(substreamRow.modelData.number)
                     Layout.fillWidth: true
@@ -590,12 +590,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.gap
 
-                Text {
+                PlainText {
                     text: String(presentationRow.modelData.number)
                     color: Theme.text
                     font.pixelSize: Theme.fontNormal
                 }
-                ComboBox {
+                PlainComboBox {
                     objectName: "ac4PresentationConfig-" + presentationRow.modelData.number
                     Accessible.name: qsTr("Kind of presentation %1").arg(presentationRow.modelData.number)
                     Layout.fillWidth: true
@@ -671,7 +671,7 @@ ColumnLayout {
                 enabled: panel.idle
                 onClicked: signKeyDialog.open()
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 text: EncoderController.ac4SignKeyName.length > 0
                       ? EncoderController.ac4SignKeyName : qsTr("No key chosen")
@@ -685,7 +685,7 @@ ColumnLayout {
                 enabled: panel.idle
                 onClicked: signChainDialog.open()
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 text: EncoderController.ac4SignChainName.length > 0
                       ? EncoderController.ac4SignChainName : qsTr("No certificates chosen")

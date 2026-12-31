@@ -48,7 +48,7 @@ Item {
         // The sign is decoration for a reader - the sentence beside it says
         // "Warning" in words instead, so the two are not read as two things.
         Text { text: "⚠"; color: Theme.accentInk; font.pixelSize: Theme.fontBody; Layout.alignment: Qt.AlignTop; Accessible.ignored: true }
-        Text {
+        PlainText {
             id: body
             Layout.fillWidth: true
             color: Theme.text
@@ -85,8 +85,8 @@ Item {
             anchors.fill: parent
             anchors.margins: Theme.space3
             spacing: Theme.space2
-            Text { text: station.kicker; color: Theme.textMuted; font.pixelSize: Theme.fontMicro; font.letterSpacing: 1.2 }
-            Text { Layout.fillWidth: true; text: station.title; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.fontHeading; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            PlainText { text: station.kicker; color: Theme.textMuted; font.pixelSize: Theme.fontMicro; font.letterSpacing: 1.2 }
+            PlainText { Layout.fillWidth: true; text: station.title; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.fontHeading; font.weight: Font.DemiBold; elide: Text.ElideRight }
         }
     }
     component Arrow: Text {
@@ -115,7 +115,7 @@ Item {
             title: CrucibleController.defaultOutputName.length ? CrucibleController.defaultOutputName : qsTr("no default output")
             warn: !root.appsOnSilent || !root.silentPresent
             detail: root.sentences([playsToNote, playsToDirect, playsToNoDevice, playsToMessage])
-            Text {
+            PlainText {
                 id: playsToNote
                 Layout.fillWidth: true
                 visible: root.appsOnSilent
@@ -144,7 +144,7 @@ Item {
                 primary: !root.appsOnSilent && (root.silentPresent || CrucibleController.silentDeviceCanCreate)
                 onClicked: root.appsOnSilent ? CrucibleController.restoreDefault() : CrucibleController.moveDefaultToNullSink()
             }
-            Text { id: playsToMessage; Layout.fillWidth: true; visible: CrucibleController.defaultMessage.length > 0; text: CrucibleController.defaultMessage; color: Theme.accentInk; font.pixelSize: Theme.fontSmall; wrapMode: Text.WordWrap }
+            PlainText { id: playsToMessage; Layout.fillWidth: true; visible: CrucibleController.defaultMessage.length > 0; text: CrucibleController.defaultMessage; color: Theme.accentInk; font.pixelSize: Theme.fontSmall; wrapMode: Text.WordWrap }
         }
         Arrow {}
 
@@ -178,11 +178,11 @@ Item {
             title: CrucibleController.endpointName.length ? CrucibleController.endpointName : qsTr("no endpoint")
             warn: CrucibleController.modeKey === "none"
             detail: root.sentences([hearMode, hearReason, hearChoice])
-            Text { id: hearMode; Layout.fillWidth: true; text: CrucibleController.modeName; color: Theme.text; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
-            Text { id: hearReason; Layout.fillWidth: true; text: CrucibleController.outputReason; color: Theme.textMuted; font.pixelSize: Theme.fontSmall; wrapMode: Text.WordWrap }
+            PlainText { id: hearMode; Layout.fillWidth: true; text: CrucibleController.modeName; color: Theme.text; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
+            PlainText { id: hearReason; Layout.fillWidth: true; text: CrucibleController.outputReason; color: Theme.textMuted; font.pixelSize: Theme.fontSmall; wrapMode: Text.WordWrap }
             RowLayout {
                 Layout.fillWidth: true
-                Text { id: hearChoice; Layout.fillWidth: true; text: CrucibleController.preferredEndpoint.length ? qsTr("endpoint: your choice · pin: %1").arg(CrucibleController.pinned) : qsTr("endpoint: automatic · pin: %1").arg(CrucibleController.pinned); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono; elide: Text.ElideRight }
+                PlainText { id: hearChoice; Layout.fillWidth: true; text: CrucibleController.preferredEndpoint.length ? qsTr("endpoint: your choice · pin: %1").arg(CrucibleController.pinned) : qsTr("endpoint: automatic · pin: %1").arg(CrucibleController.pinned); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono; elide: Text.ElideRight }
                 CrucibleButton { objectName: "chooseEndpointButton"; visible: root.showChoose; text: qsTr("Choose…"); onClicked: root.openOutput() }
             }
         }

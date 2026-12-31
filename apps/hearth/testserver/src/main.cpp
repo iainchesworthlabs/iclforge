@@ -106,6 +106,8 @@ _iclforge_player@v1, and writes a report of what each said about it.
                        played takes --pcm
   --tone-bits N        the tone's depth, 16 or 24 (default 24); a player is
                        sent the first format it lists, rescaled
+  --tone-channels N    a tone for each speaker of 7.1 (8) or 5.1 (6), and the
+                       stereo one for a player that lists neither (default 2)
   --lyrics FILE        also send each player that takes lyrics (_iclforge_player@v1
                        lists the lyrics command) this .lrc document for the
                        programme, and the playhead as anchors every two seconds and
@@ -252,6 +254,26 @@ struct Absence {
     Gain late{};
     Gain dropped{};
 };
+
+// The tone in Hz of each channel of --tone-channels, in the channel order of Hearth's renders
+// (render::OutputLayout), and that order's channels for a player with no layout of its own.
+struct ToneLayout {
+    std::vector<double> frequencies;
+    std::vector<std::uint8_t> player_order;
+};
+
+[[nodiscard]] ToneLayout tone_layout(std::size_t channels) {
+    switch (channels) {
+        case 8:
+            return {.frequencies = {440, 880, 660, 1100, 1320, 1540, 1760, 220},
+                    .player_order = {0, 2, 1, 7, 5, 6, 3, 4}};
+        case 6:
+            return {.frequencies = {440, 880, 660, 1100, 1320, 220},
+                    .player_order = {0, 2, 1, 5, 3, 4}};
+        default:
+            return {.frequencies = {440, 660}, .player_order = {}};
+    }
+}
 
 // What was played, for the report: a file, or the generated tone.
 struct ProgrammeInfo {
@@ -1150,6 +1172,7 @@ int main(int argc, char** argv) {
     std::string then_artist;
     bool tone = false;
     std::int32_t tone_bits = 24;
+    std::size_t tone_channels = 2;
     std::optional<long> seconds;
     std::optional<fs::path> sink_directory;
     std::string sink_layout = "2.0";
@@ -1262,6 +1285,13 @@ int main(int argc, char** argv) {
                 return kExitUsage;
             }
             tone_bits = static_cast<std::int32_t>(*bits);
+        } else if (argument == "--tone-channels") {
+            const std::optional<long> channels = parse_number(value);
+            if (!channels || (*channels != 2 && *channels != 6 && *channels != 8)) {
+                std::cerr << "--tone-channels takes 2, 6 or 8\n";
+                return kExitUsage;
+            }
+            tone_channels = static_cast<std::size_t>(*channels);
         } else if (argument == "--max-chunk-bytes") {
             PlayerSpec* spec = player();
             if (spec == nullptr) {
@@ -1396,7 +1426,7 @@ int main(int argc, char** argv) {
         if (!seconds) {
             seconds = 10;
         }
-        info = {.file = "tone", .codec = "PCM", .channels = 2};
+        info = {.file = "tone", .codec = "PCM", .channels = static_cast<int>(tone_channels)};
     } else {
         bytes = read_file(programme);
         if (!bytes) {
@@ -1587,9 +1617,14 @@ int main(int argc, char** argv) {
         .pcm = std::nullopt, .bursts = std::nullopt, .buffered = true};
     if (tone) {
         group_programme.pcm = m::AudioFormat{.codec = m::Codec::kPcm,
-                                             .channels = 2,
+                                             .channels = static_cast<std::int32_t>(tone_channels),
                                              .sample_rate = static_cast<std::int32_t>(kSampleRate),
                                              .bit_depth = kToneBitDepth};
+        if (tone_channels != 2) {
+            group_programme.more_pcm.push_back(*group_programme.pcm);
+            group_programme.more_pcm.back().channels = 2;
+            group_programme.player_orders = {tone_layout(tone_channels).player_order};
+        }
     } else {
         group_programme.bursts = ac::StreamStart{
             .data_type = data_type, .sample_rate = static_cast<std::int32_t>(kSampleRate)};
@@ -1835,11 +1870,19 @@ int main(int argc, char** argv) {
     SteadyClock::time_point play_deadline =
         SteadyClock::now() + std::chrono::milliseconds(static_cast<std::int64_t>(programme_seconds * 1500.0)) + 60s;
     SteadyClock::time_point next_check = SteadyClock::now();
-    // The tone: 440 Hz left and 660 Hz right at -18 dBFS, in blocks of 20 ms, the first
+    // The tone: 440 Hz left and 660 Hz right (tone_layout() has the others') at -18 dBFS, in
+    // blocks of 20 ms, the first
     // sample of each block continuing the last of the one before.
     constexpr std::size_t kToneBlockFrames = kSampleRate / 50;
     const auto tone_frames = static_cast<std::uint64_t>(tone ? *seconds : 0) * kSampleRate;
-    std::vector<std::int32_t> tone_block(kToneBlockFrames * 2);
+    std::vector<std::vector<std::int32_t>> tone_blocks;
+    std::vector<ToneLayout> tone_layouts;
+    for (const std::size_t channels : tone_channels == 2
+                                          ? std::vector<std::size_t>{2}
+                                          : std::vector<std::size_t>{tone_channels, 2}) {
+        tone_blocks.emplace_back(kToneBlockFrames * channels);
+        tone_layouts.push_back(tone_layout(channels));
+    }
     std::uint64_t tone_next = 0;
     bool tone_block_ready = false;
     // --stall-after: the pushes stop for --stall-ms from that time in the play.
@@ -1869,16 +1912,21 @@ int main(int argc, char** argv) {
                 const double kAmplitude =
                     0.125 * (static_cast<double>(std::int64_t{1} << (kToneBitDepth - 1)) -
                              1.0);  // -18 dBFS
-                for (std::size_t k = 0; k < kToneBlockFrames; ++k) {
-                    const double t = static_cast<double>(tone_next + k) / kSampleRate;
-                    tone_block[(k * 2)] = static_cast<std::int32_t>(
-                        std::lround(kAmplitude * std::sin(2.0 * kPi * 440.0 * t)));
-                    tone_block[(k * 2) + 1] = static_cast<std::int32_t>(
-                        std::lround(kAmplitude * std::sin(2.0 * kPi * 660.0 * t)));
+                for (std::size_t block = 0; block < tone_blocks.size(); ++block) {
+                    const std::vector<double>& frequencies = tone_layouts[block].frequencies;
+                    for (std::size_t sample = 0; sample < tone_blocks[block].size(); ++sample) {
+                        const std::size_t k = sample / frequencies.size();
+                        const double t = static_cast<double>(tone_next + k) / kSampleRate;
+                        tone_blocks[block][sample] = static_cast<std::int32_t>(std::lround(
+                            kAmplitude *
+                            std::sin(2.0 * kPi * frequencies[sample % frequencies.size()] * t)));
+                    }
                 }
                 tone_block_ready = true;
             }
-            const std::size_t taken = group->push(tone_block);
+            const std::vector<std::span<const std::int32_t>> variants(tone_blocks.begin(),
+                                                                      tone_blocks.end());
+            const std::size_t taken = group->push_variants(variants);
             if (taken > 0) {
                 tone_next += taken;
                 pcm_frames_sent += taken;

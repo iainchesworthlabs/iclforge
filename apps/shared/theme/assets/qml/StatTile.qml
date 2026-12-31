@@ -26,14 +26,14 @@ Rectangle {
         anchors.margins: Theme.pad / 2
         spacing: 2
 
-        Text {
+        PlainText {
             id: labelText
             color: Theme.textMuted
             font.pixelSize: Theme.fontMicro
             font.bold: true
         }
 
-        Text {
+        PlainText {
             id: valueText
             color: Theme.text
             font.pixelSize: Theme.fontBody

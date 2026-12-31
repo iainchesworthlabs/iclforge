@@ -44,7 +44,7 @@ Flickable {
             Layout.fillHeight: false
             Text { text: qsTr("two devices, two stages: applications play into one, you hear the result on the other"); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono; elide: Text.ElideRight; Layout.fillWidth: true }
         }
-        Text {
+        PlainText {
             Layout.fillWidth: true
             text: qsTr("Every application plays into the system default output. When that "
                        + "default is the silent \"%1\" device, you hear nothing from it. This app "
@@ -72,8 +72,8 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignTop
                     spacing: Theme.space2
-                    Text { Layout.fillWidth: true; text: CrucibleController.modeKey === "atmos" ? qsTr("%1 · E-AC-3 JOC over HDMI").arg(CrucibleController.modeName) : CrucibleController.modeKey === "truehd" ? qsTr("%1 · lossless bed in MAT over HDMI, no objects").arg(CrucibleController.modeName) : CrucibleController.modeName; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.fontTitle; font.weight: Font.Bold; wrapMode: Text.WordWrap }
-                    Text { Layout.fillWidth: true; text: qsTr("%1 The endpoint follows the hardware: pull HDMI and it moves to the next best one below.").arg(CrucibleController.outputReason); color: Theme.textMuted; font.pixelSize: Theme.fontBody; wrapMode: Text.WordWrap }
+                    PlainText { Layout.fillWidth: true; text: CrucibleController.modeKey === "atmos" ? qsTr("%1 · E-AC-3 JOC over HDMI").arg(CrucibleController.modeName) : CrucibleController.modeKey === "truehd" ? qsTr("%1 · lossless bed in MAT over HDMI, no objects").arg(CrucibleController.modeName) : CrucibleController.modeName; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.fontTitle; font.weight: Font.Bold; wrapMode: Text.WordWrap }
+                    PlainText { Layout.fillWidth: true; text: qsTr("%1 The endpoint follows the hardware: pull HDMI and it moves to the next best one below.").arg(CrucibleController.outputReason); color: Theme.textMuted; font.pixelSize: Theme.fontBody; wrapMode: Text.WordWrap }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -128,14 +128,14 @@ Flickable {
                         // Anchored rather than placed at an x, and padded by
                         // the side the control is on, so both follow the
                         // window's mirroring under a right-to-left language.
-                        contentItem: Text { id: pinText; leftPadding: pinBox.mirrored ? 26 : 10; rightPadding: pinBox.mirrored ? 10 : 26; text: pinBox.displayText; color: Theme.text; font.pixelSize: Theme.fontBody; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                        contentItem: PlainText { id: pinText; leftPadding: pinBox.mirrored ? 26 : 10; rightPadding: pinBox.mirrored ? 10 : 26; text: pinBox.displayText; color: Theme.text; font.pixelSize: Theme.fontBody; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
                         indicator: Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: "⌄"; color: Theme.textMuted; font.pixelSize: Theme.fontNormal }
                         popup.background: Rectangle { color: Theme.surface; border.color: Theme.divider; border.width: 1 }
                         delegate: ItemDelegate {
                             required property var modelData
                             required property int index
                             width: pinBox.width
-                            contentItem: Text { text: modelData.label; color: Theme.text; font.pixelSize: Theme.fontBody }
+                            contentItem: PlainText { text: modelData.label; color: Theme.text; font.pixelSize: Theme.fontBody }
                             background: Rectangle { color: highlighted ? Theme.neutral200 : "transparent" }
                             highlighted: pinBox.highlightedIndex === index
                         }
@@ -146,7 +146,7 @@ Flickable {
                     // absent reason and the silent device's blocker are - so
                     // that no line in this file has to name the operating
                     // system that does have an object renderer.
-                    Text {
+                    PlainText {
                         objectName: "spatialAbsentNote"
                         Layout.fillWidth: true
                         visible: CrucibleController.spatialAbsentReason.length > 0
@@ -239,15 +239,15 @@ Flickable {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 140
                                 spacing: 1
-                                Text { Layout.fillWidth: true; text: endpointRow.modelData.name; color: Theme.text; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
-                                Text { visible: !page.wideTable; Layout.fillWidth: true; text: endpointRow.note; color: endpointRow.modelData.chosen ? Theme.accentInk : Theme.textMuted; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
+                                PlainText { Layout.fillWidth: true; text: endpointRow.modelData.name; color: Theme.text; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
+                                PlainText { visible: !page.wideTable; Layout.fillWidth: true; text: endpointRow.note; color: endpointRow.modelData.chosen ? Theme.accentInk : Theme.textMuted; font.pixelSize: Theme.fontSmall; elide: Text.ElideRight }
                             }
                             Text { Layout.preferredWidth: page.eac3Column; text: endpointRow.modelData.eac3 ? "✓" : "—"; color: endpointRow.modelData.eac3 ? Theme.text : Theme.textMuted; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.fontBody }
                             Text { Layout.preferredWidth: page.ac3Column; text: endpointRow.modelData.ac3 ? "✓" : "—"; color: endpointRow.modelData.ac3 ? Theme.text : Theme.textMuted; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.fontBody }
                             Text { Layout.preferredWidth: page.truehdColumn; text: endpointRow.modelData.truehd ? "✓" : "—"; color: endpointRow.modelData.truehd ? Theme.text : Theme.textMuted; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.fontBody }
-                            Text { Layout.preferredWidth: page.pcmColumn; text: endpointRow.modelData.pcmChannels > 0 ? endpointRow.modelData.pcmChannels : "—"; color: endpointRow.modelData.pcmChannels > 0 ? Theme.text : Theme.textMuted; horizontalAlignment: Text.AlignHCenter; font.family: Theme.monoFamily; font.pixelSize: Theme.fontSmall }
+                            PlainText { Layout.preferredWidth: page.pcmColumn; text: endpointRow.modelData.pcmChannels > 0 ? endpointRow.modelData.pcmChannels : "—"; color: endpointRow.modelData.pcmChannels > 0 ? Theme.text : Theme.textMuted; horizontalAlignment: Text.AlignHCenter; font.family: Theme.monoFamily; font.pixelSize: Theme.fontSmall }
                             Text { Layout.preferredWidth: page.spatialColumn; text: endpointRow.modelData.spatial ? "✓" : "—"; color: endpointRow.modelData.spatial ? Theme.text : Theme.textMuted; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.fontBody }
-                            Text {
+                            PlainText {
                                 visible: page.wideTable
                                 Layout.preferredWidth: page.noteColumn
                                 text: endpointRow.note
@@ -334,11 +334,11 @@ Flickable {
                             Layout.fillWidth: true
                             textFormat: Text.StyledText
                             text: CrucibleController.defaultIsNullSink
-                                ? qsTr("Applications play to <b>%1</b>, the system default output and the silent device: nothing is heard from it, and this app taps each application there.").arg(CrucibleController.defaultOutputName)
+                                ? qsTr("Applications play to <b>%1</b>, the system default output and the silent device: nothing is heard from it, and this app taps each application there.").arg(Theme.plain(CrucibleController.defaultOutputName))
                                 : qsTr("Applications play to <b>%1</b>, the system default "
                                        + "output, which is a real device. You hear each "
                                        + "application directly and also through this app. This app "
-                                       + "then cannot open a receiver on that device exclusively.").arg(CrucibleController.defaultOutputName.length ? CrucibleController.defaultOutputName : qsTr("nothing"))
+                                       + "then cannot open a receiver on that device exclusively.").arg(CrucibleController.defaultOutputName.length ? Theme.plain(CrucibleController.defaultOutputName) : qsTr("nothing"))
                             color: Theme.text
                             font.pixelSize: Theme.fontBody
                             wrapMode: Text.WordWrap
@@ -354,7 +354,7 @@ Flickable {
                             CrucibleButton { text: qsTr("Open Sound settings"); onClicked: CrucibleController.openSoundSettings() }
                             CrucibleButton { text: qsTr("Re-probe"); onClicked: CrucibleController.reprobe() }
                         }
-                        Text { Layout.fillWidth: true; visible: CrucibleController.defaultMessage.length > 0; text: CrucibleController.defaultMessage; color: Theme.accentInk; font.pixelSize: Theme.fontSmall; wrapMode: Text.WordWrap }
+                        PlainText { Layout.fillWidth: true; visible: CrucibleController.defaultMessage.length > 0; text: CrucibleController.defaultMessage; color: Theme.accentInk; font.pixelSize: Theme.fontSmall; wrapMode: Text.WordWrap }
                     }
                 }
             }

@@ -42,7 +42,7 @@
 function(iclforge_stage_shared_qml module_uri out_dir out_files_var)
     set(names Theme.qml Card.qml SectionHeader.qml StatTile.qml AppButton.qml AppCheckBox.qml
               IconButton.qml AppSlider.qml AppTextField.qml AppComboBox.qml RailBlock.qml SegmentedControl.qml FocusRing.qml
-              BusyMark.qml)
+              BusyMark.qml PlainText.qml)
     file(MAKE_DIRECTORY "${out_dir}")
     get_property(tracked GLOBAL PROPERTY ICLFORGE_SHARED_QML_CONFIGURE_DEPENDS)
     set(generated)

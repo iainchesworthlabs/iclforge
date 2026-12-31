@@ -34,13 +34,13 @@ Dialog {
         border.width: 2
     }
 
-    component Kicker: Text {
+    component Kicker: PlainText {
         Layout.topMargin: Theme.space2
         font.pixelSize: Theme.fontMicro
         font.letterSpacing: 1.2
         color: Theme.textMuted
     }
-    component Body: Text {
+    component Body: PlainText {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.fontSmall

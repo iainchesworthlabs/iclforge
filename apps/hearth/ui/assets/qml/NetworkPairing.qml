@@ -40,7 +40,7 @@ RowLayout {
             ordinal: "02"
             title: qsTr("Pair %1").arg(root.sink.name ?? "")
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 // Every wrapped or elided Text in a fillWidth Layout needs
                 // this, or its default minimum (its full, single-line width)
@@ -57,7 +57,7 @@ RowLayout {
                 wrapMode: Text.WordWrap
             }
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 visible: (root.sink.notice ?? "").length > 0 && !root.typing
@@ -67,7 +67,7 @@ RowLayout {
                 wrapMode: Text.WordWrap
             }
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 objectName: "networkPairingInstruction"
@@ -107,7 +107,7 @@ RowLayout {
                     implicitHeight: 24
                     running: visible
                 }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     objectName: "networkPairingWaiting"
@@ -182,7 +182,7 @@ RowLayout {
                 }
             }
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 visible: text.length > 0

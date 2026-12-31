@@ -159,7 +159,7 @@ Dialog {
         Layout.topMargin: Theme.space2
         spacing: Theme.space2
         property alias text: label.text
-        Text {
+        PlainText {
             id: label
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
@@ -181,7 +181,7 @@ Dialog {
         radius: Theme.radius
         implicitWidth: visible ? label.implicitWidth + Theme.gap : 0
         implicitHeight: label.implicitHeight + Theme.space1
-        Text {
+        PlainText {
             id: label
             anchors.centerIn: parent
             color: Theme.textMuted
@@ -278,7 +278,7 @@ Dialog {
                                 anchors.margins: Theme.gap
                                 spacing: Theme.gap
 
-                                Text {
+                                PlainText {
                                     Layout.preferredWidth: 280
                                     Layout.maximumWidth: 280
                                     text: deviceRow.modelData.isDefault
@@ -288,7 +288,7 @@ Dialog {
                                     font.bold: true
                                     elide: Text.ElideRight
                                 }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 120
                                     text: root.deviceSummary(deviceRow.modelData)
@@ -369,7 +369,7 @@ Dialog {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.margins: Theme.gap
                                 spacing: Theme.gap
-                                Text {
+                                PlainText {
                                     Layout.preferredWidth: 280
                                     Layout.maximumWidth: 280
                                     text: passDeviceRow.modelData.name
@@ -377,7 +377,7 @@ Dialog {
                                     font.bold: true
                                     elide: Text.ElideRight
                                 }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 120
                                     text: root.passthroughSummary(passDeviceRow.modelData)
@@ -472,7 +472,7 @@ Dialog {
                                 anchors.margins: Theme.gap
                                 spacing: Theme.gap
 
-                                Text {
+                                PlainText {
                                     Layout.preferredWidth: 280
                                     Layout.maximumWidth: 280
                                     text: groupRow.modelData.name
@@ -480,7 +480,7 @@ Dialog {
                                     font.bold: true
                                     elide: Text.ElideRight
                                 }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 120
                                     text: (groupRow.modelData.membersText ?? "").length > 0

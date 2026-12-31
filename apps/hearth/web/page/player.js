@@ -2,6 +2,7 @@
 // page is plain http, so it can use only what a browser gives a page outside a secure context.
 import { choose, chosen, language, languages, text, translate } from "./languages.js";
 import { SendspinPlayer } from "./sendspin.js";
+import { chooseWidth, test, widen, width, widths } from "./speakers.js";
 
 const NAME_KEY = "hearth-player-name";
 const DELAY_KEY = "hearth-player-delay-ms";
@@ -18,6 +19,7 @@ let connecting = false;
 let retryAt = 0;
 let stopped = "";
 let nameGiven = "";
+let testing = "";
 
 // One browser is one player: its tabs share an identity, and Hearth keeps one connection for each
 // identity. So the tab that starts last plays, and the others stop.
@@ -112,6 +114,7 @@ function start() {
   });
   // First, while the browser still counts this as the user's click.
   const unlocked = player.unlock();
+  widen(player, width());
   tabs.postMessage("started");
 
   element("volume").value = String(player.volume);
@@ -147,6 +150,17 @@ function stop(reason = "") {
   stopped = reason;
   show(stopped, "stopped");
   element("stopped").hidden = !reason;
+  offerSpeakers();
+}
+
+// The output can have changed since the last time.
+function offerSpeakers() {
+  const available = widths();
+  for (const option of element("channels").options) {
+    option.disabled = option.hidden = !available.includes(Number(option.value));
+  }
+  element("channels").value = String(width());
+  element("output").hidden = available.length === 1;
 }
 
 function keepDelay(delay) {
@@ -163,6 +177,7 @@ function speak() {
   translate();
   element("machine").hidden = language() === "en";
   show(stopped, "stopped");
+  show(testing, "speaker");
   if (player) {
     showConnection();
   }
@@ -185,6 +200,19 @@ element("language").addEventListener("change", (event) => {
 });
 speak();
 element("name").value = localStorage.getItem(NAME_KEY) ?? nameGiven;
+offerSpeakers();
+element("channels").addEventListener("change", (event) => chooseWidth(Number(event.target.value)));
+element("test").addEventListener("click", async () => {
+  element("test").disabled = true;
+  try {
+    await test(width(), (name) => {
+      testing = name;
+      show(testing, "speaker");
+    });
+  } finally {
+    element("test").disabled = false;
+  }
+});
 setup.addEventListener("submit", (event) => {
   event.preventDefault();
   element("stopped").hidden = true;

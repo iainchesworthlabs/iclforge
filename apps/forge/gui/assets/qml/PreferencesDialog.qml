@@ -121,16 +121,16 @@ Dialog {
         onAccepted: EncoderController.exportDiagnostics(selectedFile.toString())
     }
 
-    component PrefsKicker: Text {
+    component PrefsKicker: PlainText {
         font.pixelSize: Theme.fontMicro
         font.letterSpacing: 1.5
         color: Theme.textMuted
     }
-    component PrefsLabel: Text {
+    component PrefsLabel: PlainText {
         font.pixelSize: Theme.fontSmall
         color: Theme.text
     }
-    component PrefsNote: Text {
+    component PrefsNote: PlainText {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.fontMono
@@ -264,7 +264,7 @@ Dialog {
                     text: qsTr("Language")
                     Accessible.ignored: true
                 }
-                ComboBox {
+                PlainComboBox {
                     id: langCombo
                     objectName: "prefsLanguage"
                     Layout.fillWidth: true
@@ -404,7 +404,7 @@ Dialog {
                     Layout.fillWidth: true
                     spacing: Theme.space2
 
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         text: root.outputFolderChoice.length > 0
@@ -432,7 +432,7 @@ Dialog {
                     Layout.fillWidth: true
                     spacing: Theme.space2
 
-                    Text {
+                    PlainText {
                         objectName: "prefsDecryptionKeyFile"
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
@@ -504,7 +504,7 @@ Dialog {
                 PrefsKicker { text: qsTr("DEFAULTS FOR A NEW ENCODE") }
 
                 PrefsLabel { text: qsTr("Container") }
-                ComboBox {
+                PlainComboBox {
                     Accessible.name: qsTr("Container")
                     Layout.fillWidth: true
                     model: EncoderController.containerNames
@@ -533,7 +533,7 @@ Dialog {
                     delegate: ItemDelegate {
                         required property var modelData
                         width: prefsBitrateBox.width
-                        text: qsTr("%1 kbps").arg(modelData)
+                        text: qsTr("%1 kbps").arg(Theme.plain(modelData))
                         onClicked: {
                             root.bitrateChoice = modelData;
                             prefsBitrateBox.popup.close();
@@ -545,7 +545,7 @@ Dialog {
                     Layout.fillWidth: true
                     PrefsLabel { text: qsTr("VBR quality") }
                     Item { Layout.fillWidth: true }
-                    Text {
+                    PlainText {
                         text: root.vbrQualityChoice
                         font.pixelSize: Theme.fontSmall
                         font.family: Theme.monoFamily
@@ -565,7 +565,7 @@ Dialog {
                 }
 
                 PrefsLabel { text: qsTr("DRC profile") }
-                ComboBox {
+                PlainComboBox {
                     Accessible.name: qsTr("DRC profile")
                     Layout.fillWidth: true
                     model: EncoderController.drcNames

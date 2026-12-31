@@ -278,7 +278,7 @@ Card {
                 Layout.preferredHeight: Layout.preferredWidth
                 color: Theme.accent
             }
-            Text {
+            PlainText {
                 objectName: "microphoneTakeLength"
                 Layout.fillWidth: true
                 text: qsTr("Recording %1").arg(root.clockText(MicrophoneController.takeSeconds))
@@ -289,7 +289,7 @@ Card {
             }
         }
     }
-    Text {
+    PlainText {
         objectName: "microphoneTakeError"
         Layout.fillWidth: true
         visible: MicrophoneController.takeError.length > 0
@@ -315,7 +315,7 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.gap
-            Text {
+            PlainText {
                 objectName: "microphoneTakesFolder"
                 Layout.fillWidth: true
                 text: MicrophoneController.takesFolder
@@ -346,7 +346,7 @@ Card {
         columns: root.stacked ? 1 : 2
         columnSpacing: Theme.gap
         rowSpacing: Theme.gap
-        Text {
+        PlainText {
             objectName: "microphoneLastTake"
             Layout.fillWidth: true
             text: qsTr("Saved %1 (%2)").arg(root.lastTake.name ?? "").arg(root.clockText(root.lastTake.seconds ?? 0))
@@ -415,7 +415,7 @@ Card {
                 columns: root.stacked ? 1 : 2
                 columnSpacing: Theme.gap
                 rowSpacing: Theme.space1
-                Text {
+                PlainText {
                     objectName: "microphoneTakeRow"
                     Layout.fillWidth: true
                     text: takeRow.modelData.name + " (" + root.clockText(takeRow.modelData.seconds) + ")"
@@ -471,7 +471,7 @@ Card {
                 }
             }
         }
-        Text {
+        PlainText {
             objectName: "microphoneTakesMore"
             Layout.fillWidth: true
             visible: MicrophoneController.takes.length > takesList.shown
@@ -489,7 +489,7 @@ Card {
         columns: root.stacked ? 1 : 2
         columnSpacing: Theme.gap
         rowSpacing: Theme.gap
-        Text {
+        PlainText {
             objectName: "microphonePerformanceText"
             Layout.fillWidth: true
             text: MicrophoneController.performanceStatus === "saving"
@@ -525,7 +525,7 @@ Card {
         wrapMode: Text.WordWrap
     }
 
-    Text {
+    PlainText {
         objectName: "microphoneError"
         Layout.fillWidth: true
         visible: root.state === "error"
@@ -592,7 +592,7 @@ Card {
     }
 
     // --- what it is scored against -----------------------------------------------------------
-    Text {
+    PlainText {
         objectName: "microphoneReference"
         Layout.fillWidth: true
         text: MicrophoneController.referenceStatus === "ready"
@@ -607,7 +607,7 @@ Card {
     }
 
     // --- the singer ---------------------------------------------------------------------------
-    Text {
+    PlainText {
         objectName: "microphonePitch"
         Layout.fillWidth: true
         visible: root.on
@@ -640,7 +640,7 @@ Card {
         listening: root.live.voiced !== true
     }
 
-    Text {
+    PlainText {
         objectName: "microphoneScore"
         Layout.fillWidth: true
         visible: root.on && MicrophoneController.referenceStatus === "ready"
@@ -659,7 +659,7 @@ Card {
         font.pixelSize: Theme.fontNormal
         wrapMode: Text.WordWrap
     }
-    Text {
+    PlainText {
         objectName: "microphoneScoreNote"
         Layout.fillWidth: true
         visible: root.on && MicrophoneController.referenceStatus === "ready"
@@ -720,7 +720,7 @@ Card {
         checked: MicrophoneController.ownKey
         onToggled: function(on) { MicrophoneController.ownKey = on; }
     }
-    Text {
+    PlainText {
         objectName: "microphoneOwnKeyInUse"
         Layout.fillWidth: true
         visible: MicrophoneController.ownKey
@@ -754,7 +754,7 @@ Card {
             font.bold: true
             wrapMode: Text.WordWrap
         }
-        Text {
+        PlainText {
             objectName: "microphoneSummaryScore"
             Layout.fillWidth: true
             text: qsTr("Pitch score: %1 %").arg(root.lastPerformance.percent ?? 0)
@@ -762,7 +762,7 @@ Card {
             font.pixelSize: Theme.fontNormal
             wrapMode: Text.WordWrap
         }
-        Text {
+        PlainText {
             objectName: "microphoneSummaryDetail"
             Layout.fillWidth: true
             text: {
@@ -781,7 +781,7 @@ Card {
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.WordWrap
         }
-        Text {
+        PlainText {
             objectName: "microphoneSummaryBasis"
             Layout.fillWidth: true
             text: qsTr("Compared with %1, within %2 cents, in any octave%3. Lines the tune has no "
@@ -836,7 +836,7 @@ Card {
                     function onAlignmentChanged() { delaySlider.value = MicrophoneController.inputDelayMs; }
                 }
             }
-            Text {
+            PlainText {
                 objectName: "microphoneDelayText"
                 Layout.preferredWidth: Math.min(root.besideLimit, Math.ceil(widestMs.advanceWidth))
                 text: qsTr("%1 ms").arg(MicrophoneController.inputDelayMs)
@@ -882,7 +882,7 @@ Card {
                     function onAlignmentChanged() { offsetSlider.value = MicrophoneController.offsetMs; }
                 }
             }
-            Text {
+            PlainText {
                 objectName: "microphoneOffsetText"
                 Layout.preferredWidth: Math.min(root.besideLimit, Math.ceil(widestMs.advanceWidth))
                 text: qsTr("%1 ms").arg(Theme.ltr(MicrophoneController.offsetMs))

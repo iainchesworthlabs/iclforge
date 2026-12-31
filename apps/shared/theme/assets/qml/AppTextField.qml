@@ -49,7 +49,7 @@ QQC.TextField {
         radius: Theme.radius
     }
 
-    Text {
+    PlainText {
         id: unitLabel
         visible: control.unit.length > 0
         anchors.right: parent.right
