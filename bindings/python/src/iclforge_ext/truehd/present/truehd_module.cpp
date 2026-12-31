@@ -5,19 +5,25 @@
 #include "iclforge/truehd/decoder/decoder.hpp"
 #include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
+#include "iclforge/truehd/io/major_sync.hpp"
+#include "iclforge/truehd/io/metadata_edit.hpp"
 #include "iclforge/truehd/io/scan.hpp"
 
 #include "binding_support.hpp"
+#include "truehd_atmos.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstring>
 #include <cstdint>
 #include <exception>
+#include <expected>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,8 +39,9 @@
 //   scan(data, restart_spacing) the stream's length, timing and the units a decoder can join at
 //   decode(data, ...)           a whole bare stream to PCM
 //   Decoder(...)                a unit at a time, for a caller that has the units already
-//   Encoder.create(config)      PCM to access units; the Atmos layer and the metadata of the major
-//                               sync are not bound
+//   Encoder.create(config)      PCM to TrueHD or MLP access units, and with an AtmosConfig the
+//                               object layer (truehd_atmos.hpp, which the C API also compiles in)
+//   edit_channel_meaning(...)   the metadata of the major syncs of a finished stream
 //
 // The codec is lossless, so PCM is integers: int32 arrays of shape (samples, channels), each value
 // 24 bits wide and sign-extended (a 16-bit stream's values are multiples of 256). That is the
@@ -52,6 +59,11 @@ namespace {
 
 namespace py = pybind11;
 namespace th = iclforge::truehd;
+namespace oba = iclforge::objects::oba;
+namespace atmos = iclforge_c::truehd_objects;
+
+using iclforge::python::detail::bind_config;
+using iclforge::python::detail::ConfigField;
 
 // Thrown where a std::expected's error branch is, and turned into TruehdError (with `.kind` set)
 // by the translator register_truehd() installs.
@@ -96,6 +108,16 @@ T value_or_throw(std::expected<T, th::EncodeError> result) {
     return kind == th::StreamKind::kMlp ? "mlp" : "truehd";
 }
 
+[[nodiscard]] th::StreamKind kind_named(const std::string& name) {
+    if (name == "mlp") {
+        return th::StreamKind::kMlp;
+    }
+    if (name == "truehd") {
+        return th::StreamKind::kTrueHd;
+    }
+    throw py::value_error("kind must be 'truehd' or 'mlp', not '" + name + "'");
+}
+
 // Interleaved PCM as an owning (samples, channels) array: the decode's views end at the decoder's
 // next call, so a Python object keeps a copy.
 [[nodiscard]] py::array_t<std::int32_t> pcm_array(const std::vector<std::int32_t>& pcm,
@@ -128,6 +150,7 @@ struct StreamInfoView {
     int peak_data_rate_field = 0;
     bool has_object_substream = false;
     std::size_t first_unit_offset = 0;
+    std::optional<th::ChannelMeaning> channel_meaning;
 };
 
 struct DecodedUnitView {
@@ -139,6 +162,8 @@ struct DecodedUnitView {
     int padding_samples = 0;
     std::vector<std::int32_t> pcm;
     std::vector<std::string> speakers;
+    std::vector<std::byte> extra_data;
+    std::optional<atmos::Metadata> object_metadata;
 };
 
 struct DecodedStreamView {
@@ -149,6 +174,7 @@ struct DecodedStreamView {
     std::size_t units = 0;
     std::size_t skipped_bytes = 0;
     std::size_t leading_bytes = 0;
+    std::optional<atmos::Metadata> object_metadata;
 };
 
 th::DecoderConfig make_config(th::Presentation presentation, bool lenient) {
@@ -158,12 +184,36 @@ th::DecoderConfig make_config(th::Presentation presentation, bool lenient) {
     return config;
 }
 
-// The encoder and the channels it was made for: it takes interleaved values, so an array with
-// another channel count could pass as a different number of samples.
-struct BoundEncoder {
-    th::Encoder encoder;
-    int channels;
+// The encoder's configuration as Python gives it. The channel meaning is an edit, so that a value
+// of any width reaches the library's own check (apply_edit) and not a narrower member.
+struct EncoderSettings : th::EncoderConfig {
+    th::ChannelMeaningEdit meaning;
+    std::optional<atmos::AtmosOptions> objects;
 };
+
+// Why `settings` are refused, or an empty view; `config` is what they come to.
+[[nodiscard]] std::string_view resolve(const EncoderSettings& settings, th::EncoderConfig& config) {
+    config = settings;
+    if (const std::string_view field = th::apply_edit(settings.meaning, config.channel_meaning);
+        !field.empty()) {
+        return field;
+    }
+    return atmos::refusal_reason(config, settings.objects);
+}
+
+// `metadata` of a unit that starts at sample `start` of the stream, added to that of the stream.
+void append_metadata(std::optional<atmos::Metadata>& stream, atmos::Metadata&& metadata,
+                     std::uint64_t start) {
+    for (atmos::Update& update : metadata.updates) {
+        update.sample += start;
+    }
+    if (!stream) {
+        stream = std::move(metadata);
+        return;
+    }
+    stream->updates.insert(stream->updates.end(), std::make_move_iterator(metadata.updates.begin()),
+                           std::make_move_iterator(metadata.updates.end()));
+}
 
 using Int32Array = py::array_t<std::int32_t, py::array::c_style | py::array::forcecast>;
 
@@ -243,6 +293,88 @@ void register_truehd(py::module_& parent) {
         .value("k8ch", th::Presentation::k8ch, "substreams 0 to 2")
         .value("kAll", th::Presentation::kAll, "every substream, the sixteen-channel one last");
 
+    py::class_<th::ChannelMeaning>(m, "ChannelMeaning",
+                                   "The metadata of a TrueHD major sync: the levels and the "
+                                   "controls of each presentation.")
+        .def_readonly("heavy_drc_start_up_gain", &th::ChannelMeaning::heavy_drc_start_up_gain)
+        .def_readonly("drc_start_up_gain", &th::ChannelMeaning::drc_start_up_gain)
+        .def_readonly("twoch_control_enabled", &th::ChannelMeaning::twoch_control_enabled)
+        .def_readonly("sixch_control_enabled", &th::ChannelMeaning::sixch_control_enabled)
+        .def_readonly("eightch_control_enabled", &th::ChannelMeaning::eightch_control_enabled)
+        .def_readonly("twoch_dialogue_norm", &th::ChannelMeaning::twoch_dialogue_norm)
+        .def_readonly("twoch_mix_level", &th::ChannelMeaning::twoch_mix_level)
+        .def_readonly("sixch_dialogue_norm", &th::ChannelMeaning::sixch_dialogue_norm)
+        .def_readonly("sixch_mix_level", &th::ChannelMeaning::sixch_mix_level)
+        .def_readonly("sixch_source_format", &th::ChannelMeaning::sixch_source_format)
+        .def_readonly("eightch_dialogue_norm", &th::ChannelMeaning::eightch_dialogue_norm)
+        .def_readonly("eightch_mix_level", &th::ChannelMeaning::eightch_mix_level)
+        .def_readonly("eightch_source_format", &th::ChannelMeaning::eightch_source_format);
+
+    bind_config<th::ChannelMeaningEdit>(
+        m, "ChannelMeaningEdit",
+        "Values for the fields of a ChannelMeaning. A field that is None stays as it is.",
+        ConfigField{"heavy_drc_start_up_gain", &th::ChannelMeaningEdit::heavy_drc_start_up_gain},
+        ConfigField{"drc_start_up_gain", &th::ChannelMeaningEdit::drc_start_up_gain},
+        ConfigField{"twoch_control_enabled", &th::ChannelMeaningEdit::twoch_control_enabled},
+        ConfigField{"sixch_control_enabled", &th::ChannelMeaningEdit::sixch_control_enabled},
+        ConfigField{"eightch_control_enabled", &th::ChannelMeaningEdit::eightch_control_enabled},
+        ConfigField{"twoch_dialogue_norm", &th::ChannelMeaningEdit::twoch_dialogue_norm},
+        ConfigField{"twoch_mix_level", &th::ChannelMeaningEdit::twoch_mix_level},
+        ConfigField{"sixch_dialogue_norm", &th::ChannelMeaningEdit::sixch_dialogue_norm},
+        ConfigField{"sixch_mix_level", &th::ChannelMeaningEdit::sixch_mix_level},
+        ConfigField{"sixch_source_format", &th::ChannelMeaningEdit::sixch_source_format},
+        ConfigField{"eightch_dialogue_norm", &th::ChannelMeaningEdit::eightch_dialogue_norm},
+        ConfigField{"eightch_mix_level", &th::ChannelMeaningEdit::eightch_mix_level},
+        ConfigField{"eightch_source_format", &th::ChannelMeaningEdit::eightch_source_format});
+
+    py::class_<th::StreamEditSummary>(m, "EditSummary", "What edit_channel_meaning() changed.")
+        .def_readonly("units", &th::StreamEditSummary::units)
+        .def_readonly("major_syncs", &th::StreamEditSummary::major_syncs)
+        .def_readonly("changed", &th::StreamEditSummary::changed,
+                      "major syncs that the edit changed")
+        .def_readonly("distinct_before", &th::StreamEditSummary::distinct_before,
+                      "different channel meanings before the edit")
+        .def_readonly("skipped_bytes", &th::StreamEditSummary::skipped_bytes)
+        .def_readonly("before", &th::StreamEditSummary::before,
+                      "the first major sync's channel meaning before the edit")
+        .def_readonly("after", &th::StreamEditSummary::after);
+
+    m.def(
+        "edit_channel_meaning",
+        [](const py::buffer& data, const th::ChannelMeaningEdit& edit) {
+            std::vector<std::byte> bytes = bytes_of(data);
+            const th::StreamEditSummary summary =
+                value_or_throw(th::edit_channel_meaning(bytes, edit));
+            return py::make_tuple(
+                py::bytes(reinterpret_cast<const char*>(bytes.data()), bytes.size()), summary);
+        },
+        py::arg("data"), py::arg("edit"),
+        "Changes the metadata in each major sync of a complete TrueHD stream: (edited copy, "
+        "EditSummary). The audio stays the same bit for bit. Raises TruehdError for a value out "
+        "of range, for MLP and for data without a major sync.");
+
+    py::class_<atmos::Update>(m, "ObjectUpdate",
+                              "The objects from one sample on, for a decoder to ramp to.")
+        .def_readonly("sample", &atmos::Update::sample,
+                      "counted from the first sample of the unit, or of the stream for decode()")
+        .def_readonly("ramp", &atmos::Update::ramp, "in samples")
+        .def_readonly("objects", &atmos::Update::objects);
+
+    py::class_<atmos::Metadata>(m, "ObjectMetadata",
+                                "The object audio metadata of an Atmos stream. The channels of "
+                                "the object substream are the bed's, then the objects'.")
+        .def_readonly("bed_channels", &atmos::Metadata::bed_channels)
+        .def_property_readonly("bed_labels",
+                               [](const atmos::Metadata& metadata) {
+                                   std::vector<std::string> names;
+                                   for (const oba::BedLabel label : metadata.bed_labels) {
+                                       names.emplace_back(oba::describe(label));
+                                   }
+                                   return names;
+                               })
+        .def_readonly("dynamic_objects", &atmos::Metadata::dynamic_objects)
+        .def_readonly("updates", &atmos::Metadata::updates);
+
     py::class_<StreamInfoView>(m, "StreamInfo",
                                "What the first major sync and the restart headers after it say.")
         .def_readonly("kind", &StreamInfoView::kind, "'truehd' or 'mlp'")
@@ -251,12 +383,13 @@ void register_truehd(py::module_& parent) {
         .def_readonly("channels", &StreamInfoView::channels,
                       "per substream: the channels a decode of it delivers, 0 if not reached")
         .def_readonly("samples_per_access_unit", &StreamInfoView::samples_per_access_unit)
-        .def_readonly("access_units", &StreamInfoView::access_units,
-                      "counted in the data given")
+        .def_readonly("access_units", &StreamInfoView::access_units, "counted in the data given")
         .def_readonly("variable_rate", &StreamInfoView::variable_rate)
         .def_readonly("peak_data_rate_field", &StreamInfoView::peak_data_rate_field)
         .def_readonly("has_object_substream", &StreamInfoView::has_object_substream)
-        .def_readonly("first_unit_offset", &StreamInfoView::first_unit_offset);
+        .def_readonly("first_unit_offset", &StreamInfoView::first_unit_offset)
+        .def_readonly("channel_meaning", &StreamInfoView::channel_meaning,
+                      "the metadata of the first major sync; None for MLP, which has none");
 
     m.def(
         "probe",
@@ -274,6 +407,9 @@ void register_truehd(py::module_& parent) {
             out.peak_data_rate_field = found.major_sync.peak_data_rate;
             out.has_object_substream = found.has_object_substream;
             out.first_unit_offset = found.first_unit_offset;
+            if (found.major_sync.kind == th::StreamKind::kTrueHd) {
+                out.channel_meaning = found.major_sync.channel_meaning;
+            }
             return out;
         },
         py::arg("data"),
@@ -370,6 +506,15 @@ void register_truehd(py::module_& parent) {
         .def_readonly("speakers", &DecodedUnitView::speakers,
                       "the speakers of the channels in order, when the major sync names them")
         .def_property_readonly(
+            "extra_data",
+            [](const DecodedUnitView& u) {
+                return py::bytes(reinterpret_cast<const char*>(u.extra_data.data()),
+                                 u.extra_data.size());
+            },
+            "the bytes after the last substream, as they are in the unit")
+        .def_readonly("object_metadata", &DecodedUnitView::object_metadata,
+                      "the ObjectMetadata of an Atmos unit that carries one")
+        .def_property_readonly(
             "pcm",
             [](const DecodedUnitView& u) {
                 return pcm_array(u.pcm, static_cast<std::size_t>(u.channels));
@@ -383,6 +528,8 @@ void register_truehd(py::module_& parent) {
         .def_readonly("units", &DecodedStreamView::units)
         .def_readonly("skipped_bytes", &DecodedStreamView::skipped_bytes)
         .def_readonly("leading_bytes", &DecodedStreamView::leading_bytes)
+        .def_readonly("object_metadata", &DecodedStreamView::object_metadata,
+                      "the ObjectMetadata of an Atmos stream: every update, in order")
         .def_property_readonly(
             "pcm",
             [](const DecodedStreamView& s) {
@@ -400,6 +547,7 @@ void register_truehd(py::module_& parent) {
                 py::gil_scoped_release release;
                 th::Decoder decoder(make_config(presentation, lenient));
                 th::ElementaryReader reader(bytes);
+                std::uint64_t start = 0;  // of the unit, in samples
                 while (const auto unit = reader.next()) {
                     auto decoded = decoder.decode(*unit);
                     if (!decoded) {
@@ -416,6 +564,10 @@ void register_truehd(py::module_& parent) {
                     if (out.speakers.empty()) {
                         out.speakers = speaker_names(d.layout);
                     }
+                    if (auto metadata = atmos::read_metadata(d.extra_data)) {
+                        append_metadata(out.object_metadata, std::move(*metadata), start);
+                    }
+                    start += static_cast<std::uint64_t>(d.samples);
                     out.pcm.insert(out.pcm.end(), d.pcm.begin(), d.pcm.end());
                 }
                 out.skipped_bytes = reader.skipped_bytes();
@@ -459,6 +611,8 @@ void register_truehd(py::module_& parent) {
                 out.padding_samples = decoded->padding_samples;
                 out.pcm.assign(decoded->pcm.begin(), decoded->pcm.end());
                 out.speakers = speaker_names(decoded->layout);
+                out.extra_data.assign(decoded->extra_data.begin(), decoded->extra_data.end());
+                out.object_metadata = atmos::read_metadata(decoded->extra_data);
                 return out;
             },
             py::arg("unit"),
@@ -515,26 +669,62 @@ void register_truehd(py::module_& parent) {
         .def_readwrite("rear_to_surround", &th::DownmixGains::rear_to_surround,
                        "the rear pair into Ls and Rs");
 
-    py::class_<th::EncoderConfig>(
+    py::enum_<th::ObjectLayout>(m, "ObjectLayout",
+                                "How the object substream and the presentations are related.")
+        .value("kIndependent", th::ObjectLayout::kIndependent,
+               "the input has the channels of the presentations and then the object channels")
+        .value("kBedMatrices", th::ObjectLayout::kBedMatrices,
+               "the input has only the object channels, and the presentations are mixes of them");
+
+    bind_config<atmos::AtmosOptions>(
+        m, "AtmosConfig",
+        "The object layer of a TrueHD Atmos stream, for EncoderConfig.atmos. `channels` is 1 to "
+        "16 and includes the LFE, which is the first object channel if `lfe` is true. With "
+        "`max_shape_bits` not 0, an interval that is too large for the bit rate loses low bits of "
+        "the objects.",
+        ConfigField{"channels", &atmos::AtmosOptions::channels},
+        ConfigField{"lfe", &atmos::AtmosOptions::lfe},
+        ConfigField{"layout", &atmos::AtmosOptions::layout},
+        ConfigField{"dialogue_norm", &atmos::AtmosOptions::dialogue_norm},
+        ConfigField{"mix_level", &atmos::AtmosOptions::mix_level},
+        ConfigField{"emit_object_metadata", &atmos::AtmosOptions::emit_object_metadata},
+        ConfigField{"max_shape_bits", &atmos::AtmosOptions::max_shape_bits});
+
+    py::class_<EncoderSettings>(
         m, "EncoderConfig",
         "An encoder's configuration: 1 to 8 channels of 16, 20 or 24 bits at 44.1, 48, 88.2, 96, "
         "176.4 or 192 kHz.")
         .def(py::init([](py::kwargs kwargs) {
-            return detail::KwargBinder<th::EncoderConfig>(std::move(kwargs))
-                .field("sample_rate", &th::EncoderConfig::sample_rate)
-                .field("channels", &th::EncoderConfig::channels)
-                .field("bits", &th::EncoderConfig::bits)
-                .field("channel_assignment", &th::EncoderConfig::channel_assignment)
-                .field("restart_interval_units", &th::EncoderConfig::restart_interval_units)
-                .field("peak_data_rate_bps", &th::EncoderConfig::peak_data_rate_bps)
-                .field("allow_rate_violations", &th::EncoderConfig::allow_rate_violations)
-                .field("downmix", &th::EncoderConfig::downmix)
-                .field("downmix_gains", &th::EncoderConfig::downmix_gains)
-                .field("stereo_mode", &th::EncoderConfig::stereo_mode)
-                .field("max_fir_order", &th::EncoderConfig::max_fir_order)
-                .field("matrix_search", &th::EncoderConfig::matrix_search)
-                .field("verify", &th::EncoderConfig::verify)
-                .finish();
+            // KwargBinder's fields are direct members; these two are not.
+            const py::object kind = kwargs.attr("pop")("kind", py::none());
+            const py::object target = kwargs.attr("pop")("target_bitrate_bps", py::none());
+            auto config =
+                detail::KwargBinder<EncoderSettings>(std::move(kwargs))
+                    .field("sample_rate", &th::EncoderConfig::sample_rate)
+                    .field("channels", &th::EncoderConfig::channels)
+                    .field("bits", &th::EncoderConfig::bits)
+                    .field("channel_assignment", &th::EncoderConfig::channel_assignment)
+                    .field("restart_interval_units", &th::EncoderConfig::restart_interval_units)
+                    .field("peak_data_rate_bps", &th::EncoderConfig::peak_data_rate_bps)
+                    .field("allow_rate_violations", &th::EncoderConfig::allow_rate_violations)
+                    .field("downmix", &th::EncoderConfig::downmix)
+                    .field("downmix_gains", &th::EncoderConfig::downmix_gains)
+                    .field("stereo_mode", &th::EncoderConfig::stereo_mode)
+                    .field("max_fir_order", &th::EncoderConfig::max_fir_order)
+                    .field("matrix_search", &th::EncoderConfig::matrix_search)
+                    .field("verify", &th::EncoderConfig::verify)
+                    .field("major_sync_interval_units",
+                           &th::EncoderConfig::major_sync_interval_units)
+                    .field("channel_meaning", &EncoderSettings::meaning)
+                    .field("atmos", &EncoderSettings::objects)
+                    .finish();
+            if (!kind.is_none()) {
+                config.kind = kind_named(kind.cast<std::string>());
+            }
+            if (!target.is_none()) {
+                config.rate_control.target_bitrate_bps = target.cast<std::uint32_t>();
+            }
+            return config;
         }))
         .def_readwrite("sample_rate", &th::EncoderConfig::sample_rate)
         .def_readwrite("channels", &th::EncoderConfig::channels)
@@ -557,7 +747,25 @@ void register_truehd(py::module_& parent) {
         .def_readwrite("matrix_search", &th::EncoderConfig::matrix_search,
                        "decorrelate channel pairs where that makes the stream smaller")
         .def_readwrite("verify", &th::EncoderConfig::verify,
-                       "decode each unit as it is written and compare it with the input");
+                       "decode each unit as it is written and compare it with the input")
+        .def_property(
+            "kind", [](const EncoderSettings& c) { return kind_name(c.kind); },
+            [](EncoderSettings& c, const std::string& name) { c.kind = kind_named(name); },
+            "'truehd', or 'mlp' for the older format of DVD-Audio, with up to 6 channels")
+        .def_property(
+            "target_bitrate_bps",
+            [](const EncoderSettings& c) { return c.rate_control.target_bitrate_bps; },
+            [](EncoderSettings& c, std::uint32_t value) {
+                c.rate_control.target_bitrate_bps = value;
+            },
+            "the bit rate that the stream is held to over any 75 ms; 0 is the peak data rate")
+        .def_readwrite("major_sync_interval_units", &th::EncoderConfig::major_sync_interval_units,
+                       "access units between major syncs: 0 for one at each restart header, or a "
+                       "multiple of restart_interval_units")
+        .def_readwrite("channel_meaning", &EncoderSettings::meaning,
+                       "a ChannelMeaningEdit of the default metadata; TrueHD only")
+        .def_readwrite("atmos", &EncoderSettings::objects,
+                       "an AtmosConfig to write an object layer, or None");
 
     py::class_<th::EncodedAccessUnit>(m, "EncodedAccessUnit",
                                       "One access unit, whole, as it goes into a file.")
@@ -583,55 +791,100 @@ void register_truehd(py::module_& parent) {
         .def_readonly("matrices_used", &th::EncoderStats::matrices_used)
         .def_readonly("downmix_reduced_intervals", &th::EncoderStats::downmix_reduced_intervals,
                       "intervals whose downmix gains were lowered to fit 24 bits")
-        .def_readonly("verified_units", &th::EncoderStats::verified_units);
+        .def_readonly("verified_units", &th::EncoderStats::verified_units)
+        .def_readonly("min_headroom_us", &th::EncoderStats::min_headroom_us,
+                      "the least time by which a unit arrives before it is decoded")
+        .def_readonly("object_mix_reduced_intervals",
+                      &th::EncoderStats::object_mix_reduced_intervals,
+                      "intervals whose mixes of the objects were lowered to fit 24 bits")
+        .def_readonly("shaped_intervals", &th::EncoderStats::shaped_intervals,
+                      "intervals whose objects lost low bits (AtmosConfig.max_shape_bits)")
+        .def_readonly("max_shape_bits", &th::EncoderStats::max_shape_bits,
+                      "the most low bits that an interval lost");
 
-    py::class_<BoundEncoder>(
+    py::class_<atmos::StreamEncoder>(
         m, "Encoder",
-        "Writes PCM as a TrueHD stream. It holds one restart interval of input before it writes "
-        "it, so most calls to encode() return no unit. Constructed only through create().")
+        "Writes PCM as a TrueHD or MLP stream. It holds one restart interval of input before it "
+        "writes it, so most calls to encode() return no unit. Constructed only through create().")
         .def_static(
             "create",
-            [](const th::EncoderConfig& config) {
-                return BoundEncoder{.encoder = value_or_throw(th::Encoder::create(config)),
-                                    .channels = config.channels};
+            [](const EncoderSettings& settings) {
+                th::EncoderConfig config;
+                if (const std::string_view reason = resolve(settings, config); !reason.empty()) {
+                    // The library's own error where it has one, for its kind.
+                    if (auto made = atmos::StreamEncoder::create(config, settings.objects); !made) {
+                        throw TruehdEncodeFailure(made.error());
+                    }
+                    throw TruehdEncodeFailure(th::EncodeError{
+                        .kind = th::EncodeErrorKind::kInvalidConfig, .detail = reason});
+                }
+                return value_or_throw(atmos::StreamEncoder::create(config, settings.objects));
             },
             py::arg("config"),
             "An Encoder for `config`; raises TruehdEncodeError for one it does not write.")
         .def_static(
             "refusal_reason",
-            [](const th::EncoderConfig& config) {
-                return std::string(th::Encoder::refusal_reason(config));
+            [](const EncoderSettings& settings) {
+                th::EncoderConfig config;
+                return std::string(resolve(settings, config));
             },
             py::arg("config"), "Why create() refuses `config`; empty where it does not.")
         .def(
             "encode",
-            [](BoundEncoder& self, const py::array& pcm) {
-                const Int32Array given = pcm_argument(pcm, self.channels);
+            [](atmos::StreamEncoder& self, const py::array& pcm) {
+                const Int32Array given = pcm_argument(pcm, self.input_channels());
                 const std::span<const std::int32_t> values(given.data(),
                                                            static_cast<std::size_t>(given.size()));
                 const py::gil_scoped_release release;
-                return value_or_throw(self.encoder.encode(values));
+                return value_or_throw(self.encode(values));
             },
             py::arg("pcm"),
-            "Takes an integer array (samples, channels), each value a signed integer of "
+            "Takes an integer array (samples, input_channels), each value a signed integer of "
             "EncoderConfig.bits bits, and returns the access units it completes. A value outside "
             "that range raises TruehdEncodeError (kind kBadInput) and leaves the encoder as it "
             "was; after any other TruehdEncodeError, make another encoder.")
         .def(
+            "place_objects",
+            [](atmos::StreamEncoder& self, const std::vector<oba::ObjectPlacement>& placements) {
+                if (self.dynamic_objects() == 0) {
+                    throw py::value_error("this encoder writes no object metadata");
+                }
+                if (placements.size() != self.dynamic_objects()) {
+                    throw py::value_error("expected " + std::to_string(self.dynamic_objects()) +
+                                          " placements (self.dynamic_objects), got " +
+                                          std::to_string(placements.size()));
+                }
+                if (!self.place(placements)) {
+                    throw py::value_error(
+                        "a placement must be finite, with a gain of 0 or more and no lfe_send");
+                }
+            },
+            py::arg("placements"),
+            "Places the objects from the next sample that encode() takes: one "
+            "iclforge.ObjectPlacement for each object channel except the LFE. They stay there "
+            "until the next call.")
+        .def(
             "flush",
-            [](BoundEncoder& self) {
+            [](atmos::StreamEncoder& self) {
                 const py::gil_scoped_release release;
-                return value_or_throw(self.encoder.flush());
+                return value_or_throw(self.flush());
             },
             "Codes what is held, the last unit padded with zero samples. Input after this starts "
             "a new stream.")
-        .def_property_readonly("stats",
-                               [](const BoundEncoder& self) { return self.encoder.stats(); })
         .def_property_readonly(
-            "samples_per_access_unit",
-            [](const BoundEncoder& self) { return self.encoder.samples_per_access_unit(); })
-        .def_property_readonly("substreams",
-                               [](const BoundEncoder& self) { return self.encoder.substreams(); });
+            "stats", [](const atmos::StreamEncoder& self) { return self.encoder().stats(); })
+        .def_property_readonly("input_channels", &atmos::StreamEncoder::input_channels,
+                               "the channels encode() takes: those of the presentations, then "
+                               "those of the objects")
+        .def_property_readonly("dynamic_objects", &atmos::StreamEncoder::dynamic_objects,
+                               "the placements that place_objects() takes")
+        .def_property_readonly("samples_per_access_unit",
+                               [](const atmos::StreamEncoder& self) {
+                                   return self.encoder().samples_per_access_unit();
+                               })
+        .def_property_readonly("substreams", [](const atmos::StreamEncoder& self) {
+            return self.encoder().substreams();
+        });
 
     m.def("default_channel_assignment", &th::default_channel_assignment, py::arg("channels"),
           "The channel assignment EncoderConfig.channel_assignment 0 picks for a channel count; 0 "

@@ -18,6 +18,7 @@
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "item_source.hpp"
+#include "coded_stream.hpp"
 #include "container_input.hpp"
 #include "queue.hpp"
 #include "decoder_settings.hpp"
@@ -26,19 +27,21 @@
 
 // One queue item, opened.
 //
-// The session owns the item's bytes and what a scan found in them - its
-// access units, how many samples each codes, its rate and width - and walks
-// them through a StreamDecoder on request. It owns no decoder and no output:
-// the player keeps one StreamDecoder for the output layout and hands it to
-// whichever session is current, which is what lets one item end and the next
-// begin without anything being reopened.
+// The session owns the source of the item's bytes and what a walk over them
+// found - where its access units lie, how many samples each codes, its rate
+// and width - and reads them, a window at a time, through a StreamDecoder on
+// request. It owns no decoder and no output: the player keeps one
+// StreamDecoder for the output layout and hands it to whichever session is
+// current, which is what lets one item end and the next begin without
+// anything being reopened.
 //
 // Splitting and timing are io::scan()'s, not a second reading of the same
-// headers: a scan already reports an AC-3 stream, an E-AC-3 stream and an AC-3
-// core carrying E-AC-3 dependents as the right units, and records each unit's
-// own length - 1536 samples for AC-3, and 256, 512, 768 or 1536 for an E-AC-3
-// unit, which a player that assumes 1536 gets wrong in both its duration and
-// its seeks.
+// headers (apps::index_ac3() has it read one frame period at a time, so the
+// stream is never whole in memory): a scan already reports an AC-3 stream, an
+// E-AC-3 stream and an AC-3 core carrying E-AC-3 dependents as the right
+// units, and records each unit's own length - 1536 samples for AC-3, and 256,
+// 512, 768 or 1536 for an E-AC-3 unit, which a player that assumes 1536 gets
+// wrong in both its duration and its seeks.
 //
 // An item plays only the part of its stream its loader says to: an MP4 edit
 // list's priming at the start and padding at the end are decoded - the
@@ -98,8 +101,9 @@ namespace iclforge::hearth {
 struct LoadedItem {
     // The stream, whole in memory. Empty when `source` is set.
     std::vector<std::byte> bytes{};
-    // A TrueHD or MLP stream the loader has not read into memory: the session indexes it and reads
-    // it as it plays (truehd_index.hpp). Set instead of `bytes`.
+    // A stream the loader has not read into memory: the session indexes it and reads it as it plays
+    // (coded_stream.hpp, truehd_stream.hpp). Set instead of `bytes`. read_item_bytes() gives the
+    // stream of either.
     std::shared_ptr<ByteSource> source{};
     // `bytes` or `source` is a TrueHD or MLP stream: the container's track says so, or the file's
     // first bytes. Without it a stream whose first bytes are a TrueHD access unit with a major sync
@@ -120,6 +124,11 @@ struct LoadedItem {
     // place. A Session opened with TrackPreference::kCompressed calls it.
     std::function<std::expected<LoadedItem, std::string>()> compressed_track{};
 };
+
+// The item's stream in memory, wherever it is: for what works on a whole song, and not for playing.
+[[nodiscard]] inline std::vector<std::byte> read_item_bytes(const LoadedItem& item) {
+    return item.source ? apps::read_whole(*item.source) : item.bytes;
+}
 
 // What reads an item, given to a session, a player or an inspector: a function of the item's path
 // and, for a file with several audio tracks, of the one to read (ContainerFacts::track). A function
@@ -192,8 +201,6 @@ public:
         TrackPreference track = TrackPreference::kBest,
         std::optional<std::uint64_t> container_track = std::nullopt);
 
-    // Movable: the access units are views of the item's own buffer, and a
-    // moved vector keeps its buffer, so the views move with it.
     Session(Session&&) noexcept = default;
     Session& operator=(Session&&) noexcept = default;
     Session(const Session&) = delete;
@@ -205,9 +212,7 @@ public:
         return index_ ? static_cast<std::size_t>(index_->units) : units_.size();
     }
     // The programme's first access unit, as the stream carries it.
-    [[nodiscard]] std::span<const std::byte> first_unit() const {
-        return index_ ? std::span<const std::byte>(first_unit_) : units_.front();
-    }
+    [[nodiscard]] std::span<const std::byte> first_unit() const { return first_unit_; }
     // The programme playing: its independent substream id (0 for AC-3 and
     // AC-4).
     [[nodiscard]] int programme() const { return programme_; }
@@ -324,9 +329,10 @@ private:
     // decoded first and dropped.
     void start_at(std::size_t unit, StreamDecoder& decoder);
 
-    // The associated service's units that start in [from, to), in stream samples.
+    // The associated service's units that start in [from, to), in stream samples. Valid until the
+    // next call.
     [[nodiscard]] std::span<const std::span<const std::byte>> service_units(std::uint64_t from,
-                                                                            std::uint64_t to) const;
+                                                                            std::uint64_t to);
     // The unit a decoder starting at `unit` begins with: the one before for
     // AC-3 and E-AC-3, for AC-4 an I-frame kAc4PreRollSamples or more
     // before it, where the stream has one, and for TrueHD or MLP the last
@@ -338,37 +344,42 @@ private:
     [[nodiscard]] std::uint64_t start_of(std::size_t unit) const;
     // The last unit starting at or before `sample`, or the last unit if there is none after it.
     [[nodiscard]] std::size_t unit_containing(std::uint64_t sample) const;
-    // Opens a TrueHD or MLP item: `loaded`'s source or bytes, indexed.
+    // Opens a TrueHD or MLP item: indexes source_.
     [[nodiscard]] std::expected<void, std::string> open_truehd(const std::string& path,
-                                                               LoadedItem& loaded,
                                                                std::string& note);
 
-    std::vector<std::byte> bytes_;
+    // Where the stream is read from, and the window on it that units_ are read through (TrueHD and
+    // MLP have cursor_ in its place).
+    std::shared_ptr<ByteSource> source_;
+    std::optional<apps::StreamWindow> reader_;
+    // An AC-3 or E-AC-3 stream's description, and where the units of its programmes lie.
     ac3::io::ScannedStream scanned_{};
+    std::vector<apps::IndexedProgramme> programme_units_;
     // The programme's access units, and the stream sample each starts at -
     // one more entry than there are units, the last being the stream's end.
-    std::vector<std::span<const std::byte>> units_;
+    std::vector<apps::CodedUnit> units_;
     std::vector<std::uint64_t> starts_;
     int programme_ = 0;
     bool first_programme_ = true;
-    // The associated service mixed in: which it is, its access units, and the stream sample each
-    // starts at, one more entry than there are units.
+    // The associated service mixed in: which it is, its access units, the stream sample each starts
+    // at (one more entry than there are units), and the window they are read through.
     std::optional<apps::AssociatedChoice> associated_;
-    std::vector<std::span<const std::byte>> associated_units_;
+    std::vector<apps::CodedUnit> associated_units_;
     std::vector<std::uint64_t> associated_starts_;
+    std::optional<apps::StreamWindow> service_reader_;
+    std::vector<std::span<const std::byte>> service_views_;
     // AC-4: the first frame's table of contents, and which units are
     // I-frames (sized with the units, set by index).
     bool ac4_ = false;
     bool has_compressed_track_ = false;
     iclforge::ac4::Toc ac4_toc_{};
     std::vector<bool> iframes_;
-    // TrueHD and MLP: where the stream is read from, the index of its restarts, the cursor on
-    // it, a copy of the first unit, and the bytes the cursor had passed over as of the last unit
-    // handed to a decoder (any more is lost data).
-    std::shared_ptr<ByteSource> source_;
+    // A copy of the first unit.
+    std::vector<std::byte> first_unit_;
+    // TrueHD and MLP: the index of the stream's restarts, the cursor on it, and the bytes the
+    // cursor had passed over as of the last unit handed to a decoder (any more is lost data).
     std::optional<TruehdIndex> index_;
     std::optional<TruehdCursor> cursor_;
-    std::vector<std::byte> first_unit_;
     std::uint64_t skipped_seen_ = 0;
     ItemFacts facts_{};
     // The part of the stream the item plays, in stream samples.

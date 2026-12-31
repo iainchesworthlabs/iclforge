@@ -40,6 +40,7 @@
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/render/identify.hpp"
 #include "iclforge/render/identify_sequence.hpp"
+#include "iclforge/render/output_stage.hpp"
 #include "iclforge/render/output_trim.hpp"
 #include "iclforge/render/render.hpp"
 #include "iclforge/render/routing.hpp"
@@ -70,6 +71,12 @@ using iclforge::render::OutputTrim;
 using iclforge::render::Routing;
 using iclforge::render::SpeakerTrimTable;
 using iclforge::render::TrimDelay;
+#if defined(__riscv_flen)
+// The maximum is one instruction here.
+using Peak = iclforge::render::PeakByMaximum;
+#else
+using Peak = iclforge::render::PeakByComparison;
+#endif
 namespace speaker_trim = iclforge::render::speaker_trim;
 using Location = iclforge::ac3::eac3::chanmap::Location;
 
@@ -336,6 +343,13 @@ struct BurstPlayer::Impl {
     std::size_t mark_head = 0;
     std::size_t mark_count = 0;
 
+    // The slots of the block being emitted that are read where the decoder left them
+    // (ac4_deliver()), by slot: empty for any other block, whose slots are all in `rendered`.
+    std::array<std::span<const float>, kMaxSlots> direct{};
+    // The lane the outputs of the block being emitted are divided over (process_outputs()). Set
+    // only while a block of AC-4 is delivered, when the decoder has nothing on it (ac4_block()).
+    iclforge::base::Executor* output_lane = nullptr;
+
     // The levels of the PCM block being emitted, measured in integers while it was unpacked
     // (play_pcm()), for the meter to use in place of measuring the floats again. Null for anything
     // else: a burst's blocks have no source of this kind.
@@ -367,6 +381,27 @@ struct BurstPlayer::Impl {
     std::uint64_t sink_us_total = 0;
     std::uint64_t timed_bursts = 0;
     std::uint32_t worst_burst_us = 0;
+    // The longest this task was held up between two chunks of the stream, the wait for one to
+    // arrive left out; and when the chunk before ended, 0 for none.
+    std::uint32_t worst_between_us = 0;
+    std::int64_t burst_ended_us = 0;
+    std::int64_t waited_us = 0;
+
+    // A progress line for print_progress(), which another task calls.
+    struct Progress {
+        std::uint64_t chunks = 0;
+        std::uint64_t late = 0;
+        std::uint64_t underruns = 0;
+        std::uint32_t resyncs = 0;
+        std::uint32_t burst_us = 0;
+        std::uint32_t worst_burst_us = 0;
+        std::uint32_t sink_us = 0;
+        std::uint32_t ring_high = 0;
+        std::uint32_t worst_between_us = 0;
+    };
+    std::mutex progress_mutex;
+    std::optional<Progress> progress;
+    std::atomic<std::uint32_t> worst_print_us{0};
     // The most the ring has held since the stream began, in bytes: how far
     // behind the network the decode fell at worst. Measured against what an
     // empty ring has free, which the buffer's own bookkeeping takes from.
@@ -853,6 +888,9 @@ struct BurstPlayer::Impl {
         sink_us_total = 0;
         timed_bursts = 0;
         worst_burst_us = 0;
+        worst_between_us = 0;
+        burst_ended_us = 0;
+        waited_us = 0;
         ring_high = 0;
         window_peak.fill(0.0F);
         window_sum.fill(0.0);
@@ -931,6 +969,7 @@ struct BurstPlayer::Impl {
         if (stream == Stream::kIdle) {
             return;
         }
+        (void)print_progress();
         const std::size_t least_heap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         (void)heap_caps_monitor_local_minimum_free_size_stop();
         const Playout::Stats& p = playout->stats();
@@ -940,7 +979,7 @@ struct BurstPlayer::Impl {
             "resyncs=%u silence_frames=%llu skipped_frames=%llu dropped_frames=%llu "
             "repeated_frames=%llu "
             "worst_error_us=%lld burst_us=%llu sink_us=%llu ring_high=%lu heap_free=%lu "
-            "read_ahead=%llu\n",
+            "read_ahead=%llu worst_between_us=%lu\n",
             stream == Stream::kBursts ? "bursts" : "pcm",
             static_cast<unsigned long long>(bursts_played),
             static_cast<unsigned long long>(late_chunks),
@@ -957,7 +996,8 @@ struct BurstPlayer::Impl {
             static_cast<unsigned long long>(timed_bursts > 0 ? decode_us_total / timed_bursts : 0),
             static_cast<unsigned long long>(timed_bursts > 0 ? sink_us_total / timed_bursts : 0),
             static_cast<unsigned long>(ring_high), static_cast<unsigned long>(least_heap),
-            static_cast<unsigned long long>(ahead_chunks));
+            static_cast<unsigned long long>(ahead_chunks),
+            static_cast<unsigned long>(worst_between_us));
         for (std::size_t o = 0; o < outputs_open; ++o) {
             std::printf("sendspin.rms[%u]=%lu\n", static_cast<unsigned>(o),
                         static_cast<unsigned long>(stream_rms(o)));
@@ -1155,7 +1195,9 @@ struct BurstPlayer::Impl {
     void emit_range(std::size_t offset, std::size_t n, std::uint32_t reached, std::size_t unit) {
         const std::size_t slots = layout.slots();
         for (std::size_t s = 0; s < slots; ++s) {
-            rendered_views[s] = std::span<const float>(rendered[s].data() + offset, n);
+            rendered_views[s] = direct[s].empty() || ((reached >> s) & 1U) == 0
+                                    ? std::span<const float>(rendered[s].data() + offset, n)
+                                    : direct[s].subspan(offset, n);
         }
         std::array<std::span<float>, Playout::kMaxOutputs> view{};
         for (std::size_t o = 0; o < outputs_open; ++o) {
@@ -1165,6 +1207,27 @@ struct BurstPlayer::Impl {
         const std::span<const std::span<float>> out(view.data(), outputs_open);
         const std::uint32_t live = live_outputs(reached);
         silence_unfed_slots(live, reached, offset, n);
+        if (unit == 0 && !identifying && source_levels == nullptr) {
+            // Every output's patch, trim, volume and level in one go, divided over the two cores
+            // where there is a lane for it. What it writes is what the steps below would.
+            std::array<iclforge::render::OutputLevel, Playout::kMaxOutputs> levels{};
+            const float from = gain;
+            gain = wanted_gain();
+            iclforge::render::process_outputs<Peak>(
+                output_lane,
+                {.slots = std::span<const std::span<const float>>(rendered_views.data(), slots),
+                 .outputs = out,
+                 .frames = n,
+                 .live = live,
+                 .gain_from = from,
+                 .gain_to = gain},
+                routing, trim, levels);
+            tap_block(out, n, live);
+            meter_levels(levels, live);
+            meter_commit(n);
+            schedule(n, live);
+            return;
+        }
         routing.apply(std::span<const std::span<const float>>(rendered_views.data(), slots), out, live);
         // Outputs past the patch's own, which only the identify tone opens.
         for (std::size_t o = routing.outputs(); o < outputs_open; ++o) {
@@ -1185,7 +1248,11 @@ struct BurstPlayer::Impl {
         if (scaled || !meter_from_source(n)) {
             meter(out, n, live, unit);
         }
+        schedule(n, live);
+    }
 
+    // The outputs' next `n` frames to the playout, at the time their place in the stream says.
+    void schedule(std::size_t n, std::uint32_t live) {
         const std::uint64_t first = decoded_frame;
         decoded_frame += n;
         accounted_frame = std::max(accounted_frame, decoded_frame);
@@ -1271,30 +1338,23 @@ struct BurstPlayer::Impl {
                 continue;
             }
             const std::span<float> samples = out[o].subspan(offset, n);
-            float peak = window_peak[o];
-            double sum = 0.0;
-            std::size_t k = 0;
-            // Squared in float sixteen at a time and summed in double, as
-            // the example's MeteredSink does: every double operation on
-            // this part is a software call.
-            for (; k + 16 <= n; k += 16) {
-                float partial = 0.0F;
-                for (std::size_t j = 0; j < 16; ++j) {
-                    const float x = samples[k + j];
-                    partial += x * x;
-                    peak = std::max(peak, std::fabs(x));
-                }
-                sum += static_cast<double>(partial);
-            }
-            for (; k < n; ++k) {
-                const float x = samples[k];
-                sum += static_cast<double>(x * x);
-                peak = std::max(peak, std::fabs(x));
-            }
-            window_peak[o] = peak;
-            window_sum[o] += sum;
-            stream_sum[o] += sum;
+            add_level(o, iclforge::render::measure<Peak>(samples.data(), n));
         }
+    }
+
+    // A block's levels, for the outputs in `live`, into the window's peak and sums.
+    void meter_levels(std::span<const iclforge::render::OutputLevel> levels, std::uint32_t live) {
+        for (std::size_t o = 0; o < outputs_open; ++o) {
+            if (((live >> o) & 1U) != 0) {
+                add_level(o, levels[o]);
+            }
+        }
+    }
+
+    void add_level(std::size_t o, const iclforge::render::OutputLevel& level) {
+        window_peak[o] = std::max(window_peak[o], level.peak);
+        window_sum[o] += level.sum;
+        stream_sum[o] += level.sum;
     }
 
     // `n` frames more in the window and the stream, and the window published once it is full.
@@ -1473,7 +1533,12 @@ struct BurstPlayer::Impl {
     // One block of an AC-4 frame onto the layout and into the sink: the bed its channels are in, as
     // deliver() sets one for an AC-3 block, and then the same render and emit.
     static void ac4_block(void* self, const Ac4Stream::Block& block) {
-        static_cast<Impl*>(self)->ac4_deliver(block, 0, block.objects);
+        Impl& im = *static_cast<Impl*>(self);
+        // The decoder hands over its blocks when the frame is done and the next one's syntax is
+        // read, so the lane is free until this returns (Decoder::decode_by_block()).
+        im.output_lane = im.lane.has_value() ? &*im.lane : nullptr;
+        im.ac4_deliver(block, 0, block.objects);
+        im.output_lane = nullptr;
     }
 
     // A run of TrueHD units, which the stream hands over as one block (TruehdStream::decode()): the
@@ -1509,10 +1574,14 @@ struct BurstPlayer::Impl {
                                  });
         } else if (serving.fold) {
             renderer.render_folded(pcm, 1.0F, out);
+        } else if (const auto copied = renderer.direct_slots(pcm, block.samples, direct); copied) {
+            // The render would only copy the channels to their slots: they are read where they are.
+            reached = *copied;
         } else {
             reached = renderer.render_reached(pcm, false, 1.0F, out);
         }
         emit(block.samples, reached, unit);
+        direct.fill({});
     }
 
     // The AC-4 decoder made, when it is not: false, with the stream refused for good and its chunk
@@ -1832,9 +1901,17 @@ struct BurstPlayer::Impl {
     }
 
     // A chunk's time, from `started` to now: the sink's part and the rest.
-    // A progress line follows every config.report_every_chunks chunks.
+    // A progress line is noted every config.report_every_chunks chunks.
     void count_time(std::int64_t started) {
-        const std::uint64_t spent = static_cast<std::uint64_t>(esp_timer_get_time() - started);
+        const std::int64_t ended = esp_timer_get_time();
+        if (burst_ended_us != 0) {
+            const std::int64_t between = started - burst_ended_us - waited_us;
+            worst_between_us = std::max(
+                worst_between_us, static_cast<std::uint32_t>(std::max<std::int64_t>(between, 0)));
+        }
+        burst_ended_us = ended;
+        waited_us = 0;
+        const std::uint64_t spent = static_cast<std::uint64_t>(ended - started);
         const std::uint64_t in_sink = timed.take_spent();
         const std::uint64_t own = spent > in_sink ? spent - in_sink : 0;
         decode_us_total += own;
@@ -1845,26 +1922,65 @@ struct BurstPlayer::Impl {
         }
         worst_burst_us = std::max(worst_burst_us, static_cast<std::uint32_t>(own));
         if (config.report_every_chunks > 0 && timed_bursts % config.report_every_chunks == 0) {
-            report_progress();
+            note_progress();
         }
     }
 
-    // What the closing line will say, so far, with the internal heap free
-    // now, its largest block and the least since the stream began: the
-    // network's receive buffers come from there, and a stream that runs it
-    // out loses packets.
-    void report_progress() const {
+    // What the closing line will say, so far, for print_progress() to put on the console. This task
+    // does not print it: the USB console of ESP-IDF waits up to 50 ms for a host that has stopped
+    // reading, which is all the sound the sink holds.
+    void note_progress() {
         const Playout::Stats& p = playout->stats();
-        std::printf("sendspin.progress chunks=%llu late=%llu underruns=%llu resyncs=%u burst_us=%llu "
-                    "worst_burst_us=%lu sink_us=%llu ring_high=%lu heap_free=%lu heap_largest=%lu heap_least=%lu\n",
-                    static_cast<unsigned long long>(bursts_played), static_cast<unsigned long long>(late_chunks),
-                    static_cast<unsigned long long>(p.underruns), static_cast<unsigned>(p.resyncs),
-                    static_cast<unsigned long long>(decode_us_total / timed_bursts),
-                    static_cast<unsigned long>(worst_burst_us),
-                    static_cast<unsigned long long>(sink_us_total / timed_bursts), static_cast<unsigned long>(ring_high),
-                    static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                    static_cast<unsigned long>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                    static_cast<unsigned long>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+        const std::lock_guard lock(progress_mutex);
+        progress = Progress{.chunks = bursts_played,
+                            .late = late_chunks,
+                            .underruns = p.underruns,
+                            .resyncs = p.resyncs,
+                            .burst_us = static_cast<std::uint32_t>(decode_us_total / timed_bursts),
+                            .worst_burst_us = worst_burst_us,
+                            .sink_us = static_cast<std::uint32_t>(sink_us_total / timed_bursts),
+                            .ring_high = static_cast<std::uint32_t>(ring_high),
+                            .worst_between_us = worst_between_us};
+    }
+
+    // The progress line noted last, if it is not printed yet, with the internal heap free now, its
+    // largest block and the least since the stream began: the network's receive buffers come from
+    // there, and a stream that runs it out loses packets. The last figure is the longest that one
+    // of these lines has taken to write.
+    bool print_progress() {
+        std::optional<Progress> line;
+        {
+            const std::lock_guard lock(progress_mutex);
+            line = std::exchange(progress, std::nullopt);
+        }
+        if (!line) {
+            return false;
+        }
+        const std::int64_t started = esp_timer_get_time();
+        std::printf(
+            "sendspin.progress chunks=%llu late=%llu underruns=%llu resyncs=%lu burst_us=%lu "
+            "worst_burst_us=%lu sink_us=%lu ring_high=%lu heap_free=%lu heap_largest=%lu "
+            "heap_least=%lu "
+            "worst_between_us=%lu worst_print_us=%lu\n",
+            static_cast<unsigned long long>(line->chunks),
+            static_cast<unsigned long long>(line->late),
+            static_cast<unsigned long long>(line->underruns),
+            static_cast<unsigned long>(line->resyncs), static_cast<unsigned long>(line->burst_us),
+            static_cast<unsigned long>(line->worst_burst_us),
+            static_cast<unsigned long>(line->sink_us), static_cast<unsigned long>(line->ring_high),
+            static_cast<unsigned long>(
+                heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+            static_cast<unsigned long>(
+                heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+            static_cast<unsigned long>(
+                heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+            static_cast<unsigned long>(line->worst_between_us),
+            static_cast<unsigned long>(worst_print_us.load()));
+        const auto took = static_cast<std::uint32_t>(esp_timer_get_time() - started);
+        if (took > worst_print_us.load()) {
+            worst_print_us.store(took);
+        }
+        return true;
     }
 
     void play_pcm(const Header& header, std::span<const std::uint8_t> payload) {
@@ -2123,7 +2239,12 @@ struct BurstPlayer::Impl {
                 std::swap(receive_buffer, ahead_buffer);
                 got = std::exchange(ahead_bytes, 0);
             } else {
+                const std::int64_t asked = esp_timer_get_time();
                 got = xMessageBufferReceive(ring, receive_buffer, entry_bytes, wait);
+                // With a chunk there already the call does not wait, and its time is this task's.
+                if (held == 0) {
+                    waited_us += esp_timer_get_time() - asked;
+                }
             }
             if (stream != Stream::kIdle) {
                 ring_high = std::max(ring_high, held);
@@ -2203,8 +2324,10 @@ struct BurstPlayer::Impl {
         drop_decoders();
         decoder_config.executor = nullptr;
         lane.reset();
+        // Read before the bit is set: from then on stop() may change it, and the player may be gone.
+        const bool with_caps = task_with_caps;
         xEventGroupSetBits(events, kExited);
-        if (task_with_caps) {
+        if (with_caps) {
             vTaskSuspend(nullptr);
         }
         vTaskDelete(nullptr);
@@ -2524,6 +2647,10 @@ bool BurstPlayer::hold(bool held) {
 BurstPlayerStatus BurstPlayer::status() const {
     const std::lock_guard lock(impl_->status_mutex);
     return impl_->status;
+}
+
+bool BurstPlayer::print_progress() {
+    return impl_->print_progress();
 }
 
 BurstPlayerLevels BurstPlayer::levels() const {

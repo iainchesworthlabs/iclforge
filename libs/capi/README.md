@@ -2,12 +2,12 @@
 
 # capi
 
-The C API of the AC-3, AC-4 and TrueHD libraries and the lyrics reader. It is C11 with opaque handles and simple structures, for bindings and programs that cannot link C++23.
+The C API of the AC-3, AC-4 and TrueHD libraries and the lyrics reader. It also reads and writes Matroska, MP4 and MPEG-2 TS files. It is C11 with opaque handles and simple structures, for bindings and programs that cannot link C++23.
 
 A library.
 
-- **Uses:** `ac3`, `ac4`, `lyrics`, `objects`, `truehd`
-- **Used by:** `examples`, `rust`
+- **Uses:** `ac3`, `ac4`, `base`, `containers`, `lyrics`, `objects`, `truehd`
+- **Used by:** `demo-wasm`, `examples`, `python`, `rust`
 - **CI lanes:** core
 - **CMake target:** `iclforge::capi`
 

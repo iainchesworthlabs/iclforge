@@ -16,18 +16,19 @@ Usage:
   forge atmos-encode  <in.wav> <out.ec3|out.ac4|out.mp4> [bitrate_kbps] [objects] [paths.txt] (Makes each source channel an object. A scene file is optional, in the same formats as for atmos-path. It moves the objects that it names, and the others keep their default positions. With codec=ac4, the output is AC-4 objects (A-JOC, or coding=direct) in a raw stream or an MP4 file.)
   forge atmos-adm     <in.adm.wav> <out.ec3|out.ac4> [bitrate_kbps] [programme_id] (UNAVAILABLE HERE)
   forge atmos-iab     <in.iab|in.mxf> <out.ec3|out.ac4> [bitrate_kbps] (UNAVAILABLE HERE)
+  forge imf-package   <in.iab|in.mxf> <out_dir>               (Makes an IMF package around an Immersive Audio Bitstream. It writes an IMF IAB track file (SMPTE ST 2067-201) from a .iab file, or copies an MXF track file as it is. Beside it, it writes the composition playlist (CPL), the packing list (PKL) and ASSETMAP.xml. With imf-base=, the CPL is a new version of a composition that has pictures.)
   forge atmos-cbi     <in.wav> <out.ec3> [bitrate_kbps] [layout] (Encodes a channel-based immersive bed to E-AC-3 with JOC, with no dynamic objects (program.bed != 0). This is the shape of --input-format cbi_wav of Dolby's dee_ddpjoc_encoder. The layout is 5.1.4, 7.1.4 or 9.1.6 (default: from the number of channels in the file).)
   forge lyrics-to-lrc <in.lrc|in.srt|in.ass|in.kar> <out.lrc> (Writes a lyrics file as UTF-8 LRC, which each player can read. It keeps the singers of a duet, the word times and the gaps between cues. lyrics-encoding=<page> reads a file in a code page (windows-1252, shift-jis, gbk, ...). It never replaces the file that it reads, and it replaces a different file only with overwrite=1.)
   forge strip-objects <in.ec3> <out.ec3>                      (removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical bed)
   forge record        <out.ac3|out.ec3|out.ac4> [seconds] [bitrate_kbps] [device_index] (Captures audio directly to a file. layout=, codec= and container= set its shape, and codec=ac4 encodes AC-4.)
-  forge live          <out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4. Its monitor decodes that stream, and a receiver gets a 5.1 AC-3 version.)
+  forge live          <out.ac3|out.ec3|out.ac4|out.thd> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4, and AC-4 objects with the mode atmos. codec=truehd encodes TrueHD. The monitor decodes the stream of the file.)
   forge encode        <in.wav> <out.ac3> [bitrate_kbps] [layout] [in2.wav] (in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, you can also use src= and map=.)
   forge eac3-silence  <out.ec3> [seconds] [bitrate_kbps] [layout]
   forge eac3-sine     <out.ec3> [seconds] [bitrate_kbps] [freq_hz] [amp_pct] [layout]
   forge eac3-encode   <in.wav> <out.ec3> [bitrate_kbps] [tools] [layout] [vbr] [in2.wav] (in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, you can also use src= and map=. programme2= (up to programme8=) is different. It adds one more independent E-AC-3 substream, not a channel of this one. That substream has its own layout, bit rate, dialnorm and metadata (programmeN-layout=, -bitrate= and -<field>=).)
   forge ac4-encode    <in.wav> <out.ac4|out.mp4> [bitrate_kbps] (Encodes mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4 at 48 or 44.1 kHz to AC-4. The WAV order is that of decode. The output is raw sync frames with CRC, or an MP4 with the 'ac-4' sample entry for a .mp4, .m4a or .mov name. The codec mode comes from the bit rate for each channel. In mono and stereo, it is ASPX (A-SPX above a crossover, with companding at the lower rates) below 96 kbps, and SIMPLE from there. In 5.X, it is ASPX_ACPL_3 (a Lo/Ro downmix and A-CPL) below 22.4 kbps. It is ASPX_ACPL_2 (downmixes of each side and C, and A-CPL) below 33.6, ASPX below 76.8, and SIMPLE from there. 5.1.4 uses the immersive element, as the 5.1.4 streams of DEE do. It is in ASPX_ACPL_2 below 480 kbps in total, ASPX_SCPL below 640, and SCPL from there. The options below set the codec mode, the frame rate, the rate mode, the I-frames, the CRC and the metadata. substreamN= adds a substream with its own input, and presentationN= adds a presentation that plays substreams. syntax-trace=<file> writes what the encoder writes.)
   forge truehd-encode <in.wav> <out.thd|out.mlp|out.mkv|out.mp4|out.ts|out.m2ts> (Encodes 1 to 8 channels of 16 or 24 bit PCM to a lossless TrueHD stream. The rate is 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The speakers come from the channel mask of the WAV. Without a mask, the order is that of TrueHD (L R C LFE Ls Rs Lrs Rrs). src=, map= and offset= put the channels of more than one WAV at TrueHD channels. The output is a bare stream, or Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4, .ts or .m2ts name. A .mlp name gives an MLP stream of 1 to 6 channels, with a peak rate of 9600 kbit/s and no downmix or channel meaning. A decode gives the same samples, bit for bit, and the strict decode of FFmpeg does too. Each restart interval (truehd-restart=, default 128 access units) has FIR prediction (truehd-fir-order=) and a pair matrix where it helps (truehd-matrix=). The encoder uses the shortest of three codebooks or raw residuals. With truehd-downmix=standard, the 2 and 6 channel presentations are a stereo and a 5.1 downmix of the source (truehd-downmix-gains=). With none, they are the first channels of the source. The stream stays in truehd-peak-rate= (18000 kbit/s, the maximum of Blu-ray) and in the 75 ms of TH spec section 18. truehd-rate-check=lenient writes a stream that does not, and counts the errors. verify decodes each access unit after its encode, and compares it with the input. 24 bit input stays 24 bit. 16 bit input gives the same samples, and the stream has its empty low bits as an output shift. truehd-dialnorm-6ch= and the options with similar names set the channel meaning (TH spec section 14) in each major sync. Without them, it is zero. This is provisional, with no reference until the DEE set.)
-  forge truehd-atmos  <objects.wav|master.adm.wav|master.iab|master.mxf> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts> [paths.txt] (Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64) or IAB master (a bare .iab file or an MXF Track File). The masters need -DICLFORGE_BUILD_ADM=ON. A master gives its LFE first, then its beds and objects, on their own paths. If there are more than fit, the command mixes the nearest ones together. The two higher rates are provisional: there is no record that a Dolby tool read the object metadata there. At all three rates, the bed is 7.1 and the metadata frame is 1536 samples. The objects go in substream 3 (restart sync 0x31EC). The first channel is the LFE (truehd-objects-lfe=off: all are objects). A 7.1 bed goes in substreams 0 to 2. It is truehd-bed=<7.1 WAV>, or the renderer puts the objects on 7.1 from the same metadata. The positions of the objects go in the evolution frames of the access units, one frame each 1536 samples. paths.txt is the scene file of atmos-path, for the objects after the LFE. The others stay in an even fan around the room. A decode with truehd-presentation=all gives the object channels back, bit for bit, and the best presentation gives the bed. No program outside this project reads substream 3. Thus the stream is provisional and has no signature, and a licensed decoder can refuse it (libs/truehd/ERRATA.md entries 61 to 64). The other truehd-* options are the same as for truehd-encode.)
+  forge truehd-atmos  <objects.wav|master.adm.wav|master.iab|master.mxf> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts> [paths.txt] (Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64) or IAB master (a bare .iab file or an MXF Track File). The masters need -DICLFORGE_BUILD_ADM=ON. A master gives its LFE first, then its beds and objects, on their own paths. If there are more than fit, the command mixes the nearest ones together. The two higher rates are provisional: there is no record that a Dolby tool read the object metadata there. At all three rates, the bed is 7.1 and the metadata frame is 1536 samples. The objects go in substream 3 (restart sync 0x31EC). The first channel is the LFE (truehd-objects-lfe=off: all are objects). A 7.1 bed goes in substreams 0 to 2. It is truehd-bed=<7.1 WAV>, or the renderer puts the objects on 7.1 from the same metadata. The positions of the objects go in the evolution frames of the access units, one frame each 1536 samples. paths.txt is the scene file of atmos-path, for the objects after the LFE. The others stay in an even fan around the room. A decode with truehd-presentation=all gives the object channels back, bit for bit, and the best presentation gives the bed. The open-source truehdd decoder reads substream 3. The stream has no signature, and a licensed decoder can refuse it (libs/truehd/ERRATA.md entries 61 to 64, and 104). The other truehd-* options are the same as for truehd-encode.)
   forge ac4-sign      <in.ac4> <out.ac4> content-key=<path> content-chain=<path> [publisher-uuid=<uuid>] (Makes a signed copy of a raw AC-4 stream. It adds a content signature after the last sync frame (ECDSA P-256, in Thrift, with the certificate chain). The key and the chain are your own, and the program has none. The sync frames do not change, so a signed file plays the same as the original. It refuses an MP4, because CS spec v2.6 does not include one. publisher-uuid= (the UUID of your publisher account), publisher-name=, product-id=, product-name=, wrapper-name=, os-name=, os-version= and os-description= tell who signed, and where. leaf-title= and signed-date= change what it writes and checks.)
   forge ac4-verify    <in.ac4> [trust-anchor=<path>] [pin=<fingerprint>] (Checks the content signature of a raw AC-4 stream. It checks the digests, the ECDSA signature, the chain and its dates, and the title of the signing certificate. It exits 0 only if the signature is correct and a trust-anchor= or pin= agrees with its certificates. unanchored-ok also accepts a correct signature without an anchor. check-content prints the checks and always exits 0. It checks the certificates at the signed date, unless verify-time= gives a different time. verify-content also refuses a signer nonce or a publisher UUID that is not as CS spec v2.6 section 5.3 asks. expect-publisher-uuid= gives the publisher accounts to accept, because the UUID is not in the certificate.)
   forge decode        <in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> <out.wav> [objects_dir] [adm_out] (Decodes AC-3, E-AC-3, AC-4, TrueHD or MLP, bare or in a container. The stream sets the codec. AC-4: all layouts up to 7.1.4, and the immersive element in all codec modes. A presentation with objects (A-JOC or direct-coded) renders them to the speakers of the output (default 7.1.4). syntax-trace=<file> writes what the decoder reads. objects_dir: writes the PCM of each object there, as object_NN.wav. For E-AC-3 Atmos, these are the objects from JOC. adm_out (needs -DICLFORGE_BUILD_ADM=ON): writes a Dolby Atmos Master ADM Profile BW64 there. Bed and LFE channels stay at their speakers, and dynamic objects move on their own timeline. TrueHD: truehd-presentation=all gives objects_dir each channel of substream 3, and gives adm_out its beds and objects (provisional, libs/truehd/ERRATA.md entry 61). A different presentation gives adm_out only its bed. strict: exits 2 if a frame or unit was lost after the first one that decoded, and the output still has all that decoded. A lost unit is an AC-4 frame that waits for an I-frame, a concealed frame, or a TrueHD unit that a lenient decode dropped. Without strict, such a decode exits 0 with a warning.)
@@ -133,7 +134,7 @@ If you do not give `[layout]`, `encode` and `eac3-encode` use the layout of the 
 - The channels of a WAV file: 2 to 16 channels, with the LFE first, at 48, 96 or 192 kHz. The rates 96 and 192 kHz are provisional: see [the TrueHD errata](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
 - An ADM master or an IAB master (a bare `.iab` file or an MXF Track File): its LFE first, and then its beds and objects with their movements. This needs `-DICLFORGE_BUILD_ADM=ON`.
 
-The 7.1 bed is in substreams 0 to 2. It comes from `truehd-bed=`, or the renderer puts the objects on 7.1. The channels are in substream 3. The positions of the objects are in the evolution frames, from an optional scene file or from default positions. No tool outside this project reads substream 3.
+The 7.1 bed is in substreams 0 to 2. It comes from `truehd-bed=`, or the renderer puts the objects on 7.1. The channels are in substream 3. The positions of the objects are in the evolution frames, from an optional scene file or from default positions. The open-source `truehdd` decoder reads substream 3, but a licensed decoder can refuse it.
 
 ```bash
 forge encode in.wav out.ac3 448 couple
@@ -579,6 +580,44 @@ If there is an error, the command prints the cause. The cause can be a bit strea
 
 For the parser and the conversion, see [IAB reading](../../library/iab.md) and [ADM → Atmos bridging](../../library/adm-bridge.md#bridging-iab). For a small example program that does the same, see [`examples/encode_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_iab.cpp).
 
+### IMF packages
+
+`imf-package` makes an Interoperable Master Package (IMP) around an Immersive Audio Bitstream (SMPTE ST 2098-2). It writes these files in the directory that you name:
+
+- the IMF IAB Track File (SMPTE ST 2067-201). From an `.iab` file, the command writes this MXF file. It copies an MXF file with no change.
+- the Composition Playlist (CPL), the Packing List (PKL) and `ASSETMAP.xml`.
+
+```bash
+forge imf-package feature.iab feature_imp "imf-title=My Feature" imf-language=en imf-kind=feature
+```
+
+**An IMF composition must have pictures,** and Forge does not write pictures. If you have a composition with pictures, give its CPL. The command then writes a new version of that composition with the IAB track:
+
+```bash
+forge imf-package feature.iab feature_atmos imf-base=original/CPL_original.xml
+```
+
+The new package has only the CPL and the IAB track. Send it together with the original package, because the pictures stay there. The IAB must have the same length as the pictures. Without `imf-base=`, the CPL has the IAB track only, and the command tells you this.
+
+| Option | What it sets |
+|---|---|
+| `imf-title=` | The title of the composition. The default is the title in the MXF file, or the name of the file |
+| `imf-base=` | The CPL of a composition with pictures |
+| `imf-language=` | The spoken language, as a BCP 47 tag. You can repeat it |
+| `imf-kind=` | The kind of the content, for example `feature`, `episode` or `trailer` |
+| `imf-app=` | The URI of an IMF application that the composition conforms to. You can repeat it |
+| `imf-issuer=` | Who issues the package. The default is `iclforge` |
+
+`imf-language=`, `imf-kind=` and `imf-app=` do not go with `imf-base=`, because the original composition has its own values.
+
+The command refuses these inputs:
+
+- a directory that has an `ASSETMAP.xml`
+- audio that ST 2067-201 does not permit, for example 16-bit or lossless (DLC) audio
+- a file name with a space or other special characters. ST 429-9 permits only a-z, A-Z, 0-9, `-`, `_` and `.`.
+
+This command needs a build with `-DICLFORGE_BUILD_IAB=ON`, which is the default. See [IAB: writing an IMF package](../../library/iab.md#writing-an-imf-package).
+
 ### Object-layer strip
 
 `strip-objects` removes the JOC and OAMD object layer from a Dolby Digital Plus stream, and does not decode it. The result is a plain DD+ stream, and the audio of its bed has the same bits.
@@ -960,14 +999,14 @@ These commands read a TrueHD or MLP elementary stream (`.thd`, `.mlp`), from a f
 | [`qc`](#qc-of-a-truehd-or-mlp-stream) | Does the integrity and loudness checks |
 | [`mkv`, `mp4`, `ts`, `spdif`, `unspdif`, `demux`, `remux`](#containers-cut-cat-and-record) | Put the stream into a container, or remove it from one |
 | [`cut`, `cat`](#containers-cut-cat-and-record) | Cut or join streams at access units |
-| [`record`](#containers-cut-cat-and-record) | Records a lossless stream, with `codec=truehd` |
+| [`record`](#containers-cut-cat-and-record), [`live`](#live) | Record a lossless stream, with `codec=truehd` |
 | [`monitor`](#playback-and-transcode) | Plays the decoded stream |
 | [`transcode`](#playback-and-transcode) | Writes AC-3, E-AC-3 or AC-4 |
 | [`truehd-encode`](#truehd-encode) | Encodes PCM |
 | [`truehd-atmos`](#truehd-atmos) | Encodes objects (provisional) |
 | [`metadata`, `normalize`](#metadata-and-normalize-of-truehd) | Change the channel meaning fields |
 
-`live` does not encode TrueHD. `fmp4` and `play` do not read it, and tell you so (exit status 1).
+`fmp4` and `play` do not read it, and tell you so (exit status 1).
 
 Many parts of the TrueHD support are **provisional**, because no other tool can show that they are correct. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) lists the open questions with their numbers. The numbers on this page refer to that file.
 
@@ -1072,7 +1111,7 @@ If a file has more than one audio track, the commands that read TrueHD use the f
 
 In FFmpeg, the strict decode of a cut gives the same samples as that part of the full decode. For joined streams, it gives the two decodes in sequence. The strict decode of `forge` stops at a join, and `truehd-check=lenient` continues (question 20 and entry 80).
 
-`record <out.thd> <seconds> <bitrate> <device> codec=truehd` records a lossless stream from a device. It accepts one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The program keeps the PCM in memory, and encodes it at the end of the take. The output is always a bare `.thd` stream.
+`record <out.thd> <seconds> <bitrate> <device> codec=truehd` records a lossless stream from a device. It accepts one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The program keeps the PCM in memory, and encodes it at the end of the take. The output is always a bare `.thd` stream. For a take that goes to the disk as it runs, or into a container, use [`live codec=truehd`](metadata-options.md#truehd-in-a-live-session).
 
 #### Playback and transcode
 
@@ -2132,12 +2171,14 @@ If the device supplies IEC 61937 bursts and not PCM, `record` writes the **eleme
 The mode has two values:
 
 - `channels` (the default) encodes the captured channels onto `layout=`. The default is stereo, and the maximum is 7.1.4. It uses the direction of each channel, the same as `encode`.
-- `atmos` makes each captured channel an object and pans it into a 5.1 bed. The objects move in each frame, the same as with the `atmos` command. With `positions=`, they get their positions from a live source. This mode always encodes the structure of TS 103 420, and refuses `layout=` and `codec=`.
+- `atmos` makes each captured channel an object and pans it into a 5.1 bed. The objects move in each frame, the same as with the `atmos` command. With `positions=`, they get their positions from a live source. The stream is E-AC-3 with the structure of TS 103 420, or [AC-4 objects](metadata-options.md#ac-4-objects-in-a-live-session) with `codec=ac4`. This mode refuses `layout=` and `codec=ac3`.
 
 **Containers.** `record` and `live` write each container **while the capture runs**. They use the memory of one frame, or of one fragment for `fmp4`. If a device stops, the session ends with exit `5`, and the captured audio stays on the disk. For all the rules, and for `codec=ac4`, see
 [Options & grammars](metadata-options.md#recordlive-options-record-live-container-layout-codec-watchdog).
 
 **Objects.** The number of object slots is set at the start of the session. `objects=<N>` sets the number, and `map=` connects the capture channels to the slots. A slot without a channel is silent. See [Options & grammars](metadata-options.md#objects-and-map-modeatmos).
+
+**TrueHD.** `live codec=truehd` writes the channels of the device without a loss. See [Options & grammars](metadata-options.md#truehd-in-a-live-session).
 
 **A receiver that accepts only AC-3.** If the session makes E-AC-3 or AC-4, `live` sends a parallel 5.1 AC-3 encode to the receiver. The file and the monitor get the full stream. `downmix=off` stops this.
 

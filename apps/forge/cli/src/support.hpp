@@ -403,6 +403,14 @@ struct Options {
     std::string lyrics_encoding;
     // overwrite= (lyrics-to-lrc): replace the output file where there is one. Never the file read.
     bool lyrics_overwrite = false;
+    // imf-package's options (imf-title=, imf-base=, imf-kind=, imf-issuer=, and imf-language= and
+    // imf-app=, which repeat). Empty: not given.
+    std::string imf_title;
+    std::string imf_base_cpl;
+    std::string imf_kind;
+    std::string imf_issuer;
+    std::vector<std::string> imf_languages;
+    std::vector<std::string> imf_applications;
     // Each offset= occurrence: (sourceIndex, seconds) - leading silence ahead
     // of that source's own audio, in the same 0-based numbering src=
     // establishes (0 = the primary positional argument, 1..N = each src= in

@@ -202,8 +202,8 @@ jobs:
 
   # Same reusable workflow ci.yml calls for ordinary pushes, with do_package
   # turned on: every packageable matrix leg attempts cpack, not just
-  # windows-msvc. The experimental legs still run continue-on-error inside
-  # _build.yml, so this job "succeeds" even if some of them fail to build at
+  # windows-msvc. An experimental leg runs continue-on-error inside
+  # _build.yml, so this job "succeeds" even if such a leg fails to build at
   # all - the release just ships without that platform's package. Runs on
   # dry runs too: that is what a dry run is for.
   build-packages:
@@ -293,8 +293,8 @@ jobs:
       # "At least one package" was the whole check here, and it is not the
       # claim docs/releasing.md makes to a maintainer: its Troubleshooting
       # section says a missing platform package "is a failure to investigate
-      # rather than an expected gap", and one leg is `experimental: true`
-      # (windows-msvc-arm64), which _build.yml runs under continue-on-error.
+      # rather than an expected gap", and _build.yml runs a leg that is
+      # `experimental: true` under continue-on-error (none is now).
       # An experimental leg that dies reports green to the reusable workflow,
       # so with only a count to check, a release would publish silently
       # missing that platform's packages - the exact situation the docs say
@@ -332,8 +332,13 @@ jobs:
             "release-artifacts/iclforge-[0-9]*-win64.zip|Windows x64 archive (windows-msvc)"
             "release-artifacts/iclforge-[0-9]*-win64.exe|Windows x64 NSIS installer (windows-msvc)"
             "release-artifacts/iclforge-dev-*-win64.zip|Windows x64 library archive (windows-msvc)"
-            "release-artifacts/iclforge-[0-9]*-win-arm64.zip|Windows arm64 archive (windows-msvc-arm64, experimental)"
-            "release-artifacts/iclforge-[0-9]*-win-arm64.exe|Windows arm64 NSIS installer (windows-msvc-arm64, experimental)"
+            "release-artifacts/iclforge-[0-9]*-win-arm64.zip|Windows arm64 archive (windows-msvc-arm64)"
+            "release-artifacts/iclforge-[0-9]*-win-arm64.exe|Windows arm64 NSIS installer (windows-msvc-arm64)"
+            "release-artifacts/iclforge-dev-*-win-arm64.zip|Windows arm64 library archive (windows-msvc-arm64)"
+            "release-artifacts/iclforge-hearth-[0-9]*-win64.zip|Windows x64 Hearth archive (windows-msvc)"
+            "release-artifacts/iclforge-hearth-[0-9]*-win-arm64.zip|Windows arm64 Hearth archive (windows-msvc-arm64)"
+            "release-artifacts/iclforge-crucible-*-win64.zip|Windows x64 Crucible archive (windows-msvc)"
+            "release-artifacts/iclforge-crucible-*-win-arm64.zip|Windows arm64 Crucible archive (windows-msvc-arm64)"
             "release-artifacts/iclforge-[0-9]*-Linux-x86_64.tar.gz|Linux x86_64 archive (linux-gcc)"
             "release-artifacts/iclforge-[0-9]*-Linux-x86_64-runtime.deb|Linux x86_64 .deb (linux-gcc)"
             "release-artifacts/iclforge-[0-9]*-Linux-x86_64-runtime.rpm|Linux x86_64 .rpm (linux-gcc)"
@@ -347,6 +352,7 @@ jobs:
             "release-artifacts/iclforge-crucible-*-Darwin.zip|macOS universal Crucible archive (package-macos-universal)"
             "release-artifacts/forge-gui-*.AppImage|Linux AppImage (linux-appimage)"
             "release-artifacts/iclforge-hearth-player-*-win64.zip|hearth-player for Windows x64 (windows-msvc)"
+            "release-artifacts/iclforge-hearth-player-*-win-arm64.zip|hearth-player for Windows arm64 (windows-msvc-arm64)"
             "release-artifacts/iclforge-hearth-player-*-Linux-x86_64.tar.gz|hearth-player for Linux x86_64 (linux-gcc)"
             "release-artifacts/iclforge-hearth-player-*-Linux-aarch64.tar.gz|hearth-player for Linux aarch64 (linux-gcc-arm64)"
             "release-artifacts/iclforge-hearth-player-*-Darwin.zip|hearth-player for macOS, universal (package-macos-universal)"
@@ -408,6 +414,20 @@ jobs:
           pattern: conformance-vectors
           path: release-artifacts
           merge-multiple: true
+
+      # A size jump is information for the maintainer, never a reason to stop a release that is
+      # built and checked, so neither the script nor a failed lookup fails the job.
+      - name: Compare the download sizes with the last release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The list, not /releases/latest: that one leaves out pre-releases.
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=10" \
+            --jq 'map(select(.draft | not)) | first' > "${RUNNER_TEMP}/previous-release.json"
+          python3 tools/ci/check_download_sizes.py release \
+            --dir release-artifacts --previous "${RUNNER_TEMP}/previous-release.json"
 
       # Unconditional - not folded into the GPG-gated step below the way it used to be.
       # GPG signing is optional (docs/releasing.md#provisioning-the-gpg-signing-key), but

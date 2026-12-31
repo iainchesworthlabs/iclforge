@@ -427,9 +427,15 @@ void PlayingOutputs::watch(ScheduledPcmSink* sink) {
 }
 
 void PlayingOutputs::forget(ScheduledPcmSink* sink) {
-    const std::lock_guard lock(mutex_);
-    add(ended_, sink->stats());
-    std::erase_if(sinks_, [sink](const Watched& watched) { return watched.sink == sink; });
+    const PlayStats stats = sink->stats();
+    {
+        const std::lock_guard lock(mutex_);
+        add(ended_, stats);
+        std::erase_if(sinks_, [sink](const Watched& watched) { return watched.sink == sink; });
+    }
+    if (settings_.ended && stats.measured != 0) {
+        settings_.ended(stats);
+    }
 }
 
 void PlayingOutputs::note(const std::string& state, const std::string& codec,

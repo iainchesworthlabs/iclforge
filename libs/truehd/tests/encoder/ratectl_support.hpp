@@ -136,7 +136,7 @@ inline StreamOut encode_signal(const EncoderConfig& config, const MixedSignal& s
 inline EncoderConfig atmos_config(int objects = 12) {
     EncoderConfig config;
     config.channels = 8;
-    config.object_channels = objects;
+    config.atmos.emplace().object_channels = objects;
     config.sample_rate = 48000;
     config.bits = 24;
     config.channel_assignment = 0;

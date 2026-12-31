@@ -9,12 +9,12 @@ iclforge\.(ac4|eac3|meta|signing|containers|verify|lyrics|truehd)
 # pybind11 enums expose __members__/__int__/__index__ from their own enum
 # machinery; the stubs model them as enum.Enum, which spells the members but
 # not pybind11's dunder surface.
-iclforge\.(Acmod|CentreMixLevel|DecodeError|FrameError|KaraokeReproduction|KaraokeVocals|ProfileId|SampleRate|ScanError|StreamKind|StreamType|SurroundMixLevel)\.__(members|int|index)__
+iclforge\.(Ac3InsertSize|Acmod|CentreMixLevel|ConcealmentAction|ConcealmentPolicy|DecodeError|DownmixTarget|EditError|FrameError|JocDomain|KaraokeReproduction|KaraokeVocals|OperatingMode|ProfileId|SampleRate|ScanError|SearchCriterion|StreamKind|StreamType|SurroundMixLevel)\.__(members|int|index)__
 # type(X) is pybind11's own metaclass at runtime, which a stub cannot spell.
 # These entries are ANCHORED CLASS NAMES, so they allow only class-level
 # complaints (the metaclass one); attribute errors carry the attribute's own
 # dotted name and are still reported.
-iclforge\.(AccessUnitTiming|AtmosConfig|AtmosEncoder|DecodedAccessUnit|DecodedFrame|DecodedProgram|DecodedSubstream|DecoderConfig|DynamicObject|Eac3Decoder|EncoderConfig|FrameDecoder|FrameEncoder|FrameHeader|HeavyConfig|LatencyBudget|ObjectPlacement|Position|Profile|Program|ScannedProgramme|ScannedStream|SubstreamService)
+iclforge\.(AccessUnitTiming|AtmosConfig|AtmosEncoder|Concealment|DecodedAccessUnit|DecodedFrame|DecodedProgram|DecodedSubstream|DecoderConfig|DynamicObject|Eac3Decoder|EditSummary|EncoderConfig|FrameDecoder|FrameEncoder|FrameHeader|FrameMetadata|HeavyConfig|InsertedStream|LatencyBudget|MetadataEdit|MixLevelOverride|ObjectPlacement|OutputConfig|Position|Profile|Program|ScannedProgramme|ScannedStream|SubstreamService|WireMixMetadata)
 # ac3.ac4's own enums/classes need no metaclass/dunder allowance here - unlike
 # the top-level entries above, stubtest reports a clean match against this
 # submodule's stub without one (confirmed empirically: adding the equivalent

@@ -34,6 +34,7 @@
 #include <utility>
 #include <vector>
 
+#include "iclforge/audio/output_gain.hpp"
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
 #include "iclforge/audio/speakers.hpp"
@@ -205,6 +206,7 @@ std::string_view describe(MonitorError error) {
 
 struct MonitorSink::Impl {
     std::unique_ptr<RingBuffer> queue;
+    OutputGain gain;
     std::jthread worker;
     snd_pcm_t* pcm = nullptr;
     // Raised by start(). Lowered by stop(), or by the render thread itself
@@ -305,6 +307,10 @@ bool MonitorSink::paused() const {
     // A pause is a property of a running stream, so one whose device has
     // gone is not paused either.
     return running() && impl_->paused.load(std::memory_order_acquire);
+}
+
+void MonitorSink::set_gain(float gain) {
+    impl_->gain.set(gain);
 }
 
 bool MonitorSink::can_submit() const {
@@ -414,6 +420,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
     // ahead of real time never has to spin.
     impl_->queue =
         std::make_unique<RingBuffer>(static_cast<std::size_t>(channels) * sample_rate);
+    impl_->gain.settle();
     impl_->channels = channels;
     impl_->submitted.store(0);
     impl_->rendered.store(0);
@@ -532,6 +539,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
                 std::fill(chunk.begin() + static_cast<std::ptrdiff_t>(got), chunk.end(), 0.0f);
                 impl_->underruns.fetch_add(1);
             }
+            impl_->gain.apply(chunk, channels);
             reorder(chunk, order, frame);
             convert(chunk, format.kind, raw);
 

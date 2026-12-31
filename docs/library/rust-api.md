@@ -7,7 +7,7 @@ There are two crates on [the C API](c-api.md), in [`bindings/rust/`](https://git
 | `iclforge-sys` | The raw declarations, which `bindgen` makes from `iclforge_c/iclforge.h`. Its build script compiles the C library from the same checkout and makes the declarations again at each build. Thus the two always agree. |
 | `iclforge` | A safe interface, with `Result` and `Option`, slices, and handles that free themselves |
 
-The safe crate has AC-3, E-AC-3, Atmos (OAMD and JOC), AC-4, and TrueHD and MLP. It does not have all the functions of the C API ([What is not wrapped](#what-is-not-wrapped)).
+The safe crate has AC-3, E-AC-3, Atmos (OAMD and JOC), AC-4, TrueHD and MLP, and the containers. It does not have all the functions of the C API ([What is not wrapped](#what-is-not-wrapped)).
 
 **The build.** Cargo is not part of the CMake build. The job `build-rust` in `.github/workflows/_build.yml` builds and tests the crates on Linux, Windows and macOS. It uses the toolchain in `bindings/rust/rust-toolchain.toml`. You need CMake, a C++23 compiler and libclang. [`bindings/rust/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/README.md) gives the details, and tells you how a program finds the shared library.
 
@@ -31,6 +31,20 @@ let mut encoder = Encoder::new(&config).expect("failed to create AC-3 encoder");
 ```
 
 This is from [`bindings/rust/iclforge/examples/encode_decode_ac3.rs`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/examples/encode_decode_ac3.rs). For E-AC-3, refer to [`encode_decode_eac3.rs`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/examples/encode_decode_eac3.rs). To run them, use `cargo run --example <name> -p iclforge`.
+
+`Eac3FrameConfig` has all the settings of the C structure. `vbr` is a variable or average bit rate, and `blocks` gives short frames. `mixing` and `info` are the service metadata, and the decoded types have functions with the same names:
+
+```rust
+use iclforge::eac3::{Eac3FrameConfig, FrameBlocks, VariableBitRate};
+use iclforge::metadata::{DownmixMode, MixMetadata};
+
+let config = Eac3FrameConfig {
+    vbr: Some(VariableBitRate { quality: 0.6, max_kbps: Some(640), ..Default::default() }),
+    blocks: FrameBlocks::Three, // 768 samples: see `samples_per_frame()`
+    mixing: Some(MixMetadata { dmixmod: DownmixMode::LoRo, ..Default::default() }),
+    ..Default::default()
+};
+```
 
 ## Decoding
 
@@ -249,15 +263,47 @@ units.extend(encoder.flush()?);
 
 A failure of a read or a decode is `Error::Truehd(truehd::ErrorKind)`, and a failure of an encode is `Error::TruehdEncode(truehd::EncodeErrorKind)`. The test `truehd_api.rs` compares each fixture in `testdata/truehd` with the strict decode of FFmpeg. It also encodes and decodes at each width.
 
+## Containers and bursts
+
+`iclforge::containers` writes and reads Matroska, MP4, fragmented MP4 and MPEG-2 transport streams ([C API](c-api.md#containers)):
+
+```rust
+use iclforge::containers::{codec_config, demux, mux, Container, DemuxOptions, Track};
+
+let scanned = iclforge::stream::scan(&stream)?;
+let track = Track { codec_config: codec_config(&scanned)?.to_vec(), ..Default::default() };
+let file = mux(Container::Mp4, &track, None, &frames, None)?;
+
+let demuxed = demux(Container::Mp4, &file, &DemuxOptions::default())?;
+assert_eq!(demuxed.contents().codec_id, "ec-3");
+for frame in demuxed.frames() { /* a slice of `file` where possible */ }
+```
+
+- `Muxer` and `Demuxer` do the same in pieces.
+- `DemuxOptions::keys` is the text of a key file, for encrypted tracks. A failure is a `DemuxError`, with a sentence in `detail`.
+- `iclforge::iec61937` has `BurstPacker` and `unwrap`, for S/PDIF and HDMI.
+
+## Metadata edits
+
+`iclforge::metadata` has `edit_stream`, which changes the metadata of a complete AC-3 or E-AC-3 stream in place, `insert_stream`, which adds a field, and `read_frame` ([C API](c-api.md#ac-3-and-e-ac-3-metadata-edits)):
+
+```rust
+use iclforge::metadata::{edit_stream, MetadataEdit};
+
+let summary = edit_stream(&mut stream, &MetadataEdit { dialnorm: Some(27), ..Default::default() })?;
+```
+
 ## What is covered
 
 | Module | Contents |
 |---|---|
-| `iclforge::ac3` | `Encoder`, `EncoderConfig` (with dual mono, DRC, heavy compression and the mix levels), `Decoder`, `DecodedFrame`. For karaoke: `Decoder::with_karaoke`, `KaraokeConfig`, `KaraokeReproduction` and `KaraokeVocals`. |
-| `iclforge::eac3` | `Eac3Encoder`, `Eac3FrameConfig` (the Annex E tools, the substream and its `chanmap`), `Eac3FrameMetadata`, `AccessUnitEncoder` and `AccessUnit` for wide layouts, `Eac3Decoder`, `DecodedSubstream`, `DecodedAccessUnit` |
+| `iclforge::ac3` | `Encoder`, `EncoderConfig` (with dual mono, DRC, heavy compression, the mix levels and the metadata), `Decoder`, `DecodedFrame`. For karaoke: `Decoder::with_karaoke`, `KaraokeConfig`, `KaraokeReproduction` and `KaraokeVocals`. |
+| `iclforge::eac3` | `Eac3Encoder`, `Eac3FrameConfig` (all the settings), `VariableBitRate`, `FrameBlocks`, `Eac3FrameMetadata`, `AccessUnitEncoder` and `AccessUnit` for wide layouts, `Eac3Decoder`, `DecodedSubstream`, `DecodedAccessUnit` |
 | `iclforge::atmos` | `AtmosEncoder`, `AtmosConfig`, `ObjectPlacement`, and the functions that read OAMD and JOC from `DecodedSubstream` and `DecodedAccessUnit` |
 | `iclforge::ac4` | The encoder, the decoder, their configurations, the substreams and presentations, the objects, `PresentationInfo`, `LoudnessInfo`, `Toc` and `sync_frame` ([AC-4](#ac-4)) |
 | `iclforge::truehd` | The decoder, the encoder, `probe` and `scan` ([TrueHD and MLP](#truehd-and-mlp)) |
+| `iclforge::metadata` | `BsiInfo`, `MixMetadata`, `AlternateBsi`, and the edits of a complete stream ([Metadata edits](#metadata-edits)) |
+| `iclforge::containers`, `iclforge::iec61937` | The files and the bursts ([Containers and bursts](#containers-and-bursts)) |
 | `iclforge::lyrics` | `Lyrics::parse`, `LyricsError`, `Line`, `Word`, `Singer`, `WordState`, `LyricPosition` |
 | `iclforge::stream` | `split_frames`, `split_access_units`, `stream_bsid`, `scan` and `ScannedStream`: the type, sample rate and layout of a stream, and a slice for each access unit |
 | `iclforge::meter` | `LoudnessMeter` (for an `acmod` or a `chanmap` of BS.1770-5) and `dialnorm_from_lkfs` |
@@ -277,7 +323,7 @@ A failure of a read or a decode is `Error::Truehd(truehd::ErrorKind)`, and a fai
 - the metadata of a decoded frame (`compr`, `dynrng`, `dialnorm2`), the `chanmap` of a substream, and the layout of an access unit
 - `iclforge_latency_ms` and the functions with only the number of samples. `Latency::total_samples()` gives the sum.
 
-The E-AC-3 configuration has the same limits as in C ([What is deliberately out of scope](c-api.md#what-is-deliberately-out-of-scope)). Scene files (`iclforge::objects::oba::ObjectScene`) are not in the C API, and thus not here.
+Rust has the same limits as C ([What is deliberately out of scope](c-api.md#what-is-deliberately-out-of-scope)). Scene files (`iclforge::objects::oba::ObjectScene`) are not in the C API, and thus not here.
 
 ## Notes for the next binding
 

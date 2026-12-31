@@ -21,10 +21,15 @@ void iclforge_truehd_decoder_config_init(iclforge_truehd_decoder_config_t* confi
         return;
     }
     *config = iclforge_truehd_decoder_config_t{.presentation = ICLFORGE_TRUEHD_PRESENTATION_BEST,
-                                               .lenient = 0};
+                                               .lenient = 0,
+                                               .reserved = {}};
 }
 
 iclforge_status_t iclforge_truehd_probe(const uint8_t*, size_t, iclforge_truehd_stream_info_t*) {
+    return ICLFORGE_ERROR_UNSUPPORTED;
+}
+
+iclforge_status_t iclforge_truehd_codec_config(const uint8_t*, size_t, iclforge_bytes_t**) {
     return ICLFORGE_ERROR_UNSUPPORTED;
 }
 
@@ -219,7 +224,8 @@ void iclforge_truehd_encoder_config_init(iclforge_truehd_encoder_config_t* confi
                                                .atmos = nullptr,
                                                .max_fir_order = 8,
                                                .matrix_search = 1,
-                                               .verify = 0};
+                                               .verify = 0,
+                                               .reserved = {}};
 }
 
 void iclforge_truehd_atmos_config_init(iclforge_truehd_atmos_config_t* config) {
@@ -232,7 +238,8 @@ void iclforge_truehd_atmos_config_init(iclforge_truehd_atmos_config_t* config) {
                                              .dialogue_norm = 0,
                                              .mix_level = 0,
                                              .emit_object_metadata = 1,
-                                             .max_shape_bits = 0};
+                                             .max_shape_bits = 0,
+                                             .reserved = {}};
 }
 
 uint32_t iclforge_truehd_default_channel_assignment(int) {

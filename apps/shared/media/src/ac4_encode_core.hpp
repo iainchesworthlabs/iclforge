@@ -101,4 +101,10 @@ struct Ac4PackageError {
 // container.
 [[nodiscard]] bool ac4_output_names_mp4(std::string_view out_path);
 
+// An EMDF payload as `substreamN-emdf=` and `presentationN-emdf=` spell one: <id>:<hex bytes>, the
+// id from 1 (Part 1 Table 79's emdf_payload_id), the bytes two hex digits each, none for an empty
+// payload.
+[[nodiscard]] std::optional<iclforge::ac4::EmdfPayload> parse_ac4_emdf_payload(
+    std::string_view value);
+
 }  // namespace iclforge::apps

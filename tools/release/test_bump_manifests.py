@@ -77,7 +77,19 @@ class WingetTest(unittest.TestCase):
         self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-win64.exe\n", installer)
         self.assertIn(f"InstallerSha256: {'e' * 64}\n", installer)
         self.assertIn("PackageIdentifier: Microsoft.VCRedist.2015+.x64\n", installer)
+        self.assertNotIn("arm64", installer)
         self.assertIn("and hearth", files["iainchesworthlabs.iclforge.locale.en-US.yaml"])
+
+    def test_a_release_with_an_installer_for_each_processor(self) -> None:
+        files = self.manifests(winexe_sha256="e" * 64, winarm64exe_sha256="f" * 64)
+        installer = files["iainchesworthlabs.iclforge.installer.yaml"]
+        x64, arm64 = installer.split("  - Architecture: ")[1:]
+        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-win64.exe\n", x64)
+        self.assertIn("Microsoft.VCRedist.2015+.x64\n", x64)
+        self.assertTrue(arm64.startswith("arm64\n"))
+        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-win-arm64.exe\n", arm64)
+        self.assertIn(f"InstallerSha256: {'f' * 64}\n", arm64)
+        self.assertIn("Microsoft.VCRedist.2015+.arm64\n", arm64)
 
     def test_a_release_with_the_archive_only(self) -> None:
         files = self.manifests(winzip_sha256="d" * 64)

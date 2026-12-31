@@ -147,13 +147,32 @@ endif()
 # CI gate - see that script's docstring for why it is deliberately
 # non-gating.
 # ---------------------------------------------------------------------------
-add_executable(iclforge-kernelbench kernel_bench.cpp kernel_bench_truehd${ICLFORGE_PERF_TRUEHD}.cpp)
+# The IAB and ADM kernels follow the same rule as the TrueHD ones: a file of their own and a stand-in.
+set(ICLFORGE_PERF_IAB "_absent")
+if(TARGET iclforge::iab)
+    set(ICLFORGE_PERF_IAB "")
+endif()
+set(ICLFORGE_PERF_ADM "_absent")
+if(TARGET iclforge::adm)
+    set(ICLFORGE_PERF_ADM "")
+endif()
+add_executable(iclforge-kernelbench kernel_bench.cpp kernel_bench_immersive.cpp
+    kernel_bench_truehd${ICLFORGE_PERF_TRUEHD}.cpp
+    kernel_bench_iab${ICLFORGE_PERF_IAB}.cpp
+    kernel_bench_adm${ICLFORGE_PERF_ADM}.cpp)
 
 # The AC-4 kernels it times are private to iclforge::ac4 (libs/ac4/src/core, and dsp's tiered
 # kernels it builds, libs/dsp/src/tiered), so it
 # links the static library in every build and takes the library's private and
 # scalar-tier directories, as libs/ac4/tests/CMakeLists.txt does for its core/ tests.
-target_link_libraries(iclforge-kernelbench PRIVATE iclforge::ac3 iclforge::ac4_static iclforge::warnings iclforge::fmt)
+target_link_libraries(iclforge-kernelbench PRIVATE iclforge::ac3 iclforge::ac4_static
+    iclforge::render iclforge::containers iclforge::warnings iclforge::fmt)
+if(TARGET iclforge::iab)
+    target_link_libraries(iclforge-kernelbench PRIVATE iclforge::iab)
+endif()
+if(TARGET iclforge::adm)
+    target_link_libraries(iclforge-kernelbench PRIVATE iclforge::adm)
+endif()
 target_include_directories(iclforge-kernelbench PRIVATE
     "${CMAKE_SOURCE_DIR}/libs/ac4/src"
     "${CMAKE_SOURCE_DIR}/libs/dsp/include"

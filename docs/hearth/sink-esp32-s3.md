@@ -7,7 +7,7 @@ This guide tells you how to build, flash, connect, pair and group a board. The e
 !!! note "What the board plays"
     The desktop app finds sinks, pairs with them, plays to groups and updates the firmware through the network ([Hearth index](index.md)).
 
-    Since 2026-10-29, the release image for the S3 lists `ac3`, `eac3` and `ac4`. For AC-4, the limit is 2 channels and 25 frames a second, which it decodes in real time from a group ([ESP32-S3](../platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)). An ESP32-P4 decodes AC-4 to 5.1 ([ESP32-P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)). An ESP32-C6 does not have sufficient memory for AC-4 and Wi-Fi together, and gets PCM.
+    Since 2026-10-29, the release image for the S3 lists `ac3`, `eac3` and `ac4`. For AC-4, the limit is 2 channels and 25 frames a second, which it decodes in real time from a group ([ESP32-S3](../platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)). An ESP32-P4 decodes AC-4 to 5.1.4 ([ESP32-P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)). An ESP32-C6 does not have sufficient memory for AC-4 and Wi-Fi together, and gets PCM.
 
     To develop without Hearth, use `hearth-testserver` ([Play AC-3 and E-AC-3](#play-ac-3-and-e-ac-3)).
 

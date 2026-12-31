@@ -439,8 +439,17 @@ std::expected<CommandPlan, Message> command_plan(const Json& project, const Requ
     if (const Json* given = member(encode, "options"); given != nullptr && given->is_object()) {
         for (auto it = given->begin(); it != given->end(); ++it) {
             names_service = names_service || it.key() == "bsmod";
-            if (const auto token = option_token(it.key(), it.value())) {
-                options.push_back(*token);
+            if (names_file(it.key()) && it.value().is_string()) {
+                options.push_back(it.key() + "=" +
+                                  utf8(resolved_path(folder, it.value().get<std::string>())));
+                continue;
+            }
+            // An option that the command line takes more than once is a list.
+            const Json once = Json::array({it.value()});
+            for (const Json& value : it.value().is_array() ? it.value() : once) {
+                if (const auto token = option_token(it.key(), value)) {
+                    options.push_back(*token);
+                }
             }
         }
     }

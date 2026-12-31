@@ -336,7 +336,12 @@ class EncoderController : public QObject {
                    planChanged)
     Q_PROPERTY(bool ac4DialogueCentre READ ac4DialogueCentre WRITE setAc4DialogueCentre NOTIFY
                    planChanged)
-    Q_PROPERTY(bool ac4DialogueMid READ ac4DialogueMid WRITE setAc4DialogueMid NOTIFY planChanged)
+    Q_PROPERTY(int ac4DialogueMethodIndex READ ac4DialogueMethodIndex WRITE
+                   setAc4DialogueMethodIndex NOTIFY planChanged)
+    Q_PROPERTY(QStringList ac4DialogueMethodNames READ ac4DialogueMethodNames CONSTANT)
+    // The dialogue stem's file name, empty without one. A stem has the first source's channels,
+    // rate and length, or the plan is refused.
+    Q_PROPERTY(QString ac4DialogueStemName READ ac4DialogueStemName NOTIFY planChanged)
     Q_PROPERTY(int ac4DialogueMaxGainIndex READ ac4DialogueMaxGainIndex WRITE
                    setAc4DialogueMaxGainIndex NOTIFY planChanged)
     Q_PROPERTY(QStringList ac4DialogueMaxGainNames READ ac4DialogueMaxGainNames CONSTANT)
@@ -365,11 +370,13 @@ class EncoderController : public QObject {
                    planChanged)
     Q_PROPERTY(QStringList ac4HeightGainNames READ ac4HeightGainNames CONSTANT)
     Q_PROPERTY(bool ac4HeightAvailable READ ac4HeightAvailable NOTIFY sourceChanged)
-    // Each source as a substream: {number, name, layout, contentIndex, language, bitrateKbps}.
+    // Each source as a substream: {number, name, layout, contentIndex, language, bitrateKbps,
+    // emdf ("1:0a0b 2:", the payloads each frame carries)}.
     // The rows are the sources', so a reader follows sourceModel too.
     Q_PROPERTY(QVariantList ac4Substreams READ ac4Substreams NOTIFY planChanged)
     Q_PROPERTY(QStringList ac4ContentNames READ ac4ContentNames CONSTANT)
-    // {number, substreams ("1,2"), configIndex, name}.
+    // {number, substreams ("1,2"), configIndex, name, gains ("0,-3"), mainGain, mainCentreGain,
+    // mainFrontGain ("-6", "off" or empty), emdf}.
     Q_PROPERTY(QVariantList ac4Presentations READ ac4Presentations NOTIFY planChanged)
     Q_PROPERTY(QStringList ac4PresentationConfigNames READ ac4PresentationConfigNames CONSTANT)
     // An AC-4 content signature with the operator's own key and certificates, which are read for
@@ -670,6 +677,15 @@ class EncoderController : public QObject {
     // consulted when a session is actually asked to write.
     Q_PROPERTY(bool liveWavSafetyCopy READ liveWavSafetyCopy WRITE setLiveWavSafetyCopy NOTIFY
                    liveWavSafetyCopyChanged)
+    // A live session's or Record's take is TrueHD: the device's channels without a loss, whatever
+    // the codec, layout and rate of the page, which a file's encode still has. Not changed while
+    // something runs.
+    Q_PROPERTY(bool takeTruehd READ takeTruehd WRITE setTakeTruehd NOTIFY planChanged)
+    // Why such a take cannot start with the page as it stands; empty where it can, or where
+    // takeTruehd is off. What the device refuses is said at the start.
+    Q_PROPERTY(QString takeTruehdRefusal READ takeTruehdRefusal NOTIFY planChanged)
+    // The channels of the TrueHD session that runs; 0 where none does.
+    Q_PROPERTY(int liveTruehdChannels READ liveTruehdChannels NOTIFY liveActiveChanged)
     // What the receiver leg can actually carry, and whether that is less than
     // the main encode plan. Object mode is always a gap: TS 103 420's JOC
     // layer plays as its 5.1 bed on any real decoder we have tried, ours
@@ -877,7 +893,11 @@ class EncoderController : public QObject {
     [[nodiscard]] bool ac4DialogueLeft() const { return ac4_.dialogue_left; }
     [[nodiscard]] bool ac4DialogueRight() const { return ac4_.dialogue_right; }
     [[nodiscard]] bool ac4DialogueCentre() const { return ac4_.dialogue_centre; }
-    [[nodiscard]] bool ac4DialogueMid() const { return ac4_.dialogue_mid; }
+    [[nodiscard]] int ac4DialogueMethodIndex() const {
+        return static_cast<int>(ac4_.dialogue_method);
+    }
+    [[nodiscard]] QStringList ac4DialogueMethodNames() const;
+    [[nodiscard]] QString ac4DialogueStemName() const;
     [[nodiscard]] int ac4DialogueMaxGainIndex() const {
         return static_cast<int>(ac4_.dialogue_max_gain);
     }
@@ -912,16 +932,25 @@ class EncoderController : public QObject {
     void setAc4SignPublisher(const QString& uuid);
     Q_INVOKABLE void setAc4SignKey(const QUrl& file);
     Q_INVOKABLE void setAc4SignChain(const QUrl& file);
-    // Of ac4Substreams' and ac4Presentations' rows. The two that take text answer whether it
+    // Of ac4Substreams' and ac4Presentations' rows. Those that take text answer whether it
     // was one the command takes, and leave the setting where it was not.
     Q_INVOKABLE void setAc4SubstreamContent(int row, int index);
     Q_INVOKABLE bool setAc4SubstreamLanguage(int row, const QString& language);
     Q_INVOKABLE void setAc4SubstreamBitrate(int row, int kbps);
+    Q_INVOKABLE bool setAc4SubstreamEmdf(int row, const QString& payloads);
     Q_INVOKABLE void addAc4Presentation();
     Q_INVOKABLE void removeAc4Presentation(int row);
     Q_INVOKABLE bool setAc4PresentationSubstreams(int row, const QString& substreams);
     Q_INVOKABLE void setAc4PresentationConfig(int row, int index);
     Q_INVOKABLE void setAc4PresentationName(int row, const QString& name);
+    // Empty text takes the gains back to 0 dB, and a main gain out of the stream.
+    Q_INVOKABLE bool setAc4PresentationGains(int row, const QString& gains);
+    Q_INVOKABLE bool setAc4PresentationMainGain(int row, const QString& gain);
+    Q_INVOKABLE bool setAc4PresentationMainCentreGain(int row, const QString& gain);
+    Q_INVOKABLE bool setAc4PresentationMainFrontGain(int row, const QString& gain);
+    Q_INVOKABLE bool setAc4PresentationEmdf(int row, const QString& payloads);
+    // The WAV file of the dialogue in the first source's channels; an empty URL takes it away.
+    Q_INVOKABLE void setAc4DialogueStem(const QUrl& file);
     [[nodiscard]] QString liveLegShapeName() const;
     [[nodiscard]] bool ac4Objects() const {
         return atmos_enabled_ && codec_ == iclforge::ac3::plan::Codec::kAc4;
@@ -1062,6 +1091,10 @@ class EncoderController : public QObject {
     [[nodiscard]] bool livePassthrough() const { return live_passthrough_; }
     [[nodiscard]] bool liveWritingToDisk() const { return live_writing_to_disk_; }
     [[nodiscard]] bool liveWavSafetyCopy() const { return live_wav_safety_copy_; }
+    [[nodiscard]] bool takeTruehd() const { return take_truehd_; }
+    void setTakeTruehd(bool on);
+    [[nodiscard]] QString takeTruehdRefusal() const;
+    [[nodiscard]] int liveTruehdChannels() const { return live_truehd_channels_; }
     [[nodiscard]] QString livePositionScheme() const { return live_position_scheme_; }
     void setLivePositionScheme(const QString& scheme);
     [[nodiscard]] QStringList livePositionDevices() const;
@@ -1122,7 +1155,7 @@ class EncoderController : public QObject {
     void setAc4DialogueLeft(bool on);
     void setAc4DialogueRight(bool on);
     void setAc4DialogueCentre(bool on);
-    void setAc4DialogueMid(bool on);
+    void setAc4DialogueMethodIndex(int index);
     void setAc4DialogueMaxGainIndex(int index);
     void setAc4IframeInterval(int frames);
     void setAc4Crc(bool on);
@@ -1377,6 +1410,8 @@ class EncoderController : public QObject {
     // dialog. Derived rather than typed, so a .ac3 file can never hold E-AC-3.
     // Empty when outputIsFolder() is true - fMP4/CMAF has no single extension.
     Q_INVOKABLE [[nodiscard]] QString outputSuffix() const;
+    // The same for a live session's or Record's take, which takeTruehd makes a .thd.
+    Q_INVOKABLE [[nodiscard]] QString takeSuffix() const;
     // True only for fMP4/CMAF: its output is a FOLDER (init segment, media
     // segments, HLS/DASH manifests), not one file. QML uses this to pick a
     // FolderDialog over a FileDialog for the save/record/live destination.
@@ -1673,6 +1708,12 @@ private:
     // an encode runs.
     [[nodiscard]] forge_gui::Ac4SubstreamSettings* ac4SubstreamAt(int row);
     [[nodiscard]] forge_gui::Ac4PresentationSettings* ac4PresentationAt(int row);
+    bool setAc4MainGain(int row, std::optional<double> forge_gui::Ac4PresentationSettings::*gain,
+                        const QString& text);
+    // Reads ac4_.dialogue_stem into ac4_stem_, or takes that away.
+    void readAc4Stem();
+    // Why the stem cannot go with the first source, empty where it can or there is none.
+    [[nodiscard]] QString ac4StemRefusal() const;
     // The operator's credentials where signing is on, and why they cannot sign; empty where
     // they can, or it is off. Reads the files.
     [[nodiscard]] std::optional<iclforge::apps::ContentSigner> ac4Signer() const;
@@ -1683,6 +1724,11 @@ private:
     // Why the AC-4 page's choices cannot be a take from a capture device, live or
     // recorded; empty where they can.
     [[nodiscard]] QString ac4TakeRefusal(bool live) const;
+    // takeTruehdRefusal(), and then what this device's channels and rate refuse.
+    [[nodiscard]] QString takeTruehdDeviceRefusal(const iclforge::audio::DeviceInfo& device) const;
+    // The channels the meters and a capped receiver leg show: the page's, or those of the AC-3
+    // stream beside a TrueHD session.
+    [[nodiscard]] iclforge::ac3::plan::ChannelPlan liveChannelPlan() const;
     [[nodiscard]] static int optional_index(const std::optional<std::size_t>& value) {
         return value ? static_cast<int>(*value) + 1 : 0;
     }
@@ -1789,7 +1835,8 @@ private:
     // tolerates an incomplete type at the declaration site.
     [[nodiscard]] std::unique_ptr<LiveOutputWriters> openLiveOutputWriters(
         const QString& path, bool write_to_disk, const iclforge::audio::DeviceInfo& device,
-        const std::optional<RecordingSink::Ac4Carriage>& ac4);
+        const std::optional<RecordingSink::Ac4Carriage>& ac4,
+        const std::optional<RecordingSink::TruehdCarriage>& truehd);
     // The live session worker. One function for both channel and object mode
     // (mirrors forge's own `live` command, which combines them the same way)
     // rather than split like encodeChannels/encodeObjects: almost everything
@@ -2011,6 +2058,8 @@ private:
 
     iclforge::ac3::plan::Codec codec_ = iclforge::ac3::plan::Codec::kAc3;
     forge_gui::Ac4EncodeSettings ac4_{};
+    // The dialogue stem as read; null with a path in ac4_.dialogue_stem means that it did not read.
+    std::shared_ptr<const iclforge::ac3::io::WavData> ac4_stem_;
     bool ac4_sign_ = false;
     QString ac4_sign_key_;
     QString ac4_sign_chain_;
@@ -2240,6 +2289,8 @@ private:
     // the same way it already reads keepPartialOutput; changing it mid-
     // session has no effect on a copy already open.
     bool live_wav_safety_copy_ = false;
+    bool take_truehd_ = false;
+    int live_truehd_channels_ = 0;
     QString live_receiver_plan_text_;
     bool live_gap_ = false;
     QString live_capture_detail_;

@@ -1,7 +1,7 @@
 {
   "name": "iclforge-wasm-decoder",
   "version": "0.0.0-dev",
-  "description": "Streaming AC-3/E-AC-3 (Dolby Digital/Digital Plus) decoder for the browser, compiled from iclforge::ac3 to WebAssembly - a push-frame API, an AudioWorklet pipeline, and an hls.js/MSE bridge for playing EC-3 where Chrome cannot decode it natively. The ./ac4 export decodes and encodes AC-4; the ./truehd export decodes TrueHD and MLP and encodes TrueHD. The compiled modules are in ./wasm.",
+  "description": "Streaming AC-3/E-AC-3 (Dolby Digital/Digital Plus) decoder for the browser, compiled from iclforge::ac3 to WebAssembly - a push-frame API, an AudioWorklet pipeline, and an hls.js/MSE bridge for playing EC-3 where Chrome cannot decode it natively. The ./ac4 export decodes and encodes AC-4; the ./truehd export decodes and encodes TrueHD and MLP; the ./ac3 export encodes AC-3 and E-AC-3 and edits their metadata. The compiled modules are in ./wasm.",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "keywords": [
@@ -44,6 +44,10 @@
     "./decoder-worker": {
       "types": "./dist/decoder-worker.d.ts",
       "default": "./dist/decoder-worker.js"
+    },
+    "./ac3": {
+      "types": "./dist/ac3.d.ts",
+      "default": "./dist/ac3.js"
     },
     "./ac4": {
       "types": "./dist/ac4.d.ts",

@@ -84,7 +84,10 @@ inline constexpr std::uint32_t kContentSignature = 1U << 23;
 // truehd-check=, truehd-encode's truehd-* options, and what the other commands refuse of them.
 inline constexpr std::uint32_t kTruehd = 1U << 24;
 
-inline constexpr std::uint32_t kAll = 0x1FFFFFFU;
+// imf-package's own option block: imf-title=, imf-base= and the others.
+inline constexpr std::uint32_t kImfPackage = 1U << 25;
+
+inline constexpr std::uint32_t kAll = 0x3FFFFFFU;
 
 }  // namespace topic
 

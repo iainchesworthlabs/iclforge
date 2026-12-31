@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -30,12 +31,69 @@ inline constexpr std::size_t kSamplesPerFrame = 2048;
 inline constexpr std::array<std::size_t, 2> kStereoChannels = {0, 1};
 inline constexpr std::array<std::size_t, 6> kFiveOneChannels = {0, 1, 2, 3, 4, 5};
 
+// The object workload's input: 16 full-band objects, which is what a master with a bed and moving
+// objects comes to (TS 103 190-2 allows more; the cost rises with the number). The fixture's six
+// channels take turns, without the LFE.
+inline constexpr std::array<std::size_t, 16> kObjectChannels = {0, 1, 2, 4, 5, 0, 1, 2,
+                                                                4, 5, 0, 1, 2, 4, 5, 0};
+// L R C LFE Ls Rs and the four heights, which repeat the front and the surround pairs.
+inline constexpr std::array<std::size_t, 10> kFiveOneFourChannels = {0, 1, 2, 3, 4, 5, 0, 1, 4, 5};
+
 inline ::iclforge::ac4::EncoderConfig stereo_config() {
     return {.channels = 2, .frame_rate_index = kFrameRateIndex, .bitrate_kbps = 192};
 }
 
 inline ::iclforge::ac4::EncoderConfig five_one_config() {
     return {.channels = 6, .frame_rate_index = kFrameRateIndex, .bitrate_kbps = 448};
+}
+
+// 5.1 at the rate where the encoder's advanced coupling (A-CPL) codes the surrounds as parameters,
+// which is most of that encode's time and which no higher rate reaches.
+inline ::iclforge::ac4::EncoderConfig five_one_low_rate_config() {
+    return {.channels = 6, .frame_rate_index = kFrameRateIndex, .bitrate_kbps = 128};
+}
+
+inline ::iclforge::ac4::EncoderConfig five_one_four_config() {
+    return {.channels = 10, .frame_rate_index = kFrameRateIndex, .bitrate_kbps = 256};
+}
+
+// Joint object coding (A-JOC), the objects spread over the room and still.
+inline ::iclforge::ac4::EncoderConfig objects_config() {
+    ::iclforge::ac4::ObjectsConfig objects;
+    for (std::size_t i = 0; i < kObjectChannels.size(); ++i) {
+        ::iclforge::ac4::ObjectConfig object;
+        object.properties.position = {static_cast<double>(i % 4) / 3.0,
+                                      static_cast<double>(i / 4) / 3.0, i % 2 == 0 ? 0.0 : 1.0};
+        objects.objects.push_back(object);
+    }
+    ::iclforge::ac4::SubstreamConfig substream;
+    substream.objects = std::move(objects);
+    ::iclforge::ac4::EncoderConfig config;
+    config.frame_rate_index = kFrameRateIndex;
+    config.bitrate_kbps = 512;
+    config.experimental.objects = true;
+    config.substreams = {std::move(substream)};
+    return config;
+}
+
+// The AC-4 workloads: <name>_encode, and <name>_decode, which reads the stream that configuration
+// makes.
+struct Workload {
+    std::string name;
+    std::span<const std::size_t> channels;
+    ::iclforge::ac4::EncoderConfig config;
+};
+
+inline std::vector<Workload> workloads() {
+    return {
+        {.name = "ac4_stereo", .channels = kStereoChannels, .config = stereo_config()},
+        {.name = "ac4_51", .channels = kFiveOneChannels, .config = five_one_config()},
+        {.name = "ac4_51_low_rate",
+         .channels = kFiveOneChannels,
+         .config = five_one_low_rate_config()},
+        {.name = "ac4_514", .channels = kFiveOneFourChannels, .config = five_one_four_config()},
+        {.name = "ac4_16obj", .channels = kObjectChannels, .config = objects_config()},
+    };
 }
 
 // The fixture in AC-4 frames, wrapping at its end the way perf::FrameSource

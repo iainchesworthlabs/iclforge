@@ -68,7 +68,7 @@ TEST_CASE("each AC-4 page option echoes the token ac4-encode parses", "[gui]") {
     s.preferred_downmix = 2;
     s.dialogue_left = true;
     s.dialogue_centre = true;
-    s.dialogue_mid = true;
+    s.dialogue_method = 1;
     s.dialogue_max_gain = 3;
     s.iframe_interval = 12;
     s.crc = false;
@@ -123,7 +123,7 @@ TEST_CASE("AC-4 page options are read back from the tokens they echo", "[gui]") 
     s.preferred_downmix = 3;
     s.dialogue_left = true;
     s.dialogue_right = true;
-    s.dialogue_mid = true;
+    s.dialogue_method = 1;
     s.dialogue_max_gain = 0;
     s.iframe_interval = 7;
     s.crc = false;
@@ -173,7 +173,6 @@ TEST_CASE("AC-4 page options say what they cannot take and what they have no con
     CHECK(forge_gui::ac4_apply_option(s, "lfemix", "-4.5") == Ac4OptionResult::kNotHeld);
     CHECK(forge_gui::ac4_apply_option(s, "programme2-dialnorm", "20") == Ac4OptionResult::kNotHeld);
     CHECK(forge_gui::ac4_apply_option(s, "codec-mode", "scpl") == Ac4OptionResult::kNotHeld);
-    CHECK(forge_gui::ac4_apply_option(s, "dialogue-method", "cross") == Ac4OptionResult::kNotHeld);
     CHECK(forge_gui::ac4_apply_option(s, "from-a-newer-forge", "1") == Ac4OptionResult::kNotHeld);
     CHECK(forge_gui::ac4_cli_tokens(s, false).empty());
     // drc=none is the command's way of saying no DRC, which is the page's "Off".
@@ -473,8 +472,88 @@ TEST_CASE("AC-4 substreams and presentations read back from their tokens", "[gui
     CHECK(apply("presentation1", "0") == Ac4OptionResult::kBadValue);
     CHECK(apply("presentation1-config", "4") == Ac4OptionResult::kNotHeld);
     CHECK(apply("presentation1-config", "8") == Ac4OptionResult::kBadValue);
-    CHECK(apply("presentation1-gains", "0,-2") == Ac4OptionResult::kNotHeld);
+    CHECK(apply("presentation1-gains", "0,2") == Ac4OptionResult::kBadValue);
+    CHECK(apply("presentation1-gains", "0,") == Ac4OptionResult::kBadValue);
+    CHECK(apply("presentation1-main-gain", "1") == Ac4OptionResult::kBadValue);
+    CHECK(apply("presentation1-emdf", "0:ff") == Ac4OptionResult::kBadValue);
+    CHECK(apply("substream1-emdf", "1:abc") == Ac4OptionResult::kBadValue);
+    CHECK(apply("presentation1-pan", "30") == Ac4OptionResult::kNotHeld);
+    CHECK(apply("dialogue-stem", "") == Ac4OptionResult::kBadValue);
+    CHECK(apply("dialogue-method", "side") == Ac4OptionResult::kBadValue);
     CHECK(apply("experimental", "back-pair,acpl") == Ac4OptionResult::kNotHeld);
+}
+
+TEST_CASE("AC-4 stems, EMDF payloads and presentation gains read back from their tokens", "[gui]") {
+    Ac4EncodeSettings s;
+    s.dialogue_stem = "/work/talk stem.wav";
+    s.dialogue_method = 2;
+    s.substreams.resize(2);
+    s.substreams[1].emdf = *forge_gui::ac4_emdf_list("3:0a0B 9:");
+    forge_gui::Ac4PresentationSettings p;
+    p.substreams = {1, 2};
+    p.config = 2;
+    p.gains_db = *forge_gui::ac4_cut_gains("0, -2.5");
+    p.main_db = -3.0;
+    p.main_centre_db = forge_gui::ac4_cut_gain("off");
+    p.main_front_db = -6.0;
+    p.emdf = *forge_gui::ac4_emdf_list("4:ff");
+    s.presentations.push_back(p);
+    const std::vector<forge_gui::Ac4SourceShape> sources{{.name = "main.wav", .channels = 6},
+                                                         {.name = "ad.wav", .channels = 1}};
+    CHECK(joined(forge_gui::ac4_cli_tokens(s, false)) ==
+          "dialogue-stem=/work/talk stem.wav dialogue-method=cross");
+    CHECK(joined(forge_gui::ac4_source_tokens(s, sources, false)) ==
+          "substream2-emdf=3:0a0b substream2-emdf=9: presentation1=1,2 presentation1-config=2 "
+          "presentation1-gains=0,-2.5 presentation1-main-gain=-3 "
+          "presentation1-main-centre-gain=off presentation1-main-front-gain=-6 "
+          "presentation1-emdf=4:ff");
+
+    Ac4EncodeSettings back;
+    auto tokens = forge_gui::ac4_cli_tokens(s, false);
+    for (const std::string& token : forge_gui::ac4_source_tokens(s, sources, false)) {
+        tokens.push_back(token);
+    }
+    for (const std::string& token : tokens) {
+        CAPTURE(token);
+        const std::size_t equals = token.find('=');
+        CHECK(
+            forge_gui::ac4_apply_option(back, token.substr(0, equals), token.substr(equals + 1)) ==
+            forge_gui::Ac4OptionResult::kApplied);
+    }
+    CHECK(forge_gui::ac4_cli_tokens(back, false) == forge_gui::ac4_cli_tokens(s, false));
+    CHECK(forge_gui::ac4_source_tokens(back, sources) == forge_gui::ac4_source_tokens(s, sources));
+
+    const std::array<std::size_t, 2> channels{6, 1};
+    const auto config = forge_gui::ac4_encoder_config(s, channels, 48000, 512);
+    REQUIRE(config.substreams.size() == 2);
+    const auto& dialogue = config.substreams[0].dialogue;
+    REQUIRE(dialogue.has_value());
+    CHECK(dialogue->source == iclforge::ac4::DialogueSource::kStem);
+    CHECK(dialogue->method == iclforge::ac4::DialogueMethod::kCrossChannel);
+    // A stem with no channel named is for each of L, R and C that the source has.
+    CHECK(dialogue->left);
+    CHECK(dialogue->right);
+    CHECK(dialogue->centre);
+    REQUIRE(config.substreams[1].emdf.size() == 2);
+    CHECK(config.substreams[1].emdf[0].id == 3);
+    CHECK(config.substreams[1].emdf[0].bytes == std::vector<std::uint8_t>{0x0A, 0x0B});
+    CHECK(config.substreams[1].emdf[1].bytes.empty());
+    REQUIRE(config.presentations.size() == 1);
+    CHECK(config.presentations[0].gains_db == std::vector<double>{0.0, -2.5});
+    REQUIRE(config.presentations[0].associated.has_value());
+    CHECK(config.presentations[0].associated->main_db == -3.0);
+    CHECK(config.presentations[0].associated->main_front_db == -6.0);
+    CHECK(config.presentations[0].emdf.size() == 1);
+
+    CHECK_FALSE(forge_gui::ac4_settings_refusal(s, channels, 48000).has_value());
+    s.dialogue_stem.clear();
+    s.dialogue_centre = true;
+    CHECK(forge_gui::ac4_settings_refusal(s, channels, 48000).value_or("").find("stem") !=
+          std::string::npos);
+
+    CHECK_FALSE(forge_gui::ac4_emdf_list("1:0a 2").has_value());
+    CHECK_FALSE(forge_gui::ac4_cut_gains("0,,1").has_value());
+    CHECK(forge_gui::ac4_emdf_list("  ")->empty());
 }
 
 TEST_CASE("AC-4 sources are refused for what several substreams cannot say", "[gui]") {

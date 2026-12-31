@@ -2985,6 +2985,10 @@ TEST_CASE("iclforge_ac4_*_config_init match their C++ struct defaults", "[capi][
     CHECK(encoder_config.experimental.back_pair == 0);
     CHECK(encoder_config.experimental.ajcc == 0);
     CHECK(encoder_config.experimental.objects == 0);
+    // The size of the structure stays, so that a flag can come or go in 1.x.
+    static_assert(sizeof(iclforge_ac4_experimental_t) == 32 * sizeof(int));
+    CHECK(std::ranges::all_of(encoder_config.experimental.reserved,
+                              [](int value) { return value == 0; }));
     CHECK(encoder_config.objects == nullptr);
 
     // The object types' defaults are the C++ structs': room centre, unity gain,
@@ -3928,9 +3932,8 @@ TEST_CASE("the object configuration's limits and refusals are the encoder's", "[
     }
     SECTION("arguments that are not a configuration at all") {
         const std::string not_an_argument =
-            "an array pointer that is NULL where the array has entries, or an enumerator outside "
-            "its "
-            "enumeration";
+            "an array pointer that is NULL where the array has entries, an enumerator outside "
+            "its enumeration, or a reserved field that is not 0";
         scene->objects_config.objects = nullptr;
         CHECK(refusal_of(scene->config) == not_an_argument);
         CHECK(create_status(scene->config) == ICLFORGE_ERROR_INVALID_ARGUMENT);

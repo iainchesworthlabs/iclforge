@@ -88,6 +88,30 @@ class KwargBinder {
     std::set<std::string> seen_;
 };
 
+// One data member of a configuration type, by the name Python gives it.
+template <typename V, typename Owner>
+struct ConfigField {
+    const char* name;
+    V Owner::*member;
+};
+template <typename V, typename Owner>
+ConfigField(const char*, V Owner::*) -> ConfigField<V, Owner>;
+
+// A configuration type whose members are all given once: each is a keyword of the constructor and
+// an attribute that Python can read and write.
+template <typename T, typename... Fields>
+py::class_<T> bind_config(py::module_& scope, const char* name, const char* doc,
+                          const Fields&... fields) {
+    py::class_<T> cls(scope, name, doc);
+    cls.def(py::init([fields...](py::kwargs kwargs) {
+        KwargBinder<T> binder(std::move(kwargs));
+        (binder.field(fields.name, fields.member), ...);
+        return binder.finish();
+    }));
+    (cls.def_readwrite(fields.name, fields.member), ...);
+    return cls;
+}
+
 // --- buffer / array plumbing -------------------------------------------------
 
 inline std::vector<std::byte> to_bytes(const py::buffer& buf) {

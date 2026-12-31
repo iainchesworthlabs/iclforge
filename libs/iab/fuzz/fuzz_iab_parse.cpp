@@ -7,7 +7,10 @@
 
 #include "iclforge/iab/ac3iab.hpp"
 #include "iclforge/iab/dlc.hpp"
+#include "iclforge/iab/imf_package.hpp"
 #include "iclforge/iab/mxf.hpp"
+
+#include "../src/xml.hpp"
 
 // iclforge::iab::parse_iabitstream(std::istream&) and iclforge::iab::parse_mxf_iab(std::istream&)
 // (libs/iab/src/iab_reader.cpp, mxf_reader.cpp), plus iclforge::iab::parse_iaframe
@@ -25,6 +28,9 @@
 //   parse_iabitstream  §7's Preamble+IAFrame run, the elementary form
 //   parse_mxf_iab      the KLV walk that extracts that run from a track file
 //   parse_iaframe      §9.1 Table 5, one already-extracted frame's payload
+//
+// Two more read what an IMF package is made from: read_iab_track_file_info, the header metadata of
+// a track file, and detail::scan_xml, the elements of an existing composition playlist.
 //
 // decode_dlc (Annex B) is reached two ways: on the AudioDataDLC elements parse_iaframe finds, and
 // directly on the input after its first byte, which picks the IAFrame rate. The DLC decoder reads
@@ -51,6 +57,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         std::istringstream stream(bytes, std::ios::binary);
         (void)iclforge::iab::parse_mxf_iab(stream);
     }
+    {
+        std::istringstream stream(bytes, std::ios::binary);
+        (void)iclforge::iab::read_iab_track_file_info(stream);
+    }
+    (void)iclforge::iab::detail::scan_xml(bytes);
     const auto frame = iclforge::iab::parse_iaframe(
         std::span<const std::byte>(reinterpret_cast<const std::byte*>(data), size));
     if (frame.has_value()) {

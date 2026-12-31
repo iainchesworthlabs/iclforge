@@ -29,6 +29,7 @@ on:
       - "libs/ac3/**"
       - "libs/ac4/**"
       - "libs/base/**"
+      - "libs/capi/**"
       - "libs/containers/**"
       - "libs/dsp/**"
       - "libs/lyrics/**"

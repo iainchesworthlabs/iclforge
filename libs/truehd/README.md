@@ -43,7 +43,7 @@ while (const auto unit = reader.next()) {
 
 `decode()` returns no samples and no error for a unit before the first major sync, or before the first restart header of a substream. If a check fails, `Strictness::kStrict` returns an error, and `kLenient` counts it. The checks are the check nibble, the CRC, the parity byte and the lossless check.
 
-The decoder reads substreams 0 to 2 (up to 8 channels) and the 16-channel substream 3. The encoders of FFmpeg write no 7.1 and no substream 3. The decoder of FFmpeg reads the 7.1 streams of our encoder, but it refuses substream 3. Thus nothing outside this project examines substream 3.
+The decoder reads substreams 0 to 2 (up to 8 channels) and the 16-channel substream 3. The encoders of FFmpeg write no 7.1 and no substream 3. The decoder of FFmpeg reads the 7.1 streams of our encoder, but it refuses substream 3. The open-source `truehdd` decoder reads the default layout of substream 3 (ERRATA.md, entry 104).
 
 ## Encoding
 
@@ -61,11 +61,11 @@ The encoder keeps one restart interval of input before it writes it. With `verif
 
 ### Atmos
 
-`EncoderConfig::object_channels` (1 to 16) adds a fourth substream with object channels after the 7.1 bed. `encode()` then takes `channels` + `object_channels` values for each frame. The bed is byte-identical to the 7.1 stream, so FFmpeg can decode it. `Presentation::kAll` decodes the object channels.
+`AtmosConfig::object_channels` (1 to 16), in `EncoderConfig::atmos`, adds a fourth substream with object channels after the 7.1 bed. `encode()` then takes `channels` + `object_channels` values for each frame. The bed is byte-identical to the 7.1 stream, so FFmpeg can decode it. `Presentation::kAll` decodes the object channels.
 
 The library does not read or write the object metadata, because it links only `iclforge::base`. `forge` does this with `iclforge::objects` (`forge truehd-atmos`, `forge decode`). This is provisional: see entries 60 to 64 of ERRATA.md.
 
-`EncoderConfig::object_layout = ObjectLayout::kBedMatrices` writes substream 3 with the structure of commercial discs (ERRATA.md, entry 70). It codes only the channels from 8 up. Matrices then calculate all the `object_channels` (9 to 16) from the bed and these channels. The encoder makes the 7.1 bed from the objects, so `encode()` takes only the objects. They cannot move in a restart interval, and there are no downmix presentations.
+`AtmosConfig::object_layout = ObjectLayout::kBedMatrices` writes substream 3 with the structure of commercial discs (ERRATA.md, entry 70). It codes only the channels from 8 up. Matrices then calculate all the `object_channels` (9 to 16) from the bed and these channels. The encoder makes the 7.1 bed from the objects, so `encode()` takes only the objects. They cannot move in a restart interval, and there are no downmix presentations.
 
 ## Checks
 
@@ -86,4 +86,4 @@ The hand-built streams have these functions:
 - The extra data and the DRC word of the directory
 - The 16-channel substream, and a 12-channel substream 3 with object metadata (`hb_atmos_objects`)
 
-Nothing outside this project examines the structure of the extra data, the DRC values, the block data CRC, the terminators and the 16-channel substream.
+Nothing outside this project examines the structure of the extra data, the DRC values, the block data CRC and the terminators.

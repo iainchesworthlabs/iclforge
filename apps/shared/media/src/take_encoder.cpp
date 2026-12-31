@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -152,30 +153,112 @@ std::string TakeEncoder::open(const plan::Plan& p,
             config.channels = static_cast<int>(coded.size());
             config.sample_rate_hz = static_cast<int>(iclforge::ac3::sample_rate_hz(p.sample_rate));
             config.bitrate_kbps = static_cast<int>(p.bitrate_kbps);
-            auto encoder = iclforge::ac4::Encoder::create(config);
-            if (!encoder.has_value()) {
-                return fmt::format("the AC-4 encoder refuses {}",
-                                   iclforge::ac4::Encoder::refusal_reason(config));
+            if (std::string why = open_ac4(config); !why.empty()) {
+                return why;
             }
-            ac4_ = std::make_unique<iclforge::ac4::Encoder>(std::move(*encoder));
             ac4_views_.resize(coded.size());
             coded_channels_ = coded.size();
-            // The largest sync frame: the rate's share of the longest frame
-            // (a frame at 29.97 fps is a sample longer every other time), its
-            // head with frame_size's escape, and its CRC.
-            const auto timing = iclforge::ac4::media_timing(ac4_->toc());
-            const double seconds = timing.has_value()
-                                       ? static_cast<double>(timing->sample_delta) /
-                                             static_cast<double>(timing->timescale)
-                                       : 2048.0 / static_cast<double>(config.sample_rate_hz);
-            ac4_max_frame_bytes_ =
-                static_cast<std::size_t>(
-                    std::ceil(static_cast<double>(p.bitrate_kbps) * 125.0 * seconds * 1.001)) +
-                9;
             return {};
         }
     }
     return "a codec outside the plan's";
+}
+
+std::string TakeEncoder::open_ac4(const iclforge::ac4::EncoderConfig& config) {
+    auto encoder = iclforge::ac4::Encoder::create(config);
+    if (!encoder.has_value()) {
+        return fmt::format("the AC-4 encoder refuses {}",
+                           iclforge::ac4::Encoder::refusal_reason(config));
+    }
+    ac4_ = std::make_unique<iclforge::ac4::Encoder>(std::move(*encoder));
+    // The largest sync frame: the rate's share of the longest frame
+    // (a frame at 29.97 fps is a sample longer every other time), its
+    // head with frame_size's escape, and its CRC.
+    const auto timing = iclforge::ac4::media_timing(ac4_->toc());
+    const double seconds = timing.has_value() ? static_cast<double>(timing->sample_delta) /
+                                                    static_cast<double>(timing->timescale)
+                                              : 2048.0 / static_cast<double>(config.sample_rate_hz);
+    ac4_max_frame_bytes_ =
+        static_cast<std::size_t>(
+            std::ceil(static_cast<double>(config.bitrate_kbps) * 125.0 * seconds * 1.001)) +
+        9;
+    return {};
+}
+
+namespace {
+
+// A session takes its positions as they come, from a room view or from the network, and the encoder
+// refuses what TS 103 190-2 cannot code. The nearest that it can: a place inside the room, and a
+// gain from +15 to -49 dB or silence.
+iclforge::ac4::ObjectProperties codable_properties(
+    const iclforge::objects::oba::ObjectPlacement& placement) {
+    constexpr double kMaxGainDb = 15.0;
+    constexpr double kMinGainDb = -49.0;
+    // The comparison is false for a NaN, which goes to `low`.
+    const auto inside = [](double value, double low, double high) {
+        return value > low ? std::min(value, high) : low;
+    };
+    iclforge::objects::oba::ObjectPlacement held = placement;
+    held.position = {.x = inside(placement.position.x, 0.0, 1.0),
+                     .y = inside(placement.position.y, 0.0, 1.0),
+                     .z = inside(placement.position.z, -1.0, 1.0)};
+    iclforge::ac4::ObjectProperties out = ac4_object_properties(held);
+    out.gain_db = out.gain_db >= kMinGainDb ? std::min(out.gain_db, kMaxGainDb)
+                                            : -std::numeric_limits<double>::infinity();
+    return out;
+}
+
+}  // namespace
+
+std::string TakeEncoder::open_objects(
+    const Ac4ObjectsParams& params, const std::vector<bool>& lfe,
+    std::span<const iclforge::objects::oba::ObjectPlacement> initial) {
+    ac3_.reset();
+    eac3_.reset();
+    ac4_.reset();
+    coded_channels_ = 0;
+    object_samples_ = 0;
+    if (std::string why = open_ac4(ac4_objects_config(params, lfe, initial)); !why.empty()) {
+        return why;
+    }
+    coded_channels_ = initial.size();
+    return {};
+}
+
+std::optional<std::int64_t> TakeEncoder::object_update_due(std::size_t samples) const {
+    // The first frame boundary at or after the next sample.
+    const std::int64_t start = (object_samples_ + kAc4ObjectFrameSamples - 1) /
+                               kAc4ObjectFrameSamples * kAc4ObjectFrameSamples;
+    if (start >= object_samples_ + static_cast<std::int64_t>(samples)) {
+        return std::nullopt;
+    }
+    return start + kAc4ObjectFrameSamples;
+}
+
+std::expected<std::vector<TakeEncoder::Unit>, std::string> TakeEncoder::encode_objects(
+    std::span<const std::span<const float>> objects,
+    std::span<const iclforge::objects::oba::ObjectPlacement> placements) {
+    if (!ac4_ || objects.size() != coded_channels_) {
+        return std::unexpected(std::string{"no object encoder is open for these objects"});
+    }
+    const std::size_t samples = objects.empty() ? 0 : objects.front().size();
+    object_updates_.clear();
+    if (const auto end = object_update_due(samples)) {
+        for (std::size_t i = 0; i < placements.size(); ++i) {
+            object_updates_.push_back({.object = static_cast<int>(i),
+                                       // Counted from this block's first sample.
+                                       .sample = *end - kAc4ObjectFrameSamples - object_samples_,
+                                       .ramp_samples = static_cast<int>(kAc4ObjectFrameSamples),
+                                       .properties = codable_properties(placements[i])});
+        }
+    }
+    auto frames = ac4_->encode(objects, object_updates_);
+    if (!frames.has_value()) {
+        return std::unexpected(
+            fmt::format("the AC-4 encoder: {}", iclforge::ac4::describe(frames.error())));
+    }
+    object_samples_ += static_cast<std::int64_t>(samples);
+    return ac4_units(*frames);
 }
 
 std::vector<TakeEncoder::Unit> TakeEncoder::ac4_units(

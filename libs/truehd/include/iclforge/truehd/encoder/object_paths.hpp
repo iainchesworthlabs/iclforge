@@ -43,7 +43,7 @@ enum class ObjectExtension : std::uint8_t {
     kSlopes,
 };
 
-// Where the gains of EncoderConfig::object_downmix are applied.
+// Where the gains of AtmosConfig::object_downmix are applied.
 enum class ObjectDownmixScaling : std::uint8_t {
     // Inside substream 3's chain of primitive matrices (tuning, overlap and main primitives). The
     // chain has determinant 1, so every bed row below unity is paid for by the rows substream 3

@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -397,6 +398,36 @@ TEST_CASE("alsa monitor: channels are written in the order of the device's chann
     CHECK(std::vector<float>(written.begin() + static_cast<std::ptrdiff_t>(at),
                              written.begin() + static_cast<std::ptrdiff_t>(at + 6)) ==
           std::vector<float>{0.125F, 0.25F, 0.625F, 0.75F, 0.375F, 0.5F});
+}
+
+TEST_CASE("alsa monitor: a gain set while samples wait in the queue applies to them",
+          "[audio][alsa-null][concurrency]") {
+    const fs::path dir = alsa_null::scratch_dir("alsa_null_gain");
+    const fs::path recorded = dir / "record.raw";
+    fs::remove(recorded);
+    const alsa_null::AlsaConfigScope scope{alsa_null::write_config(
+        dir / "asound.conf", "pcm.taped { type file slave.pcm { type null } file \"" +
+                                 recorded.string() + "\" format raw }\n")};
+    {
+        iclforge::audio::MonitorSink sink;
+        REQUIRE(sink.start("taped", 48000, 2).has_value());
+        // Held, so that every sample is in the queue when the gain changes.
+        REQUIRE(sink.pause().has_value());
+        REQUIRE(sink.submit(std::vector<float>(std::size_t{24000} * 2, 0.5F)));
+        sink.set_gain(0.5F);
+        REQUIRE(sink.resume().has_value());
+        REQUIRE(eventually([&] { return sink.stats().frames_rendered >= 24000; }));
+        sink.stop();
+    }
+    std::ifstream in{recorded, std::ios::binary};
+    REQUIRE(in.is_open());
+    const std::vector<char> bytes((std::istreambuf_iterator<char>(in)),
+                                  std::istreambuf_iterator<char>());
+    std::vector<float> written(bytes.size() / sizeof(float));
+    std::memcpy(written.data(), bytes.data(), written.size() * sizeof(float));
+    // All of it at the new gain, but for the period that moves to it, which can have been silence.
+    CHECK(std::ranges::count(written, 0.25F) > 24000);
+    CHECK(std::ranges::count(written, 0.5F) == 0);
 }
 
 TEST_CASE("alsa monitor: a pause before the device starts, a flush and a resume all take effect",

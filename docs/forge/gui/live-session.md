@@ -39,11 +39,21 @@ If the codec on the [Format tab](format-and-channels.md#ac-4) is AC-4, a live se
 These rules apply:
 
 - **The settings.** Forge uses the DRC profile of the AC-4 tab, and a dialnorm in full dB (1 to 31). It refuses the other settings of the tab before the session starts, and gives their names. `forge live` and `forge record` have no option for them.
-- **Objects.** An object session writes E-AC-3, and not AC-4.
+- **Objects.** An object session writes AC-4 objects, without a bed. The AC-4 tab sets the coding, A-JOC or direct. **Monitor** plays the objects of the stream in 5.1. The meters show the 5.1 bed that the receiver gets. **Record…** writes channels only.
 - **The file.** It can be a raw `.ac4`, an MPEG-TS, a folder with fragmented MP4, or an IEC 61937 WAV. **Record…** can also write an MP4. Forge refuses Matroska, which has no codec ID for AC-4.
-- **The receiver.** It gets a parallel AC-3 stream with the channels of the bed. We found no receiver that accepts AC-4. See [Live & hardware](../cli/commands.md#live-hardware).
+- **The receiver.** It gets a parallel AC-3 stream with the channels of the bed. In an object session, it gets the objects as E-AC-3 if it accepts that. We found no receiver that accepts AC-4. See [Live & hardware](../cli/commands.md#live-hardware).
 
-TrueHD is not possible in the window. `forge record codec=truehd` records it.
+### TrueHD
+
+Set **TrueHD (lossless)** to on in the **Live session** card. A live session and **Record…** then keep each sample of the device, at 24 bits.
+
+These rules apply:
+
+- **The settings.** The codec, the layout, the bit rate and the metadata of the page do not apply. The take has the channels of the device, from one to eight, at 44.1 or 48 kHz. With two devices, the file has only the channels of the master. An encode of a file does not change.
+- **Objects.** Forge refuses them in a TrueHD take. To encode TrueHD with objects, use [`forge truehd-atmos`](../cli/commands.md).
+- **The file.** It can be a raw `.thd`, Matroska, an MPEG-TS with the Blu-ray profile, or a WAV with IEC 61937 bursts (MAT). Forge refuses MP4 and fragmented MP4.
+- **The receiver.** It gets the TrueHD stream in MAT bursts if its output accepts them. If not, it gets a parallel AC-3 stream at 640 kbps: mono, stereo or 5.1. The meters show the channels of this stream. There is no recorded run with a receiver.
+- **The delay.** The encoder keeps 107 ms of audio at 48 kHz before it gives a part of the stream. **Monitor** decodes the stream, so it has this delay too.
 
 ## Two-device capture: clock-master model
 
@@ -195,6 +205,7 @@ A dot on a layout means that this receiver gets a 5.1 downmix of it, for example
 You cannot change the layout in these conditions:
 
 - in object mode, because the bed is always 5.1
+- in a TrueHD session, because it has the channels of the device
 - when you write a file, because a new session would replace it.
 
 ## The command line
@@ -210,7 +221,7 @@ You cannot change the layout in these conditions:
 | [Parallel downmix](#parallel-downmix-receiver-leg) | automatic. `downmix=off` stops it |
 | Two devices | `capture2=<index>` |
 
-**Only the window** can change the receiver during a session, and show the measured latency. **Only the command line** can record TrueHD (`forge record … codec=truehd`).
+**Only the window** can change the receiver during a session, and show the measured latency.
 
 ## Next
 

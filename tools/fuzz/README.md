@@ -195,7 +195,7 @@ There are 32 harnesses. 28 are in the default list of `tools/fuzz/run.sh`. The o
 | `fuzz_matroska_demux`, `fuzz_mp4_demux`, `fuzz_mpegts_demux` | `demux` and `Reader` of each container, on the same input. The first byte gives the size of the parts for the `Reader`. |
 | `fuzz_wav_read` | `iclforge::ac3::io::read_wav`, with a temporary file, because the function needs a path |
 | `fuzz_iec61937_unwrap` | `BurstReader` and `unwrap_stream`, as `forge unspdif` does, and `Ac4BurstPacker` |
-| `fuzz_iab_parse` | `parse_iabitstream`, `parse_mxf_iab` and `parse_iaframe` |
+| `fuzz_iab_parse` | `parse_iabitstream`, `parse_mxf_iab`, `parse_iaframe`, `read_iab_track_file_info` and the XML scanner of the IMF package |
 | `fuzz_iamf_parse` | `read_sequence` and `read_isobmff`, and then `write_sequence`, `write_isobmff` and `decode_pcm` |
 | `fuzz_adm_parse` | `iclforge::adm::parse_bw64(std::istream&)`: BW64, RF64 and ADM XML ([optional](#the-adm-harness-is-opt-in)) |
 

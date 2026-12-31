@@ -59,7 +59,7 @@ A change applies from the next item. The Media page shows the other track of the
 
 Hearth decodes TrueHD and MLP to the channels and the rate of the stream: 44.1 to 192 kHz, and a maximum of 8 channels. It then puts them on the speaker layout. If the layout has the speaker of a channel, that speaker plays it with no change. If not, Hearth pans the channel between the speakers that are there.
 
-Hearth does not read a full `.thd`, `.mlp`, Matroska or MP4 file into memory. When it opens the file, it reads it one time to make an index, and then reads the data as it plays. Thus a film of tens of gigabytes does not need that memory, but the first read takes as long as the disk needs. Hearth reads a Transport Stream fully into memory, and refuses one of more than 1 GiB.
+Hearth does not read a full file into memory, with one exception: a Transport Stream. This is the same for AC-3, E-AC-3 and AC-4. When it opens the file, it reads it one time to make an index, and then reads the data as it plays. Thus a film of tens of gigabytes does not need that memory, but the first read takes as long as the disk needs. Do not change or remove a file while it plays. Hearth refuses a Transport Stream of more than 1 GiB.
 
 A damaged unit is silent until the next restart header. The **This frame** card shows the counts, and the diagnostics file also has them.
 
@@ -322,7 +322,7 @@ A Hearth sink gets an AC-4 item as IEC 61937-14 bursts only if it lists `ac4`:
 
 | Board | AC-4 limit |
 |---|---|
-| ESP32-P4 | 5.1, or 5 objects |
+| ESP32-P4 | 5.1.4, or 7 objects |
 | ESP32-S3 with the 64 KB data cache | 2.0, 25 frames a second, no objects |
 
 The released images for these two boards have the AC-4 decoder. If a sink does not list `ac4`, Hearth sends PCM to it. If it also does not accept PCM, it gets nothing for the item.
@@ -521,7 +521,7 @@ Each release from v0.11.0-beta.1 has sink firmware for the ESP32-S3, the ESP32-C
 
 | Board | AC-4 in real time | What it tells the server |
 |---|---|---|
-| ESP32-P4 at 360 MHz | 2.0, 5.1, and 5 objects | 6 channels and 5 objects ([AC-4 from a server, on the P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)) |
+| ESP32-P4 at 360 MHz | 2.0, 5.1, 5.1.4, and 7 objects | 10 channels and 7 objects ([AC-4 from a server, on the P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)) |
 | ESP32-S3 with the 64 KB data cache | 2.0 | 2 channels and 25 frames a second ([on the S3](../platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)) |
 | ESP32-C6 | No. There is not sufficient memory for the decoder and Wi-Fi together. | It gets PCM |
 
@@ -540,7 +540,7 @@ An ESP32-P4 also places the objects of a presentation ([Objects](../platforms/ba
 | [ESPHome](../platforms/bare-metal/esphome.md) | An external component with the decoder of the ESP32 parts | It plays AC-3 and E-AC-3 through the media player of ESPHome. On one ESP32-C6 board, stereo files played. 5.1 and Atmos files are too slow for that chip. For the ESP32-S3 it compiles, but there is no recorded play. |
 | Windows, Linux and macOS | `hearth` (Qt 6.8 or later), and the development tools `hearth-testsink`, `hearth-testserver` and `hearth-render` | CI builds the window on the three platforms, and runs the engine and Sendspin tests. Each AC-4 test stream that the decoder accepts gives the same samples in the engine as in the library. |
 | Windows, Linux and macOS | [hearth-player](player.md), a Sendspin sink with no window. It plays each format that Hearth sends to a speaker layout, and shows the words of a karaoke item in the terminal. | In CI, tests on each platform play each format to a model of a sound device. |
-| A web browser | [The player page](web-player.md), which plays stereo PCM in a group | CI plays to the page in Chromium. There is no recorded run on a phone, or in Safari or Firefox. |
+| A web browser | [The player page](web-player.md), which plays PCM to 7.1 in a group | CI plays to the page in Chromium. There is no recorded run on a phone, or in Safari or Firefox. |
 | Android TV | [Hearth for Android](android.md), a Sendspin sink that sends AC-3, E-AC-3 and TrueHD to the receiver on its HDMI output. It decodes what the receiver does not accept. | From the test server, an NVIDIA Shield TV (2019) and an Onkyo TX-RZ740 played AC-3 5.1 and E-AC-3 5.1. Each test was two minutes without an underrun. There is no run of the decode on a TV box. CI builds a debug APK and runs its tests on an emulator. |
 
 The passthrough of the desktop player uses the same code as `forge play`. With that command, a Raspberry Pi 4B played AC-3, E-AC-3 and signed Atmos to a receiver without an underrun ([Raspberry Pi passthrough](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)). For the tests of the window, see [Passthrough to a receiver](#passthrough-to-a-receiver).

@@ -18,6 +18,8 @@ pub enum Error {
     /// An exception crossed the C boundary and was caught there — see `iclforge.h`'s own
     /// comment on `ICLFORGE_ERROR_INTERNAL`.
     Internal,
+    /// The library was built without the codec or the container that the call needs.
+    Unsupported,
     EncodeInvalidBitrate,
     EncodeInvalidDialnorm,
     EncodeInvalidSubstream,
@@ -55,6 +57,15 @@ pub enum Error {
     /// `iclforge::truehd::EncodeErrorKind` — [`crate::truehd::Encoder`] refused its configuration
     /// or its input, or could not write the stream.
     TruehdEncode(crate::truehd::EncodeErrorKind),
+    /// [`crate::metadata::edit_stream`], [`crate::metadata::insert_stream`] or
+    /// [`crate::metadata::read_frame`] refused.
+    Edit(crate::metadata::EditErrorKind),
+    /// [`crate::containers::mux`] or [`crate::containers::Muxer`] refused.
+    Mux(crate::containers::MuxErrorKind),
+    /// [`crate::containers::demux`] or [`crate::containers::Demuxer`] refused the file.
+    Demux(crate::containers::DemuxErrorKind),
+    /// [`crate::iec61937`] refused.
+    Burst(crate::iec61937::ErrorKind),
     /// A raw `iclforge_status_t` value this crate doesn't recognize. `iclforge_status_message`
     /// still gives a human-readable string for it (`"unknown status"` for a value the C library
     /// itself doesn't recognize either — see `libs/capi/src/common.cpp`'s own fallback), so
@@ -72,6 +83,18 @@ impl Error {
         if let Some(kind) = crate::truehd::EncodeErrorKind::from_status(status) {
             return Some(Error::TruehdEncode(kind));
         }
+        if let Some(kind) = crate::metadata::EditErrorKind::from_raw(status) {
+            return Some(Error::Edit(kind));
+        }
+        if let Some(kind) = crate::containers::MuxErrorKind::from_raw(status) {
+            return Some(Error::Mux(kind));
+        }
+        if let Some(kind) = crate::containers::DemuxErrorKind::from_raw(status) {
+            return Some(Error::Demux(kind));
+        }
+        if let Some(kind) = crate::iec61937::ErrorKind::from_raw(status) {
+            return Some(Error::Burst(kind));
+        }
         use iclforge_sys::*;
         #[allow(non_upper_case_globals)]
         Some(match status {
@@ -79,6 +102,7 @@ impl Error {
             s if s == iclforge_status_ICLFORGE_ERROR_INVALID_ARGUMENT => Error::InvalidArgument,
             s if s == iclforge_status_ICLFORGE_ERROR_OUT_OF_MEMORY => Error::OutOfMemory,
             s if s == iclforge_status_ICLFORGE_ERROR_INTERNAL => Error::Internal,
+            s if s == iclforge_status_ICLFORGE_ERROR_UNSUPPORTED => Error::Unsupported,
             s if s == iclforge_status_ICLFORGE_ERROR_ENCODE_INVALID_BITRATE => {
                 Error::EncodeInvalidBitrate
             }
@@ -160,6 +184,7 @@ impl Error {
             Error::InvalidArgument => iclforge_status_ICLFORGE_ERROR_INVALID_ARGUMENT,
             Error::OutOfMemory => iclforge_status_ICLFORGE_ERROR_OUT_OF_MEMORY,
             Error::Internal => iclforge_status_ICLFORGE_ERROR_INTERNAL,
+            Error::Unsupported => iclforge_status_ICLFORGE_ERROR_UNSUPPORTED,
             Error::EncodeInvalidBitrate => iclforge_status_ICLFORGE_ERROR_ENCODE_INVALID_BITRATE,
             Error::EncodeInvalidDialnorm => iclforge_status_ICLFORGE_ERROR_ENCODE_INVALID_DIALNORM,
             Error::EncodeInvalidSubstream => {
@@ -196,6 +221,10 @@ impl Error {
             Error::LyricsUnreadable => iclforge_status_ICLFORGE_ERROR_LYRICS_UNREADABLE,
             Error::Truehd(kind) => kind.raw(),
             Error::TruehdEncode(kind) => kind.raw(),
+            Error::Edit(kind) => kind.to_raw(),
+            Error::Mux(kind) => kind.to_raw(),
+            Error::Demux(kind) => kind.to_raw(),
+            Error::Burst(kind) => kind.to_raw(),
             // The mirror of from_status's cast, same platform reasoning.
             #[allow(clippy::unnecessary_cast)]
             Error::Other(raw) => raw as _,

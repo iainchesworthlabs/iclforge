@@ -306,3 +306,29 @@ TEST_CASE("hearth player: the live view sets the words already sung apart and ne
     frame.mode = lyrics::StageMode::kNoLyrics;
     CHECK(hp::lyric_rows(frame, 79).empty());
 }
+
+// Run in the background or by a script, the program has a standard input that is closed. That is
+// not a command to stop: --run-for says how long it runs.
+TEST_CASE("hearth-player: --run-for runs for its time when standard input is closed",
+          "[hearth][player][cli]") {
+    const fs::path scratch = fs::path{ICLFORGE_TEST_SCRATCH_DIR} /
+                             ("hearth_player_run_for_" + iclforge::test::platform::process_id());
+    fs::remove_all(scratch);
+    fs::create_directories(scratch);
+    // An empty file reads as a closed input on every platform.
+    { const std::ofstream nothing(scratch / "nothing"); }
+    const std::string log = (scratch / "player.log").string();
+    const std::string command = quoted(ICLFORGE_HEARTH_PLAYER_EXE) +
+                                " --device null --layout 2.0 --address 127.0.0.1 --port 0 --no-mdns"
+                                " --run-for 2 --state " +
+                                quoted((scratch / "state").string()) + " < " +
+                                quoted((scratch / "nothing").string()) + " > " + quoted(log) +
+                                " 2>&1";
+    const auto began = std::chrono::steady_clock::now();
+    const int status = iclforge::test::platform::run_shell(command);
+    const auto ran = std::chrono::steady_clock::now() - began;
+    std::ifstream said(log);
+    INFO(std::string((std::istreambuf_iterator<char>(said)), std::istreambuf_iterator<char>()));
+    CHECK(status == 0);
+    CHECK(ran >= 2s);
+}

@@ -121,7 +121,7 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 
 ## Post-release
 
-1. Examine the release page: the files must be complete and the text must be correct.
+1. Examine the release page: the files must be complete and the text must be correct. The summary of the `github-release` job compares the size of each package with the last release. A warning there shows a package that grew by more than 10%. Make sure that you know the reason.
 2. Make sure that the [browser installer](hearth/sink-installer.md) shows the new version. The release publishes the documentation again, with the new sink firmware.
 3. Examine and merge the pull request of `manifest-bump.yml`.
 4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.
@@ -344,6 +344,8 @@ The manifests are in [`packaging/winget/manifests/`](https://github.com/iainches
 
 The reviewer probably meant the Visual C++ runtime. The packages up to `0.11.0-beta.1` contain `vc_redist.x64.exe`, but nothing starts it. Thus their programs do not start on a computer without the runtime. The packages now contain the DLLs of the runtime (`cmake/WindowsRuntime.cmake`), and `tools/ci/check_windows_runtime.py` examines each package. The manifest from `0.11.0-beta.1` also names `Microsoft.VCRedist.2015+.x64` as a dependency.
 
+**arm64.** If the release has an arm64 installer, `bump_manifests.py` adds it to the manifest, with `Microsoft.VCRedist.2015+.arm64`.
+
 **The type of installer.** `bump_manifests.py` uses the NSIS installer (`InstallerType: nullsoft`) if the release has one. If not, it uses the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`). Do not change the manifest of a release before `0.11.0-beta.1`.
 
 **For each release:**
@@ -398,16 +400,17 @@ A release has one package for each operating system and architecture. If two com
 | Platform | Architecture | Leg | Packages for users | Library (`iclforge-dev-*`) |
 |---|---|---|---|---|
 | Windows | x64 | windows-msvc | `.zip`, `.exe` (NSIS) | `.zip` |
-| Windows | arm64 | windows-msvc-arm64 | `.zip`, `.exe` (NSIS), with `forge` only | `.zip` |
+| Windows | arm64 | windows-msvc-arm64 | `.zip`, `.exe` (NSIS) | `.zip` |
 | Linux | x86_64 | linux-gcc | `.tar.gz`, `.zip`, `.deb`, `.rpm` | `.tar.gz`, `.zip`, and the packages `libiclforge0` and `iclforge-devel` (RPM), or `libiclforge0` and `libiclforge-dev` (DEB) |
 | Linux | aarch64, such as Raspberry Pi 4 and 5 | linux-gcc-arm64 | `.tar.gz`, `.zip`, `.deb`, `.rpm` | The same as x86_64 |
 | macOS | arm64 and x86_64 (universal) | macos-llvm and macos-llvm-x64, joined by `package-macos-universal` | `.dmg` | `.zip`, which can be missing |
 | Android (Shield) | arm64 | build-android | `.apk` | None |
 | Android TV (Hearth for Android) | arm64 | build-android-hearth | `iclforge-hearth-android-*.apk` | None |
-| hearth-player, Windows | x64 | windows-msvc | `iclforge-hearth-player-*-win64.zip` | None |
+| hearth-player, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `iclforge-hearth-player-*-win64.zip`, `iclforge-hearth-player-*-win-arm64.zip` | None |
 | hearth-player, Linux | x86_64 and aarch64 | linux-gcc and linux-gcc-arm64 | `iclforge-hearth-player-*-Linux-<arch>.tar.gz` and `.zip`, `iclforge-hearth-player_*.deb`, `.rpm` | None |
 | hearth-player, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-player-*-Darwin.zip` | None |
-| Crucible, Windows | x64 | windows-msvc | `iclforge-crucible-*-win64.zip` | None |
+| Hearth, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `iclforge-hearth-*-win64.zip`, `iclforge-hearth-*-win-arm64.zip` | None |
+| Crucible, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `iclforge-crucible-*-win64.zip`, `iclforge-crucible-*-win-arm64.zip` | None |
 | Crucible, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-crucible-*-Darwin.zip` | None |
 | Hearth, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-*-Darwin.zip` | None |
 | Crucible, Linux | x86_64 | linux-llvm | `iclforge-crucible-*-Linux-x86_64.tar.gz`, `iclforge-crucible_*_amd64.deb` | None |
@@ -417,7 +420,7 @@ A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-
 
 **The user packages** contain `forge` and `forge-gui`. **The library packages** are for a program that uses `find_package(iclforge)` ([the library page](library/index.md)). They contain the headers, the static and shared libraries and the CMake configuration. They do not contain `iclforge::audio`.
 
-**Windows arm64.** The packages have no `forge-gui`, because the preset `windows-msvc-arm64` does not build it. The leg is experimental, so its failure does not fail the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
+**Windows arm64.** The first release after `v0.15.0-beta.1` has `forge-gui`, Hearth and Crucible for arm64. Earlier ones have only `forge` and `hearth-player`. The failure of this leg fails the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
 
 **macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes the `.dmg` with `forge` and `forge-gui`, and a zip for each of Hearth and Crucible.
 

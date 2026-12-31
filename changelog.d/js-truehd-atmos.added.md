@@ -1,0 +1,1 @@
+**The browser package writes MLP and TrueHD Atmos, and edits TrueHD metadata.** `TruehdEncoder` has the options `isMlp`, `targetBitrateBps`, `channelMeaning` and `atmos`, and `placeObjects()` moves the objects. The decoder gives the positions in `objectMetadata`. `truehdEditChannelMeaning()` changes the metadata of a complete stream, and the audio stays the same.

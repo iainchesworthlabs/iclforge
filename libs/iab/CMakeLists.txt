@@ -29,7 +29,10 @@ iclforge_add_library(iab
         src/iab_writer.cpp
         src/iab_reader.cpp
         src/iab.cpp
+        src/imf_package.cpp
         src/mxf_reader.cpp
         src/mxf_writer.cpp
+        src/track_file_info.cpp
+        src/xml.cpp
     # the bit reader and writer, header-only, which the library's private headers adapt
     LINK_PRIVATE "$<BUILD_INTERFACE:iclforge::base_headers>")

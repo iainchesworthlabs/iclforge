@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 171> kOptionTokens{{
+constexpr std::array<OptionToken, 177> kOptionTokens{{
     {"couple", "use channel coupling in each encode of this command"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -318,6 +318,12 @@ constexpr std::array<OptionToken, 171> kOptionTokens{{
      "encode/eac3-encode/ac4-encode/lyrics-to-lrc: the code page of a lyrics file that is not "
      "UTF-8 or UTF-16 (windows-1252, shift-jis, gbk, big5, ...)"},
     {"overwrite=", "lyrics-to-lrc: 1 replaces the output file if there is one"},
+    {"imf-title=", "imf-package: the title of the composition"},
+    {"imf-base=", "imf-package: a CPL that has pictures, to add the IAB track to"},
+    {"imf-language=", "imf-package: the spoken language, a BCP 47 tag; repeat it for more"},
+    {"imf-kind=", "imf-package: the kind of content (feature, episode, trailer, test, ...)"},
+    {"imf-app=", "imf-package: an application identifier (a URI); repeat it for more"},
+    {"imf-issuer=", "imf-package: who issues the package"},
     {"map=",
      "the destination of each source channel. For truehd-encode, use TrueHD channel names, for "
      "example 0.0:L,0.1:R,1.0:C,2.0:LFE,2.1:Ls,2.2:Rs."},
@@ -328,10 +334,12 @@ constexpr std::array<OptionToken, 171> kOptionTokens{{
      "record/live container=fmp4: the number of segments in the lists; 0 keeps all of them"},
     {"layout=", "record/live: the encoded layout (default stereo)"},
     {"codec=",
-     "record/live: ac3, eac3 or ac4. Without it, layout= selects the codec. transcode: the "
-     "output codec, if the file name does not give it. atmos-encode/atmos-adm/atmos-iab: ac4 "
-     "writes AC-4 objects (A-JOC or direct-coded), and not E-AC-3 with JOC."},
-    {"coding=", "atmos-encode/atmos-adm/atmos-iab with codec=ac4: ajoc (default) or direct"},
+     "record/live: ac3, eac3, ac4 or truehd. Without it, layout= selects the codec. transcode: the "
+     "output codec, if the file name does not give it. atmos-encode/atmos-adm/atmos-iab and "
+     "live mode=atmos: ac4 writes AC-4 objects (A-JOC or direct-coded), and not E-AC-3 with JOC."},
+    {"coding=",
+     "atmos-encode/atmos-adm/atmos-iab and live mode=atmos, with codec=ac4: ajoc (default) or "
+     "direct"},
     {"watchdog=",
      "record/live: the time without audio before the session stops, in seconds (0 sets it to "
      "off)"},
@@ -558,6 +566,16 @@ void print_take_topic() {
     fmt::println("  mkv     not possible, because Matroska has no codec ID for AC-4");
     fmt::println("The monitor of live decodes the AC-4. No receiver takes AC-4 over IEC 61937 at");
     fmt::println("this time, so the receiver gets the 5.1 AC-3 stream.");
+    fmt::println("With mode=atmos, live codec=ac4 writes AC-4 objects, without a bed. coding= is");
+    fmt::println("ajoc (the default) or direct. The monitor plays the objects in 5.1. A receiver");
+    fmt::println("gets the objects as E-AC-3, or their 5.1 bed as AC-3.");
+    fmt::println("");
+    fmt::println("record/live codec=truehd: TrueHD, which is lossless. The stream has the channels");
+    fmt::println("of the device, one to eight, so there is no layout= and no metadata. record");
+    fmt::println("writes a bare .thd at 44.1 to 192 kHz. live needs 44.1 or 48 kHz, and also has");
+    fmt::println("container=mkv, ts and spdif (MAT bursts). Its monitor decodes the TrueHD. A");
+    fmt::println("receiver that takes TrueHD gets the stream. Another one gets an AC-3 stream at");
+    fmt::println("[bitrate_kbps], stereo or 5.1.");
     fmt::println("");
     fmt::println("record/live watchdog=<seconds>: the session stops with a failure if the device");
     fmt::println("gives no audio for this time. The default is 3, and 0 sets it to off. The audio");
@@ -1488,6 +1506,27 @@ void print_option_blocks(std::uint32_t mask) {
         fmt::println("                    they are.");
         fmt::println("  overwrite=1       replaces the output file if there is one. The command never");
         fmt::println("                    writes over its input.");
+    }
+    if ((mask & topic::kImfPackage) != 0) {
+        fmt::println("");
+        fmt::println("imf-package options (imf-package; any order, after the positional arguments):");
+        fmt::println("  imf-title=<text>  the title of the composition. The default is the title in");
+        fmt::println("                    the MXF file, or the name of the file.");
+        fmt::println("  imf-base=<cpl.xml>");
+        fmt::println("                    makes a new version of a composition that has pictures, with");
+        fmt::println("                    the IAB track added. The IAB must be as long as the pictures.");
+        fmt::println("                    The pictures stay in their own package. An IMF composition");
+        fmt::println("                    must have pictures. Without this option, the CPL has the IAB");
+        fmt::println("                    track only.");
+        fmt::println("  imf-language=<tag>");
+        fmt::println("                    the spoken language, a BCP 47 tag. Repeat it for more.");
+        fmt::println("  imf-kind=<kind>   feature, episode, trailer, teaser, short, test, documentary");
+        fmt::println("                    or a different kind of SMPTE ST 2067-3");
+        fmt::println("  imf-app=<uri>     an application that the composition conforms to. Repeat it");
+        fmt::println("                    for more.");
+        fmt::println("  imf-issuer=<text> who issues the package (default: iclforge)");
+        fmt::println("  imf-kind=, imf-language= and imf-app= do not go with imf-base=, because the base");
+        fmt::println("  has its own.");
     }
     if ((mask & topic::kProbe) != 0) {
         fmt::println("");

@@ -168,6 +168,11 @@ std::expected<void, Message> write_project(const fs::path& file, Json project) {
     return {};
 }
 
+bool names_file(std::string_view key) {
+    return key == "dialogue-stem" ||
+           (key.starts_with("substream") && key.ends_with("-dialogue-stem"));
+}
+
 std::string stored_path(const fs::path& folder, const fs::path& file) {
     std::error_code error;
     const fs::path base = fs::absolute(folder, error).lexically_normal();

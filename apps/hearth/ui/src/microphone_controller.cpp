@@ -838,7 +838,8 @@ void MicrophoneController::load(const QString& itemPath, const QString& prefer) 
         if (!loaded) {
             outcome->text = QString::fromStdString(loaded.error());
         } else {
-            auto result = reference_from_karaoke(loaded->bytes, part, cancel.get());
+            const auto stream = read_item_bytes(*loaded);
+            auto result = reference_from_karaoke(stream, part, cancel.get());
             if (result) {
                 outcome->ok = true;
                 outcome->text = QString::fromStdString(result->description);

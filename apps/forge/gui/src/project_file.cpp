@@ -328,7 +328,18 @@ Json capture_ac4_options(const Draft& d) {
         if (equals <= 0) {
             continue;
         }
-        out[token.left(equals).toStdString()] = word_value(token.mid(equals + 1).toStdString());
+        const std::string key = token.left(equals).toStdString();
+        const std::string word = token.mid(equals + 1).toStdString();
+        const Json value = project::names_file(key) ? Json(word) : word_value(word);
+        if (!out.contains(key)) {
+            out[key] = value;
+            continue;
+        }
+        // Given more than once (an EMDF payload each): a list.
+        if (!out[key].is_array()) {
+            out[key] = Json::array({out[key]});
+        }
+        out[key].push_back(value);
     }
     return out;
 }
@@ -547,6 +558,29 @@ QString ProjectFile::suffix() const {
     return q(std::string{project::kSuffix});
 }
 
+namespace {
+
+// `change` over each path that `encode.options` holds.
+template <typename Change>
+void each_file_option(Json& doc, Change change) {
+    const auto encode = doc.find("encode");
+    if (encode == doc.end() || !encode->is_object()) {
+        return;
+    }
+    const auto options = encode->find("options");
+    if (options == encode->end() || !options->is_object()) {
+        return;
+    }
+    for (auto it = options->begin(); it != options->end(); ++it) {
+        if (project::names_file(it.key()) && it.value().is_string() &&
+            !it.value().get<std::string>().empty()) {
+            it.value() = change(it.value().get<std::string>());
+        }
+    }
+}
+
+}  // namespace
+
 QVariantMap ProjectFile::read(const QUrl& file) const {
     const fs::path path = to_path(file.isLocalFile() ? file.toLocalFile() : file.toString());
     auto opened = project::read_project(path);
@@ -573,6 +607,9 @@ QVariantMap ProjectFile::read(const QUrl& file) const {
             source["exists"] = fs::exists(absolute, ignored);
         }
     }
+    each_file_option(doc, [&folder](const std::string& stored) {
+        return from_path(project::resolved_path(folder, stored)).toStdString();
+    });
     QVariantMap out;
     out.insert(QStringLiteral("ok"), true);
     out.insert(QStringLiteral("text"), dump(doc));
@@ -605,6 +642,9 @@ QVariantMap ProjectFile::write(const QUrl& file, const QString& text) const {
             source["path"] = project::stored_path(folder, absolute);
         }
     }
+    each_file_option(doc, [&folder](const std::string& given) {
+        return project::stored_path(folder, project::resolved_path(folder, given));
+    });
     auto written = project::write_project(path, std::move(doc));
     if (!written) {
         return failure(written.error());
@@ -660,6 +700,17 @@ QStringList ProjectFile::ac4OptionKeys() const {
         keys.append(q(std::string{key}));
     }
     return keys;
+}
+
+bool ProjectFile::holdsAc4Option(const QString& key, const QVariant& value) const {
+    const QVariantList given =
+        value.typeId() == QMetaType::QVariantList ? value.toList() : QVariantList{value};
+    return std::ranges::all_of(given, [&key](const QVariant& one) {
+        forge_gui::Ac4EncodeSettings scratch;
+        return forge_gui::ac4_apply_option(scratch, key.toStdString(),
+                                           word_of(one).toStdString()) !=
+               forge_gui::Ac4OptionResult::kNotHeld;
+    });
 }
 
 QVariantList ProjectFile::applyEncode(QObject* controller, const QVariantMap& encode,
@@ -740,14 +791,20 @@ QVariantList ProjectFile::applyEncode(QObject* controller, const QVariantMap& en
         // AC-4's own words, which the AC-4 tab holds (setAc4Option answers 0 for set, 1 for a
         // value the command would refuse, 2 for a key the tab has no control for).
         for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
-            int result = 2;
-            QMetaObject::invokeMethod(controller, "setAc4Option", Q_RETURN_ARG(int, result),
-                                      Q_ARG(QString, it.key()), Q_ARG(QString, word_of(it.value())));
-            if (result == 1) {
-                problems.append(message(QStringLiteral("setting-out-of-range"),
-                                        {it.key(), word_of(it.value())}));
-            } else if (result == 2) {
-                problems.append(message(QStringLiteral("setting-not-held"), {it.key()}));
+            const QVariantList given = it.value().typeId() == QMetaType::QVariantList
+                                           ? it.value().toList()
+                                           : QVariantList{it.value()};
+            for (const QVariant& value : given) {
+                int result = 2;
+                QMetaObject::invokeMethod(controller, "setAc4Option", Q_RETURN_ARG(int, result),
+                                          Q_ARG(QString, it.key()), Q_ARG(QString, word_of(value)));
+                if (result == 1) {
+                    problems.append(message(QStringLiteral("setting-out-of-range"),
+                                            {it.key(), word_of(value)}));
+                } else if (result == 2) {
+                    problems.append(message(QStringLiteral("setting-not-held"), {it.key()}));
+                    break;
+                }
             }
         }
         return problems;

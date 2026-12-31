@@ -90,8 +90,8 @@ QUALITY_CODECS = {"ac3": "AC-3", "eac3": "E-AC-3"}
 # the workload encodes or decodes, because the two differ by an order of
 # magnitude in both time and allocation and a bare figure hides which one it is.
 WORKLOADS = {
-    "plain_51": ("AC-3", "5.1 encode"),
-    "plain_51_fast_mdct": ("AC-3", "5.1 encode, fast MDCT"),
+    "plain_51": ("AC-3", "5.1 encode, reference MDCT"),
+    "plain_51_fast_mdct": ("AC-3", "5.1 encode"),
     "ac3_51_encode": ("AC-3", "5.1 encode"),
     "ac3_51_decode": ("AC-3", "5.1 decode"),
     "eac3_51_auto": ("E-AC-3", "5.1 encode, automatic tools"),
@@ -99,15 +99,21 @@ WORKLOADS = {
     "eac3_51_encode": ("E-AC-3", "5.1 encode"),
     "eac3_51_decode": ("E-AC-3", "5.1 decode"),
     "ecpl_51_encode": ("E-AC-3", "5.1 enhanced-coupling encode"),
-    "atmos_4obj": ("E-AC-3", "Atmos 4-object encode"),
-    "atmos_4obj_fast_mdct": ("E-AC-3", "Atmos 4-object encode, fast MDCT"),
-    "atmos_4obj_qmf_fast_mdct": ("E-AC-3", "Atmos 4-object encode, QMF, fast MDCT"),
+    "atmos_4obj": ("E-AC-3", "Atmos 4-object encode, reference MDCT"),
+    "atmos_4obj_fast_mdct": ("E-AC-3", "Atmos 4-object encode, MDCT-band matrix"),
+    "atmos_4obj_qmf_fast_mdct": ("E-AC-3", "Atmos 4-object encode"),
     "atmos_4obj_encode": ("E-AC-3", "Atmos 4-object encode"),
     "atmos_4obj_decode": ("E-AC-3", "Atmos 4-object decode"),
     "ac4_stereo_encode": ("AC-4", "stereo encode"),
     "ac4_stereo_decode": ("AC-4", "stereo decode"),
     "ac4_51_encode": ("AC-4", "5.1 encode"),
     "ac4_51_decode": ("AC-4", "5.1 decode"),
+    "ac4_51_low_rate_encode": ("AC-4", "5.1 encode at 128 kbps"),
+    "ac4_51_low_rate_decode": ("AC-4", "5.1 decode at 128 kbps"),
+    "ac4_514_encode": ("AC-4", "5.1.4 encode"),
+    "ac4_514_decode": ("AC-4", "5.1.4 decode"),
+    "ac4_16obj_encode": ("AC-4", "16-object encode"),
+    "ac4_16obj_decode": ("AC-4", "16-object decode"),
     "truehd_stereo_encode": ("TrueHD", "stereo encode"),
     "truehd_stereo_decode": ("TrueHD", "stereo decode"),
     "truehd_51_encode": ("TrueHD", "5.1 encode"),
@@ -119,6 +125,12 @@ WORKLOADS = {
     "truehd_stereo_192k_encode": ("TrueHD", "stereo 192 kHz encode"),
     "truehd_stereo_192k_decode": ("TrueHD", "stereo 192 kHz decode"),
 }
+
+# The encoders with the standard's transform written out as its formula gives it, which the
+# fast one is held to. No encode takes it unless asked, and it costs more than ten times as much, so
+# the speed figure leaves these two out: with them in, the README said 9x and 5x of encoders
+# that run at about 185x and 90x. They stay in the history, and on the trend page.
+REFERENCE_WORKLOADS = ("plain_51", "atmos_4obj")
 
 # What the number of channels in a quality record says about its layout.
 LAYOUTS = {1: "mono", 2: "stereo", 6: "5.1", 8: "7.1"}
@@ -237,12 +249,13 @@ def slowest_per_codec(rows):
     real time behind nine that did not. Slowest against its own budget, not in
     raw ms/frame: an AC-4 frame is 2 048 samples against A/52's 1 536, so 4 ms
     is more headroom for AC-4 (10.7x) than 3.2 ms is for AC-3 (10x). Encode and
-    decode workloads compete, and the description says which one won.
+    decode workloads compete, and the description says which one won. The
+    reference transform's rows (REFERENCE_WORKLOADS) take no part.
     """
     picked = {}
     for row in rows:
         ms = row.get("ms_per_frame")
-        if not _number(ms) or ms <= 0:
+        if not _number(ms) or ms <= 0 or row.get("config") in REFERENCE_WORKLOADS:
             continue
         codec, words = classify(row.get("config"))
         times = real_time_multiple(row)

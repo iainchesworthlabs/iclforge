@@ -1,0 +1,1 @@
+**The TrueHD encoder takes about a quarter less time, and its output is the same.** The search for each channel's prediction filter and coding now uses vector instructions in more places. The time was measured on 5.1 at 48 kHz, on one core of an x86-64 server.

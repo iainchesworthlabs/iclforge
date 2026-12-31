@@ -138,6 +138,11 @@ class AudioDevice final : public FrameDevice {
             stereo_ ? monitor_.position() : output_.position();
         return position ? position->frames_queued + position->latency_frames : 0;
     }
+    [[nodiscard]] std::uint64_t delay_frames() const override {
+        const std::optional<audio::MonitorPosition> position =
+            stereo_ ? monitor_.position() : output_.position();
+        return position ? position->frames_in_device + position->latency_frames : 0;
+    }
     void flush() override {
         if (stereo_) {
             monitor_.flush();

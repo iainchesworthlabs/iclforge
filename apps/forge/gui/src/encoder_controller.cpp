@@ -16,6 +16,10 @@
 #include <QSysInfo>
 #include <QTimer>
 
+// Qt defines `slots` as a macro, and iclforge::render's layouts, which ac4_object_render.hpp
+// reaches, have members of that name (as in apps/hearth/ui/src/network_controller.cpp).
+#undef slots
+
 #include <iterator>
 
 #include <algorithm>
@@ -60,6 +64,7 @@
 #include "decryption_key_secrets.hpp"
 #include "ac4_channels.hpp"
 #include "ac4_encode_core.hpp"
+#include "ac4_object_render.hpp"
 #include "content_signer.hpp"
 #include "iclforge/ac4/io/content_signature.hpp"
 #include "sink_wait.hpp"
@@ -70,6 +75,7 @@
 #include "fmp4_folder_writer.hpp"
 #include "stream_playback.hpp"
 #include "take_encoder.hpp"
+#include "truehd_take.hpp"
 
 namespace plan = iclforge::ac3::plan;
 
@@ -136,10 +142,12 @@ QString signed_note(const Ac4Outcome& outcome) {
 // (apps/forge/cli/src/commands/ac4_encode.cpp): the configuration checked with loudness
 // values in place, then the programme measured for dialnorm=auto and
 // loudness=, the encode, and the sync frames or MP4 file written to `path`.
-// `planes` are the WAV file's channels as read.
+// `sources` are the WAV files' channels as read, and `stem` the dialogue in the first one's, null
+// without a stem.
 Ac4Outcome encode_ac4_file(const QString& path, const forge_gui::Ac4EncodeSettings& settings,
                            const std::vector<std::vector<std::vector<float>>>& sources,
-                           std::uint32_t sample_rate, int bitrate_kbps, bool mp4,
+                           const iclforge::ac3::io::WavData* stem, std::uint32_t sample_rate,
+                           int bitrate_kbps, bool mp4,
                            const std::optional<iclforge::apps::ContentSigner>& signer) {
     Ac4Outcome out;
     std::vector<std::size_t> channels;
@@ -166,11 +174,19 @@ Ac4Outcome encode_ac4_file(const QString& path, const forge_gui::Ac4EncodeSettin
         return out;
     }
     // Every source's channels in the encoder's order, one source after the other.
+    // With a stem the dialogue goes beside them: the first source's, and silence for the others.
     std::vector<std::span<const float>> views;
+    std::vector<std::span<const float>> stem_views;
+    const std::vector<float> silence(stem != nullptr ? stem->frame_count() : 0, 0.0F);
     for (const auto& planes : sources) {
         const auto speakers = forge_gui::ac4_source_speakers(settings, planes.size());
         for (const std::size_t w : iclforge::apps::ac4_wav_index(speakers)) {
             views.emplace_back(planes[w]);
+            if (stem != nullptr) {
+                stem_views.emplace_back(&planes == &sources.front()
+                                            ? std::span<const float>{stem->channels[w]}
+                                            : std::span<const float>{silence});
+            }
         }
     }
     if (settings.measure_dialnorm || practice) {
@@ -195,7 +211,7 @@ Ac4Outcome encode_ac4_file(const QString& path, const forge_gui::Ac4EncodeSettin
                           .arg(to_qstring(iclforge::ac4::Encoder::refusal_reason(config)));
         return out;
     }
-    auto frames = encoder->encode(views);
+    auto frames = stem != nullptr ? encoder->encode(views, stem_views) : encoder->encode(views);
     if (!frames.has_value()) {
         out.problem = to_qstring(iclforge::ac4::describe(frames.error()));
         return out;
@@ -652,13 +668,73 @@ bool wants_downmix_leg(bool main_needs_eac3, bool main_is_ac4,
            receiver.supports_ac3_passthrough;
 }
 
+// What goes to a receiver, and whether that is the parallel AC-3 stream above.
+struct ReceiverLeg {
+    iclforge::audio::BitstreamFormat format = iclforge::audio::BitstreamFormat::kAc3;
+    bool downmix = false;
+};
+ReceiverLeg receiver_leg(bool main_needs_eac3, bool main_is_ac4, bool main_is_truehd,
+                         const iclforge::audio::RenderDeviceInfo& receiver) {
+    using iclforge::audio::BitstreamFormat;
+    if (main_is_truehd) {
+        // With neither format the open is refused, and says that TrueHD was asked for.
+        const bool downmix =
+            !receiver.supports_mat_passthrough && receiver.supports_ac3_passthrough;
+        return {.format = downmix ? BitstreamFormat::kAc3 : BitstreamFormat::kMat,
+                .downmix = downmix};
+    }
+    const bool downmix = wants_downmix_leg(main_needs_eac3, main_is_ac4, receiver);
+    return {.format = main_needs_eac3 && !downmix ? BitstreamFormat::kEac3 : BitstreamFormat::kAc3,
+            .downmix = downmix};
+}
+
+// A TrueHD session's channels, as a receiver leg names them: the device states a count and no
+// speakers.
+QString truehd_shape_name(std::size_t channels) {
+    return QStringLiteral("%1 channels").arg(channels);
+}
+
+// The objects a live session has room for, from the channels of its devices: see
+// startLiveSession, which binds them.
+int live_object_slots(std::size_t capture_channels) {
+    return static_cast<int>(std::clamp<std::size_t>(capture_channels, 8, 15));
+}
+
+// The rate of the E-AC-3 objects beside an AC-4 object session, which go to the meters and the
+// receiver: the page's rate is the AC-4 stream's. The highest that E-AC-3 has at the frame size
+// every receiver takes over IEC 61937, as `forge live` uses.
+constexpr std::uint32_t kAc4ObjectReceiverKbps = 640;
+
+// The AC-3 stream beside a TrueHD take, for the meters and for a receiver without TrueHD: the
+// speakers that a device of `channels` channels stands for, folded to 5.1 where it has more, at
+// the highest rate AC-3 has. `forge live codec=truehd` has the same one. The page's codec, layout
+// and rate describe an encode that a TrueHD take does not have.
+plan::Plan truehd_receiver_plan(iclforge::ac3::SampleRate rate, std::size_t channels) {
+    return {.codec = plan::Codec::kAc3,
+            .layout = channels == 1   ? plan::LayoutId::kMono
+                      : channels == 2 ? plan::LayoutId::kStereo
+                                      : plan::LayoutId::k51,
+            .sample_rate = rate,
+            .bitrate_kbps = 640};
+}
+
+// Which of a plan's coded channels a routed device's channels reach.
+std::vector<bool> routed_channels(const plan::Routing& routing) {
+    std::vector<bool> fed(static_cast<std::size_t>(routing.coded_channels), false);
+    for (int c = 0; c < routing.coded_channels; ++c) {
+        for (int s = 0; s < routing.source_channels && !fed[static_cast<std::size_t>(c)]; ++s) {
+            fed[static_cast<std::size_t>(c)] = routing.at(c, s) != 0.0;
+        }
+    }
+    return fed;
+}
+
 // Opens a PassthroughSink for `receiver`, or explains why it did not - the
 // same open-and-explain logic startLiveSession's own initial open always
 // used, factored out so switchLiveReceiver's mid-session hot-swap (running
 // on runLiveSession's worker thread) reproduces it byte-for-byte rather than
-// drifting from what a fresh session start does. `eac3` is the format being
-// REQUESTED of the sink (already downgraded to false by the caller when
-// wants_downmix_leg() is true - see its own call sites); `downmix_leg` is
+// drifting from what a fresh session start does. `format` is the one being
+// REQUESTED of the sink, receiver_leg()'s own choice; `downmix_leg` is
 // only for the plan_text wording, so a capped AC-3 leg reads as exactly
 // that rather than as an ordinary AC-3 session.
 struct LivePassthroughOpen {
@@ -667,21 +743,26 @@ struct LivePassthroughOpen {
     QString plan_text;
 };
 LivePassthroughOpen open_live_passthrough(const iclforge::audio::RenderDeviceInfo& receiver,
-                                          bool eac3, bool atmos_enabled, bool downmix_leg,
+                                          iclforge::audio::BitstreamFormat format,
+                                          bool atmos_enabled, bool downmix_leg,
                                           std::uint32_t sample_rate, const QString& shape_name,
                                           const QString& leg_shape) {
+    using iclforge::audio::BitstreamFormat;
     LivePassthroughOpen result;
-    const bool supports =
-        eac3 ? receiver.supports_eac3_passthrough : receiver.supports_ac3_passthrough;
+    const bool eac3 = format == BitstreamFormat::kEac3;
+    const bool mat = format == BitstreamFormat::kMat;
+    const bool supports = mat    ? receiver.supports_mat_passthrough
+                          : eac3 ? receiver.supports_eac3_passthrough
+                                 : receiver.supports_ac3_passthrough;
     if (!supports) {
-        result.plan_text = QStringLiteral("\"%1\" cannot bitstream %2 over IEC 61937.")
-                                .arg(QString::fromStdString(receiver.name),
-                                     eac3 ? QStringLiteral("E-AC-3") : QStringLiteral("AC-3"));
+        result.plan_text =
+            QStringLiteral("\"%1\" cannot bitstream %2 over IEC 61937.")
+                .arg(QString::fromStdString(receiver.name), mat    ? QStringLiteral("TrueHD")
+                                                            : eac3 ? QStringLiteral("E-AC-3")
+                                                                   : QStringLiteral("AC-3"));
         return result;
     }
     auto psink = std::make_unique<iclforge::audio::PassthroughSink>();
-    const auto format =
-        eac3 ? iclforge::audio::BitstreamFormat::kEac3 : iclforge::audio::BitstreamFormat::kAc3;
     const auto started = psink->start(receiver.id, sample_rate, format);
     if (!started) {
         const auto why = iclforge::audio::describe(started.error());
@@ -699,8 +780,9 @@ LivePassthroughOpen open_live_passthrough(const iclforge::audio::RenderDeviceInf
                            ? QStringLiteral("Dolby Digital Plus · 5.1 bed only · %1")
                                  .arg(QString::fromStdString(receiver.name))
                            : QStringLiteral("%1 · %2 · %3")
-                                 .arg(eac3 ? QStringLiteral("Dolby Digital Plus")
-                                           : QStringLiteral("Dolby Digital"))
+                                 .arg(mat    ? QStringLiteral("Dolby TrueHD")
+                                      : eac3 ? QStringLiteral("Dolby Digital Plus")
+                                             : QStringLiteral("Dolby Digital"))
                                  .arg(shape_name, QString::fromStdString(receiver.name));
     return result;
 }
@@ -729,9 +811,11 @@ std::vector<float> interleave_reordered(std::span<const std::vector<float>> chan
 }
 
 // The PCM of one AC-4 sync frame, interleaved in the WAV order MonitorSink takes, as `forge live`
-// monitors it; nothing while the decoder waits for an I-frame or where it refuses the frame.
+// monitors it; nothing while the decoder waits for an I-frame or where it refuses the frame. A
+// frame's objects are rendered by `objects`, where it is given.
 std::optional<std::vector<float>> decode_ac4_unit(iclforge::ac4::Decoder& decoder,
-                                                  std::span<const std::byte> unit) {
+                                                  std::span<const std::byte> unit,
+                                                  iclforge::apps::Ac4ObjectRenderer* objects) {
     const iclforge::ac4::ScanResult scanned = iclforge::ac4::scan(unit);
     if (scanned.frames.empty()) {
         return std::nullopt;
@@ -741,6 +825,12 @@ std::optional<std::vector<float>> decode_ac4_unit(iclforge::ac4::Decoder& decode
         return std::nullopt;
     }
     const iclforge::ac4::DecodedFrame& pcm = **decoded;
+    if (objects != nullptr) {
+        std::vector<std::vector<float>> rendered;
+        objects->render(pcm, rendered);
+        return interleave_reordered(
+            rendered, iclforge::apps::ac4_order(objects->speakers(), iclforge::apps::ac4_wav_rank));
+    }
     return interleave_reordered(
         pcm.channels,
         iclforge::apps::ac4_order(std::span{pcm.speakers}, iclforge::apps::ac4_wav_rank));
@@ -847,9 +937,9 @@ struct EncoderController::LiveOutputWriters {
     // bytes at the end - see the "failure story" comment further down for
     // exactly where.
     std::optional<iclforge::containers::matroska::Writer> writer;
-    // An AC-4 take's, in every container it has, in place of all three above:
-    // the sink `forge live codec=ac4` writes through.
-    std::optional<RecordingSink> ac4_sink;
+    // An AC-4 or TrueHD take's, in every container it has, in place of all
+    // three above: the sink `forge live` writes them through.
+    std::optional<RecordingSink> take_sink;
     std::unique_ptr<iclforge::ac3::io::WavStreamWriter> wav_safety;  // null when not requested
 };
 
@@ -982,9 +1072,12 @@ QStringList EncoderController::ac4ObjectCodingNames() const {
 QString EncoderController::ac4Tokens() const {
     QStringList tokens;
     const bool mp4 = container_index_ == kContainerMp4;
+    // The line names files as the command bar does, without their folder.
+    forge_gui::Ac4EncodeSettings named = ac4_;
+    named.dialogue_stem = ac4DialogueStemName().toStdString();
     // Object mode echoes atmos-encode's tokens: the coding, a dialnorm off 31 and the CRC.
-    const auto listed = ac4Objects() ? forge_gui::ac4_object_cli_tokens(ac4_, mp4)
-                                     : forge_gui::ac4_cli_tokens(ac4_, mp4);
+    const auto listed = ac4Objects() ? forge_gui::ac4_object_cli_tokens(named, mp4)
+                                     : forge_gui::ac4_cli_tokens(named, mp4);
     // Quoted as the command bar quotes a file name with a space.
     const auto put = [&tokens](const QString& token) {
         const qsizetype equals = token.indexOf(QLatin1Char('='));
@@ -1003,14 +1096,14 @@ QString EncoderController::ac4Tokens() const {
     }
     if (ac4_sign_) {
         tokens.append(QStringLiteral("sign-content"));
-        const auto named = [&put](QLatin1String key, const QString& value) {
+        const auto name_file = [&put](QLatin1String key, const QString& value) {
             if (!value.isEmpty()) {
                 put(key + value);
             }
         };
-        named(QLatin1String("content-key="), QFileInfo(ac4_sign_key_).fileName());
-        named(QLatin1String("content-chain="), QFileInfo(ac4_sign_chain_).fileName());
-        named(QLatin1String("publisher-uuid="), ac4_sign_publisher_);
+        name_file(QLatin1String("content-key="), QFileInfo(ac4_sign_key_).fileName());
+        name_file(QLatin1String("content-chain="), QFileInfo(ac4_sign_chain_).fileName());
+        name_file(QLatin1String("publisher-uuid="), ac4_sign_publisher_);
     }
     return tokens.join(QLatin1Char(' '));
 }
@@ -1115,7 +1208,9 @@ QVariantList EncoderController::ac4Substreams() const {
                  : QString::fromStdString(forge_gui::ac4_source_layout(ac4_, shapes[n].channels))},
             {QStringLiteral("contentIndex"), optional_index(settings.content)},
             {QStringLiteral("language"), QString::fromStdString(settings.language)},
-            {QStringLiteral("bitrateKbps"), settings.bitrate_kbps}});
+            {QStringLiteral("bitrateKbps"), settings.bitrate_kbps},
+            {QStringLiteral("emdf"),
+             QString::fromStdString(forge_gui::ac4_emdf_text(settings.emdf))}});
     }
     return out;
 }
@@ -1162,7 +1257,23 @@ void EncoderController::setAc4SubstreamBitrate(int row, int kbps) {
     }
 }
 
+bool EncoderController::setAc4SubstreamEmdf(int row, const QString& payloads) {
+    const auto list = forge_gui::ac4_emdf_list(payloads.toStdString());
+    auto* const substream = list ? ac4SubstreamAt(row) : nullptr;
+    if (substream == nullptr) {
+        return false;
+    }
+    if (forge_gui::ac4_emdf_text(substream->emdf) != forge_gui::ac4_emdf_text(*list)) {
+        substream->emdf = *list;
+        emit planChanged();
+    }
+    return true;
+}
+
 QVariantList EncoderController::ac4Presentations() const {
+    const auto main_gain = [](const std::optional<double>& db) {
+        return db ? QString::fromStdString(forge_gui::ac4_gain_text(*db)) : QString();
+    };
     QVariantList out;
     for (std::size_t n = 0; n < ac4_.presentations.size(); ++n) {
         const forge_gui::Ac4PresentationSettings& p = ac4_.presentations[n];
@@ -1170,10 +1281,17 @@ QVariantList EncoderController::ac4Presentations() const {
         for (const int substream : p.substreams) {
             plays.append(QString::number(substream));
         }
-        out.append(QVariantMap{{QStringLiteral("number"), static_cast<int>(n) + 1},
-                               {QStringLiteral("substreams"), plays.join(QLatin1Char(','))},
-                               {QStringLiteral("configIndex"), static_cast<int>(p.config)},
-                               {QStringLiteral("name"), QString::fromStdString(p.name)}});
+        out.append(QVariantMap{
+            {QStringLiteral("number"), static_cast<int>(n) + 1},
+            {QStringLiteral("substreams"), plays.join(QLatin1Char(','))},
+            {QStringLiteral("configIndex"), static_cast<int>(p.config)},
+            {QStringLiteral("name"), QString::fromStdString(p.name)},
+            {QStringLiteral("gains"),
+             QString::fromStdString(forge_gui::ac4_gains_text(p.gains_db))},
+            {QStringLiteral("mainGain"), main_gain(p.main_db)},
+            {QStringLiteral("mainCentreGain"), main_gain(p.main_centre_db)},
+            {QStringLiteral("mainFrontGain"), main_gain(p.main_front_db)},
+            {QStringLiteral("emdf"), QString::fromStdString(forge_gui::ac4_emdf_text(p.emdf))}});
     }
     return out;
 }
@@ -1235,6 +1353,113 @@ void EncoderController::setAc4PresentationName(int row, const QString& name) {
         presentation->name = name.toStdString();
         emit planChanged();
     }
+}
+
+bool EncoderController::setAc4PresentationGains(int row, const QString& gains) {
+    const std::string text = gains.trimmed().toStdString();
+    const auto list = text.empty() ? std::vector<double>{} : forge_gui::ac4_cut_gains(text);
+    auto* const presentation = list ? ac4PresentationAt(row) : nullptr;
+    if (presentation == nullptr) {
+        return false;
+    }
+    if (presentation->gains_db != *list) {
+        presentation->gains_db = *list;
+        emit planChanged();
+    }
+    return true;
+}
+
+bool EncoderController::setAc4MainGain(
+    int row, std::optional<double> forge_gui::Ac4PresentationSettings::*gain, const QString& text) {
+    const std::string word = text.trimmed().toStdString();
+    const auto db = forge_gui::ac4_cut_gain(word);
+    auto* const presentation = db || word.empty() ? ac4PresentationAt(row) : nullptr;
+    if (presentation == nullptr) {
+        return false;
+    }
+    if (presentation->*gain != db) {
+        presentation->*gain = db;
+        emit planChanged();
+    }
+    return true;
+}
+
+bool EncoderController::setAc4PresentationMainGain(int row, const QString& gain) {
+    return setAc4MainGain(row, &forge_gui::Ac4PresentationSettings::main_db, gain);
+}
+
+bool EncoderController::setAc4PresentationMainCentreGain(int row, const QString& gain) {
+    return setAc4MainGain(row, &forge_gui::Ac4PresentationSettings::main_centre_db, gain);
+}
+
+bool EncoderController::setAc4PresentationMainFrontGain(int row, const QString& gain) {
+    return setAc4MainGain(row, &forge_gui::Ac4PresentationSettings::main_front_db, gain);
+}
+
+bool EncoderController::setAc4PresentationEmdf(int row, const QString& payloads) {
+    const auto list = forge_gui::ac4_emdf_list(payloads.toStdString());
+    auto* const presentation = list ? ac4PresentationAt(row) : nullptr;
+    if (presentation == nullptr) {
+        return false;
+    }
+    if (forge_gui::ac4_emdf_text(presentation->emdf) != forge_gui::ac4_emdf_text(*list)) {
+        presentation->emdf = *list;
+        emit planChanged();
+    }
+    return true;
+}
+
+QStringList EncoderController::ac4DialogueMethodNames() const {
+    return choice_labels(forge_gui::kAc4DialogueMethods);
+}
+
+QString EncoderController::ac4DialogueStemName() const {
+    return QFileInfo(QString::fromStdString(ac4_.dialogue_stem)).fileName();
+}
+
+void EncoderController::setAc4DialogueStem(const QUrl& file) {
+    if (busy_) {
+        return;
+    }
+    ac4_.dialogue_stem = file.toLocalFile().toStdString();
+    readAc4Stem();
+    emit planChanged();
+}
+
+void EncoderController::readAc4Stem() {
+    ac4_stem_.reset();
+    if (ac4_.dialogue_stem.empty()) {
+        return;
+    }
+    if (auto wav = iclforge::ac3::io::read_wav(ac4_.dialogue_stem)) {
+        ac4_stem_ = std::make_shared<const iclforge::ac3::io::WavData>(std::move(*wav));
+    }
+}
+
+QString EncoderController::ac4StemRefusal() const {
+    if (ac4_.dialogue_stem.empty()) {
+        return {};
+    }
+    if (!ac4_stem_) {
+        return QStringLiteral("The dialogue stem %1 could not be read as a WAV file.")
+            .arg(ac4DialogueStemName());
+    }
+    const auto& main = source_->wav;
+    if (ac4_stem_->channels.size() == main.channels.size() &&
+        ac4_stem_->sample_rate == main.sample_rate &&
+        ac4_stem_->frame_count() == main.frame_count()) {
+        return {};
+    }
+    return QStringLiteral(
+               "A dialogue stem has the first source's channels, rate and length (%1 "
+               "channels, %2 Hz, %3 samples); %4 has %5 channels, %6 Hz, %7 samples.")
+        .arg(main.channels.size())
+        .arg(main.sample_rate)
+        .arg(main.frame_count())
+        .arg(ac4DialogueStemName())
+        .arg(ac4_stem_->channels.size())
+        .arg(ac4_stem_->sample_rate)
+        .arg(ac4_stem_->frame_count());
 }
 
 void EncoderController::setAc4Sign(bool on) {
@@ -1428,11 +1653,13 @@ void EncoderController::setAc4DialogueCentre(bool on) {
     emit planChanged();
 }
 
-void EncoderController::setAc4DialogueMid(bool on) {
-    if (busy_ || on == ac4_.dialogue_mid) {
+void EncoderController::setAc4DialogueMethodIndex(int index) {
+    if (busy_ || index < 0 ||
+        static_cast<std::size_t>(index) >= forge_gui::kAc4DialogueMethods.size() ||
+        static_cast<std::size_t>(index) == ac4_.dialogue_method) {
         return;
     }
-    ac4_.dialogue_mid = on;
+    ac4_.dialogue_method = static_cast<std::size_t>(index);
     emit planChanged();
 }
 
@@ -1520,6 +1747,9 @@ QString EncoderController::ac4Refusal() const {
             ac4_, channels, static_cast<int>(source_->wav.sample_rate))) {
         return QStringLiteral("ac4-encode refuses this: %1.").arg(QString::fromStdString(*refused));
     }
+    if (const QString stem = ac4StemRefusal(); !stem.isEmpty()) {
+        return stem;
+    }
     for (const auto& extra : extra_sources_) {
         if (extra->wav.frame_count() != source_->wav.frame_count()) {
             return QStringLiteral(
@@ -1547,10 +1777,10 @@ QString EncoderController::ac4Refusal() const {
 }
 
 QString EncoderController::ac4TakeRefusal(bool live) const {
-    if (atmos_enabled_) {
+    if (atmos_enabled_ && !live) {
         return QStringLiteral(
-            "Objects from a capture device are written as E-AC-3, as forge live mode=atmos "
-            "does; pick Dolby Digital Plus, or turn objects off.");
+            "Record writes channels, not objects. Start a live session, which writes AC-4 objects, "
+            "or turn objects off.");
     }
     if (container_index_ == kContainerMatroska) {
         return QStringLiteral("Matroska registers no AC-4 codec ID; pick another container.");
@@ -1559,6 +1789,18 @@ QString EncoderController::ac4TakeRefusal(bool live) const {
         return QStringLiteral(
             "An MP4 file is written once the whole take is known. For a live session pick the "
             "fragmented MP4, or Record, which can write one.");
+    }
+    if (atmos_enabled_) {
+        // Objects read fewer of the page's settings than channels do.
+        if (const auto refused = forge_gui::ac4_object_settings_refusal(ac4_)) {
+            return QStringLiteral("forge refuses this: %1.").arg(QString::fromStdString(*refused));
+        }
+        if (!ac4_.crc) {
+            return QStringLiteral(
+                "A take in AC-4 has no option for frames without a CRC. Reset it on the AC-4 "
+                "page.");
+        }
+        return QString();
     }
     if (const auto unsupported = forge_gui::ac4_take_refusal(ac4_)) {
         return QStringLiteral("A take in AC-4 has no option for %1. Reset it on the AC-4 page.")
@@ -1569,6 +1811,12 @@ QString EncoderController::ac4TakeRefusal(bool live) const {
 
 QString EncoderController::ac4TakeTokens() const {
     QStringList tokens{QStringLiteral("codec=ac4")};
+    if (atmos_enabled_) {
+        for (const std::string& token : forge_gui::ac4_object_cli_tokens(ac4_, /*mp4=*/false)) {
+            tokens.append(QString::fromStdString(token));
+        }
+        return tokens.join(QLatin1Char(' '));
+    }
     if (bed_acmod_ == iclforge::ac3::Acmod::k1_0) {
         tokens.append(QStringLiteral("layout=mono"));
     } else if (bed_acmod_ == iclforge::ac3::Acmod::k3_2) {
@@ -2978,6 +3226,7 @@ void EncoderController::resetEncodeSettings() {
     // The AC-4 tab's choices are the same kind of setting, and `ac4-encode`'s own defaults are the
     // struct's.
     ac4_ = forge_gui::Ac4EncodeSettings{};
+    ac4_stem_.reset();
     emit planChanged();
     refreshRouting();
 }
@@ -2995,7 +3244,11 @@ int EncoderController::setAc4Option(const QString& key, const QString& value) {
         case forge_gui::Ac4OptionResult::kNotHeld:
             return 2;
     }
+    const bool other_stem = next.dialogue_stem != ac4_.dialogue_stem;
     ac4_ = next;
+    if (other_stem) {
+        readAc4Stem();
+    }
     emit planChanged();
     return 0;
 }
@@ -3852,15 +4105,22 @@ QString EncoderController::liveLegShapeName() const {
     if (atmos_enabled_) {
         return QStringLiteral("5.1");
     }
-    const auto cp = effectiveChannelPlan();
+    const auto cp = liveChannelPlan();
     return cp.bed_acmod == iclforge::ac3::Acmod::k3_2 && cp.bed_lfe
                ? QStringLiteral("5.1")
                : to_qstring(iclforge::ac3::analysis::layout_name(cp.bed_acmod, cp.bed_lfe));
 }
 
+plan::ChannelPlan EncoderController::liveChannelPlan() const {
+    return live_truehd_channels_ > 0 ? plan::resolve(truehd_receiver_plan(
+                                           iclforge::ac3::SampleRate::k48000,
+                                           static_cast<std::size_t>(live_truehd_channels_)))
+                                     : effectiveChannelPlan();
+}
+
 bool EncoderController::liveLegIsNarrower() const {
-    const auto cp = effectiveChannelPlan();
-    return plan::rendered_channel_count(cp) >
+    const auto cp = liveChannelPlan();
+    return (live_truehd_channels_ > 0 ? live_truehd_channels_ : plan::rendered_channel_count(cp)) >
            iclforge::ac3::fullbw_channel_count(cp.bed_acmod) + (cp.bed_lfe ? 1 : 0);
 }
 
@@ -4322,6 +4582,10 @@ QString EncoderController::outputSuffix() const {
     // the suffix follows the plan rather than the control.
     return to_qstring(plan::codec_suffix(
         atmos_enabled_ && codec_ != plan::Codec::kAc4 ? plan::Codec::kEac3 : codec_));
+}
+
+QString EncoderController::takeSuffix() const {
+    return take_truehd_ && container_index_ == 0 ? QStringLiteral("thd") : outputSuffix();
 }
 
 QString EncoderController::suggestedOutputName() const {
@@ -5430,6 +5694,47 @@ void EncoderController::setLiveWavSafetyCopy(bool on) {
     emit liveWavSafetyCopyChanged();
 }
 
+void EncoderController::setTakeTruehd(bool on) {
+    if (on == take_truehd_ || busy_) {
+        return;
+    }
+    take_truehd_ = on;
+    emit planChanged();
+}
+
+QString EncoderController::takeTruehdRefusal() const {
+    if (!take_truehd_) {
+        return QString();
+    }
+    if (atmos_enabled_) {
+        return QStringLiteral(
+            "A TrueHD take has the channels of the device, not objects. Turn objects off.");
+    }
+    if (container_index_ == kContainerMp4 || container_index_ == kContainerFmp4) {
+        return QStringLiteral(
+            "A TrueHD take has no MP4 form here. Pick a raw stream, Matroska, S/PDIF or MPEG-TS.");
+    }
+    return QString();
+}
+
+QString EncoderController::takeTruehdDeviceRefusal(
+    const iclforge::audio::DeviceInfo& device) const {
+    if (const QString why = takeTruehdRefusal(); !why.isEmpty()) {
+        return why;
+    }
+    if (device.channels < 1 || device.channels > 8) {
+        return QStringLiteral("\"%1\" has %2 channels; TrueHD takes one to eight.")
+            .arg(QString::fromStdString(device.name))
+            .arg(device.channels);
+    }
+    if (device.sample_rate != 44100 && device.sample_rate != 48000) {
+        return QStringLiteral("\"%1\" runs at %2 Hz; a TrueHD take needs 44.1 or 48 kHz.")
+            .arg(QString::fromStdString(device.name))
+            .arg(device.sample_rate);
+    }
+    return QString();
+}
+
 void EncoderController::setLivePositionScheme(const QString& scheme) {
     const bool known = scheme.isEmpty() || scheme == QLatin1String("osc") ||
                        scheme == QLatin1String("midi") || scheme == QLatin1String("gamepad");
@@ -5569,6 +5874,11 @@ void EncoderController::switchLiveLayout(const QString& presetName) {
         // property poke should not reach around the same rule.
         return;
     }
+    if (live_truehd_channels_ > 0) {
+        setStatus(QStringLiteral(
+            "A TrueHD session has the channels of the device, so it has no layout to change."));
+        return;
+    }
     if (live_writing_to_disk_) {
         setStatus(QStringLiteral("The take is being written to disk — stop the session and "
                                  "start a new take to change the layout."));
@@ -5583,7 +5893,8 @@ void EncoderController::switchLiveLayout(const QString& presetName) {
 
 std::unique_ptr<EncoderController::LiveOutputWriters> EncoderController::openLiveOutputWriters(
     const QString& path, bool write_to_disk, const iclforge::audio::DeviceInfo& device,
-    const std::optional<RecordingSink::Ac4Carriage>& ac4) {
+    const std::optional<RecordingSink::Ac4Carriage>& ac4,
+    const std::optional<RecordingSink::TruehdCarriage>& truehd) {
     if (!write_to_disk) {
         return nullptr;
     }
@@ -5607,16 +5918,17 @@ std::unique_ptr<EncoderController::LiveOutputWriters> EncoderController::openLiv
     // destination itself is touched now: a bad path is refused at this point,
     // exactly like a bad device choice already is, not discovered as a
     // mid-take failure minutes in.
-    if (ac4) {
-        writers->ac4_sink.emplace();
-        // startLiveSession has refused the containers an AC-4 take has no writer for.
+    if (ac4 || truehd) {
+        writers->take_sink.emplace();
+        // startLiveSession has refused the containers such a take has no writer for.
         const auto container = recording_sink_container(container_index_);
-        if (const auto problem = writers->ac4_sink->open(
+        if (const auto problem = writers->take_sink->open(
                 writers->path.toStdString(),
                 {.container = container.value_or(RecordingSink::Container::kElementary),
                  .sample_rate = device.sample_rate,
-                 .channels = 2,
-                 .ac4 = ac4});
+                 .channels = truehd ? int{device.channels} : 2,
+                 .ac4 = ac4,
+                 .truehd = truehd});
             !problem.empty()) {
             setStatus(QString::fromStdString(problem));
             emit encodeRefused(status_);
@@ -5670,7 +5982,8 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
     if (busy_ || recording_ || live_active_) {
         return;
     }
-    if (codec_ == plan::Codec::kAc4) {
+    const bool truehd = take_truehd_;
+    if (codec_ == plan::Codec::kAc4 && !truehd) {
         if (const QString why = ac4TakeRefusal(/*live=*/true); !why.isEmpty()) {
             setStatus(why);
             emit encodeRefused(status_);
@@ -5684,6 +5997,13 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
         return;
     }
     const auto device = devices_[static_cast<std::size_t>(captureDeviceIndex)];
+    if (truehd) {
+        if (const QString why = takeTruehdDeviceRefusal(device); !why.isEmpty()) {
+            setStatus(why);
+            emit encodeRefused(status_);
+            return;
+        }
+    }
     if (!to_sample_rate(device.sample_rate)) {
         setStatus(QStringLiteral("\"%1\" runs at %2 Hz; AC-3/E-AC-3 need 32, 44.1 or 48 kHz.")
                       .arg(QString::fromStdString(device.name))
@@ -5692,7 +6012,9 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
         return;
     }
 
-    auto p = takePlan(*to_sample_rate(device.sample_rate));
+    const auto p = truehd
+                       ? truehd_receiver_plan(*to_sample_rate(device.sample_rate), device.channels)
+                       : takePlan(*to_sample_rate(device.sample_rate));
     if (const auto bad = plan::validate(p)) {
         setStatus(to_qstring(plan::describe(*bad)));
         emit encodeRefused(status_);
@@ -5702,16 +6024,55 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
     // for how it describes its stream to the container; the session's own is
     // runLiveSession's.
     const bool ac4 = p.codec == plan::Codec::kAc4;
+    const bool ac4_objects = ac4 && atmos_enabled_;
+    if (ac4_objects && !iclforge::apps::ac4_objects_take_rate(device.sample_rate)) {
+        setStatus(QStringLiteral("\"%1\" runs at %2 Hz; AC-4 objects need 44.1 or 48 kHz.")
+                      .arg(QString::fromStdString(device.name))
+                      .arg(device.sample_rate));
+        emit encodeRefused(status_);
+        return;
+    }
     std::optional<RecordingSink::Ac4Carriage> ac4_take;
     if (ac4) {
         iclforge::apps::TakeEncoder probe;
-        if (const std::string why = probe.open(p); !why.empty()) {
+        std::string why;
+        if (ac4_objects) {
+            // As many as the session has with its second device, which is not open yet and may
+            // yet refuse: fewer objects ask less of the rate.
+            std::size_t inputs = device.channels;
+            if (live_selected_devices_.size() > 1) {
+                const auto second = static_cast<std::size_t>(live_selected_devices_[1]);
+                inputs += second < devices_.size() ? std::size_t{devices_[second].channels} : 0;
+            }
+            why = probe.open_objects(
+                forge_gui::ac4_objects_params(ac4_, device.sample_rate, bitrate_kbps_), {},
+                std::vector<iclforge::objects::oba::ObjectPlacement>(
+                    static_cast<std::size_t>(live_object_slots(inputs))));
+        } else {
+            why = probe.open(p);
+        }
+        if (!why.empty()) {
             setStatus(QStringLiteral("This session cannot be encoded: %1")
                           .arg(QString::fromStdString(why)));
             emit encodeRefused(status_);
             return;
         }
         ac4_take = iclforge::apps::ac4_carriage(probe);
+    }
+    std::optional<RecordingSink::TruehdCarriage> truehd_take;
+    if (truehd) {
+        iclforge::apps::TruehdTake probe;
+        if (const std::string why = probe.open(device.sample_rate, device.channels); !why.empty()) {
+            setStatus(QStringLiteral("This session cannot be encoded: %1")
+                          .arg(QString::fromStdString(why)));
+            emit encodeRefused(status_);
+            return;
+        }
+        truehd_take = probe.carriage();
+    }
+    if (truehd || live_truehd_channels_ > 0) {
+        live_truehd_channels_ = truehd ? int{device.channels} : 0;
+        emit planChanged();  // liveLegShapeName
     }
 
     const bool want_passthrough = receiverDeviceIndex >= 0;
@@ -5778,7 +6139,7 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
     // surfacing as a failure minutes into a take. After capture (not
     // before): a device failure needs no cleanup this way, since nothing
     // writer-side has been created yet for it to leave behind.
-    auto writers = openLiveOutputWriters(path, writeToDisk, device, ac4_take);
+    auto writers = openLiveOutputWriters(path, writeToDisk, device, ac4_take, truehd_take);
     if (writeToDisk && !writers) {
         if (live_capture2_) {
             live_capture2_->stop();
@@ -5794,14 +6155,22 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
     // decoder's gate is keyed, and forging that key is deliberately not
     // done), so an Atmos session's receiver leg is always just its 5.1 bed,
     // independent of what the device itself can bitstream.
+    //
+    // An AC-4 object session's receiver gets that same bed: no receiver takes
+    // AC-4 over IEC 61937 yet, and runLiveSession encodes the E-AC-3 objects
+    // beside the AC-4 ones, for the meters and for this leg.
+    //
+    // A TrueHD session's receiver takes the stream itself in MAT bursts where its output
+    // carries them, and else the AC-3 leg.
     const bool eac3 = atmos_enabled_ || p.codec == plan::Codec::kEac3;
     bool passthrough_ok = false;
     live_downmix_leg_ = false;
     if (want_passthrough) {
-        live_downmix_leg_ = wants_downmix_leg(eac3, ac4, receiver);
-        auto opened = open_live_passthrough(receiver, eac3 && !live_downmix_leg_, atmos_enabled_,
-                                            live_downmix_leg_, device.sample_rate,
-                                            channelShapeName(), liveLegShapeName());
+        const auto leg = receiver_leg(eac3, ac4 && !ac4_objects, truehd, receiver);
+        live_downmix_leg_ = leg.downmix;
+        auto opened = open_live_passthrough(
+            receiver, leg.format, atmos_enabled_, live_downmix_leg_, device.sample_rate,
+            truehd ? truehd_shape_name(device.channels) : channelShapeName(), liveLegShapeName());
         passthrough_ok = opened.ok;
         live_receiver_plan_text_ = opened.plan_text;
         if (passthrough_ok) {
@@ -5856,7 +6225,10 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
         // rather than re-deriving those cases here.
         const auto mstarted =
             msink->start(std::string{}, device.sample_rate,
-                         static_cast<std::uint16_t>(renderedChannelCount()));
+                         // AC-4 objects have no bed, and are rendered to 5.1.
+                         static_cast<std::uint16_t>(ac4_objects ? 6
+                                                    : truehd    ? int{device.channels}
+                                                                : renderedChannelCount()));
         if (mstarted) {
             monitor_ok = true;
             live_monitor_sink_ = std::move(msink);
@@ -5884,8 +6256,7 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
         // grow into; a device (or a master+slave pair) with more than eight
         // combined channels simply starts with all of them bound (see the
         // identity binding built below).
-        const int nobjects =
-            std::clamp(std::max<int>(8, static_cast<int>(combined_channels)), 8, 15);
+        const int nobjects = live_object_slots(combined_channels);
         if (object_count_ != nobjects) {
             // Whatever is here right now is a loaded file's own object
             // state (or a previous live session's, already the device's own
@@ -6016,6 +6387,11 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
     live_underruns_ = 0;
     live_latency_ms_ =
         2000.0 * static_cast<double>(iclforge::ac3::kSamplesPerFrame) / static_cast<double>(device.sample_rate);
+    if (truehd) {
+        // The restart interval its encoder fills before it hands over a unit.
+        live_latency_ms_ += 1000.0 * static_cast<double>(iclforge::apps::kTruehdTakeHeldSamples) /
+                            static_cast<double>(device.sample_rate);
+    }
     live_latency_measured_ = false;
     setBusy(true);
     // A real session - a take on disk or a receiver leg - lands in the run
@@ -6056,7 +6432,9 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                                        bool monitor, bool passthrough, bool write_to_disk,
                                        QString file_path,
                                        std::unique_ptr<LiveOutputWriters> writers) {
-    auto p = takePlan(*to_sample_rate(device.sample_rate));
+    const bool truehd = live_truehd_channels_ > 0;
+    auto p = truehd ? truehd_receiver_plan(*to_sample_rate(device.sample_rate), device.channels)
+                    : takePlan(*to_sample_rate(device.sample_rate));
     // Passthrough bursts are fixed-size per access unit, and a live session
     // has no "finished run" to summarize a variable rate against even when
     // nothing is listening on the passthrough leg - so a live session always
@@ -6065,10 +6443,14 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
     p.vbr = std::nullopt;
     const bool atmos = atmos_enabled_;
     const bool eac3 = atmos || p.codec == plan::Codec::kEac3;
-    const bool ac4 = p.codec == plan::Codec::kAc4;
+    const bool ac4 = !atmos && p.codec == plan::Codec::kAc4;
+    const std::optional<iclforge::apps::Ac4ObjectsParams> ac4_objects =
+        ac4Objects()
+            ? std::optional{forge_gui::ac4_objects_params(ac4_, device.sample_rate, bitrate_kbps_)}
+            : std::nullopt;
+    const std::uint32_t eac3_kbps = ac4_objects ? kAc4ObjectReceiverKbps : p.bitrate_kbps;
     const bool downmix_leg = live_downmix_leg_;
-    const std::uint32_t downmix_bitrate_kbps =
-        iclforge::ac3::clamp_to_legal_ac3_bitrate(p.bitrate_kbps);
+    const std::uint32_t downmix_bitrate_kbps = iclforge::ac3::clamp_to_legal_ac3_bitrate(eac3_kbps);
 
     // The master alone routes into the coded bed - see runLiveSession's own
     // design note (docs/forge/gui/live-session.md): route()'s panning model treats
@@ -6084,7 +6466,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
     std::optional<plan::ChannelPlan> cp;
     std::optional<plan::Routing> routing;
     if (!atmos) {
-        cp = effectiveChannelPlan();
+        cp = plan::resolve(p);
         routing = plan::route(*cp, device.channels, p.meta.cmixlev, p.meta.surmixlev);
         if (!routing) {
             live_capture_.reset();
@@ -6103,7 +6485,9 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
         for (const auto& name : names) {
             labels.append(QString::fromStdString(name));
         }
-        setLayout(cp->bed_acmod, cp->bed_lfe, labels, effectiveLabel(), coded, fedChannels());
+        setLayout(cp->bed_acmod, cp->bed_lfe, labels,
+                  truehd ? liveLegShapeName() : effectiveLabel(), coded,
+                  truehd ? routed_channels(*routing) : fedChannels());
     } else {
         const auto coded = plan::coded_channels(plan::LayoutId::k51);
         const auto names = plan::coded_channel_names(plan::LayoutId::k51);
@@ -6137,7 +6521,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
     // rate) is refused before the session goes live, the same "not a
     // mid-take failure minutes in" promise openLiveOutputWriters' own file
     // open already gives the destination path.
-    if (writers && writers->matroska) {
+    if (writers && writers->matroska && !writers->take_sink) {
         const int channels_for_track = renderedChannelCount();
         auto created = iclforge::containers::matroska::Writer::create(
             {.codec_id = std::string{eac3 ? iclforge::containers::matroska::kCodecEac3
@@ -6177,13 +6561,14 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
     // live session except via switchLiveLayout, which stops and restarts
     // the whole session rather than hot-swapping, so this never goes stale
     // mid-session.
-    const QString shape_name = channelShapeName();
+    const QString shape_name = truehd ? truehd_shape_name(device.channels) : channelShapeName();
     const QString leg_shape = liveLegShapeName();
 
-    jobs_.run([this, p, atmos, eac3, ac4, downmix_leg, downmix_bitrate_kbps, cp = std::move(cp),
-               routing = std::move(routing), nobjects, channels, channels2, combined_channels,
-               sample_rate, sample_rate2, monitor, passthrough, write_to_disk, file_path,
-               shape_name, leg_shape, device_name = QString::fromStdString(device.name),
+    jobs_.run([this, p, truehd, atmos, eac3, ac4, ac4_objects, eac3_kbps, downmix_leg,
+               downmix_bitrate_kbps, cp = std::move(cp), routing = std::move(routing), nobjects,
+               channels, channels2, combined_channels, sample_rate, sample_rate2, monitor,
+               passthrough, write_to_disk, file_path, shape_name, leg_shape,
+               device_name = QString::fromStdString(device.name),
                device2_name = device2 ? QString::fromStdString(device2->name) : QString(),
                has_device2 = device2.has_value(), writers = std::move(writers)]() mutable {
         // Heap-allocated: each of these carries a multi-KB internal history/
@@ -6199,18 +6584,42 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
         // or two. startLiveSession has opened one on this plan.
         iclforge::apps::TakeEncoder ac4_encoder;
         std::optional<iclforge::ac4::Decoder> ac4_monitor_decoder;
-        std::string ac4_problem;
+        std::string take_problem;
         if (ac4) {
-            ac4_problem = ac4_encoder.open(p);
+            take_problem = ac4_encoder.open(p);
             ac4_monitor_decoder.emplace();
+        }
+        // An AC-4 object session's monitor plays the objects of the stream itself, on the 5.1
+        // that startLiveSession opened it at.
+        std::optional<iclforge::apps::Ac4ObjectRenderer> ac4_monitor_objects;
+        if (ac4_objects) {
+            std::vector<iclforge::objects::oba::ObjectPlacement> initial(nobjects);
+            const auto snapshot = liveObjectSnapshot();
+            for (std::size_t i = 0; i < nobjects; ++i) {
+                const auto config = i < snapshot.size() ? snapshot[i] : ObjectConfig{};
+                initial[i] = {.position = {.x = config.x, .y = config.y, .z = config.z},
+                              .gain = 0.7 / std::sqrt(static_cast<double>(nobjects)),
+                              .lfe_send = 0.0};
+            }
+            take_problem = ac4_encoder.open_objects(*ac4_objects, {}, initial);
+            ac4_monitor_decoder.emplace();
+            ac4_monitor_objects.emplace(iclforge::ac4::DownmixTarget::k5X, sample_rate);
+        }
+        iclforge::apps::TruehdTake truehd_encoder;
+        std::optional<iclforge::apps::TruehdTakeMonitor> truehd_monitor_decoder;
+        std::optional<iclforge::containers::iec61937::MatPacker> mat_packer;
+        if (truehd) {
+            take_problem = truehd_encoder.open(sample_rate, channels);
+            truehd_monitor_decoder.emplace(channels);
+            mat_packer.emplace();
         }
         std::unique_ptr<iclforge::ac3::oba::AtmosEncoder> atmos_encoder;
         if (atmos) {
             atmos_encoder = std::make_unique<iclforge::ac3::oba::AtmosEncoder>(
                 iclforge::ac3::oba::AtmosConfig{.sample_rate = p.sample_rate,
-                                      .bitrate_kbps = p.bitrate_kbps,
-                                      .dialnorm = p.meta.dialnorm,
-                                      .num_bands_idx = 4},
+                                                .bitrate_kbps = eac3_kbps,
+                                                .dialnorm = p.meta.dialnorm,
+                                                .num_bands_idx = 4},
                 static_cast<int>(nobjects));
         }
         // positions=: seeded from whatever the room held at session start
@@ -6374,7 +6783,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
         bool latency_measured = false;
         std::chrono::steady_clock::time_point capture_done_at{};
 
-        while (ac4_problem.empty() && !stop_live_.load(std::memory_order_relaxed)) {
+        while (take_problem.empty() && !stop_live_.load(std::memory_order_relaxed)) {
             // switchLiveReceiver's handoff: claimed and cleared here, once
             // per frame period, on the only thread that ever calls submit()
             // on live_passthrough_sink_ - performing the close-old/open-new
@@ -6400,10 +6809,15 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                 bool receiver_eac3 = false;
                 bool new_leg_active = false;
                 if (switch_request->want_passthrough) {
-                    new_leg_active = wants_downmix_leg(eac3, ac4, switch_request->receiver);
-                    auto opened = open_live_passthrough(
-                        switch_request->receiver, eac3 && !new_leg_active, atmos, new_leg_active,
-                        sample_rate, shape_name, leg_shape);
+                    const auto leg = receiver_leg(eac3, ac4, truehd, switch_request->receiver);
+                    new_leg_active = leg.downmix;
+                    auto opened =
+                        open_live_passthrough(switch_request->receiver, leg.format, atmos,
+                                              new_leg_active, sample_rate, shape_name, leg_shape);
+                    if (truehd) {
+                        // A new link starts at the head of a MAT frame.
+                        mat_packer.emplace();
+                    }
                     plan_text = opened.plan_text;
                     if (opened.ok) {
                         new_ok = true;
@@ -6516,7 +6930,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
             n0 += static_cast<std::uint64_t>(iclforge::ac3::kSamplesPerFrame);
 
             std::vector<std::byte> unit_bytes;
-            std::vector<iclforge::apps::TakeEncoder::Unit> ac4_units;
+            std::vector<iclforge::apps::TakeEncoder::Unit> take_units;
             if (atmos) {
                 // Slot `ch` carries whichever capture channel
                 // slot_channels[ch] names - -1 (unbound, or the slot count
@@ -6598,6 +7012,17 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                 }
                 meter.process(bed_views);
                 unit_bytes = unit->bytes;
+                if (ac4_objects) {
+                    // The positions are the ones in force now: nobody knows where a hand or a
+                    // network source takes an object by the end of the AC-4 frame.
+                    auto units = ac4_encoder.encode_objects(std::span{object_views}.first(nobjects),
+                                                            std::span{placement}.first(nobjects));
+                    if (!units) {
+                        take_problem = std::move(units.error());
+                        break;
+                    }
+                    take_units = std::move(*units);
+                }
             } else {
                 for (int i = 0; i < iclforge::ac3::kSamplesPerFrame; ++i) {
                     const std::size_t base = static_cast<std::size_t>(i) * channels;
@@ -6608,13 +7033,22 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                 }
                 plan::render(*routing, chan_in, chan_out, iclforge::ac3::kSamplesPerFrame);
                 meter.process(chan_views);
-                if (ac4) {
-                    auto units = ac4_encoder.encode(chan_views);
+                if (truehd) {
+                    // The device's samples as they are; what is routed above is for the meters
+                    // and for a receiver's AC-3 leg.
+                    auto units = truehd_encoder.encode(interleaved);
                     if (!units) {
-                        ac4_problem = std::move(units.error());
+                        take_problem = std::move(units.error());
                         break;
                     }
-                    ac4_units = std::move(*units);
+                    take_units = std::move(*units);
+                } else if (ac4) {
+                    auto units = ac4_encoder.encode(chan_views);
+                    if (!units) {
+                        take_problem = std::move(units.error());
+                        break;
+                    }
+                    take_units = std::move(*units);
                 } else if (eac3) {
                     const auto unit = eac3_encoder->encode_access_unit(chan_views);
                     if (!unit) {
@@ -6632,9 +7066,17 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
 
             if (monitor) {
                 std::vector<std::vector<float>> to_play;
-                if (ac4) {
-                    for (const auto& unit : ac4_units) {
-                        if (auto pcm = decode_ac4_unit(*ac4_monitor_decoder, unit.bytes)) {
+                if (truehd) {
+                    for (const auto& unit : take_units) {
+                        if (auto pcm = truehd_monitor_decoder->decode(unit.bytes)) {
+                            to_play.push_back(std::move(*pcm));
+                        }
+                    }
+                } else if (ac4 || ac4_objects) {
+                    for (const auto& unit : take_units) {
+                        if (auto pcm = decode_ac4_unit(
+                                *ac4_monitor_decoder, unit.bytes,
+                                ac4_monitor_objects ? &*ac4_monitor_objects : nullptr)) {
                             to_play.push_back(std::move(*pcm));
                         }
                     }
@@ -6685,9 +7127,15 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                 // measuring_latency frame to try again.
                 if (measuring_latency && submitted) {
                     const auto submit_at = std::chrono::steady_clock::now();
-                    const auto measured_ms =
-                        std::chrono::duration<double, std::milli>(submit_at - capture_done_at)
-                            .count();
+                    // A TrueHD block starts with the sample its encoder has held longest.
+                    const double held_ms =
+                        truehd
+                            ? 1000.0 * static_cast<double>(iclforge::apps::kTruehdTakeHeldSamples) /
+                                  static_cast<double>(sample_rate)
+                            : 0.0;
+                    const auto measured_ms = held_ms + std::chrono::duration<double, std::milli>(
+                                                           submit_at - capture_done_at)
+                                                           .count();
                     latency_measured = true;
                     QMetaObject::invokeMethod(this, [this, measured_ms] {
                         live_latency_ms_ = measured_ms;
@@ -6698,7 +7146,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
             }
 
             if (passthrough) {
-                std::optional<std::vector<std::byte>> burst;
+                std::vector<std::vector<std::byte>> bursts;
                 if (leg_active) {
                     // The capped receiver leg: an independent AC-3 5.1
                     // encode of the main plan's ALREADY-COMPUTED bed - see
@@ -6714,25 +7162,31 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                     if (leg_frame) {
                         const auto wrapped = iclforge::containers::iec61937::wrap_frame(*leg_frame);
                         if (wrapped) {
-                            burst = *wrapped;
+                            bursts.push_back(*wrapped);
+                        }
+                    }
+                } else if (truehd) {
+                    for (const auto& unit : take_units) {
+                        if (auto packed = mat_packer->push(unit.bytes)) {
+                            std::ranges::move(*packed, std::back_inserter(bursts));
                         }
                     }
                 } else if (eac3) {
                     auto packed = eac3_packer.push(unit_bytes);
                     if (packed && *packed) {
-                        burst = std::move(**packed);
+                        bursts.push_back(std::move(**packed));
                     }
                 } else {
                     const auto wrapped = iclforge::containers::iec61937::wrap_frame(unit_bytes);
                     if (wrapped) {
-                        burst = *wrapped;
+                        bursts.push_back(*wrapped);
                     }
                 }
-                if (burst) {
+                for (const auto& burst : bursts) {
                     bool leg_submitted = false;
-                    while (!(leg_submitted = live_passthrough_sink_->submit(*burst)) &&
-                          !stop_live_.load(std::memory_order_relaxed) &&
-                          live_passthrough_sink_->running()) {
+                    while (!(leg_submitted = live_passthrough_sink_->submit(burst)) &&
+                           !stop_live_.load(std::memory_order_relaxed) &&
+                           live_passthrough_sink_->running()) {
                         std::this_thread::sleep_for(std::chrono::milliseconds(4));
                     }
                     if (!leg_submitted && !live_passthrough_sink_->running()) {
@@ -6741,6 +7195,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                             "The receiver stopped accepting the bitstream - it may have "
                             "been disconnected, switched off, or switched to a different "
                             "input.");
+                        break;
                     }
                 }
             }
@@ -6750,14 +7205,14 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
             }
 
             if (write_to_disk && writers) {
-                if (writers->ac4_sink) {
-                    for (const auto& unit : ac4_units) {
-                        ac4_problem = writers->ac4_sink->push(unit.bytes, unit.sync);
-                        if (!ac4_problem.empty()) {
+                if (writers->take_sink) {
+                    for (const auto& unit : take_units) {
+                        take_problem = writers->take_sink->push(unit.bytes, unit.sync);
+                        if (!take_problem.empty()) {
                             break;
                         }
                     }
-                    if (!ac4_problem.empty()) {
+                    if (!take_problem.empty()) {
                         break;
                     }
                 } else if (writers->fmp4) {
@@ -6799,7 +7254,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                     writers->stream.write(reinterpret_cast<const char*>(unit_bytes.data()),
                                           static_cast<std::streamsize>(unit_bytes.size()));
                 }
-                frames_written += writers->ac4_sink ? ac4_units.size() : 1;
+                frames_written += writers->take_sink ? take_units.size() : 1;
                 if (writers->wav_safety) {
                     // The raw captured PCM, in the device's own channel
                     // order, before any routing or encoding - a safety net
@@ -6813,8 +7268,8 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                     // fMP4 has no long-lived stream to flush - each segment
                     // and manifest is a complete file, written and closed as
                     // it is produced - so `stream` was never opened for it.
-                    // The AC-4 sink keeps its own file.
-                    if (!writers->fmp4 && !writers->ac4_sink) {
+                    // The take sink keeps its own file.
+                    if (!writers->fmp4 && !writers->take_sink) {
                         writers->stream.flush();
                     }
                     if (writers->wav_safety) {
@@ -6895,30 +7350,30 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
         if (problem.isEmpty() && !fmp4_error.isEmpty()) {
             problem = fmp4_error;
         }
-        if (problem.isEmpty() && !ac4_problem.empty()) {
-            problem = QString::fromStdString(ac4_problem);
+        if (problem.isEmpty() && !take_problem.empty()) {
+            problem = QString::fromStdString(take_problem);
         }
         if (write_to_disk && writers) {
-            if (writers->ac4_sink) {
-                // The frames the encoder's delay still holds, unless the take ended on
+            if (writers->take_sink) {
+                // What the encoder still holds, unless the take ended on
                 // an encoder or a disk that failed.
-                if (ac4_problem.empty()) {
-                    auto rest = ac4_encoder.flush();
+                if (take_problem.empty()) {
+                    auto rest = truehd ? truehd_encoder.flush() : ac4_encoder.flush();
                     if (rest) {
                         for (const auto& unit : *rest) {
-                            ac4_problem = writers->ac4_sink->push(unit.bytes, unit.sync);
-                            if (!ac4_problem.empty()) {
+                            take_problem = writers->take_sink->push(unit.bytes, unit.sync);
+                            if (!take_problem.empty()) {
                                 break;
                             }
                             ++frames_written;
                         }
                     } else {
-                        ac4_problem = std::move(rest.error());
+                        take_problem = std::move(rest.error());
                     }
                 }
-                const std::string closed = writers->ac4_sink->close();
+                const std::string closed = writers->take_sink->close();
                 if (problem.isEmpty()) {
-                    problem = QString::fromStdString(ac4_problem.empty() ? closed : ac4_problem);
+                    problem = QString::fromStdString(take_problem.empty() ? closed : take_problem);
                 }
             } else if (writers->fmp4) {
                 // Flushes the trailing partial fragment and rewrites the
@@ -6952,7 +7407,7 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                                           static_cast<std::streamsize>(tail.size()));
                 }
             }
-            if (!writers->fmp4 && !writers->ac4_sink) {
+            if (!writers->fmp4 && !writers->take_sink) {
                 writers->stream.flush();
                 writers->stream.close();
             }
@@ -6998,6 +7453,10 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
             live_second_device_name_.clear();
             live_drift_ppm_ = 0.0;
             live_downmix_leg_ = false;
+            if (live_truehd_channels_ > 0) {
+                live_truehd_channels_ = 0;
+                emit planChanged();
+            }
             live_positions_active_ = false;
             {
                 const std::lock_guard lock(live_object_mutex_);
@@ -7077,7 +7536,8 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
         emit encodeRefused(status_);
         return;
     }
-    if (codec_ == plan::Codec::kAc4) {
+    const bool truehd = take_truehd_;
+    if (codec_ == plan::Codec::kAc4 && !truehd) {
         if (const QString why = ac4TakeRefusal(/*live=*/false); !why.isEmpty()) {
             setStatus(why);
             emit encodeRefused(status_);
@@ -7085,6 +7545,13 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
         }
     }
     const auto device = devices_[static_cast<std::size_t>(deviceIndex)];
+    if (truehd) {
+        if (const QString why = takeTruehdDeviceRefusal(device); !why.isEmpty()) {
+            setStatus(why);
+            emit encodeRefused(status_);
+            return;
+        }
+    }
     const auto rate = to_sample_rate(device.sample_rate);
     if (!rate) {
         setStatus(QStringLiteral("\"%1\" runs at %2 Hz; AC-3 needs 32, 44.1 or 48 kHz. "
@@ -7099,9 +7566,10 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
     // A capture endpoint is a source like any other, so it goes through the
     // same plan: whatever the microphone delivers is routed onto whatever
     // layout is selected, in whichever codec.
-    const plan::Plan p = takePlan(*rate);
-    const auto cp = effectiveChannelPlan();
-    const auto label = effectiveLabel();
+    // A TrueHD take routes nothing, and this plan is what its meters show.
+    const plan::Plan p = truehd ? truehd_receiver_plan(*rate, device.channels) : takePlan(*rate);
+    const auto cp = plan::resolve(p);
+    const auto label = truehd ? to_qstring(plan::layout(p.layout).label) : effectiveLabel();
     auto routing = plan::route(cp, device.channels, p.meta.cmixlev, p.meta.surmixlev);
     if (!routing) {
         setStatus(QStringLiteral("\"%1\" delivers %2 channels — %3")
@@ -7160,16 +7628,10 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
     const auto coded = plan::coded_channels(cp);
     const auto names = plan::coded_channel_names(cp);
     QStringList labels;
-    std::vector<bool> fed(names.size(), false);
     for (const auto& name : names) {
         labels.append(QString::fromStdString(name));
     }
-    for (int c = 0; c < routing->coded_channels; ++c) {
-        for (int s = 0; s < routing->source_channels && !fed[static_cast<std::size_t>(c)]; ++s) {
-            fed[static_cast<std::size_t>(c)] = routing->at(c, s) != 0.0;
-        }
-    }
-    setLayout(cp.bed_acmod, cp.bed_lfe, labels, label, coded, fed);
+    setLayout(cp.bed_acmod, cp.bed_lfe, labels, label, coded, routed_channels(*routing));
     setMetering(true);
     clearClipLatches();
     setStatus(QStringLiteral("Recording from %1…").arg(QString::fromStdString(device.name)));
@@ -7178,7 +7640,7 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
     const auto sample_rate = capture_->sample_rate();
     const bool eac3 = p.codec == plan::Codec::kEac3;
 
-    jobs_.run([this, path, p, routing = *routing, channels, sample_rate, cp, eac3, ac4]() {
+    jobs_.run([this, path, p, routing = *routing, channels, sample_rate, cp, eac3, ac4, truehd]() {
         const auto coded_count = static_cast<std::size_t>(routing.coded_channels);
         // Heap-allocated, not stack: each carries a multi-KB internal history
         // buffer, and both together pushed this lambda's stack frame well
@@ -7195,6 +7657,12 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
             if (problem.isEmpty()) {
                 ac4_take = iclforge::apps::ac4_carriage(ac4_encoder);
             }
+        }
+        iclforge::apps::TruehdTake truehd_encoder;
+        std::optional<RecordingSink::TruehdCarriage> truehd_take;
+        if (truehd) {
+            problem = QString::fromStdString(truehd_encoder.open(sample_rate, channels));
+            truehd_take = truehd_encoder.carriage();
         }
         iclforge::ac3::analysis::LevelMeter meter{cp.bed_acmod, cp.bed_lfe, sample_rate,
                                         static_cast<int>(coded_count)};
@@ -7213,18 +7681,20 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
         const bool container_eac3 = atmos_enabled_ || codec_ == plan::Codec::kEac3;
         RecordingSink sink;
         if (problem.isEmpty() && sink_container) {
-            problem = QString::fromStdString(
-                sink.open(path.toStdString(), {.container = *sink_container,
-                                               .eac3 = container_eac3,
-                                               .sample_rate = sample_rate,
-                                               .channels = plan::rendered_channel_count(cp),
-                                               .ac4 = ac4_take}));
+            problem = QString::fromStdString(sink.open(
+                path.toStdString(),
+                {.container = *sink_container,
+                 .eac3 = container_eac3,
+                 .sample_rate = sample_rate,
+                 .channels = truehd ? static_cast<int>(channels) : plan::rendered_channel_count(cp),
+                 .ac4 = ac4_take,
+                 .truehd = truehd_take}));
         }
         std::vector<std::vector<std::byte>> frames;
         // A plain MP4 take of AC-4, whose samples are the raw frames.
         std::vector<iclforge::ac4::EncodedFrame> ac4_frames;
-        std::size_t ac4_written = 0;
-        const auto keep_ac4 = [&](std::span<const iclforge::apps::TakeEncoder::Unit> units) {
+        std::size_t units_written = 0;
+        const auto keep_units = [&](std::span<const iclforge::apps::TakeEncoder::Unit> units) {
             for (const auto& unit : units) {
                 if (sink_container) {
                     if (const std::string why = sink.push(unit.bytes, unit.sync); !why.empty()) {
@@ -7238,7 +7708,7 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
                                               .iframe = unit.sync});
                     }
                 }
-                ++ac4_written;
+                ++units_written;
             }
         };
         std::size_t encoded = 0;
@@ -7285,13 +7755,14 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
             plan::render(routing, in, out, iclforge::ac3::kSamplesPerFrame);
             meter.process(views);
 
-            if (ac4) {
-                const auto units = ac4_encoder.encode(views);
+            if (ac4 || truehd) {
+                const auto units =
+                    truehd ? truehd_encoder.encode(interleaved) : ac4_encoder.encode(views);
                 if (!units) {
                     problem = QString::fromStdString(units.error());
                     break;
                 }
-                keep_ac4(*units);
+                keep_units(*units);
                 if (!problem.isEmpty()) {
                     break;
                 }
@@ -7337,10 +7808,10 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
             });
         }
 
-        if (ac4 && problem.isEmpty()) {
-            // The frames the encoder's delay still holds.
-            if (const auto rest = ac4_encoder.flush()) {
-                keep_ac4(*rest);
+        if ((ac4 || truehd) && problem.isEmpty()) {
+            // What the encoder still holds.
+            if (const auto rest = truehd ? truehd_encoder.flush() : ac4_encoder.flush()) {
+                keep_units(*rest);
             } else {
                 problem = QString::fromStdString(rest.error());
             }
@@ -7375,7 +7846,7 @@ void EncoderController::startRecording(int deviceIndex, const QUrl& url) {
             totals[ch].clipped = stats.clipped_samples > 0;
         }
 
-        const auto count = ac4 ? ac4_written : encoded;
+        const auto count = ac4 || truehd ? units_written : encoded;
         QMetaObject::invokeMethod(this, [this, count, problem, totals = std::move(totals)] {
             const auto stats = capture_->stats();
             capture_->stop();
@@ -7874,6 +8345,13 @@ void EncoderController::removeSource(int index) {
         ac4_.substreams.erase(ac4_.substreams.begin() + index);
     }
     for (auto& presentation : ac4_.presentations) {
+        // Its gain is the one at its place in the list.
+        for (std::size_t at = presentation.gains_db.size(); at-- > 0;) {
+            if (at < presentation.substreams.size() && presentation.substreams[at] == index + 1) {
+                presentation.gains_db.erase(presentation.gains_db.begin() +
+                                            static_cast<std::ptrdiff_t>(at));
+            }
+        }
         std::erase(presentation.substreams, index + 1);
         for (int& number : presentation.substreams) {
             number -= number > index + 1 ? 1 : 0;
@@ -8720,9 +9198,9 @@ void EncoderController::encodeAc4(const QString& path) {
                                               : QString::fromStdString(forge_gui::ac4_source_layout(
                                                     settings, sources.front().size()));
     jobs_.run([this, path, settings, mp4, kbps, sample_rate, layout, signer = ac4Signer(),
-               sources = std::move(sources)] {
+               stem = ac4_stem_, sources = std::move(sources)] {
         const Ac4Outcome outcome =
-            encode_ac4_file(path, settings, sources, sample_rate, kbps, mp4, signer);
+            encode_ac4_file(path, settings, sources, stem.get(), sample_rate, kbps, mp4, signer);
         QMetaObject::invokeMethod(this, [this, outcome, layout, kbps] {
             const bool ok = outcome.problem.isEmpty();
             setBusy(false);

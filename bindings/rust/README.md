@@ -21,7 +21,7 @@ You need these tools on `PATH`:
 - A C++23 compiler
 - libclang, for bindgen. If bindgen does not find it, set `LIBCLANG_PATH`. On Windows, it is next to `clang.exe`.
 
-You do not need vcpkg. `build.rs` builds the C API with AC-4 and TrueHD, and without the programs, the tests and the containers. CMake downloads {fmt} if necessary (`cmake/Fmt.cmake`).
+You do not need vcpkg. `build.rs` builds the C API with AC-4, TrueHD and the containers, and without the programs and the tests. CMake downloads {fmt} if necessary (`cmake/Fmt.cmake`).
 
 ```bash
 cargo build --workspace
@@ -47,6 +47,8 @@ This is only for development. If you distribute an application, you must include
 | `atmos` | `AtmosEncoder`, `AtmosConfig`, `ObjectPlacement` |
 | `iclforge::ac4` | `Encoder`, `EncoderConfig`, `Decoder`, `DecodedFrame`, with objects, substreams and presentations |
 | `truehd` | `probe`, `scan`, `ScannedStream`, `Decoder`, `Decoded`, `Encoder`, `EncoderConfig`, `AtmosConfig`, `edit_channel_meaning` |
+| `metadata` | `BsiInfo`, `MixMetadata`, `AlternateBsi`, `edit_stream`, `insert_stream`, `read_frame` |
+| `containers`, `iec61937` | `mux`, `Muxer`, `demux`, `Demuxer`, `BurstPacker`, `unwrap` |
 | `iclforge::lyrics` | Lyrics with times |
 | `stream` | `split_frames`, `split_access_units`, `stream_bsid`, `scan`, `ScannedStream` |
 | `meter` | `LoudnessMeter`, `dialnorm_from_lkfs` |
@@ -62,6 +64,8 @@ To make a configuration, start with `Default::default()`, and then change the fi
 | Karaoke and lyrics | `tests/karaoke.rs` | It uses the karaoke examples of the repository. |
 | `stream` | `tests/completeness.rs`, `tests/atmos_meter_stream.rs` | The results are slices of your buffer, so the compiler makes sure that the buffer stays valid. |
 | TrueHD | `tests/truehd_api.rs` | It compares all the files of `testdata/truehd` with the strict decode of FFmpeg. With `ICLFORGE_FORGE`, it also compares them with `forge decode`. It encodes and decodes at each width. |
+| Metadata, variable bit rate, short frames | `tests/metadata.rs` | Each field goes through an encoder and a decoder. The edits decode again. |
+| Containers and bursts | `tests/containers.rs` | It writes and reads each container, whole and in pieces, and reads an encrypted file of `testdata/protected`. |
 | AC-4 channels | `tests/ac4_roundtrip.rs` | Stereo and 5.1, damaged frames, `Toc` and `sync_frame`. There is no test of the concealment report and the loudness metadata. |
 | AC-4 objects | `tests/ac4_objects.rs` | The object substream, the lists of I-frames and the changes of the metadata |
 | AC-4 presentations | `tests/ac4_presentations.rs` | The metadata groups, the substreams, the presentations, the EMDF payloads and a dialogue signal |

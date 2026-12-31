@@ -36,6 +36,11 @@
     <uses-feature
         android:name="android.hardware.gamepad"
         android:required="false" />
+    <!-- A MIDI device can place the objects (ControlInputs.kt), and the demo is complete without
+         one. -->
+    <uses-feature
+        android:name="android.software.midi"
+        android:required="false" />
 
     <application
         android:allowBackup="false"

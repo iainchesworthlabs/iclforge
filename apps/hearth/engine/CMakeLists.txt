@@ -39,17 +39,19 @@ add_library(hearth_engine STATIC
 target_include_directories(hearth_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(hearth_engine PUBLIC cxx_std_23)
 
-# src/native_log_sink.hpp's one function, exactly one platform/<os>/*.cpp
-# defining it, no #ifdef selecting between them - the same shape
+# src/native_log_sink.hpp's one function and src/file_source.hpp's, exactly one
+# platform/<os>/*.cpp defining each, no #ifdef selecting between them - the same shape
 # apps/crucible/engine/src/platform_services.hpp's own comment states for
 # platform_session_monitor(). Windows' is the only one that needs
 # <windows.h>, hence the same WIN32_LEAN_AND_MEAN/NOMINMAX pair Crucible's
 # own WIN32 block already sets.
 if(WIN32)
-    target_sources(hearth_engine PRIVATE src/platform/windows/native_log_sink.cpp)
+    target_sources(hearth_engine PRIVATE src/platform/windows/file_source.cpp
+                                            src/platform/windows/native_log_sink.cpp)
     target_compile_definitions(hearth_engine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 else()
-    target_sources(hearth_engine PRIVATE src/platform/posix/native_log_sink.cpp)
+    target_sources(hearth_engine PRIVATE src/platform/posix/file_source.cpp
+                                            src/platform/posix/native_log_sink.cpp)
 endif()
 
 # The pairing records are a key ring for libs/sendspin's server sessions, which
@@ -86,6 +88,7 @@ endif()
 # take it up too.
 target_sources(hearth_engine PRIVATE
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/associated_mix.cpp"
+    "${PROJECT_SOURCE_DIR}/apps/shared/media/src/coded_stream.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/probe_json.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/stream_playback.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/truehd_stream.cpp"

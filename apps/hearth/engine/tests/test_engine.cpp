@@ -888,3 +888,47 @@ TEST_CASE("engine: set_layout while playing reopens the output at the new width,
         return final_status.state == TransportState::kStopped && !state->is_open();
     }));
 }
+
+TEST_CASE("engine: an item that is removed gives up its source", "[hearth][concurrency]") {
+    // A file's source keeps the file open. Each one the loader gives out is watched here: the item
+    // that plays, and the next one, which is opened ahead of its turn.
+    const std::vector<std::byte> stream = eac3_stream(400);
+    std::mutex mutex;
+    std::vector<std::weak_ptr<iclforge::hearth::ByteSource>> given;
+    const ItemLoader loader =
+        [&](const std::string& /*path*/) -> std::expected<LoadedItem, std::string> {
+        auto source = std::make_shared<iclforge::apps::MemoryByteSource>(stream);
+        const std::scoped_lock lock(mutex);
+        given.push_back(source);
+        return LoadedItem{.source = std::move(source)};
+    };
+    const auto open_sources = [&] {
+        const std::scoped_lock lock(mutex);
+        return std::ranges::count_if(given, [](const auto& source) { return !source.expired(); });
+    };
+    auto state = std::make_shared<ClockedDevice::State>();
+    const auto layout = iclforge::render::OutputLayout::parse("2.0");
+    REQUIRE(layout.has_value());
+    Engine engine{std::make_unique<ClockedDevice>(state), loader, *layout,
+                  iclforge::hearth::DecoderSettings{},
+                  EngineTiming{.period = 1ms, .budget = 4800}};
+    const ClockThread clock{state, 480};
+
+    engine.add({item("a"), item("b")});
+    engine.play();
+    REQUIRE(eventually([&] { return state->heard_so_far() > 0; }));
+    CHECK(open_sources() >= 1);
+
+    SECTION("removed after a stop") {
+        engine.stop();
+        engine.remove(0);
+        engine.remove(0);
+    }
+    SECTION("removed while it plays") {
+        engine.remove(1);
+        engine.remove(0);
+    }
+    engine.sync();
+    CHECK(engine.status().queue.empty());
+    CHECK(open_sources() == 0);
+}

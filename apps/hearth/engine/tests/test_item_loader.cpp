@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "platform/process.hpp"
@@ -227,7 +228,7 @@ TEST_CASE("item loader: a raw stream is read byte for byte", "[hearth][item-load
     const std::vector<std::byte> stream = ac3_stream(kFrames);
     const auto loaded = load(folder.write("raw.ac3", stream));
     REQUIRE(loaded.has_value());
-    CHECK(loaded->bytes == stream);
+    CHECK(stream_of(*loaded) == stream);
     CHECK(loaded->skip_samples == 0);
     CHECK_FALSE(loaded->play_samples.has_value());
     CHECK(loaded->note.empty());
@@ -240,7 +241,7 @@ TEST_CASE("item loader: an MP4 holding AC-3 is read as its elementary stream",
     const std::vector<std::byte> stream = ac3_stream(kFrames);
     const auto loaded = load(folder.write("movie.mp4", in_mp4(stream)));
     REQUIRE(loaded.has_value());
-    CHECK(loaded->bytes == stream);
+    CHECK(stream_of(*loaded) == stream);
     CHECK(loaded->container.kind == ContainerKind::kMp4);
     CHECK(loaded->container.codec_id == iclforge::containers::mp4::kCodecAc3);
     CHECK(loaded->container.sample_rate == 48000);
@@ -253,7 +254,7 @@ TEST_CASE("item loader: an MP4 holding E-AC-3 is read as its elementary stream",
     const std::vector<std::byte> stream = eac3_stream(kFrames);
     const auto loaded = load(folder.write("movie.mp4", in_mp4(stream)));
     REQUIRE(loaded.has_value());
-    CHECK(loaded->bytes == stream);
+    CHECK(stream_of(*loaded) == stream);
     CHECK(loaded->container.kind == ContainerKind::kMp4);
     CHECK(loaded->container.codec_id == iclforge::containers::mp4::kCodecEac3);
 }
@@ -264,7 +265,7 @@ TEST_CASE("item loader: a Matroska file holding AC-3 is read as its elementary s
     const std::vector<std::byte> stream = ac3_stream(kFrames);
     const auto loaded = load(folder.write("show.mkv", in_mkv(stream)));
     REQUIRE(loaded.has_value());
-    CHECK(loaded->bytes == stream);
+    CHECK(stream_of(*loaded) == stream);
     CHECK(loaded->container.kind == ContainerKind::kMatroska);
     CHECK(loaded->container.codec_id == iclforge::containers::matroska::kCodecAc3);
 }
@@ -297,7 +298,7 @@ TEST_CASE("item loader: a Matroska file's codec delay is left out of what the it
         const std::string path = folder.write("delay.mkv", file);
         const auto loaded = load(path);
         REQUIRE(loaded.has_value());
-        CHECK(loaded->bytes == stream);
+        CHECK(stream_of(*loaded) == stream);
         CHECK(loaded->skip_samples == 256);
         CHECK_FALSE(loaded->play_samples.has_value());
         CHECK(loaded->note.empty());
@@ -322,7 +323,7 @@ TEST_CASE("item loader: a Transport Stream holding AC-3 is read as its elementar
     const std::vector<std::byte> stream = ac3_stream(kFrames);
     const auto loaded = load(folder.write("capture.ts", in_ts(stream)));
     REQUIRE(loaded.has_value());
-    CHECK(loaded->bytes == stream);
+    CHECK(stream_of(*loaded) == stream);
     CHECK(loaded->container.kind == ContainerKind::kMpegTs);
 }
 
@@ -349,13 +350,13 @@ TEST_CASE("item loader: a container is told by its bytes, not its name", "[heart
     // An MP4 named like a raw stream is still demuxed ...
     const auto disguised = load(folder.write("disguised.ac3", in_mp4(stream)));
     REQUIRE(disguised.has_value());
-    CHECK(disguised->bytes == stream);
+    CHECK(stream_of(*disguised) == stream);
     CHECK(disguised->container.kind == ContainerKind::kMp4);
 
     // ... and a raw stream named like a container is not.
     const auto plain = load(folder.write("plain.mkv", stream));
     REQUIRE(plain.has_value());
-    CHECK(plain->bytes == stream);
+    CHECK(stream_of(*plain) == stream);
     CHECK(plain->container.kind == ContainerKind::kUnknown);
 }
 
@@ -522,12 +523,44 @@ TEST_CASE("item loader: a bare TrueHD or MLP file is not read into memory, whate
     REQUIRE(mlp.has_value());
     CHECK(mlp->truehd);
     CHECK(mlp->source != nullptr);
-    // The same file under AC-3 syncframes is still read whole.
+    // AC-3 is told from it, and is not read into memory either.
     const auto ac3 = load(folder.write("plain.ac3", ac3_stream(kFrames)));
     REQUIRE(ac3.has_value());
     CHECK_FALSE(ac3->truehd);
-    CHECK(ac3->source == nullptr);
-    CHECK_FALSE(ac3->bytes.empty());
+    CHECK(ac3->source != nullptr);
+    CHECK(ac3->bytes.empty());
+}
+
+// Hearth held an AC-3, E-AC-3 or AC-4 track in memory until 1.0.0, a film's 300 MB included. Every
+// file but a transport stream is read as it plays.
+TEST_CASE("item loader: a track is read where it lies, and only a transport stream is held",
+          "[hearth][item-loader]") {
+    const Folder folder;
+    const std::vector<std::byte> eac3 = eac3_stream(kFrames);
+    const auto scanned = iclforge::ac3::io::scan(eac3);
+    REQUIRE(scanned.has_value());
+    const std::array<mt::Track, 1> tracks{
+        mt::Track{.codec = mt::Codec::kEac3, .units = scanned->access_units}};
+    for (const Remux& remux : kRemuxes) {
+        CAPTURE(remux.file_name);
+        const auto loaded = load(folder.write(remux.file_name, remux.build(tracks)));
+        REQUIRE(loaded.has_value());
+        CHECK((loaded->source != nullptr) == (remux.kind != ContainerKind::kMpegTs));
+        CHECK(loaded->bytes.empty() == (remux.kind != ContainerKind::kMpegTs));
+        CHECK(stream_of(*loaded) == eac3);
+        CHECK(iclforge::hearth::read_item_bytes(*loaded) == eac3);
+    }
+
+    // A bare file with cut ends is a part of the file, and says what is left out.
+    std::vector<std::byte> cut(eac3.begin() + 7, eac3.end() - 9);
+    const auto loaded = load(folder.write("cut.ec3", cut));
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->source != nullptr);
+    const auto kept = iclforge::apps::keep_whole_frames(cut);
+    REQUIRE(kept.skipped > 0);
+    REQUIRE(kept.dropped > 0);
+    CHECK(stream_of(*loaded) == cut);
+    CHECK(loaded->note == iclforge::apps::cut_ends_note(kept));
 }
 
 TEST_CASE("item loader: a file with E-AC-3 first still plays the E-AC-3 track",
@@ -546,7 +579,7 @@ TEST_CASE("item loader: a file with E-AC-3 first still plays the E-AC-3 track",
     for (const Remux& remux : kRemuxes) {
         const auto loaded = load(folder.write(remux.file_name, remux.build(tracks)));
         REQUIRE(loaded.has_value());
-        CHECK(loaded->bytes == eac3);
+        CHECK(stream_of(*loaded) == eac3);
     }
 }
 
@@ -574,7 +607,7 @@ TEST_CASE("item loader: a remux offers its compressed track, and a file without 
         const auto other = both->compressed_track();
         REQUIRE(other.has_value());
         CHECK_FALSE(other->truehd);
-        CHECK(other->bytes == eac3);
+        CHECK(stream_of(*other) == eac3);
         CHECK_FALSE(other->compressed_track);
 
         // A Session asked for the compressed track plays it, and one not asked plays the TrueHD.
@@ -628,12 +661,12 @@ TEST_CASE("item loader: an audio track asked for by its id is the one read", "[h
         CHECK_FALSE(truehd->compressed_track);
         const auto second = loader(path, first + 1);
         REQUIRE(second.has_value());
-        CHECK(second->bytes == eac3);
+        CHECK(stream_of(*second) == eac3);
         CHECK(second->container.track == first + 1);
         CHECK(second->container.other_tracks.size() == 2);
         const auto third = loader(path, first + 2);
         REQUIRE(third.has_value());
-        CHECK(third->bytes == ac3);
+        CHECK(stream_of(*third) == ac3);
 
         const auto absent = loader(path, first + 3);
         REQUIRE_FALSE(absent.has_value());
@@ -647,4 +680,22 @@ TEST_CASE("item loader: an audio track asked for by its id is the one read", "[h
         CHECK(session->facts().codec == iclforge::hearth::ItemCodec::kAc3);
         CHECK_FALSE(session->has_compressed_track());
     }
+}
+
+TEST_CASE("item loader: a file can be deleted while its item is open", "[hearth][item-loader]") {
+    // The window's stop and remove return before the engine's thread has let go of the item, so a
+    // file that is open must not refuse to go (file_source.hpp). Windows refuses unless the file
+    // was opened for it.
+    const Folder folder;
+    const std::vector<std::byte> stream = eac3_stream(kFrames);
+    const std::string path = folder.write("open.ec3", stream);
+    const auto item = load(path);
+    REQUIRE(item.has_value());
+    REQUIRE(item->source != nullptr);
+
+    std::error_code error;
+    CHECK(fs::remove(path, error));
+    CHECK_FALSE(error);
+    // What is playing plays on.
+    CHECK(stream_of(*item) == stream);
 }

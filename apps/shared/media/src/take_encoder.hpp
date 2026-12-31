@@ -6,6 +6,7 @@
 // apps/shared/media/src is.
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -18,6 +19,8 @@
 #include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/encoder/encoder.hpp"
+#include "ac4_objects_core.hpp"
+#include "iclforge/objects/scene.hpp"
 #include "recording_sink.hpp"
 
 namespace iclforge::apps {
@@ -71,6 +74,22 @@ class TakeEncoder {
     // completes, or why the encoder refused it.
     [[nodiscard]] std::expected<std::vector<Unit>, std::string> encode(
         std::span<const std::span<const float>> coded, std::size_t samples = 1536);
+    // An AC-4 object session instead of a plan: `initial` places each object, `lfe` marks the LFE
+    // object, as for encode_ac4_objects. The coded channels are then the objects. Empty where it
+    // opens, else why not.
+    [[nodiscard]] std::string open_objects(
+        const Ac4ObjectsParams& params, const std::vector<bool>& lfe,
+        std::span<const iclforge::objects::oba::ObjectPlacement> initial);
+    // The stream has one metadata update a frame of 2 048 samples, and a session gives the encoder
+    // shorter blocks. The end of the frame that starts within the next `samples`, in samples from
+    // the start of the session: when the positions that encode_objects() takes are for. Nothing
+    // where no frame starts there.
+    [[nodiscard]] std::optional<std::int64_t> object_update_due(std::size_t samples) const;
+    // A block of each object's audio, all the same length. `placements` is where the objects are at
+    // object_update_due(), reached by a ramp over that frame; it is not read where none is due.
+    [[nodiscard]] std::expected<std::vector<Unit>, std::string> encode_objects(
+        std::span<const std::span<const float>> objects,
+        std::span<const iclforge::objects::oba::ObjectPlacement> placements);
     // What AC-4's encoder still holds, to the end of its last frame; nothing
     // for AC-3 and E-AC-3.
     [[nodiscard]] std::expected<std::vector<Unit>, std::string> flush();
@@ -83,6 +102,8 @@ class TakeEncoder {
     [[nodiscard]] std::size_t ac4_max_frame_bytes() const { return ac4_max_frame_bytes_; }
 
    private:
+    // Takes an encoder that Encoder::create() made of `config`, or says why it made none.
+    [[nodiscard]] std::string open_ac4(const iclforge::ac4::EncoderConfig& config);
     [[nodiscard]] std::vector<Unit> ac4_units(
         const std::vector<iclforge::ac4::EncodedFrame>& frames) const;
 
@@ -94,6 +115,9 @@ class TakeEncoder {
     std::vector<std::size_t> ac4_order_{};
     std::vector<std::span<const float>> ac4_views_{};
     std::size_t ac4_max_frame_bytes_ = 0;
+    // An object session: the samples given to the encoder, and the updates of the block in hand.
+    std::int64_t object_samples_ = 0;
+    std::vector<iclforge::ac4::ObjectMetadataUpdate> object_updates_{};
     std::size_t coded_channels_ = 0;
 };
 

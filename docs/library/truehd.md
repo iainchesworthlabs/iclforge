@@ -5,7 +5,7 @@ The library `iclforge::truehd` has a reader, a lossless decoder and an encoder f
 - Dolby TrueHD (`0xF8726FBA`), for Blu-ray and HD DVD
 - MLP (`0xF8726FBB`), for DVD-Audio. The encoder writes one substream of 1 to 6 channels.
 
-The main header is `iclforge/truehd/decoder/decoder.hpp`. The bitstream layer is in `iclforge/truehd/core/` and `iclforge/truehd/io/`. The code is from the *Dolby TrueHD (MLP) Reference Specification*, v3.9, of the project owner ("TH spec" in the code). The library links `iclforge::base` only. It decodes and writes the Atmos substream, but this is provisional, because no other software reads our streams. `forge` handles the object audio metadata, with `iclforge::objects`.
+The main header is `iclforge/truehd/decoder/decoder.hpp`. The bitstream layer is in `iclforge/truehd/core/` and `iclforge/truehd/io/`. The code is from the *Dolby TrueHD (MLP) Reference Specification*, v3.9, of the project owner ("TH spec" in the code). The library links `iclforge::base` only. It decodes and writes the Atmos substream, but the settings for this are Experimental ([API stability](api-stability.md#experimental-modules)). `forge` handles the object audio metadata, with `iclforge::objects`.
 
 In some places, the specification contradicts itself or the streams, or says nothing. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) has an entry for each. It starts with the questions that only the owner of the specification can answer. If a stream made us select a different interpretation, the entry tells you so.
 
@@ -170,13 +170,13 @@ The strict decode of FFmpeg gives the same samples as the input (`tools/checks/v
 
 ### Atmos streams
 
-With `EncoderConfig::object_channels`, the encoder writes an Atmos stream. The 7.1 bed is in substreams 0 to 2, and 1 to 16 object channels are in substream 3. That substream has the restart sync `0x31EC`, no matrix and FIR prediction. The major sync has the 16-channel extension. `forge truehd-atmos` supplies the metadata.
+With `AtmosConfig::object_channels` in `EncoderConfig::atmos`, the encoder writes an Atmos stream. The 7.1 bed is in substreams 0 to 2, and 1 to 16 object channels are in substream 3. That substream has the restart sync `0x31EC`, no matrix and FIR prediction. The major sync has the 16-channel extension. `forge truehd-atmos` supplies the metadata.
 
 The substreams of the bed are the same, byte for byte, as in a 7.1 stream of the bed only. Thus the strict decode of FFmpeg, which ignores substream 3, gives the bed.
 
-**This is provisional** (entry 63). There are two layouts, and only this repository reads substream 3:
+**This is experimental** (entry 63). The open-source `truehdd` decoder reads the default layout ([entry 104](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)), but no licensed decoder did this. There are two layouts:
 
-| `EncoderConfig::object_layout` | Structure |
+| `AtmosConfig::object_layout` | Structure |
 |---|---|
 | The default | The bed and the objects are separate. The discs of the owner predict one from the other. |
 | `ObjectLayout::kBedMatrices` | The structure of the discs (entry 70). `min_chan` is 8, and the stream codes the channels from 8 up. Primitive matrices, with optional noise and one LSB bypass, make all 9 to 16 objects from the bed. The bed is a fixed render of the objects, and thus `encode()` takes only the objects. The render does not change in a restart interval. |
@@ -234,12 +234,12 @@ For the DEE streams, ALTER means that an option of DEE changes the audio. There 
 - It does not read heavy DRC in the restart header (TH spec 12.2), because the streams do not show the position of its bits.
 - It does not do a check of the block data CRC, but only of the length before it.
 - It does not verify the signature and protection bytes of the evolution frame.
-- We tested substream 3 only at 48 kHz (question 66). The object layer is provisional (entries 61 to 64).
+- We tested substream 3 of commercial discs only at 48 kHz (question 66). The object layer is provisional (entries 61 to 64).
 
 **In the encoder:**
 
 - It writes MLP (`EncoderConfig::kind`) with one substream only. It refuses a downmix, a stereo mode and a channel meaning for MLP. MLP has no end-of-stream marker, thus a decode can have zero samples at its end, to fill the last access unit. Entry 103 has the layouts, and the fields that come from the streams of FFmpeg.
-- It does not write an IIR filter, a negative output shift, heavy DRC or a block data CRC. It writes LSB bypass and noise only with `kBedMatrices`. It refuses `ExperimentalTools::iir` and `lsb_bypass`, with a reason.
+- It does not write an IIR filter, a negative output shift, heavy DRC or a block data CRC. It writes LSB bypass and noise only with `kBedMatrices`.
 - It has no model of the 30,000-byte FIFO of §18.1. If you ask for a restart interval of 1 unit, it uses that for the full stream, which §7.5 does not permit.
 - Its streams are larger than those of FFmpeg in these conditions: 192 kHz (order 4 against the order 7 of FFmpeg), full-scale square waves, a restart interval of 1, and downmix presentations.
 
@@ -254,4 +254,4 @@ LSB bypass is independent of the generators (§10.2.1). It is one bit for each s
 
 **Protected files.** The MP4 reader decrypts a protected `mlpa` track (Common Encryption) if you supply its key ([Protected files](../concepts/protected-files.md)). The tests use files that this project encrypted, because no other program that we have can encrypt an `mlpa` track.
 
-**In the applications.** The Forge GUI, Hearth and Crucible use this library, and Hearth sends TrueHD to a receiver as MAT. `forge play` also sends TrueHD as MAT, or plays the decode. `forge live` and `forge fmp4` refuse TrueHD. [Development status](development-status.md#truehd-mlp) has a row for each application, binding and container.
+**In the applications.** The Forge GUI, Hearth and Crucible use this library, and Hearth sends TrueHD to a receiver as MAT. `forge play` also sends TrueHD as MAT, or plays the decode. `forge live` and `forge record` encode what a device captures. `forge fmp4` refuses TrueHD. [Development status](development-status.md#truehd-mlp) has a row for each application, binding and container.

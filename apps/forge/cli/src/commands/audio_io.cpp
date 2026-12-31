@@ -55,6 +55,7 @@
 #include "truehd.hpp"
 #include "truehd_encode_core.hpp"
 #include "truehd_play_route.hpp"
+#include "truehd_take.hpp"
 
 namespace forge_cli::commands {
 
@@ -315,6 +316,8 @@ int record_truehd(std::string_view out_path, std::uint32_t seconds, const auto& 
     const std::size_t total = static_cast<std::size_t>(seconds) * rate;
     iclforge::ac3::io::WavData wav;
     wav.sample_rate = rate;
+    // As a live session's take has them.
+    wav.channel_mask = iclforge::apps::truehd_take_mask(channels);
     wav.channels.resize(channels);
     for (auto& plane : wav.channels) {
         plane.reserve(total);

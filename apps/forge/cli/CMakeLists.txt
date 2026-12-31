@@ -62,7 +62,8 @@ target_sources(forge PRIVATE ../../shared/media/src/probe_json.cpp)
 target_sources(forge PRIVATE ../../shared/media/src/qc_report.cpp)
 # ../../shared/media/src/take_encoder.cpp: the encoder of a take from a capture device, which the
 # Forge GUI's live sessions and recordings compile too.
-target_sources(forge PRIVATE ../../shared/media/src/take_encoder.cpp)
+target_sources(forge PRIVATE ../../shared/media/src/take_encoder.cpp
+    ../../shared/media/src/truehd_take.cpp)
 # ../../shared/media/src/content_signer.cpp: the operator's key and certificates for an AC-4 content
 # signature, which the Forge GUI's AC-4 page loads too.
 target_sources(forge PRIVATE ../../shared/media/src/content_signer.cpp)
@@ -103,6 +104,15 @@ if(ICLFORGE_BUILD_ADM)
 else()
     target_sources(forge PRIVATE src/adm/disabled/atmos_adm.cpp src/adm/disabled/decode_adm.cpp
                                   src/adm/disabled/atmos_iab.cpp)
+endif()
+
+# 'imf-package' writes an IMF package with iclforge::iab alone, so it has that library's own switch
+# (ICLFORGE_BUILD_IAB, default ON) and the same choice of one file.
+if(ICLFORGE_BUILD_IAB)
+    target_sources(forge PRIVATE src/imf/enabled/imf_package.cpp)
+    target_link_libraries(forge PRIVATE iclforge::iab)
+else()
+    target_sources(forge PRIVATE src/imf/disabled/imf_package.cpp)
 endif()
 
 # iclforge::coverage (coverage floors) instruments this target's OWN sources. Linking

@@ -863,6 +863,43 @@ TEST_CASE("AC-3 dual mono: Ch2's own DRC profile is not Ch1's, and is not assume
     }
 }
 
+TEST_CASE("Dual mono: a DRC profile for Ch2 alone is written, and Ch1 stays uncompressed",
+          "[drc][encoder][decoder][dual-mono]") {
+    const auto audio = stepped_tone(2, 2, 0.0004, 0.0004, 1);
+    const auto speech = iclforge::ac3::meta::profile(iclforge::ac3::meta::ProfileId::kSpeech);
+    const auto check = [](const auto& decoded) {
+        for (const auto word : decoded.dynrng) {
+            CHECK(word == iclforge::ac3::meta::kDynrngUnity);
+        }
+        CHECK(decoded.dynrng2.back() != iclforge::ac3::meta::kDynrngUnity);
+    };
+    SECTION("AC-3") {
+        iclforge::ac3::FrameEncoder encoder{{.bitrate_kbps = 448,
+                                             .dialnorm = 24,
+                                             .dialnorm2 = 24,
+                                             .acmod = iclforge::ac3::Acmod::kDualMono,
+                                             .drc2 = speech}};
+        const auto encoded = encoder.encode_frame(frame_views(audio, 0));
+        REQUIRE(encoded.has_value());
+        const auto decoded = iclforge::ac3::FrameDecoder{}.decode_frame(*encoded);
+        REQUIRE(decoded.has_value());
+        check(*decoded);
+    }
+    SECTION("E-AC-3") {
+        iclforge::ac3::eac3::FrameEncoder encoder{{.bitrate_kbps = 448,
+                                                   .acmod = iclforge::ac3::Acmod::kDualMono,
+                                                   .dialnorm = 24,
+                                                   .dialnorm2 = 24,
+                                                   .drc2 = speech}};
+        const auto encoded = encoder.encode_frame(frame_views(audio, 0));
+        REQUIRE(encoded.has_value());
+        const auto decoded = iclforge::ac3::Eac3Decoder{}.decode_substream(*encoded);
+        REQUIRE(decoded.has_value());
+        REQUIRE(decoded->has_value());
+        check(**decoded);
+    }
+}
+
 TEST_CASE("AC-3 dual mono: Ch2's own heavy compression is not Ch1's, and is not assumed",
           "[drc][encoder][decoder][dual-mono]") {
     // Loud on both channels, identical signal, so both ceilings actually

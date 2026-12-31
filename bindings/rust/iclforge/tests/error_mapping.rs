@@ -7,7 +7,10 @@ mod common;
 use common::tone;
 use iclforge::ac3;
 use iclforge::atmos::{AtmosConfig, AtmosEncoder, ObjectPlacement};
+use iclforge::containers::{DemuxErrorKind, MuxErrorKind};
 use iclforge::eac3;
+use iclforge::iec61937::ErrorKind as BurstError;
+use iclforge::metadata::EditErrorKind;
 use iclforge::stream;
 use iclforge::truehd::{EncodeErrorKind as ThdEncode, ErrorKind as Thd};
 use iclforge::types::{Acmod, DecoderConfig};
@@ -19,6 +22,118 @@ const EXPECTED_MESSAGES: &[(Error, &str)] = &[
     (Error::InvalidArgument, "invalid argument"),
     (Error::OutOfMemory, "out of memory"),
     (Error::Internal, "internal error"),
+    (Error::Unsupported, "not built into this library"),
+    (
+        Error::Edit(EditErrorKind::BadSyncWord),
+        "no syncframe where one has to start",
+    ),
+    (Error::Edit(EditErrorKind::Truncated), "truncated syncframe"),
+    (
+        Error::Edit(EditErrorKind::UnsupportedBsid),
+        "unsupported bsid",
+    ),
+    (Error::Edit(EditErrorKind::ReservedValue), "reserved value"),
+    (
+        Error::Edit(EditErrorKind::FieldAbsent),
+        "the stream does not carry that metadata field",
+    ),
+    (
+        Error::Edit(EditErrorKind::OutOfRange),
+        "metadata value out of range",
+    ),
+    (
+        Error::Edit(EditErrorKind::CannotInsert),
+        "a frame cannot take that metadata field",
+    ),
+    (
+        Error::Edit(EditErrorKind::NoSpareBits),
+        "an AC-3 frame has too little padding for that metadata field",
+    ),
+    (Error::Mux(MuxErrorKind::NoFrames), "no frames to write"),
+    (
+        Error::Mux(MuxErrorKind::InvalidTrack),
+        "invalid track for this container",
+    ),
+    (
+        Error::Mux(MuxErrorKind::InvalidOptions),
+        "invalid container options",
+    ),
+    (
+        Error::Mux(MuxErrorKind::FrameTooLarge),
+        "frame too large for this container",
+    ),
+    (
+        Error::Mux(MuxErrorKind::FileTooLarge),
+        "file too large for this container",
+    ),
+    (
+        Error::Mux(MuxErrorKind::NoCore),
+        "this stream cannot carry an AC-3 core",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::WrongFormat),
+        "not a file of this container",
+    ),
+    (Error::Demux(DemuxErrorKind::Truncated), "truncated file"),
+    (Error::Demux(DemuxErrorKind::Malformed), "malformed file"),
+    (
+        Error::Demux(DemuxErrorKind::NoAudio),
+        "no audio track that can be read",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::LimitExceeded),
+        "file exceeds a limit of the reader",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::IndexAtEnd),
+        "the index follows the audio, so the file must be read as a whole",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::Encrypted),
+        "encrypted audio track, and no key was given",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::MissingKey),
+        "no key for the key ID of the audio track",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::WrongKey),
+        "the key does not decrypt the audio track",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::UnsupportedEncryption),
+        "unsupported encryption",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::UnsupportedCompression),
+        "unsupported track compression",
+    ),
+    (
+        Error::Demux(DemuxErrorKind::BadKeys),
+        "the decryption keys cannot be read",
+    ),
+    (
+        Error::Burst(BurstError::NotAFrame),
+        "not a frame of the burst type",
+    ),
+    (
+        Error::Burst(BurstError::FrameTooLarge),
+        "frame too large for its burst",
+    ),
+    (
+        Error::Burst(BurstError::UnsupportedRate),
+        "unsupported rate for the burst type",
+    ),
+    (
+        Error::Burst(BurstError::RateChanged),
+        "the rate changed in the middle of the stream",
+    ),
+    (Error::Burst(BurstError::NoSync), "no IEC 61937 burst"),
+    (
+        Error::Burst(BurstError::Truncated),
+        "truncated IEC 61937 burst",
+    ),
+    (Error::Burst(BurstError::Invalid), "invalid IEC 61937 burst"),
     (Error::EncodeInvalidBitrate, "invalid bitrate"),
     (Error::EncodeInvalidDialnorm, "invalid dialnorm"),
     (Error::EncodeInvalidSubstream, "invalid substream"),

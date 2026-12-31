@@ -270,7 +270,8 @@ int main(int argc, char** argv) {
         std::string command;
         while (std::getline(std::cin, command)) {
             if (command == "quit" || command == "exit") {
-                break;
+                quit = true;
+                return;
             }
             if (command == "window") {
                 hearth.open_window();
@@ -282,13 +283,8 @@ int main(int argc, char** argv) {
                 log.line("commands: window, cancel, status, quit");
             }
         }
-        // Standard input closed, as it is when run in the background: keep playing until killed.
-        if (std::cin.eof() && !run_for) {
-            while (true) {
-                std::this_thread::sleep_for(1h);
-            }
-        }
-        quit = true;
+        // Standard input closed, as it is when run in the background: keep playing until the time
+        // that --run-for gives is up, or until killed.
     });
     reader.detach();
 

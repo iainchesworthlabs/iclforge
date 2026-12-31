@@ -8,7 +8,8 @@
 | Encode demo | **Live**<br>built and tested in CI<br>AC-3, E-AC-3 and Atmos authoring |
 | JavaScript decoder package | **Source**<br>built and tested in CI<br>build from bindings/js/; unpublished on npm |
 | C++ WebAssembly modules | **Source**<br>built and tested in CI<br>decode and encode |
+| AC-3 WebAssembly module | **Source**<br>built and tested in CI<br>encode AC-3 and E-AC-3 to 5.1, and edit the metadata; in the npm package |
 | AC-4 WebAssembly module | **Live**<br>built and tested in CI<br>decode and encode, objects and presentations included, with a demo page |
-| TrueHD WebAssembly module | **Live**<br>built and tested in CI<br>decode, probe, scan and encode, with a demo page |
-| Player page of Hearth | **Published**<br>built and tested in CI<br>Hearth serves it; plays stereo PCM in a group; no recorded run on a phone |
+| TrueHD WebAssembly module | **Live**<br>built and tested in CI<br>decode, probe, scan and encode, Atmos objects and metadata edits included, with a demo page |
+| Player page of Hearth | **Published**<br>built and tested in CI<br>Hearth serves it; plays PCM to 7.1 in a group; no recorded run on a phone |
 | Forge, Crucible and Hearth windows | **Unavailable**<br>not browser applications |

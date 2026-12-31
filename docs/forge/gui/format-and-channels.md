@@ -16,7 +16,7 @@ example `12 speakers from 12 coded channels · 2 dependent substreams`. In objec
 
 ### Codec
 
-The codec is AC-3, E-AC-3 (Dolby Digital Plus) or AC-4. For TrueHD, use [Encode TrueHD](truehd-encode.md).
+The codec is AC-3, E-AC-3 (Dolby Digital Plus) or AC-4. For TrueHD, use [Encode TrueHD](truehd-encode.md), or [a live session](live-session.md#truehd).
 
 **The codec follows the channels.** Each extra (a rear pair, a ceiling pair, a second LFE) needs E-AC-3. If you add one with AC-3, Forge changes the codec. Forge can ask you
 first, if you select this in [Explanations](index.md#settings).
@@ -158,12 +158,17 @@ The **AC-4** tab replaces the Coding tools and Metadata tabs in Advanced and Exp
 | Stereo downmix: centre, surround, preferred (for 5.0 or 5.1) | `cmixlev=`, `surmixlev=`, `dmixmod=` | the defaults of the stream |
 | Height downmix to, Height gain (a layout with top channels) | `height-downmix=`, `height-gain=` | the defaults of the stream |
 | Use experimental layouts. Channels 7 and 8 are | `experimental=layouts`, `seven-x=` | off, back |
-| Dialogue in L, R, C. Raise the Mid of L and R. Largest dialogue boost | `dialogue-channels=`, `dialogue-method=mid`, `dialogue-max-gain=` | off, 9 dB |
+| Dialogue in L, R, C | `dialogue-channels=` | off |
+| Dialogue stem | `dialogue-stem=<wav>` | none |
+| What a decoder raises | `dialogue-method=independent\|mid\|cross` | each channel |
+| Largest dialogue boost | `dialogue-max-gain=` | 9 dB |
 
 The `aspx-acpl-1` mode is in the list, but the encoder refuses it. `ac4-encode` accepts it only with `experimental=acpl`, which the window does not set.
 
 The command bar shows one command: `forge ac4-encode <source> out.ac4 <kbps> <options>`, or `out.mp4` for MP4. It writes the same bytes as the window, because the two use the same code
 (`apps/shared/media/src/ac4_encode_core.hpp`). The Qt Quick tests examine this for a raw stream, an MP4 file and a 5.1 downmix.
+
+A **dialogue stem** is a WAV file with the dialogue only. It must have the channels, the sample rate and the length of the first source. The method "A mix that follows the stem" needs one.
 
 The 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 layouts need **Use experimental layouts**, because no other decoder read these streams.
 
@@ -173,6 +178,17 @@ If there is more than one source, the tab has two more cards:
 
 - **Substreams** has a row for each source, with its language, its content and its bit rate. The content is, for example, complete main, music and effects, dialogue or commentary.
 - **Presentations** sets what a player can select. Click **Add a presentation**. Then set the substreams that it plays (`1,2`), how they go together, and a name.
+
+Each row can also have EMDF payloads. Write each one as its id, a colon and its bytes in hexadecimal, with a space between payloads: `1:0a0b 2:ff`. Each frame then carries them.
+
+A presentation has these gains, in dB. Use 0 or a negative number, or `off`:
+
+| Field | Option | Function |
+|---|---|---|
+| Substream gains | `presentationN-gains=` | One gain for each substream of the presentation: `0,-3` |
+| Main gain | `presentationN-main-gain=` | The full main audio, while the associated audio plays |
+| Main C gain | `presentationN-main-centre-gain=` | Only its centre channel |
+| Main L and R gain | `presentationN-main-front-gain=` | Only its left and right channels |
 
 More than one substream needs at least one presentation. The sources must have the same length and the same sample rate. The command bar shows the settings as `substream2=`, `substream2-language=`, `presentation1=` and similar options.
 
@@ -190,8 +206,9 @@ Forge reads the two files when it encodes. It does not keep them in a project or
 
 These functions are only in [`forge ac4-encode`](../cli/commands.md#ac4-encode):
 
-- dialogue stems, and hybrid dialogue enhancement
-- EMDF payloads, and the gains and identifiers of a presentation
+- hybrid dialogue enhancement, and dialogue enhancement in the second and later substreams
+- the mix values and the pan of a dialogue substream or of associated audio
+- the identifiers of a presentation
 - a DRC profile for each decoder mode
 - the mix levels of Lt/Rt, the LFE mix and the downmix corrections
 - I-frames at specified frames or at the start of fragments

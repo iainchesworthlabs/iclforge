@@ -17,7 +17,7 @@ This page has the facts that are specific to Windows. For all presets, options a
 | TrueHD output (MAT) | Written and tested without a device. There is no recorded run with a receiver on Windows |
 | Passthrough capture | **There is no recorded test** with an HDMI or S/PDIF capture card |
 | Null sink of Crucible | A kernel driver with a **test signature only**. A computer with default settings refuses to load it. See [the driver page](windows-driver-acx.md) |
-| ARM64 | One nightly CI leg, which is still experimental. It builds the CLI and `hearth-player`. Releases have its packages since v0.10.0-beta.1 |
+| ARM64 | One nightly CI leg, which builds and tests all the programs. Releases have the CLI since v0.10.0-beta.1. The first release after v0.15.0-beta.1 also has `forge-gui`, Hearth and Crucible. **There is no test on a computer with sound** ([ARM64](#arm64)) |
 
 This table shows x64 and ARM64. The package status and the runtime evidence are separate. A package can exist when there is no hardware test of some of its functions.
 
@@ -171,7 +171,7 @@ An HDMI or S/PDIF capture card can give IEC 61937 bursts in the place of PCM. Th
 
 ## Qt (the windows: GUI, Hearth, Crucible)
 
-`forge-gui` must have a **prebuilt Qt kit, 6.5 or later**. `cmake/icl/FindQt6.cmake` finds it. Qt never comes from vcpkg. The windows of Hearth and Crucible need Qt 6.8 or later. With an older kit, the build gives a warning, and builds only their engines. CI uses Qt 6.10.3.
+`forge-gui` must have a **prebuilt Qt kit, 6.5 or later**. `cmake/icl/FindQt6.cmake` finds it. Qt never comes from vcpkg. The windows of Hearth and Crucible need Qt 6.8 or later. With an older kit, the build gives a warning, and builds only their engines. CI uses the version in `.github/toolchain-versions.json`.
 
 `ICLFORGE_BUILD_GUI` is **ON** by default on Windows. `FindQt6.cmake` looks in `C:/Qt`, `%USERPROFILE%/Qt` and `D:/Qt`. To select a kit:
 
@@ -213,13 +213,13 @@ cpack --preset pack-windows-msvc
 
 This makes a ZIP. If `makensis` is on `PATH`, it also makes an NSIS installer. If not, `cpack` gives a warning. For clang-cl, use `pack-windows-llvm`. For ARM64, use `pack-windows-msvc-arm64`.
 
-CI packages `windows-msvc` in each run that builds it, as a test of the packaging. That leg installs NSIS, and fails if there is no installer. A release packages all `release_package` legs: Windows x64 and ARM64, Linux x64 and arm64, and macOS. See [Packaging](../building.md#packaging) and [the winget manifest](../releasing.md#winget-manifest).
+CI packages `windows-msvc` and `windows-msvc-arm64` in each run that builds them, as a test of the packaging. These legs install NSIS, and fail if there is no installer. A release packages all `release_package` legs: Windows x64 and ARM64, Linux x64 and arm64, and macOS. See [Packaging](../building.md#packaging) and [the winget manifest](../releasing.md#winget-manifest).
 
 **The Visual C++ runtime.** Each package has the DLLs of the runtime beside its programs, so the computer does not need the Visual C++ Redistributable. `cmake/WindowsRuntime.cmake` copies them from Visual Studio. `tools/ci/check_windows_runtime.py packages/*.zip` finds a package without them.
 
-**The x64 installer** (`iclforge-<version>-win64.exe`) contains `forge`, `forge-gui` and `hearth`. The Start Menu folder has an entry for `forge-gui`, an entry for `hearth`, and a "forge command prompt" with the `bin` folder on `PATH`. Crucible is not in the installer, because its driver has a test signature only (`cmake/CPackProjectConfig.cmake`).
+**The installer** (`iclforge-<version>-win64.exe`, or `-win-arm64.exe` for ARM64) contains `forge`, `forge-gui` and `hearth`. The Start Menu folder has an entry for `forge-gui`, an entry for `hearth`, and a "forge command prompt" with the `bin` folder on `PATH`. Crucible is not in the installer, because its driver has a test signature only (`cmake/CPackProjectConfig.cmake`).
 
-**The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*`, `iclforge-hearth-player-*` and `iclforge-crucible-*`. Each release from v0.13.0-beta.1 has all five for x64.
+**The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*`, `iclforge-hearth-player-*` and `iclforge-crucible-*`. Each release from v0.13.0-beta.1 has all five for x64. The first release after v0.15.0-beta.1 has all five for ARM64.
 
 **File types.** The installer registers `.ac3` and `.ec3` as `IclForge.Stream`, and opens them with `hearth.exe`. In a build without Hearth, it uses `forge-gui.exe`. The uninstaller removes the two keys. The commands are in `cmake/Packaging.cmake`. Nothing registers `.ac4`.
 
@@ -241,7 +241,7 @@ A program that uses only the loopback address needs no rule, and does not call t
 
 ## ARM64
 
-The `windows-msvc-arm64` leg runs on the `windows-11-vs2026-arm` runner of GitHub, which is an ARM64 computer. It uses the same files as the x64 legs, but a different vcpkg triplet and MSVC directory. The leg is experimental (`continue-on-error`), so its failure does not stop a run. It runs each night and in a release (`.github/ci/legs.jsonc`).
+The `windows-msvc-arm64` leg runs on the `windows-11-vs2026-arm` runner of GitHub, which is an ARM64 computer. It uses the same files as the x64 legs, but a different vcpkg triplet and MSVC directory. The leg is mandatory: its failure makes the run fail. It runs each night and in a release (`.github/ci/legs.jsonc`).
 
 **Toolchain.** The triplet is `cmake/vcpkg/triplets/arm64-windows-msvc.cmake`. The toolchain file looks for the compiler in this order:
 
@@ -250,9 +250,21 @@ The `windows-msvc-arm64` leg runs on the `windows-11-vs2026-arm` runner of GitHu
 
 `vcvarsall.bat` has the same two options (`arm64`, then `amd64_arm64`). The compiler and the libraries must agree, or the link fails.
 
-The run of 2026-09-28 used the native tools, MSVC 14.51.36231, which is the version of the x64 legs. It built the CLI and passed all 2,984 tests. In `.github/actions/build-leg/action.yml`, the version check prints the version for this leg and does not compare it with the pinned version.
+The run of 2026-12-31 used the native tools, MSVC 14.52.37025. It passed all 5,970 tests of the libraries and programs, and all 84 tests of the windows. The tests of the AVX2 code are skipped, because that code is for x64. In `.github/actions/build-leg/action.yml`, the version check prints the version for this leg and does not compare it with the pinned version.
 
-**CLI only.** `ICLFORGE_BUILD_GUI` is off in the `windows-msvc-arm64` preset. The reason was the cross-compilation kit of Qt (`win64_msvc2022_arm64_cross_compiled`), which must have a second x64 kit for its tools. `aqtinstall` has a documented problem with that pair. Qt now also supplies a native kit (`windows_arm64`, `win64_msvc2022_arm64`), for example for Qt 6.10.1 and 6.12.0. We did not try it.
+**The windows.** The leg builds `forge-gui`, Hearth and Crucible with the native ARM64 kit of Qt (`win64_msvc2022_arm64`, from the `windows_arm64` directory of the Qt archive). It runs the same tests as the x64 legs. To install the kit on an ARM64 computer:
+
+```bash
+aqt install-qt windows_arm64 desktop 6.12.0 win64_msvc2022_arm64 -m qtquick3d qtshadertools qttasktree
+```
+
+The version of `aqtinstall` is important. `.github/toolchain-versions.json` has the one that CI uses. Do not use the `win64_msvc2022_arm64_cross_compiled` kit on an ARM64 computer. Its tools are for x64.
+
+**Packages.** This leg makes the same packages as the x64 leg, with `win-arm64` in the names. `tools/ci/check_windows_runtime.py` makes sure that all the files of a package are for ARM64. `tools/ci/start_windows_packages.ps1` then starts each program from the packages, without the Qt of the build. Each window makes a picture of itself.
+
+**What is not tested.** All of these results come from the runner, which has no sound device that we can listen to. **There is no test by a person on an ARM64 computer.** Thus we have no result for playback, capture, an HDMI output or the capture of an application on ARM64.
+
+**The silent device of Crucible.** `windows-driver` also builds the driver for ARM64. There is no test that loads that driver. Windows does not emulate drivers, so the x64 driver cannot operate on ARM64.
 
 **Gold-reference gate.** The `ffmpeg` package of Chocolatey is x64 only. This leg installs a static `win-arm64` build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases). The version is pinned in the "Install ffmpeg (Windows ARM64)" step of `_ci-windows.yml`.
 
@@ -266,6 +278,6 @@ The run of 2026-09-28 used the native tools, MSVC 14.51.36231, which is the vers
 | After a merge to main | `windows-msvc`, `windows-llvm` |
 | Nightly | `windows-msvc-arm64` also |
 
-The x64 legs test the CLI and the GUI. The ARM64 leg tests the CLI only. [The stages](../ci-agentic.md#the-stages) and [Verified configuration](../building.md#verified-configuration) show the full matrix.
+All the legs test the CLI and the windows. [The stages](../ci-agentic.md#the-stages) and [Verified configuration](../building.md#verified-configuration) show the full matrix.
 
-The `windows-driver` job builds the null-sink driver of Crucible with a test signature. It runs on `windows-latest` each time the Windows legs run. To run only this job, start `ci.yml` with `-f legs=windows-driver`. See [the driver page](windows-driver-acx.md).
+The `windows-driver` job builds the null-sink driver of Crucible for x64 and ARM64, with a test signature. It runs on `windows-latest` each time the Windows legs run. To run only this job, start `ci.yml` with `-f legs=windows-driver`. See [the driver page](windows-driver-acx.md).

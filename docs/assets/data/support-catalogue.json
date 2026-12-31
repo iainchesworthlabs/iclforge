@@ -273,7 +273,7 @@
         "esp32": [
           "limited",
           "hardware",
-          "P4 and S3, in the published images; real time to 5.1 on the P4 (5.1.4 from a file or a URL) and at 2.0 on the S3; the P4 places up to 5 objects from a server"
+          "P4 and S3, in the published images; real time to 5.1.4 on the P4 and at 2.0 on the S3; the P4 places up to 7 objects"
         ],
         "bare-metal": [
           "source",
@@ -796,7 +796,7 @@
         "browser": [
           "published",
           "ci",
-          "The player page of Hearth plays in a group, in stereo"
+          "The player page of Hearth plays in a group, to 7.1; no recorded run on a phone"
         ],
         "android": [
           "published",
@@ -824,7 +824,7 @@
         "windows": [
           "published",
           "ci",
-          "x64 and experimental ARM64"
+          "x64 and ARM64"
         ],
         "linux": [
           "published",
@@ -865,7 +865,7 @@
         "windows": [
           "published",
           "ci",
-          "x64 and experimental ARM64"
+          "x64 and ARM64"
         ],
         "linux": [
           "published",
@@ -906,7 +906,7 @@
         "windows": [
           "published",
           "hardware",
-          "x64 only"
+          "x64; ARM64 since v1.0.0-rc.1, with no run with sound"
         ],
         "linux": [
           "published",
@@ -947,7 +947,7 @@
         "windows": [
           "published",
           "hardware",
-          "x64 UI/driver run; receiver output untested"
+          "x64 UI/driver run; receiver output untested; ARM64 since v1.0.0-rc.1, with no run with sound"
         ],
         "linux": [
           "published",
@@ -988,7 +988,7 @@
         "windows": [
           "published",
           "hardware",
-          "Qt/QML window with seven pages, built and run; ZIP and installer"
+          "Qt/QML window with seven pages, built and run; ZIP and installer; ARM64 since v1.0.0-rc.1, with no run with sound"
         ],
         "linux": [
           "published",
@@ -1044,7 +1044,7 @@
         "browser": [
           "published",
           "ci",
-          "The player page of Hearth: stereo, from PCM. No recorded run on a phone"
+          "The player page of Hearth: to 7.1, from PCM. No recorded run on a phone"
         ],
         "android": [
           "published",
@@ -1054,7 +1054,7 @@
         "esp32": [
           "published",
           "hardware",
-          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. The images decode AC-4 and TrueHD on the P4 (to 5.1) and the S3 (at 2.0). The P4 also places up to 5 AC-4 objects."
+          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. The images decode AC-4 and TrueHD: on the P4 to 5.1.4 in AC-4 and 5.1 in TrueHD, and on the S3 at 2.0. The P4 also places up to 7 AC-4 objects."
         ],
         "bare-metal": [
           "unavailable",
@@ -1163,7 +1163,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "release archive"
           ]
         ],
@@ -1176,7 +1176,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "ZIP and NSIS installer"
           ]
         ],
@@ -1188,9 +1188,9 @@
             "ships with Forge"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            "Qt kit is not wired"
+            "published",
+            "ci",
+            "ships with Forge; built, tested and started in CI; not run with sound"
           ]
         ],
         [
@@ -1201,9 +1201,9 @@
             "UI/driver run; receiver output untested"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            ""
+            "published",
+            "ci",
+            "built, tested and started in CI; not run with sound; the driver is built and never loaded"
           ]
         ],
         [
@@ -1214,9 +1214,9 @@
             "Qt/QML window with seven pages, built and run; ZIP and installer"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            ""
+            "published",
+            "ci",
+            "ZIP and installer; built, tested and started in CI; not run with sound"
           ]
         ],
         [
@@ -1228,7 +1228,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "network sink with no window; ZIP"
           ]
         ],
@@ -1241,7 +1241,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "ci",
             "compiled with the CLI"
           ]
         ],
@@ -1254,7 +1254,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "ci",
             "no receiver run"
           ]
         ],
@@ -1267,8 +1267,8 @@
           ],
           [
             "published",
-            "experimental-ci",
-            "forge only"
+            "ci",
+            "forge; forge-gui and Hearth since v1.0.0-rc.1"
           ]
         ],
         [
@@ -1280,8 +1280,8 @@
           ],
           [
             "published",
-            "experimental-ci",
-            "library and forge; hearth-player decodes"
+            "ci",
+            "library and forge; hearth-player decodes; forge-gui and Hearth since v1.0.0-rc.1"
           ]
         ],
         [
@@ -1319,7 +1319,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "build",
             "compiled; runtime untested"
           ]
         ],
@@ -1332,7 +1332,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "build",
             "compiled; runtime untested"
           ]
         ]
@@ -1887,6 +1887,14 @@
           ]
         ],
         [
+          "AC-3 WebAssembly module",
+          [
+            "source",
+            "ci",
+            "encode AC-3 and E-AC-3 to 5.1, and edit the metadata; in the npm package"
+          ]
+        ],
+        [
           "AC-4 WebAssembly module",
           [
             "live",
@@ -1899,7 +1907,7 @@
           [
             "live",
             "ci",
-            "decode, probe, scan and encode, with a demo page"
+            "decode, probe, scan and encode, Atmos objects and metadata edits included, with a demo page"
           ]
         ],
         [
@@ -1907,7 +1915,7 @@
           [
             "published",
             "ci",
-            "Hearth serves it; plays stereo PCM in a group; no recorded run on a phone"
+            "Hearth serves it; plays PCM to 7.1 in a group; no recorded run on a phone"
           ]
         ],
         [
@@ -2115,7 +2123,7 @@
           [
             "limited",
             "hardware",
-            "behind CONFIG_ICLFORGE_AC4; 2.0 and 5.1 in real time, and 5.1.4 from a file or a URL; places objects"
+            "behind CONFIG_ICLFORGE_AC4; 2.0, 5.1 and 5.1.4 in real time; places up to 7 objects"
           ],
           [
             "unavailable",
@@ -2247,7 +2255,7 @@
           [
             "limited",
             "hardware",
-            "Paired 2.0 stream over Wi-Fi through the onboard C6. No recorded test of TDM on v1.3 silicon. No DAC. AC-4 and TrueHD to 5.1, and up to 5 AC-4 objects."
+            "Paired 2.0 stream over Wi-Fi through the onboard C6. TDM plays on v1.3 silicon; no measurement of its clocks. No DAC. AC-4 to 5.1.4, TrueHD to 5.1, and up to 7 AC-4 objects."
           ],
           [
             "unavailable",
@@ -2329,8 +2337,8 @@
       [
         "AC-4 encode",
         "Public API",
-        "File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X and 7.X.4 experimental), with all encoder options. It can have more than one substream and presentation. Objects come from a scene file, the channels of a WAV file, or an ADM or IAB master (experimental). Record and live: mono, stereo, 5.0 or 5.1.",
-        "File, raw or MP4: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X, 7.X.4, 9.X.4 and 22.2 experimental). It can have more than one substream and presentation, and objects (A-JOC or direct-coded). The window shows the equivalent `forge` command. Record and live: mono, stereo, 5.0 or 5.1.",
+        "File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X and 7.X.4 experimental), with all encoder options. It can have more than one substream and presentation. Objects come from a scene file, the channels of a WAV file, or an ADM or IAB master (experimental). Record and live: mono, stereo, 5.0 or 5.1. Live: objects too.",
+        "File, raw or MP4: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X, 7.X.4, 9.X.4 and 22.2 experimental). It can have more than one substream and presentation, and objects (A-JOC or direct-coded). The window shows the equivalent `forge` command. Record and live: mono, stereo, 5.0 or 5.1. Live: objects too.",
         "No",
         "No"
       ],
@@ -2364,19 +2372,19 @@
         "File, play and monitor: channels to 7.1.4, and objects (A-JOC, direct-coded). It plays one presentation, with all output and presentation controls.",
         "File: QC and playback of a chosen presentation; objects shown and exported",
         "No",
-        "Desktop: channels and immersive to 7.1.4, full or core decoding, and objects on speakers. In a group, an ESP32 sink with the AC-4 option decodes it (P4 to 5.1 or 5 objects, S3 at 2.0), and so do hearth-player and Hearth for Android. All other sinks get PCM."
+        "Desktop: channels and immersive to 7.1.4, full or core decoding, and objects on speakers. In a group, an ESP32 sink with the AC-4 option decodes it (P4 to 5.1.4 or 7 objects, S3 at 2.0), and so do hearth-player and Hearth for Android. All other sinks get PCM."
       ],
       [
         "TrueHD encode",
-        "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. C++: also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
-        "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata, from a WAV file or an ADM or IAB master (provisional).",
-        "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS; also MLP with 1 to 6 channels",
+        "Public API (C++, C, Python, Rust and JavaScript): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. Also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
+        "Live: `live` and `record` with `codec=truehd`. File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata, from a WAV file or an ADM or IAB master (provisional).",
+        "Live session and Record: the channels of a device. File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS; also MLP with 1 to 6 channels",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",
         "No"
       ],
       [
         "TrueHD and MLP decode",
-        "Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream. The caller (`forge`) reads the metadata of the objects.",
+        "Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream. All of them except C++ also give the metadata of the objects, which a C++ caller reads with `iclforge::objects`.",
         "File: `decode`, `probe`, `levels`, `loudness`, `qc`, `monitor`, `play` and `transcode` (to AC-3, E-AC-3 or AC-4), bare or from MP4, Matroska or MPEG-TS. `decode` also writes the objects of an Atmos stream, as WAV files, as an ADM master or on a speaker layout (provisional).",
         "File: playback, WAV export, QC and the integrity gate, bare or from MP4, Matroska or MPEG-TS",
         "No",
@@ -2488,10 +2496,10 @@
       "platform": "Windows",
       "variant": "ARM64",
       "state": "published",
-      "artifact": "NSIS installer or ZIP containing forge",
+      "artifact": "NSIS installer or ZIP containing forge and forge-gui",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "The CI leg is experimental and forge-gui is not included."
+      "note": "Since v1.0.0-rc.1, the package also contains forge-gui, and the installer contains Hearth. Nobody has tested them with sound."
     },
     {
       "product": "Forge",
@@ -2535,6 +2543,16 @@
     },
     {
       "product": "Crucible",
+      "platform": "Windows",
+      "variant": "ARM64",
+      "state": "published",
+      "artifact": "ZIP (iclforge-crucible)",
+      "action": "Open GitHub releases",
+      "url": "https://github.com/iainchesworthlabs/iclforge/releases",
+      "note": "The first release after v0.15.0-beta.1 has this package. CI builds, tests and starts it. Nobody has tested it with sound."
+    },
+    {
+      "product": "Crucible",
       "platform": "Linux",
       "variant": "x86_64",
       "state": "published",
@@ -2572,6 +2590,16 @@
       "action": "Read Hearth status",
       "url": "hearth/",
       "note": "Release v0.11.0-beta.1 is the first with this package. The window has seven pages. The installer makes Hearth the program that opens .ac3 and .ec3 files."
+    },
+    {
+      "product": "Hearth",
+      "platform": "Windows",
+      "variant": "ARM64",
+      "state": "published",
+      "artifact": "ZIP, and inside the NSIS installer",
+      "action": "Read Hearth status",
+      "url": "hearth/",
+      "note": "The first release after v0.15.0-beta.1 has this package. CI builds, tests and starts it. Nobody has tested it with sound."
     },
     {
       "product": "Hearth",
@@ -2711,7 +2739,7 @@
       "artifact": "Development ZIP (the -dev- archive)",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "The CI leg is experimental."
+      "note": "CI builds and tests it each night."
     },
     {
       "product": "C++ library",
@@ -2821,7 +2849,7 @@
       "artifact": "The player page that Hearth serves",
       "action": "Read Play in a web browser",
       "url": "hearth/web-player/",
-      "note": "Release v0.15.0-beta.1 is the first with this page. Install Hearth on a computer, and turn on the setting for web browsers. The page plays stereo."
+      "note": "Release v0.15.0-beta.1 is the first with this page. Install Hearth on a computer, and turn on the setting for web browsers. The page plays to 7.1 since v1.0.0-rc.1."
     },
     {
       "product": "Hearth",

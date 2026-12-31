@@ -288,8 +288,9 @@ void read_list(const emscripten::val& object, const char* key, std::vector<T>& o
 }
 
 // `convert` of the object `object` has at `key`; unset where it has none.
-template <typename T, typename F>
-void read_group(const emscripten::val& object, const char* key, std::optional<T>& out, F convert) {
+// `Optional` is std::optional or iclforge::base::BoxedOptional.
+template <typename Optional, typename F>
+void read_group(const emscripten::val& object, const char* key, Optional& out, F convert) {
     if (has(object, key)) {
         out = convert(object[key]);
     }

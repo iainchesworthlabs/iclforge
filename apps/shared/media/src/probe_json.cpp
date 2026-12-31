@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <fmt/format.h>
+#include <memory>
 #include <utility>
 
 #include "iclforge/ac3/analysis/levels.hpp"
@@ -359,88 +360,91 @@ std::string_view ac4_error_token(iclforge::ac4::Error error) {
     return "unknown";
 }
 
-Ac4Summary summarize_ac4(std::span<const std::byte> data) {
-    Ac4Summary summary;
-    const auto scanned = iclforge::ac4::scan(data);
-    summary.sync_frames = scanned.frames.size();
+void Ac4Summarizer::add(const iclforge::ac4::SyncFrame& frame) {
     // The decoder reads every substream of every frame, for the names that
     // arrive in chunks, the metadata the I-frames send and the common data of
     // the OAMD substreams.
-    iclforge::ac4::Decoder decoder;
-    std::uint64_t raw_bytes = 0;
-    std::optional<int> previous_counter;
-    std::optional<std::size_t> last_iframe;
-    for (std::size_t f = 0; f < scanned.frames.size(); ++f) {
-        const iclforge::ac4::SyncFrame& frame = scanned.frames[f];
-        summary.bytes += frame.raw_ac4_frame.size() + (frame.crc_ok ? 6 : 4);
-        raw_bytes += frame.raw_ac4_frame.size();
-        if (frame.crc_ok.has_value() && !*frame.crc_ok) {
-            ++summary.crc_failures;
+    const std::size_t at = summary_.sync_frames++;
+    summary_.bytes += frame.raw_ac4_frame.size() + (frame.crc_ok ? 6 : 4);
+    raw_bytes_ += frame.raw_ac4_frame.size();
+    if (frame.crc_ok.has_value() && !*frame.crc_ok) {
+        ++summary_.crc_failures;
+    }
+    auto parsed = iclforge::ac4::parse_raw_frame(frame.raw_ac4_frame);
+    if (!parsed && !summary_.parse_error.has_value()) {
+        summary_.parse_error = parsed.error();
+    }
+    if (parsed) {
+        const iclforge::ac4::Toc& toc = parsed->toc;
+        // ETSI TS 103 190-1 clause 4.3.3.2.2: the counter continues from
+        // the last, wraps from 1020 to 1, or follows a splice mark of 0.
+        if (previous_counter_) {
+            const int previous = *previous_counter_;
+            const int counter = toc.sequence_counter;
+            const bool continues = counter == previous + 1 || (counter == 1 && previous == 1020) ||
+                                   (counter != 0 && previous == 0);
+            summary_.splices += continues ? 0U : 1U;
         }
-        auto parsed = iclforge::ac4::parse_raw_frame(frame.raw_ac4_frame);
-        if (!parsed && !summary.parse_error.has_value()) {
-            summary.parse_error = parsed.error();
-        }
-        if (parsed) {
-            const iclforge::ac4::Toc& toc = parsed->toc;
-            // ETSI TS 103 190-1 clause 4.3.3.2.2: the counter continues from
-            // the last, wraps from 1020 to 1, or follows a splice mark of 0.
-            if (previous_counter) {
-                const int previous = *previous_counter;
-                const int counter = toc.sequence_counter;
-                const bool continues = counter == previous + 1 ||
-                                       (counter == 1 && previous == 1020) ||
-                                       (counter != 0 && previous == 0);
-                summary.splices += continues ? 0U : 1U;
+        previous_counter_ = toc.sequence_counter;
+        if (toc.b_iframe_global) {
+            ++summary_.iframes;
+            if (last_iframe_) {
+                const std::size_t interval = at - *last_iframe_;
+                summary_.min_iframe_interval =
+                    std::min(summary_.min_iframe_interval.value_or(interval), interval);
+                summary_.max_iframe_interval =
+                    std::max(summary_.max_iframe_interval.value_or(interval), interval);
             }
-            previous_counter = toc.sequence_counter;
-            if (toc.b_iframe_global) {
-                ++summary.iframes;
-                if (last_iframe) {
-                    const std::size_t interval = f - *last_iframe;
-                    summary.min_iframe_interval =
-                        std::min(summary.min_iframe_interval.value_or(interval), interval);
-                    summary.max_iframe_interval =
-                        std::max(summary.max_iframe_interval.value_or(interval), interval);
-                }
-                last_iframe = f;
-            }
+            last_iframe_ = at;
         }
-        if (parsed && !summary.first_frame.has_value()) {
-            summary.first_frame = std::move(*parsed);
-        }
-        if (const auto report = decoder.parse(frame.raw_ac4_frame)) {
-            for (const iclforge::ac4::SubstreamReport& substream : report->substreams) {
-                if (substream.oamd_common_data) {
-                    summary.oamd_common_data.try_emplace(substream.index,
-                                                         *substream.oamd_common_data);
-                }
+    }
+    if (parsed && !summary_.first_frame.has_value()) {
+        summary_.first_frame = std::move(*parsed);
+    }
+    if (const auto report = decoder_.parse(frame.raw_ac4_frame)) {
+        for (const iclforge::ac4::SubstreamReport& substream : report->substreams) {
+            if (substream.oamd_common_data) {
+                summary_.oamd_common_data.try_emplace(substream.index, *substream.oamd_common_data);
             }
         }
     }
+}
+
+Ac4Summary Ac4Summarizer::finish(std::optional<iclforge::ac4::Error> stopped_at,
+                                 std::span<const std::byte> tail) {
     // A content signature follows the last sync frame, which is where the frames are meant to
     // stop, so the scan ending there is not a parse error.
-    summary.content_signature = iclforge::ac4::summarise_signature(data);
-    const auto trailer = iclforge::ac4::locate_signature_trailer(data);
-    const bool trailer_follows = trailer.has_value() && trailer->present &&
-                                 trailer->content_size == scanned.stopped_at_offset;
-    if (scanned.stopped_at.has_value() && !summary.parse_error.has_value() && !trailer_follows) {
-        summary.parse_error = scanned.stopped_at;
+    summary_.content_signature = iclforge::ac4::summarise_signature(tail);
+    const bool trailer_follows = summary_.content_signature.present;
+    if (stopped_at.has_value() && !summary_.parse_error.has_value() && !trailer_follows) {
+        summary_.parse_error = stopped_at;
     }
-    if (summary.first_frame.has_value()) {
-        summary.frame_rate = iclforge::ac4::frame_rate(summary.first_frame->toc);
-        if (summary.frame_rate && summary.sync_frames > 0) {
+    if (summary_.first_frame.has_value()) {
+        summary_.frame_rate = iclforge::ac4::frame_rate(summary_.first_frame->toc);
+        if (summary_.frame_rate && summary_.sync_frames > 0) {
             const double seconds =
-                static_cast<double>(summary.sync_frames) / summary.frame_rate->frames_per_second;
-            summary.bitrate_kbps = static_cast<double>(raw_bytes) * 8.0 / seconds / 1000.0;
+                static_cast<double>(summary_.sync_frames) / summary_.frame_rate->frames_per_second;
+            summary_.bitrate_kbps = static_cast<double>(raw_bytes_) * 8.0 / seconds / 1000.0;
         }
     }
-    const std::span<const iclforge::ac4::PresentationInfo> presentations = decoder.presentations();
-    summary.presentations.assign(presentations.begin(), presentations.end());
-    if (decoder.metadata().presentation.has_value()) {
-        summary.metadata = decoder.metadata();
+    const std::span<const iclforge::ac4::PresentationInfo> presentations = decoder_.presentations();
+    summary_.presentations.assign(presentations.begin(), presentations.end());
+    if (decoder_.metadata().presentation.has_value()) {
+        summary_.metadata = decoder_.metadata();
     }
-    return summary;
+    return std::move(summary_);
+}
+
+Ac4Summary summarize_ac4(std::span<const std::byte> data) {
+    const auto scanned = iclforge::ac4::scan(data);
+    // On the heap: the decoder's state is more than a stack frame should carry.
+    const auto summarizer = std::make_unique<Ac4Summarizer>();
+    for (const iclforge::ac4::SyncFrame& frame : scanned.frames) {
+        summarizer->add(frame);
+    }
+    return summarizer->finish(
+        scanned.stopped_at,
+        data.subspan(scanned.frames.empty() ? 0 : scanned.frames.back().offset));
 }
 
 std::string_view object_kind_token(iclforge::ac4::ObjectKind kind) {

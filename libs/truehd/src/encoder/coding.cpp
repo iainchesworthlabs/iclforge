@@ -13,6 +13,7 @@
 #include "core/huffman.hpp"
 #include "iclforge/base/bitwriter.hpp"
 #include "iclforge/base/detail/cpu_features.hpp"
+#include "iclforge/base/detail/simd.hpp"
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/core/syntax.hpp"
 #include "internal/avx2/coded_bits_avx2.hpp"
@@ -303,6 +304,36 @@ Predictors levinson(std::span<const double> r, int max_order) noexcept {
     return out;
 }
 
+namespace {
+
+using iclforge::internal::arch::f64x2;
+
+// The lags of the longest FIR filter, 0 to kMaxFirOrder, two by two.
+constexpr std::size_t kFirLagPairs = (static_cast<std::size_t>(kMaxFirOrder) + 2) / 2;
+
+// Adds x[t] x[t - lag] for t from `first` on to `r`, for the 2 * Pairs lags from `lag` up.
+template <std::size_t Pairs>
+void correlate(std::span<const double> x, std::size_t first, std::span<double> r,
+               std::size_t lag = 0) {
+    std::array<f64x2, Pairs> sum;
+    for (std::size_t p = 0; p < Pairs; ++p) {
+        sum[p] = f64x2::set(r[2 * p + 1], r[2 * p]);
+    }
+    for (std::size_t t = first; t < x.size(); ++t) {
+        const f64x2 sample = f64x2::broadcast(x[t]);
+        const double* const back = x.data() + (t - lag - 1);
+        for (std::size_t p = 0; p < Pairs; ++p) {
+            sum[p] = sum[p] + sample * f64x2::load(back - 2 * p);
+        }
+    }
+    for (std::size_t p = 0; p < Pairs; ++p) {
+        r[2 * p + 1] = sum[p].lane0();
+        r[2 * p] = sum[p].lane1();
+    }
+}
+
+}  // namespace
+
 std::vector<double> autocorrelation(std::span<const std::int32_t> samples, int max_lag) {
     const std::size_t n = samples.size();
     std::vector<double> windowed(n);
@@ -320,15 +351,28 @@ std::vector<double> autocorrelation(std::span<const std::int32_t> samples, int m
         }
         windowed[t] = w * static_cast<double>(samples[t]);
     }
-    std::vector<double> r(static_cast<std::size_t>(max_lag) + 1, 0.0);
-    for (int lag = 0; lag <= max_lag; ++lag) {
-        double acc = 0.0;
-        for (std::size_t t = static_cast<std::size_t>(lag); t < n; ++t) {
-            acc += windowed[t] * windowed[t - static_cast<std::size_t>(lag)];
+    // Each lag's products are added in the order of the samples, two lags to a vector and every lag
+    // side by side, so that no sum waits for the one before it.
+    const std::size_t lags = static_cast<std::size_t>(max_lag) + 1;
+    const std::size_t pairs = (lags + 1) / 2;
+    std::vector<double> r(2 * pairs, 0.0);
+    // The first samples, which not every lag reaches back from.
+    const std::size_t head = std::min(n, 2 * pairs - 1);
+    for (std::size_t lag = 0; lag < r.size(); ++lag) {
+        for (std::size_t t = lag; t < head; ++t) {
+            r[lag] += windowed[t] * windowed[t - lag];
         }
-        // White noise correction at lag 0: keeps the recursion well conditioned on a pure tone.
-        r[static_cast<std::size_t>(lag)] = lag == 0 ? acc * (1.0 + 1e-9) + 1e-3 : acc;
     }
+    if (pairs == kFirLagPairs) {
+        correlate<kFirLagPairs>(windowed, head, r);
+    } else {
+        for (std::size_t pair = 0; pair < pairs; ++pair) {
+            correlate<1>(windowed, head, std::span<double>(r).subspan(2 * pair, 2), 2 * pair);
+        }
+    }
+    r.resize(lags);
+    // White noise correction at lag 0: keeps the recursion well conditioned on a pure tone.
+    r[0] = r[0] * (1.0 + 1e-9) + 1e-3;
     return r;
 }
 
@@ -405,6 +449,31 @@ std::int64_t fir_prediction(const FilterSpec& filter, std::span<const std::int32
         sum += std::int64_t{history[t - 1 - k]} * filter.coeff[k];
     }
     return sum >> filter.shift;
+}
+
+bool fir_residual(std::span<const std::int32_t> samples, const FilterSpec& filter, int quant,
+                  std::size_t first, std::span<std::int32_t> out) noexcept {
+    if (filter.order > 0 && first >= filter.order && first < samples.size() &&
+        iclforge::internal::cpu::has_avx2()) {
+        return internal::avx2::fir_residual(
+            samples, std::span<const std::int32_t>(filter.coeff).first(filter.order), filter.shift,
+            quant, first, out);
+    }
+    return fir_residual_reference(samples, filter, quant, first, out);
+}
+
+bool fir_residual_reference(std::span<const std::int32_t> samples, const FilterSpec& filter,
+                            int quant, std::size_t first, std::span<std::int32_t> out) noexcept {
+    const std::int64_t keep = ~((std::int64_t{1} << quant) - 1);
+    for (std::size_t t = first; t < samples.size(); ++t) {
+        const std::int64_t e =
+            std::int64_t{samples[t]} - (fir_prediction(filter, samples, t) & keep);
+        if (e > kResidualLimit || e < -kResidualLimit) {
+            return false;
+        }
+        out[t] = static_cast<std::int32_t>(e >> quant);
+    }
+    return true;
 }
 
 }  // namespace iclforge::truehd::detail

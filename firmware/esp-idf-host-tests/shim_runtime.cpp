@@ -244,14 +244,11 @@ void vEventGroupDelete(EventGroupHandle_t group) {
 
 EventBits_t xEventGroupSetBits(EventGroupHandle_t group, EventBits_t bits) {
     auto* events = static_cast<EventGroup*>(group);
-    EventBits_t now = 0;
-    {
-        const std::lock_guard lock(events->mutex);
-        events->bits |= bits;
-        now = events->bits;
-    }
+    // Under the lock: a waiter that has seen the bits may delete the group.
+    const std::lock_guard lock(events->mutex);
+    events->bits |= bits;
     events->changed.notify_all();
-    return now;
+    return events->bits;
 }
 
 EventBits_t xEventGroupClearBits(EventGroupHandle_t group, EventBits_t bits) {

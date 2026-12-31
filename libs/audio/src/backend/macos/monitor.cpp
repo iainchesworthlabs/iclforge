@@ -46,6 +46,7 @@
 #include <thread>
 #include <vector>
 
+#include "iclforge/audio/output_gain.hpp"
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
 #include "iclforge/audio/speakers.hpp"
@@ -78,6 +79,7 @@ struct MonitorSink::Impl {
     AudioObjectID device = kAudioObjectUnknown;
     AudioDeviceIOProcID io_proc_id = nullptr;
     std::unique_ptr<RingBuffer> queue;
+    OutputGain gain;
     coreaudio::SampleFormat format = coreaudio::SampleFormat::kFloat32;
     bool interleaved = true;
     std::uint16_t channels = 0;
@@ -236,6 +238,10 @@ bool MonitorSink::paused() const {
     return running() && impl_->paused.load(std::memory_order_acquire);
 }
 
+void MonitorSink::set_gain(float gain) {
+    impl_->gain.set(gain);
+}
+
 bool MonitorSink::can_submit() const {
     if (!running() || !impl_->queue || impl_->channels == 0) {
         return false;
@@ -348,6 +354,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
     // ahead of real time never has to spin.
     impl_->queue =
         std::make_unique<RingBuffer>(static_cast<std::size_t>(channels) * sample_rate);
+    impl_->gain.settle();
     impl_->device = device;
     impl_->channels = channels;
     impl_->sample_rate = sample_rate;
@@ -446,6 +453,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
                       impl->scratch.end(), 0.0f);
             impl->underruns.fetch_add(1, std::memory_order_relaxed);
         }
+        impl->gain.apply(impl->scratch, impl->channels);
         reorder(impl->scratch, impl->order, impl->frame);
 
         if (impl->interleaved) {

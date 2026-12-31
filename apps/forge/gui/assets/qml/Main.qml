@@ -469,6 +469,9 @@ ApplicationWindow {
     // tools or metadata, so its tab takes the place of those two - in object
     // mode too, where the tab carries what an object stream takes.
     readonly property bool ac4Selected: EncoderController.codecIndex === 2
+    // The next take from a capture device is TrueHD, and the page's codec, layout and rate do not
+    // describe it.
+    readonly property bool truehdTake: window.inputMode === "live" && EncoderController.takeTruehd
     readonly property var visibleTabs: {
         const tabs = [{ key: "format", label: qsTr("Format"), badge: "" }];
         if (ac4Selected && tier !== "guided") {
@@ -588,6 +591,9 @@ ApplicationWindow {
     // a running session may write no file at all, so a ".ec3" there would
     // describe something that does not exist.
     readonly property string planLineCore: {
+        if (window.truehdTake) {
+            return qsTr("TrueHD · each channel of the device · lossless");
+        }
         const codec = EncoderController.codecNames[EncoderController.codecIndex] || "";
         if (EncoderController.ac4Objects) {
             // No bed: every object, the ones held at speakers and the LFE's among them, is
@@ -610,10 +616,15 @@ ApplicationWindow {
     }
     // fMP4/CMAF has no single extension (outputIsFolder() is true there) -
     // ".{suffix}" would otherwise read as a bare trailing dot.
-    readonly property string planLine: EncoderController.outputIsFolder()
+    readonly property string planLine: window.truehdTake
+        ? qsTr("%1 · .%2").arg(window.planLineCore).arg(EncoderController.takeSuffix())
+        : EncoderController.outputIsFolder()
         ? qsTr("%1 · folder").arg(window.planLineCore)
         : qsTr("%1 · .%2").arg(window.planLineCore).arg(EncoderController.outputSuffix())
     readonly property string planSubLine: {
+        if (window.truehdTake) {
+            return qsTr("the take keeps the samples of the device · the meters show them as AC-3 carries them");
+        }
         if (EncoderController.dualMono && !EncoderController.atmosEnabled) {
             return qsTr("acmod 0 · two independent programmes in one stream · no soundfield, no downmix");
         }
@@ -696,7 +707,8 @@ ApplicationWindow {
     // forge's own `live` accepts. A live session with MP4 selected falls
     // through to a plain elementary stream below, exactly like S/PDIF and
     // MPEG-TS do. An AC-4 session is the exception: it writes S/PDIF and
-    // MPEG-TS as it runs, as `forge live codec=ac4` does, so it names them.
+    // MPEG-TS as it runs, as `forge live codec=ac4` does, so it names them; a
+    // TrueHD session writes the same two and Matroska.
     readonly property string cliLine: {
         // Object mode is E-AC-3's, or AC-4's where that is the codec.
         const eac3Stream = (EncoderController.atmosEnabled && !EncoderController.ac4Objects)
@@ -707,18 +719,21 @@ ApplicationWindow {
             // EncoderController.outputIsFolder() distinction the save dialog
             // makes, carried into the copyable command.
             const liveFmp4 = EncoderController.containerIndex === 4;
-            const liveAc4 = window.ac4Selected && !EncoderController.ac4Objects;
-            const liveSpdif = liveAc4 && EncoderController.containerIndex === 2;
-            const liveTs = liveAc4 && EncoderController.containerIndex === 5;
+            const liveTruehd = EncoderController.takeTruehd;
+            const liveAc4 = window.ac4Selected && !liveTruehd;
+            const liveSpdif = (liveAc4 || liveTruehd) && EncoderController.containerIndex === 2;
+            const liveTs = (liveAc4 || liveTruehd) && EncoderController.containerIndex === 5;
             const liveOut = liveMkv ? "out.mkv"
                           : liveFmp4 ? "out_dir"
                           : liveSpdif ? "out.wav"
                           : liveTs ? "out.ts"
+                          : liveTruehd ? "out.thd"
                           : liveAc4 ? "out.ac4"
                           : "out." + (eac3Stream ? "ec3" : "ac3");
             const liveCmd = ["forge", "live", liveOut,
                              String(Math.max(window.liveMasterCaptureIndex, 0)), "10",
-                             String(EncoderController.bitrateKbps),
+                             // A TrueHD session's rate is that of the AC-3 stream beside it.
+                             liveTruehd ? "640" : String(EncoderController.bitrateKbps),
                              liveMonitorCheck.checked ? "-1" : "-2",
                              liveReceiverBox.currentIndex > 0
                                  ? String(liveReceiverBox.currentIndex - 1) : "-2",
@@ -737,6 +752,9 @@ ApplicationWindow {
                 liveCmd.push("container=spdif");
             } else if (liveTs) {
                 liveCmd.push("container=ts");
+            }
+            if (liveTruehd) {
+                liveCmd.push("codec=truehd");
             }
             if (liveAc4) {
                 liveCmd.push(EncoderController.ac4TakeTokens);
@@ -1067,7 +1085,7 @@ ApplicationWindow {
 
     // The Preferences "Name new files" pattern, applied: {source} is the
     // first source's basename, {ext} the suffix the plan derives.
-    function plannedFileName(sourceStem) {
+    function plannedFileName(sourceStem, takeSuffix) {
         const stem = sourceStem !== undefined ? sourceStem
                      : (EncoderController.sourcePath.length > 0
                         ? baseName(EncoderController.sourcePath).replace(/\.[^.]*$/, "")
@@ -1082,7 +1100,8 @@ ApplicationWindow {
         }
         return appSettings.namePattern
             .replace("{source}", stem)
-            .replace("{ext}", EncoderController.outputSuffix());
+            .replace("{ext}", takeSuffix !== undefined ? takeSuffix
+                                                       : EncoderController.outputSuffix());
     }
     // Suggested name for "Export paths…" - <primary source>-paths.txt, the
     // exact filename cliLine then quotes back once one has actually been
@@ -1359,7 +1378,8 @@ ApplicationWindow {
         const heldKeys = ProjectFile.optionKeys();
         const baseOptions = base.options || {};
         for (const key of Object.keys(baseOptions)) {
-            if (heldKeys.indexOf(key) < 0) {
+            if (heldKeys.indexOf(key) < 0 && options[key] === undefined
+                    && !ProjectFile.holdsAc4Option(key, baseOptions[key])) {
                 options[key] = baseOptions[key];
             }
         }
@@ -1531,14 +1551,15 @@ ApplicationWindow {
     // to a plain elementary-stream file - see window.cliLine's own comment)
     // - omitting it always takes the FileDialog branch below, which is also
     // what a live session with a folder-shaped container still wants.
-    function openSaveDialog(dialog, name, folderDialog) {
+    // A take from a capture device passes takeSuffix(), which TrueHD changes.
+    function openSaveDialog(dialog, name, folderDialog, takeSuffix) {
         if (folderDialog && EncoderController.outputIsFolder()) {
             pendingOutputFolderName = name;
             folderDialog.currentFolder = outputFolderUrl();
             folderDialog.open();
             return;
         }
-        const suffix = EncoderController.outputSuffix();
+        const suffix = takeSuffix !== undefined ? takeSuffix : EncoderController.outputSuffix();
         dialog.defaultSuffix = suffix;
         dialog.nameFilters = suffix.length > 0
             ? [qsTr("%1 file (*.%2)").arg(suffix.toUpperCase()).arg(suffix), qsTr("All files (*)")]
@@ -1616,7 +1637,9 @@ ApplicationWindow {
     // status line and run strip always say where it went.
     function startRecordFlow() {
         if (appSettings.askRecordName) {
-            openSaveDialog(recordDialog, plannedFileName(), recordFolderDialog);
+            openSaveDialog(recordDialog,
+                           plannedFileName(undefined, EncoderController.takeSuffix()),
+                           recordFolderDialog, EncoderController.takeSuffix());
             return;
         }
         const now = new Date();
@@ -1625,7 +1648,7 @@ ApplicationWindow {
                      + "-" + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
         EncoderController.setPendingCliLine(window.cliLine);
         EncoderController.startRecording(window.liveMasterCaptureIndex,
-                                         outputFolderUrl() + "/" + plannedFileName(stem));
+                                         outputFolderUrl() + "/" + plannedFileName(stem, EncoderController.takeSuffix()));
     }
     // "Warn before a choice changes the codec": when the preference is on
     // and an action would promote AC-3 to Dolby Digital Plus, the action
@@ -6779,7 +6802,27 @@ ApplicationWindow {
                                             checked: true
                                             font.pixelSize: Theme.fontSmall
                                         }
+                                        CheckBox {
+                                            objectName: "takeTruehdCheck"
+                                            text: qsTr("TrueHD (lossless)")
+                                            checked: EncoderController.takeTruehd
+                                            enabled: !EncoderController.busy
+                                            font.pixelSize: Theme.fontSmall
+                                            onToggled: EncoderController.takeTruehd = checked
+                                        }
                                         Item { Layout.fillWidth: true }
+                                    }
+                                    Text {
+                                        objectName: "takeTruehdNote"
+                                        visible: EncoderController.takeTruehd
+                                        Layout.fillWidth: true
+                                        text: EncoderController.takeTruehdRefusal.length > 0
+                                              ? Theme.plain(EncoderController.takeTruehdRefusal)
+                                              : qsTr("The session, and Record on the rail, keep each sample of the device. The codec, the layout and the bit rate of the page do not apply. A receiver without TrueHD gets Dolby Digital.")
+                                        wrapMode: Text.WordWrap
+                                        font.pixelSize: Theme.fontMono
+                                        color: EncoderController.takeTruehdRefusal.length > 0
+                                               ? Theme.accent700 : Theme.textMuted
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -6809,8 +6852,15 @@ ApplicationWindow {
                                                      && !EncoderController.busy
                                             onClicked: {
                                                 if (liveWriteCheck.checked) {
-                                                    window.openSaveDialog(liveSessionDialog,
-                                                                          EncoderController.suggestedOutputName());
+                                                    // The suggested name's own suffix is the page's codec.
+                                                    window.openSaveDialog(
+                                                        liveSessionDialog,
+                                                        EncoderController.takeTruehd
+                                                            ? EncoderController.suggestedOutputName()
+                                                                  .replace(/\.[^.]*$/, "")
+                                                              + "." + EncoderController.takeSuffix()
+                                                            : EncoderController.suggestedOutputName(),
+                                                        undefined, EncoderController.takeSuffix());
                                                 } else {
                                                     EncoderController.setPendingCliLine(window.cliLine);
                                                     EncoderController.startLiveSession(
@@ -7107,7 +7157,10 @@ ApplicationWindow {
                                             // (that is the whole point of the leg) - so
                                             // this reads the ACTUAL format on the wire,
                                             // not the main plan's.
-                                            text: (EncoderController.atmosEnabled || EncoderController.codecIndex === 1)
+                                            text: EncoderController.liveTruehdChannels > 0
+                                                  && !EncoderController.liveDownmixLeg
+                                                  ? qsTr("exclusive · TrueHD in MAT bursts (data type 22)")
+                                                  : (EncoderController.atmosEnabled || EncoderController.codecIndex === 1)
                                                   && !EncoderController.liveDownmixLeg
                                                   ? qsTr("exclusive · E-AC-3 bursts (data type 21)")
                                                   : qsTr("exclusive · AC-3 bursts (data type 1)")
@@ -7167,6 +7220,12 @@ ApplicationWindow {
                                                        + "decode these objects — the amplifier plays the "
                                                        + "bed, not the motion.")
                                                       .arg(EncoderController.objectCount);
+                                        }
+                                        if (EncoderController.liveTruehdChannels > 0) {
+                                            return qsTr("The take has %1 lossless channels. The receiver "
+                                                        + "gets a Dolby Digital %2 downmix of them.")
+                                                  .arg(EncoderController.liveTruehdChannels)
+                                                  .arg(EncoderController.liveLegShapeName);
                                         }
                                         return qsTr("The encode is %1. The receiver gets a Dolby "
                                                     + "Digital %2 downmix — the meters show the other "
@@ -7587,7 +7646,9 @@ ApplicationWindow {
                                         PlainText {
                                             Layout.fillWidth: true
                                             text: EncoderController.atmosEnabled
-                                                  ? qsTr("Atmos objects over a 5.1 bed — fixed while object mode is on")
+                                                  ? (EncoderController.ac4Objects
+                                                     ? qsTr("AC-4 objects, without a bed — fixed while object mode is on")
+                                                     : qsTr("Atmos objects over a 5.1 bed — fixed while object mode is on"))
                                                   : qsTr("Now encoding %1").arg(EncoderController.channelShapeName)
                                             color: Theme.text
                                             font.pixelSize: Theme.fontNormal
@@ -7595,7 +7656,7 @@ ApplicationWindow {
 
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            visible: !EncoderController.atmosEnabled
+                                            visible: !EncoderController.atmosEnabled && !window.truehdTake
                                             spacing: Theme.space2
 
                                             Repeater {
@@ -7657,7 +7718,7 @@ ApplicationWindow {
                                         }
 
                                         RowLayout {
-                                            visible: !EncoderController.atmosEnabled
+                                            visible: !EncoderController.atmosEnabled && !window.truehdTake
                                                      && !window.ac4Selected
                                                      && EncoderController.livePassthrough
                                                      && !EncoderController.liveReceiverEac3
@@ -7686,7 +7747,8 @@ ApplicationWindow {
                                         }
                                         PlainText {
                                             objectName: "liveLayoutLegendAc4"
-                                            visible: window.ac4Selected
+                                            visible: window.ac4Selected && !window.truehdTake
+                                                     && !EncoderController.atmosEnabled
                                                      && EncoderController.livePassthrough
                                             Layout.fillWidth: true
                                             text: qsTr("Receivers do not take AC-4 over this link yet, so %1 gets the same channels as Dolby Digital.")
@@ -7698,7 +7760,7 @@ ApplicationWindow {
                                         }
                                         PlainText {
                                             objectName: "liveLayoutLegendFull"
-                                            visible: !EncoderController.atmosEnabled
+                                            visible: !EncoderController.atmosEnabled && !window.truehdTake
                                                      && !window.ac4Selected
                                                      && EncoderController.livePassthrough
                                                      && EncoderController.liveReceiverEac3
@@ -7712,7 +7774,9 @@ ApplicationWindow {
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: EncoderController.liveWritingToDisk
+                                            text: window.truehdTake
+                                                  ? qsTr("A TrueHD session has the channels of the capture device, so there is no layout to change.")
+                                                  : EncoderController.liveWritingToDisk
                                                   ? qsTr("The app writes the take to disk, so you cannot "
                                                          + "change the layout during this run. A restart "
                                                          + "would erase the first part of the file.")
@@ -7742,6 +7806,8 @@ ApplicationWindow {
                                                 text: !EncoderController.livePassthrough ? "—"
                                                       : EncoderController.liveDownmixLeg
                                                         ? qsTr("DOLBY DIGITAL")
+                                                      : EncoderController.liveTruehdChannels > 0
+                                                        ? qsTr("DOLBY TRUEHD")
                                                       : (EncoderController.atmosEnabled
                                                          || EncoderController.codecIndex === 1)
                                                         ? qsTr("DOLBY DIGITAL PLUS") : qsTr("DOLBY DIGITAL")
@@ -7766,6 +7832,8 @@ ApplicationWindow {
                                                       : (EncoderController.atmosEnabled
                                                          || EncoderController.liveDownmixLeg)
                                                         ? EncoderController.liveLegShapeName
+                                                      : EncoderController.liveTruehdChannels > 0
+                                                        ? qsTr("%1 ch").arg(EncoderController.liveTruehdChannels)
                                                         : EncoderController.channelShapeName
                                                 color: Theme.text
                                                 font.pixelSize: Theme.fontNormal

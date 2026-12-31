@@ -41,16 +41,17 @@ struct Setting {
     DecoderLab lab;
 };
 
-void print_stats(const DecoderCounters& c, int channels) {
-    std::printf("    object substream, first intervals (%llu samples), by matrix channel:\n"
-                "    ch  coded min..max (changes)        out min..max (changes)\n",
-                static_cast<unsigned long long>(c.object_stats.samples));
+void print_stats(const DecoderLabRecord& record, int channels) {
+    std::printf(
+        "    object substream, first intervals (%llu samples), by matrix channel:\n"
+        "    ch  coded min..max (changes)        out min..max (changes)\n",
+        static_cast<unsigned long long>(record.object_stats.samples));
     for (int ch = 0; ch < channels; ++ch) {
         const auto i = static_cast<std::size_t>(ch);
         std::printf("    %2d  %11d..%-11d (%5u)   %11d..%-11d (%5u)\n", ch,
-                    c.object_stats.coded_min[i], c.object_stats.coded_max[i],
-                    c.object_stats.coded_changes[i], c.object_stats.out_min[i],
-                    c.object_stats.out_max[i], c.object_stats.out_changes[i]);
+                    record.object_stats.coded_min[i], record.object_stats.coded_max[i],
+                    record.object_stats.coded_changes[i], record.object_stats.out_min[i],
+                    record.object_stats.out_max[i], record.object_stats.out_changes[i]);
     }
 }
 
@@ -58,9 +59,9 @@ void print_stats(const DecoderCounters& c, int channels) {
 // (the matrix channels after the matrices, then before them) is tried, and the five that match most
 // of the kept intervals are printed. The fold is linear, so a check that covers some channels is
 // the XOR of those channels' columns.
-void print_subsets(const DecoderCounters& c) {
-    constexpr std::size_t kColumns = DecoderCounters::kObjectColumns;
-    const std::size_t n = c.object_checks_kept;
+void print_subsets(const DecoderLabRecord& record) {
+    constexpr std::size_t kColumns = DecoderLabRecord::kObjectColumns;
+    const std::size_t n = record.object_checks_kept;
     if (n == 0) {
         return;
     }
@@ -69,7 +70,7 @@ void print_subsets(const DecoderCounters& c) {
         std::uint32_t subset = 0;
     };
     std::array<Best, 5> best{};
-    std::array<std::array<std::uint8_t, DecoderCounters::kObjectChecksKept>, kColumns + 1> sums{};
+    std::array<std::array<std::uint8_t, DecoderLabRecord::kObjectChecksKept>, kColumns + 1> sums{};
     for (std::size_t i = 0; i < n; ++i) {
         sums[0][i] = 0;
     }
@@ -77,7 +78,7 @@ void print_subsets(const DecoderCounters& c) {
         if (column == kColumns) {
             std::size_t matches = 0;
             for (std::size_t i = 0; i < n; ++i) {
-                matches += sums[column][i] == c.object_check_stored[i] ? 1U : 0U;
+                matches += sums[column][i] == record.object_check_stored[i] ? 1U : 0U;
             }
             if (matches > best.back().matches) {
                 best.back() = {matches, subset};
@@ -89,8 +90,8 @@ void print_subsets(const DecoderCounters& c) {
         sums[column + 1] = sums[column];
         self(self, column + 1, subset);
         for (std::size_t i = 0; i < n; ++i) {
-            sums[column + 1][i] = static_cast<std::uint8_t>(sums[column][i] ^
-                                                           c.object_column_bytes[i][column]);
+            sums[column + 1][i] =
+                static_cast<std::uint8_t>(sums[column][i] ^ record.object_column_bytes[i][column]);
         }
         self(self, column + 1, subset | (1U << column));
     };
@@ -116,22 +117,22 @@ void print_subsets(const DecoderCounters& c) {
 // For a stream whose objects are constant (a synthetic control): the values each matrix channel's
 // output takes in the first intervals, and where it leaves its most common value. A channel that
 // is not constant in such a stream shows its errors here without the lossless check.
-void print_interval_values(const DecoderCounters& c) {
+void print_interval_values(const DecoderLabRecord& record) {
     std::printf("    output values by interval (distinct values, smallest..largest, by matrix channel; "
                 "o passed, F failed):\n");
     std::size_t begin = 0;
-    for (std::size_t i = 0; i < c.object_interval_facts.size() && i < 10; ++i) {
+    for (std::size_t i = 0; i < record.object_interval_facts.size() && i < 10; ++i) {
         // the check at the end of interval k is for the samples before the restart that holds it
-        const std::size_t end = c.object_interval_facts[i].samples_so_far;
+        const std::size_t end = record.object_interval_facts[i].samples_so_far;
         if (end <= begin) {
             continue;
         }
         std::printf("      interval %zu %c (%zu samples):", i,
-                    (c.object_interval_log[i] & 1U) != 0 ? 'o' : 'F', end - begin);
+                    (record.object_interval_log[i] & 1U) != 0 ? 'o' : 'F', end - begin);
         for (std::size_t ch = 0; ch < 12; ++ch) {
             std::vector<std::int32_t> values;
             for (std::size_t s = begin; s < end; ++s) {
-                values.push_back(c.object_first_out[s * 12 + ch]);
+                values.push_back(record.object_first_out[s * 12 + ch]);
             }
             std::sort(values.begin(), values.end());
             const auto distinct = std::unique(values.begin(), values.end()) - values.begin();
@@ -142,8 +143,8 @@ void print_interval_values(const DecoderCounters& c) {
     }
 }
 
-void print_constant_deviations(const DecoderCounters& c) {
-    const std::size_t samples = c.object_first_out.size() / 12;
+void print_constant_deviations(const DecoderLabRecord& record) {
+    const std::size_t samples = record.object_first_out.size() / 12;
     if (samples == 0) {
         return;
     }
@@ -153,7 +154,7 @@ void print_constant_deviations(const DecoderCounters& c) {
     for (std::size_t ch = 0; ch < 12; ++ch) {
         std::vector<std::pair<std::int32_t, std::size_t>> counts;
         for (std::size_t i = 0; i < samples; ++i) {
-            const std::int32_t v = c.object_first_out[i * 12 + ch];
+            const std::int32_t v = record.object_first_out[i * 12 + ch];
             auto it = std::find_if(counts.begin(), counts.end(),
                                    [v](const auto& e) { return e.first == v; });
             if (it == counts.end()) {
@@ -175,7 +176,7 @@ void print_constant_deviations(const DecoderCounters& c) {
             std::printf("  off:");
             std::size_t shown = 0;
             for (std::size_t i = 0; i < samples && shown < 16; ++i) {
-                const std::int32_t v = c.object_first_out[i * 12 + ch];
+                const std::int32_t v = record.object_first_out[i * 12 + ch];
                 if (v != counts.front().first) {
                     std::printf(" %zu:%d", i, v);
                     ++shown;
@@ -189,11 +190,10 @@ void print_constant_deviations(const DecoderCounters& c) {
 void run(const std::vector<std::byte>& stream, const char* name, const DecoderLab& lab,
          bool stats = false, bool brief = false) {
     DecoderConfig config;
-    config.lab.record_from = lab_record_from();
     config.presentation = Presentation::kAll;
     config.strictness = Strictness::kLenient;
-    config.lab = lab;
-    config.lab.record_from = lab_record_from();
+    config.diagnostics.emplace().lab = lab;
+    config.diagnostics->lab.record_from = lab_record_from();
     Decoder decoder(config);
     ElementaryReader reader(stream);
     std::uint64_t units = 0;
@@ -210,6 +210,7 @@ void run(const std::vector<std::byte>& stream, const char* name, const DecoderLa
         }
     }
     const DecoderCounters& c = decoder.counters();
+    const DecoderLabRecord& record = decoder.lab();
     std::printf("%-34s units %llu decoded %llu errors %llu  ss3 ok %llu failed %llu  "
                 "ss0-2 ok %llu failed %llu",
                 name, static_cast<unsigned long long>(units),
@@ -227,11 +228,11 @@ void run(const std::vector<std::byte>& stream, const char* name, const DecoderLa
         std::printf("  first: %s", first_error.c_str());
     }
     std::printf("\n");
-    if (!c.object_error_context.empty()) {
-        std::printf("    %s\n", c.object_error_context.c_str());
+    if (!record.object_error_context.empty()) {
+        std::printf("    %s\n", record.object_error_context.c_str());
     }
     std::printf("    checks: ");
-    for (const std::uint8_t entry : c.object_interval_log) {
+    for (const std::uint8_t entry : record.object_interval_log) {
         std::printf("%c", (entry & 1U) != 0 ? 'o' : 'F');
     }
     std::printf("\n");
@@ -240,15 +241,15 @@ void run(const std::vector<std::byte>& stream, const char* name, const DecoderLa
     }
     // The first checks of the object substream: the stored byte, the folded byte, and their XOR.
     std::printf("    stored/folded/xor:");
-    for (std::size_t i = 0; i < c.object_checks_kept; ++i) {
-        std::printf(" %02x/%02x/%02x", c.object_check_stored[i], c.object_check_folded[i],
-                    static_cast<unsigned>(c.object_check_stored[i] ^ c.object_check_folded[i]));
+    for (std::size_t i = 0; i < record.object_checks_kept; ++i) {
+        std::printf(" %02x/%02x/%02x", record.object_check_stored[i], record.object_check_folded[i],
+                    static_cast<unsigned>(record.object_check_stored[i] ^ record.object_check_folded[i]));
     }
     std::printf("\n");
     if (stats) {
-        print_stats(c, 12);
+        print_stats(record, 12);
         std::printf("    first object matrices (out frac f_shift 2b m4 mask-by-channel-0-first):\n");
-        for (const auto& m : c.object_first_matrices) {
+        for (const auto& m : record.object_first_matrices) {
             std::printf("      out %2u frac %2u f_shift %2d 2b %u m4 %2u mask ", m.out, m.frac_bits,
                         m.f_shift, m.field_2b, m.field_m4);
             for (int ch = 0; ch < 12; ++ch) {
@@ -264,35 +265,35 @@ void run(const std::vector<std::byte>& stream, const char* name, const DecoderLa
         }
         std::printf("    object substream, each interval's check (o passed, F failed) and the "
                     "matrix sections it carried (0-9, + for more):\n      ");
-        for (const std::uint8_t entry : c.object_interval_log) {
+        for (const std::uint8_t entry : record.object_interval_log) {
             std::printf("%c", (entry & 1U) != 0 ? 'o' : 'F');
         }
         std::printf("\n      ");
-        for (const std::uint8_t entry : c.object_interval_log) {
+        for (const std::uint8_t entry : record.object_interval_log) {
             const unsigned updates = entry >> 1U;
             std::printf("%c", updates > 9 ? '+' : static_cast<char>('0' + updates));
         }
         std::printf("\n");
-        print_interval_values(c);
-        print_constant_deviations(c);
+        print_interval_values(record);
+        print_constant_deviations(record);
         std::printf("    quantiser steps by matrix channel at the first check:");
         for (int ch = 0; ch < 12; ++ch) {
-            std::printf(" %u", c.object_quant_step[static_cast<std::size_t>(ch)]);
+            std::printf(" %u", record.object_quant_step[static_cast<std::size_t>(ch)]);
         }
         std::printf("\n    output shifts by matrix channel at the first check:");
         for (int ch = 0; ch < 12; ++ch) {
-            std::printf(" %d", c.object_output_shift[static_cast<std::size_t>(ch)]);
+            std::printf(" %d", record.object_output_shift[static_cast<std::size_t>(ch)]);
         }
         std::printf("\n");
         std::printf("    per interval of the object substream: check, matrices, largest noise shift, "
                     "bits of the largest coded / bed / output sample:\n");
-        for (std::size_t i = 0; i < c.object_interval_facts.size() && i < 80; ++i) {
-            const auto& f = c.object_interval_facts[i];
+        for (std::size_t i = 0; i < record.object_interval_facts.size() && i < 80; ++i) {
+            const auto& f = record.object_interval_facts[i];
             std::printf("      %2zu %c  mats %2u  noise %2u  coded %2u  bed %2u  out %2u\n", i,
-                        (c.object_interval_log[i] & 1U) != 0 ? 'o' : 'F', f.matrices,
+                        (record.object_interval_log[i] & 1U) != 0 ? 'o' : 'F', f.matrices,
                         f.max_noise_shift, f.coded_bits, f.bed_bits, f.out_bits);
         }
-        print_subsets(c);
+        print_subsets(record);
     }
 }
 
@@ -305,7 +306,7 @@ void run(const std::vector<std::byte>& stream, const char* name, const DecoderLa
 // Every matrix section sent between two output samples, with the extension's width and deltas.
 void print_sections(const std::vector<std::byte>& stream, std::size_t from, std::size_t to) {
     DecoderConfig config;
-    config.lab.record_from = lab_record_from();
+    config.diagnostics.emplace().lab.record_from = lab_record_from();
     config.presentation = Presentation::kAll;
     config.strictness = Strictness::kLenient;
     Decoder decoder(config);
@@ -313,18 +314,18 @@ void print_sections(const std::vector<std::byte>& stream, std::size_t from, std:
     while (const auto unit = reader.next()) {
         (void)decoder.decode(*unit);
     }
-    const DecoderCounters& c = decoder.counters();
+    const DecoderLabRecord& record = decoder.lab();
     std::printf("matrix sections sent at output samples %zu to %zu "
                 "(sample, extension flag, matrices):\n", from, to);
     std::printf("blocks (sample:size; h a header, + matrices in it, x the extension):");
-    for (const auto& b : c.object_blocks) {
+    for (const auto& b : record.object_blocks) {
         if (b.sample >= from && b.sample < to) {
             std::printf(" %u:%u%s%s%s", b.sample, b.size, b.header ? "h" : "", b.carries ? "+" : "",
                         b.extension ? "x" : "");
         }
     }
     std::printf("\n");
-    for (const auto& section : c.object_sections) {
+    for (const auto& section : record.object_sections) {
         if (section.sample < from || section.sample >= to) {
             continue;
         }
@@ -348,18 +349,17 @@ void print_sections(const std::vector<std::byte>& stream, std::size_t from, std:
 void sine_fit(const std::vector<std::byte>& stream, const DecoderLab& lab, double hz, double hz2,
               std::int64_t threshold, std::size_t interval) {
     DecoderConfig config;
-    config.lab.record_from = lab_record_from();
     config.presentation = Presentation::kAll;
     config.strictness = Strictness::kLenient;
-    config.lab = lab;
-    config.lab.record_from = lab_record_from();
+    config.diagnostics.emplace().lab = lab;
+    config.diagnostics->lab.record_from = lab_record_from();
     Decoder decoder(config);
     ElementaryReader reader(stream);
     while (const auto unit = reader.next()) {
         (void)decoder.decode(*unit);
     }
-    const DecoderCounters& c = decoder.counters();
-    const std::size_t samples = c.object_first_out.size() / 12;
+    const DecoderLabRecord& record = decoder.lab();
+    const std::size_t samples = record.object_first_out.size() / 12;
     const double pi = 3.14159265358979323846;
     const auto basis = [&](std::size_t i, int k) {
         const double w = 2.0 * pi * (k < 2 ? hz : hz2) * static_cast<double>(i) / 48000.0;
@@ -369,7 +369,7 @@ void sine_fit(const std::vector<std::byte>& stream, const DecoderLab& lab, doubl
     std::printf("misses in interval %zu by channel:", interval);
     for (int ch = 0; ch < 12; ++ch) {
         const auto value = [&](std::size_t i) {
-            return static_cast<double>(c.object_first_out[i * 12 + static_cast<std::size_t>(ch)]);
+            return static_cast<double>(record.object_first_out[i * 12 + static_cast<std::size_t>(ch)]);
         };
         double m[4][5] = {};
         for (std::size_t i = 20000; i < 24000 && i < samples; ++i) {
@@ -425,9 +425,9 @@ void sine_fit(const std::vector<std::byte>& stream, const DecoderLab& lab, doubl
 void sine_check(const std::vector<std::byte>& stream, const DecoderLab& lab, bool brief, int channel,
                 double amplitude, double hz, std::int64_t threshold, std::size_t from_sample) {
     DecoderConfig config;
-    config.lab.record_from = lab_record_from();
-    config.lab = lab;
-    config.lab.record_from = lab_record_from();
+    config.diagnostics.emplace().lab.record_from = lab_record_from();
+    config.diagnostics.emplace().lab = lab;
+    config.diagnostics->lab.record_from = lab_record_from();
     config.presentation = Presentation::kAll;
     config.strictness = Strictness::kLenient;
     Decoder decoder(config);
@@ -435,8 +435,8 @@ void sine_check(const std::vector<std::byte>& stream, const DecoderLab& lab, boo
     while (const auto unit = reader.next()) {
         (void)decoder.decode(*unit);
     }
-    const DecoderCounters& c = decoder.counters();
-    const std::size_t samples = c.object_first_out.size() / 12;
+    const DecoderLabRecord& record = decoder.lab();
+    const std::size_t samples = record.object_first_out.size() / 12;
     const double pi = 3.14159265358979323846;
     const auto ideal = [&](std::int64_t n) {
         return std::llround(amplitude * std::sin(2.0 * pi * hz * static_cast<double>(n) / 48000.0));
@@ -447,7 +447,8 @@ void sine_check(const std::vector<std::byte>& stream, const DecoderLab& lab, boo
         double cost = 0;
         for (std::size_t i = 1000; i < 3000 && i < samples; ++i) {
             const std::int64_t n = static_cast<std::int64_t>(i) + offset;
-            cost += std::fabs(static_cast<double>(c.object_first_out[i * 12 + static_cast<std::size_t>(channel)]) -
+            cost += std::fabs(static_cast<double>(
+                                  record.object_first_out[i * 12 + static_cast<std::size_t>(channel)]) -
                               static_cast<double>(ideal(n)));
         }
         if (cost < best_cost) {
@@ -468,7 +469,8 @@ void sine_check(const std::vector<std::byte>& stream, const DecoderLab& lab, boo
     std::vector<std::int64_t> per_interval;  // outliers in each 5120-sample interval
     for (std::size_t i = 0; i < samples; ++i) {
         const std::int64_t dev =
-            static_cast<std::int64_t>(c.object_first_out[i * 12 + static_cast<std::size_t>(channel)]) -
+            static_cast<std::int64_t>(
+                record.object_first_out[i * 12 + static_cast<std::size_t>(channel)]) -
             ideal(static_cast<std::int64_t>(i) + best_offset);
         const std::int64_t bucket = std::clamp<std::int64_t>(std::llround(static_cast<double>(dev) / 16.0), -20, 20);
         ++histogram[static_cast<std::size_t>(bucket + 20)];

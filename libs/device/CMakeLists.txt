@@ -16,10 +16,11 @@
 # two it shares with the board (firmware_image.hpp, firmware_status.hpp), so that the board and the
 # server agree by construction.
 #
-# Two directories hold slot_conversion.hpp, which interleave.hpp includes: conversion/float/ for a
-# part with a floating-point unit and conversion/bits/ for one without (the same integers, computed
-# with integer operations). A host has an FPU, so iclforge::device carries the float one; the
-# component chooses by CONFIG_SOC_CPU_HAS_FPU, and the tests name both conversions where it matters.
+# Three directories hold slot_conversion.hpp, which interleave.hpp includes: conversion/float/ for a
+# part with a floating-point unit, conversion/min_max/ for a RISC-V one, and conversion/bits/ for one
+# without (the same integers, computed with integer operations). A host has an FPU, so iclforge::device carries the float one; the
+# component chooses by CONFIG_SOC_CPU_HAS_FPU and the architecture, and the tests name each
+# conversion where it matters.
 # ---------------------------------------------------------------------------
 # The minimum-footprint profile (the ESP-IDF component) puts the include paths on its own target,
 # so no library is declared here for it.

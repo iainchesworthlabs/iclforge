@@ -33,9 +33,9 @@ The tests of a project are in its directory. To run them, use `ctest -L <project
 | `ac4` | `libs/ac4/` | The AC-4 decoder and encoder, with the sync frames, table of contents and presentations both work through. | `base`, `dsp`, `objects`, `render` | `app-media`, `baremetal`, `capi`, `crucible`, `demo-wasm`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `python`, `sink`, `tests` | core |
 | `adm` | `libs/adm/` | ADM and BW64 reading and writing, and the mapping between ADM objects and the Atmos encoder and decoder. | `iab`, `objects` | `examples`, `forge` | core |
 | `audio` (internal) | `libs/audio/` | Live capture, IEC 61937 passthrough delivery, shared-mode monitor playback and the live object-position source (OSC, MIDI, a game controller). It is the OS-specific audio code of the project. Internal; never installed. | `base`, `render`, `containers`, `objects` | `crucible`, `demo-android`, `forge`, `hearth`, `hearth-android`, `sink` | core |
-| `base` | `libs/base/` | The code that all the codecs use. It has the bit reader and writer, the names of the loudspeakers, the level and loudness meters, and the WAV reader and writer. It also has the CPU detection, the signing key (SHA-256 and HMAC-SHA-256) and the core of the content signature (ECDSA P-256, X.509 chains, Thrift). The last parts are the scalar functions for each arithmetic and the build version. | nothing | `ac3`, `ac4`, `app-media`, `app-preferences`, `audio`, `baremetal`, `containers`, `crucible`, `crypto-bench`, `demo-android`, `dsp`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `iab`, `objects`, `python`, `render`, `tests`, `truehd`, `truehd-probe` | core |
-| `capi` | `libs/capi/` | The C API of the AC-3, AC-4 and TrueHD libraries and the lyrics reader. It is C11 with opaque handles and simple structures, for bindings and programs that cannot link C++23. | `ac3`, `ac4`, `lyrics`, `objects`, `truehd` | `examples`, `rust` | core |
-| `containers` | `libs/containers/` | The codec-blind carriage: IEC 61937 burst packing and detection (TrueHD's MAT included), the Matroska, MP4 and MPEG-TS writers and readers (TrueHD included), and IAMF reading and writing. | `base` | `app-media`, `audio`, `crucible`, `demo-android`, `examples`, `forge`, `hearth`, `python`, `sink` | core |
+| `base` | `libs/base/` | The code that all the codecs use. It has the bit reader and writer, the names of the loudspeakers, the level and loudness meters, and the WAV reader and writer. It also has the CPU detection, the signing key (SHA-256 and HMAC-SHA-256) and the core of the content signature (ECDSA P-256, X.509 chains, Thrift). The last parts are the scalar functions for each arithmetic and the build version. | nothing | `ac3`, `ac4`, `app-media`, `app-preferences`, `audio`, `baremetal`, `capi`, `containers`, `crucible`, `crypto-bench`, `demo-android`, `dsp`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `iab`, `objects`, `python`, `render`, `tests`, `truehd`, `truehd-probe` | core |
+| `capi` | `libs/capi/` | The C API of the AC-3, AC-4 and TrueHD libraries and the lyrics reader. It also reads and writes Matroska, MP4 and MPEG-2 TS files. It is C11 with opaque handles and simple structures, for bindings and programs that cannot link C++23. | `ac3`, `ac4`, `base`, `containers`, `lyrics`, `objects`, `truehd` | `demo-wasm`, `examples`, `python`, `rust` | core |
+| `containers` | `libs/containers/` | The codec-blind carriage: IEC 61937 burst packing and detection (TrueHD's MAT included), the Matroska, MP4 and MPEG-TS writers and readers (TrueHD included), and IAMF reading and writing. | `base` | `app-media`, `audio`, `capi`, `crucible`, `demo-android`, `examples`, `forge`, `hearth`, `python`, `sink` | core |
 | `device` (internal) | `libs/device/` | The logic of the ESP32 sinks and players that does not need an SDK, so tests can run on a computer. It has the interleave, the slot conversion, the models of the playout and the DAC queue, and the sink planner. It also has the Improv protocol, the pairing records and the rules for a firmware image. It has only headers. Internal; never installed. | nothing | `esp-idf`, `esp-idf-host-tests`, `esphome`, `hearth`, `hearth-sink` | core |
 | `dsp` | `libs/dsp/` | The signal processing that more than one library uses. It has the FFT, the QMF bank, the offline sample-rate converter and the filter sections. It also has the kernels in float and fixed-point arithmetic that AC-4 uses. | `base` | `ac3`, `ac4`, `baremetal`, `esp-idf`, `esp-idf-host-tests`, `forge`, `hearth`, `hearth-sink`, `objects`, `tests` | core |
 | `iab` | `libs/iab/` | SMPTE ST 2098-2 Immersive Audio Bitstream reading and writing, as bare bitstreams and in MXF. | `base` | `adm`, `examples`, `forge` | core |
@@ -71,7 +71,7 @@ The tests of a project are in its directory. To run them, use `ctest -L <project
 |---|---|---|---|---|---|
 | `crucible` | `apps/crucible/` | Crucible: the Atmos monitoring bed and its virtual output device, for Windows, Linux and macOS. | `ac3`, `ac4`, `audio`, `base`, `containers`, `lyrics`, `objects`, `truehd`, `app-cdg-picture`, `app-preferences`, `app-theme` | nothing | windows, linux, macos |
 | `demo-android` | `apps/demos/android/` | The Android (Shield) demo application. | `ac3`, `audio`, `base`, `containers` | nothing | android |
-| `demo-wasm` | `apps/demos/wasm/` | The browser demos, built with Emscripten. | `ac3`, `ac4`, `lyrics`, `objects`, `pitch`, `truehd` | nothing | wasm |
+| `demo-wasm` | `apps/demos/wasm/` | The browser demos, built with Emscripten. | `ac3`, `ac4`, `capi`, `lyrics`, `objects`, `pitch`, `truehd` | nothing | wasm |
 | `forge` | `apps/forge/` | Forge: the command-line tool (forge) and the desktop application (forge-gui) for encoding, decoding, analysis and QC of AC-3, E-AC-3, AC-4 and TrueHD. | `ac3`, `ac4`, `adm`, `audio`, `base`, `containers`, `dsp`, `iab`, `lyrics`, `objects`, `render`, `truehd`, `app-cdg-picture`, `app-media`, `app-preferences`, `app-project`, `app-text-encoding`, `app-theme` | nothing | windows, linux, macos |
 | `hearth` | `apps/hearth/` | Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, hearth-player (the sink with no window), the player page for browsers, and the test sink and test server. | `ac3`, `ac4`, `audio`, `base`, `containers`, `device`, `dsp`, `lyrics`, `objects`, `pitch`, `render`, `sendspin`, `sendspin-js`, `sink`, `truehd`, `app-cdg-picture`, `app-media`, `app-preferences`, `app-theme` | nothing | windows, linux, macos |
 | `hearth-android` | `apps/hearth/android/` | Hearth for Android: a Sendspin sink for Android TV, advertised on the network, paired with from Hearth and playing what it sends. A foreground service owns one iclforge::sink; the screens are platform Views over JNI. | `audio`, `lyrics`, `render`, `sendspin`, `sink` | nothing | android |
@@ -81,7 +81,7 @@ The tests of a project are in its directory. To run them, use `ctest -L <project
 | Project | Path | What it is | Uses | Used by | CI lanes |
 |---|---|---|---|---|---|
 | `js` | `bindings/js/` | The npm package over the WebAssembly build. | nothing | nothing | wasm, npm |
-| `python` | `bindings/python/` | The Python binding: the iclforge wheel, built with scikit-build-core. | `ac3`, `ac4`, `base`, `containers`, `lyrics`, `objects`, `truehd` | nothing | python |
+| `python` | `bindings/python/` | The Python binding: the iclforge wheel, built with scikit-build-core. | `ac3`, `ac4`, `base`, `capi`, `containers`, `lyrics`, `objects`, `truehd` | nothing | python |
 | `rust` | `bindings/rust/` | The Rust crates: iclforge and iclforge-sys over the C API. | `capi` | nothing | rust |
 
 ## Firmware libraries
@@ -152,6 +152,8 @@ flowchart LR
     audio --> objects
     capi --> ac3
     capi --> ac4
+    capi --> base
+    capi --> containers
     capi --> lyrics
     capi --> objects
     capi --> truehd
@@ -184,6 +186,6 @@ not necessary fails the check.
 
 | From | To | Where | Why |
 |---|---|---|---|
-| `esp-idf-host-tests` | `esp-idf` | `firmware/esp-idf-host-tests/bench_truehd_block_path.cpp`, `firmware/esp-idf-host-tests/test_ac4_objects.cpp`, `firmware/esp-idf-host-tests/test_truehd_block_path.cpp` | The tests build the source files of the player for a computer, and use its private headers (ac4_bridge.hpp, truehd_stream.hpp). They are not in firmware/esp-idf, because ESP-IDF looks for components there. |
+| `esp-idf-host-tests` | `esp-idf` | `firmware/esp-idf-host-tests/bench_truehd_block_path.cpp`, `firmware/esp-idf-host-tests/test_ac4_objects.cpp`, `firmware/esp-idf-host-tests/test_lane_executor.cpp`, `firmware/esp-idf-host-tests/test_truehd_block_path.cpp` | The tests build the source files of the player for a computer, and use its private headers (ac4_bridge.hpp, ac4_objects.hpp, lane_executor.hpp, truehd_stream.hpp). They are not in firmware/esp-idf, because ESP-IDF looks for components there. |
 | `ac4` | `app-media` | `libs/ac4/tests/decoder/test_object_render.cpp` | The one test of the object renderer makes its streams with a helper of the AC-4 tests (decoder/objects.hpp), which includes private headers of the encoder. Thus the test is in libs/ac4/tests, and compiles apps/shared/media/src/ac4_object_render.cpp into its program. |
 

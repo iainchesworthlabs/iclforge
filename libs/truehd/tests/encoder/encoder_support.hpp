@@ -57,10 +57,11 @@ inline Encoded encode_all(const EncoderConfig& config, std::span<const std::int3
     REQUIRE(encoder.has_value());
     Encoded out;
     // The PCM's frame: the objects alone when the encoder makes the bed from them.
+    const int objects = config.atmos ? config.atmos->object_channels : 0;
     const bool bed_from_objects =
-        config.object_channels > 0 && config.object_layout == ObjectLayout::kBedMatrices;
-    const auto channels = static_cast<std::size_t>(
-        bed_from_objects ? config.object_channels : config.channels + config.object_channels);
+        objects > 0 && config.atmos->object_layout == ObjectLayout::kBedMatrices;
+    const auto channels =
+        static_cast<std::size_t>(bed_from_objects ? objects : config.channels + objects);
     const std::size_t step = chunk_frames == 0 ? pcm.size() : chunk_frames * channels;
     for (std::size_t at = 0; at < pcm.size(); at += step) {
         auto units = encoder->encode(pcm.subspan(at, std::min(step, pcm.size() - at)));

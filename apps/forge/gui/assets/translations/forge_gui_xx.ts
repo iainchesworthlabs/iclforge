@@ -63,6 +63,10 @@
             <translation>[Àll fîlés (*) ~~~~~]</translation>
         </message>
         <message>
+            <source>Choose the dialogue stem</source>
+            <translation>[Chõõsé thé dîàlõgûé stém ~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Choose the certificates for your key</source>
             <translation>[Chõõsé thé cértîfîcàtés fõr yõûr kéy ~~~~~~~~~~~~~~]</translation>
         </message>
@@ -175,12 +179,28 @@
             <translation>[Dîàlõgûé în %1 ~~~~~~]</translation>
         </message>
         <message>
-            <source>Raise the Mid of L and R</source>
-            <translation>[Ràîsé thé Mîd õf L ànd R ~~~~~~~~~~]</translation>
+            <source>The substreams are numbers from the list above, in the order the kind names them. A gain is in dB, 0 or below, or off. A payload is its id and its bytes, as 1:0a0b.</source>
+            <translation>[Thé sûbstréàms àré nûmbérs frõm thé lîst àbõvé, în thé õrdér thé kînd nàmés thém. À gàîn îs în dB, 0 õr bélõw, õr õff. À pàylõàd îs îts îd ànd îts bytés, às 1:0à0b. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Substream gains</source>
+            <translation>[Sûbstréàm gàîns ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF payloads</source>
+            <translation>[ÉMDF pàylõàds ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Left to “forge ac4-encode”: hybrid dialogue enhancement, how a dialogue substream is mixed, a presentation's identifiers, a DRC profile per decoder mode and the LFE mix.</source>
+            <translation>[Léft tõ “fõrgé àc4-éncõdé”: hybrîd dîàlõgûé énhàncémént, hõw à dîàlõgûé sûbstréàm îs mîxéd, à préséntàtîõn's îdéntîfîérs, à DRC prõfîlé pér décõdér mõdé ànd thé LFÉ mîx. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Largest dialogue boost</source>
             <translation>[Làrgést dîàlõgûé bõõst ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>WAV audio (*.wav)</source>
+            <translation>[WÀV àûdîõ (*.wàv) ~~~~~~~]</translation>
         </message>
         <message>
             <source>Substreams</source>
@@ -215,10 +235,6 @@
             <translation>[Préséntàtîõns ~~~~~]</translation>
         </message>
         <message>
-            <source>The substreams are numbers from the list above, in the order the kind names them.</source>
-            <translation>[Thé sûbstréàms àré nûmbérs frõm thé lîst àbõvé, în thé õrdér thé kînd nàmés thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
-        </message>
-        <message>
             <source>One source plays by itself. Several sources need a presentation.</source>
             <translation>[Õné sõûrcé plàys by îtsélf. Sévéràl sõûrcés nééd à préséntàtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -243,8 +259,64 @@
             <translation>[Rémõvé ~~]</translation>
         </message>
         <message>
+            <source>Dialogue stem…</source>
+            <translation>[Dîàlõgûé stém… ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>No stem chosen</source>
+            <translation>[Nõ stém chõsén ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Remove the dialogue stem</source>
+            <translation>[Rémõvé thé dîàlõgûé stém ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>What a decoder raises</source>
+            <translation>[Whàt à décõdér ràîsés ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF payloads of substream %1</source>
+            <translation>[ÉMDF pàylõàds õf sûbstréàm %1 ~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF, as 1:0a0b 2:ff</source>
+            <translation>[ÉMDF, às 1:0à0b 2:ff ~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Remove presentation %1</source>
             <translation>[Rémõvé préséntàtîõn %1 ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of each substream of presentation %1</source>
+            <translation>[Gàîn õf éàch sûbstréàm õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of the main audio beside the associated audio of presentation %1</source>
+            <translation>[Gàîn õf thé màîn àûdîõ bésîdé thé àssõcîàtéd àûdîõ õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Main gain</source>
+            <translation>[Màîn gàîn ~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of the main C beside the associated audio of presentation %1</source>
+            <translation>[Gàîn õf thé màîn C bésîdé thé àssõcîàtéd àûdîõ õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Main C gain</source>
+            <translation>[Màîn C gàîn ~~~~]</translation>
+        </message>
+        <message>
+            <source>Gain of the main L and R beside the associated audio of presentation %1</source>
+            <translation>[Gàîn õf thé màîn L ànd R bésîdé thé àssõcîàtéd àûdîõ õf préséntàtîõn %1 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Main L and R gain</source>
+            <translation>[Màîn L ànd R gàîn ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>EMDF payloads of presentation %1</source>
+            <translation>[ÉMDF pàylõàds õf préséntàtîõn %1 ~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Add a presentation</source>
@@ -281,10 +353,6 @@
         <message>
             <source>A strict check refuses a signature without one</source>
             <translation>[À strîct chéck réfûsés à sîgnàtûré wîthõût õné ~~~~~~~~~~~~~~~~~~]</translation>
-        </message>
-        <message>
-            <source>Left to “forge ac4-encode”: dialogue stems, EMDF payloads, a presentation's gains and identifiers, a DRC profile per decoder mode and the LFE mix.</source>
-            <translation>[Léft tõ “fõrgé àc4-éncõdé”: dîàlõgûé stéms, ÉMDF pàylõàds, à préséntàtîõn's gàîns ànd îdéntîfîérs, à DRC prõfîlé pér décõdér mõdé ànd thé LFÉ mîx. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
     </context>
     <context>
@@ -2149,6 +2217,14 @@
             <translation>[Prõjéct… ~~~]</translation>
         </message>
         <message>
+            <source>TrueHD · each channel of the device · lossless</source>
+            <translation>[TrûéHD · éàch chànnél õf thé dévîcé · lõssléss ~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>the take keeps the samples of the device · the meters show them as AC-3 carries them</source>
+            <translation>[thé tàké kééps thé sàmplés õf thé dévîcé · thé métérs shõw thém às ÀC-3 càrrîés thém ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>%1 is in the project and `forge` uses it, but this window has no control for it, so its own encode does not.</source>
             <translation>[%1 îs în thé prõjéct ànd `fõrgé` ûsés ît, bût thîs wîndõw hàs nõ cõntrõl fõr ît, sõ îts õwn éncõdé dõés nõt. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3013,6 +3089,14 @@
             <translation>[Nõ pàssthrõûgh ~~~~~~]</translation>
         </message>
         <message>
+            <source>TrueHD (lossless)</source>
+            <translation>[TrûéHD (lõssléss) ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The session, and Record on the rail, keep each sample of the device. The codec, the layout and the bit rate of the page do not apply. A receiver without TrueHD gets Dolby Digital.</source>
+            <translation>[Thé séssîõn, ànd Récõrd õn thé ràîl, kéép éàch sàmplé õf thé dévîcé. Thé cõdéc, thé làyõût ànd thé bît ràté õf thé pàgé dõ nõt àpply. À récéîvér wîthõût TrûéHD géts Dõlby Dîgîtàl. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Also write the take to disk</source>
             <translation>[Àlsõ wrîté thé tàké tõ dîsk ~~~~~~~~~~~]</translation>
         </message>
@@ -3209,6 +3293,14 @@
             <translation>[õbjéct %1, %2 ûpdàtés ~~~~~~~~]</translation>
         </message>
         <message>
+            <source>exclusive · TrueHD in MAT bursts (data type 22)</source>
+            <translation>[éxclûsîvé · TrûéHD în MÀT bûrsts (dàtà typé 22) ~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The take has %1 lossless channels. The receiver gets a Dolby Digital %2 downmix of them.</source>
+            <translation>[Thé tàké hàs %1 lõssléss chànnéls. Thé récéîvér géts à Dõlby Dîgîtàl %2 dõwnmîx õf thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>The encode is %1. The receiver gets a Dolby Digital %2 downmix — the meters show the other channels, but the amplifier does not play them.</source>
             <translation>[Thé éncõdé îs %1. Thé récéîvér géts à Dõlby Dîgîtàl %2 dõwnmîx — thé métérs shõw thé õthér chànnéls, bût thé àmplîfîér dõés nõt plày thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3253,6 +3345,10 @@
             <translation>[Làyõût — swîtchîng ré-lõcks thé récéîvér ~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
+            <source>AC-4 objects, without a bed — fixed while object mode is on</source>
+            <translation>[ÀC-4 õbjécts, wîthõût à béd — fîxéd whîlé õbjéct mõdé îs õn ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Atmos objects over a 5.1 bed — fixed while object mode is on</source>
             <translation>[Àtmõs õbjécts õvér à 5.1 béd — fîxéd whîlé õbjéct mõdé îs õn ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3273,6 +3369,10 @@
             <translation>[%1 tàkés Dõlby Dîgîtàl Plûs — évéry làyõût héré bîtstréàms às éncõdéd. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
+            <source>A TrueHD session has the channels of the capture device, so there is no layout to change.</source>
+            <translation>[À TrûéHD séssîõn hàs thé chànnéls õf thé càptûré dévîcé, sõ théré îs nõ làyõût tõ chàngé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>The app writes the take to disk, so you cannot change the layout during this run. A restart would erase the first part of the file.</source>
             <translation>[Thé àpp wrîtés thé tàké tõ dîsk, sõ yõû cànnõt chàngé thé làyõût dûrîng thîs rûn. À réstàrt wõûld éràsé thé fîrst pàrt õf thé fîlé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3289,12 +3389,20 @@
             <translation>[DÕLBY DÎGÎTÀL ~~~~~]</translation>
         </message>
         <message>
+            <source>DOLBY TRUEHD</source>
+            <translation>[DÕLBY TRÛÉHD ~~~~~]</translation>
+        </message>
+        <message>
             <source>DOLBY DIGITAL PLUS</source>
             <translation>[DÕLBY DÎGÎTÀL PLÛS ~~~~~~~]</translation>
         </message>
         <message>
             <source>Input</source>
             <translation>[Înpût ~~]</translation>
+        </message>
+        <message>
+            <source>%1 ch</source>
+            <translation>[%1 ch ~~]</translation>
         </message>
         <message>
             <source>Lock</source>

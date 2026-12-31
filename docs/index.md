@@ -12,7 +12,7 @@ AC-4 is in these parts of the project:
 - the C, Python, Rust and WebAssembly bindings.
 
 Crucible does not use AC-4. The published ESP32-S3 and ESP32-P4 sink images decode AC-4 in a Sendspin
-group. The ESP32-C6 does not have sufficient memory for the decoder, so its server sends PCM.
+group: the S3 to 2.0, and the P4 to 5.1.4. The ESP32-C6 does not have sufficient memory for the decoder, so its server sends PCM.
 
 TrueHD is in these parts of the project:
 

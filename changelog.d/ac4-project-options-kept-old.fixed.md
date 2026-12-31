@@ -1,0 +1,1 @@
+**Forge writes the AC-4 settings that you changed into an opened project.** The window put the AC-4 options of the opened file back over the new ones when it saved the project, so a change to the frame rate, for example, was lost.

@@ -31,7 +31,11 @@ namespace {
 // its LFE where none of the first few does.
 constexpr std::size_t kUnitsToProbeForObjects = 8;
 
-[[nodiscard]] std::uint16_t objects_of(std::span<const std::span<const std::byte>> units,
+// How much of a stream is looked at to tell TrueHD, whose sync word is not at its start.
+constexpr std::size_t kSniffBytes = 64 * 1024;
+
+[[nodiscard]] std::uint16_t objects_of(apps::StreamWindow& stream,
+                                       std::span<const apps::CodedUnit> units,
                                        std::optional<int> complexity_index) {
     if (!complexity_index) {
         return 0;
@@ -39,7 +43,7 @@ constexpr std::size_t kUnitsToProbeForObjects = 8;
     ac3::io::Prober prober;
     const std::size_t count = std::min(units.size(), kUnitsToProbeForObjects);
     for (std::size_t i = 0; i < count; ++i) {
-        if (!prober.push(units[i])) {
+        if (!prober.push(stream.view(units[i]))) {
             break;
         }
         if (const auto report = prober.report(); report.program) {
@@ -55,8 +59,8 @@ constexpr std::size_t kUnitsToProbeForObjects = 8;
 // carries whichever it is. Nothing when not even HBR16's does.
 [[nodiscard]] std::optional<audio::BitstreamFormat> ac4_link(const Ac4Units& units) {
     std::size_t largest = 0;
-    for (const std::span<const std::byte> frame : units.frames) {
-        largest = std::max(largest, frame.size());
+    for (const apps::CodedUnit& frame : units.frames) {
+        largest = std::max<std::size_t>(largest, frame.size);
     }
     const iclforge::ac4::Toc& toc = units.first.toc;
     const std::optional<containers::iec61937::BurstDataType> type =
@@ -87,14 +91,14 @@ struct Ac4Reading {
     std::string refusal;
 };
 
-[[nodiscard]] Ac4Reading read_presentations(const Ac4Units& units) {
+[[nodiscard]] Ac4Reading read_presentations(apps::StreamWindow& stream, const Ac4Units& units) {
     Ac4Reading out;
     iclforge::ac4::Decoder reader;
     // The first frames whose tables of contents read; a few, since the first
     // may be damaged.
     constexpr std::size_t kFramesRead = 4;
     for (std::size_t i = 0; i < units.frames.size() && i < kFramesRead; ++i) {
-        const auto report = reader.parse(raw_frame_of(units.frames[i]));
+        const auto report = reader.parse(raw_frame_of(stream.view(units.frames[i])));
         if (!report) {
             continue;
         }
@@ -136,7 +140,7 @@ struct Ac4ObjectReading {
         });
 }
 
-[[nodiscard]] Ac4ObjectReading read_ac4_objects(const Ac4Units& units,
+[[nodiscard]] Ac4ObjectReading read_ac4_objects(apps::StreamWindow& stream, const Ac4Units& units,
                                                 const iclforge::ac4::PresentationChoice& choice) {
     Ac4ObjectReading out;
     if (!has_object_substreams(units.first.toc)) {
@@ -151,7 +155,7 @@ struct Ac4ObjectReading {
     const auto first =
         static_cast<std::size_t>(std::ranges::find(units.iframes, true) - units.iframes.begin());
     for (std::size_t i = first; i < units.frames.size() && i < first + kFramesDecoded; ++i) {
-        const auto decoded = decoder.decode(raw_frame_of(units.frames[i]));
+        const auto decoded = decoder.decode(raw_frame_of(stream.view(units.frames[i])));
         if (!decoded || !decoded->has_value()) {
             continue;
         }
@@ -172,19 +176,6 @@ struct Ac4ObjectReading {
 [[nodiscard]] audio::BitstreamFormat format_of(ac3::io::StreamKind kind) {
     return kind == ac3::io::StreamKind::kAc3 ? audio::BitstreamFormat::kAc3
                                         : audio::BitstreamFormat::kEac3;
-}
-
-// Samples one access unit codes, from its independent substream's own
-// numblkscod (§E2.3.1.4): 1, 2, 3 or 6 blocks. What scan() records for the
-// first programme only, read here for another.
-[[nodiscard]] std::uint32_t unit_samples(std::span<const std::byte> unit) {
-    const auto header = ac3::io::read_frame_header(unit);
-    if (!header || header->kind != ac3::io::StreamKind::kEac3) {
-        return static_cast<std::uint32_t>(ac3::kSamplesPerFrame);
-    }
-    constexpr std::array<std::uint32_t, 4> kBlocks{1, 2, 3, 6};
-    const auto code = static_cast<std::size_t>(std::clamp(header->numblkscod, 0, 3));
-    return kBlocks[code] * static_cast<std::uint32_t>(ac3::kSamplesPerBlock);
 }
 
 }  // namespace
@@ -214,24 +205,28 @@ std::expected<Session, std::string> Session::open(
     std::string note = std::move(loaded->note);
     std::vector<std::uint32_t> lengths;
     std::uint32_t rate = 0;
-    if (loaded->source || loaded->truehd || apps::looks_like_truehd(loaded->bytes)) {
-        if (auto opened = session.open_truehd(path, *loaded, note); !opened) {
+    session.source_ = loaded->source ? std::move(loaded->source)
+                                     : std::make_shared<MemoryByteSource>(std::move(loaded->bytes));
+    if (apps::StreamWindow head{session.source_, kSniffBytes};
+        loaded->truehd || apps::looks_like_truehd(head.view(0, kSniffBytes))) {
+        if (auto opened = session.open_truehd(path, note); !opened) {
             return std::unexpected(std::move(opened.error()));
         }
         rate = session.index_->sample_rate;
-    } else if (session.bytes_ = std::move(loaded->bytes); starts_ac4(session.bytes_)) {
-        auto units = read_ac4_units(session.bytes_);
+    } else if (session.reader_.emplace(session.source_); starts_ac4(session.reader_->view(0, 2))) {
+        auto units = read_ac4_units(*session.reader_);
         if (!units) {
             return std::unexpected(fmt::format("\"{}\" cannot be played: {}", path, units.error()));
         }
-        const Ac4Reading reading = read_presentations(*units);
+        const Ac4Reading reading = read_presentations(*session.reader_, *units);
         if (std::ranges::none_of(reading.presentations,
                                  &iclforge::ac4::PresentationInfo::selectable)) {
             return std::unexpected(fmt::format(
                 "\"{}\" has no presentation this build decodes{}.", path,
                 reading.refusal.empty() ? std::string{} : fmt::format(": {}", reading.refusal)));
         }
-        const Ac4ObjectReading object_reading = read_ac4_objects(*units, presentation);
+        const Ac4ObjectReading object_reading =
+            read_ac4_objects(*session.reader_, *units, presentation);
         session.facts_.objects = object_reading.objects;
         session.facts_.objects_alone = object_reading.objects_alone;
         session.ac4_ = true;
@@ -264,19 +259,15 @@ std::expected<Session, std::string> Session::open(
                                 note.empty() ? "" : " ", units->unread);
         }
     } else {
-        auto scanned = ac3::io::scan(session.bytes_);
+        auto scanned = apps::index_ac3(*session.reader_);
         if (!scanned) {
             return std::unexpected(fmt::format(
                 "\"{}\" is not an AC-3, E-AC-3 or AC-4 stream this player can read.", path));
         }
-        if (scanned->access_units.empty()) {
-            return std::unexpected(fmt::format("\"{}\" holds no audio.", path));
-        }
-        session.scanned_ = std::move(*scanned);
+        session.scanned_ = std::move(scanned->stream);
+        session.programme_units_ = std::move(scanned->programmes);
 
-        // The programme's units, and how long each is: scan() has already
-        // read the first programme's lengths; another's are read from its
-        // units.
+        // The programme's units, and how long each is.
         const ac3::io::ScannedProgramme* chosen = nullptr;
         if (programme) {
             const auto found = std::ranges::find(session.scanned_.programmes, *programme,
@@ -289,25 +280,22 @@ std::expected<Session, std::string> Session::open(
             }
         }
         if (chosen != nullptr && chosen != &session.scanned_.programmes.front()) {
-            session.units_ = chosen->access_units;
+            const auto at = static_cast<std::size_t>(chosen - session.scanned_.programmes.data());
+            session.units_ = session.programme_units_[at].units;
+            lengths = session.programme_units_[at].samples;
             session.programme_ = chosen->substreamid;
             session.first_programme_ = false;
             session.facts_.channels = static_cast<std::uint16_t>(std::max(chosen->channels, 0));
-            session.facts_.objects = objects_of(session.units_, chosen->oba_complexity_index);
-            lengths.reserve(session.units_.size());
-            for (const auto unit : session.units_) {
-                lengths.push_back(unit_samples(unit));
-            }
+            session.facts_.objects =
+                objects_of(*session.reader_, session.units_, chosen->oba_complexity_index);
         } else {
-            session.units_ = session.scanned_.access_units;
-            session.programme_ = session.scanned_.programmes.empty()
-                                     ? 0
-                                     : session.scanned_.programmes.front().substreamid;
+            session.units_ = session.programme_units_.front().units;
+            lengths = session.programme_units_.front().samples;
+            session.programme_ = session.scanned_.programmes.front().substreamid;
             session.facts_.channels =
                 static_cast<std::uint16_t>(std::max(session.scanned_.channels, 0));
             session.facts_.objects =
-                objects_of(session.units_, session.scanned_.oba_complexity_index);
-            lengths = session.scanned_.access_unit_samples;
+                objects_of(*session.reader_, session.units_, session.scanned_.oba_complexity_index);
         }
         session.facts_.codec =
             session.scanned_.kind == ac3::io::StreamKind::kAc3 ? ItemCodec::kAc3 : ItemCodec::kEac3;
@@ -340,9 +328,11 @@ std::expected<Session, std::string> Session::open(
         programme_bytes = session.index_->unit_bytes;
         stream_samples = session.index_->samples();
     } else {
-        for (const auto unit : session.units_) {
-            programme_bytes += unit.size();
+        for (const apps::CodedUnit& unit : session.units_) {
+            programme_bytes += unit.size;
         }
+        const auto first = session.reader_->view(session.units_.front());
+        session.first_unit_.assign(first.begin(), first.end());
         session.starts_.assign(1, 0);
         session.starts_.reserve(lengths.size() + 1);
         for (const std::uint32_t length : lengths) {
@@ -387,10 +377,7 @@ std::expected<Session, std::string> Session::open(
     return session;
 }
 
-std::expected<void, std::string> Session::open_truehd(const std::string& path, LoadedItem& loaded,
-                                                      std::string& note) {
-    source_ = loaded.source ? std::move(loaded.source)
-                            : std::make_shared<MemoryByteSource>(std::move(loaded.bytes));
+std::expected<void, std::string> Session::open_truehd(const std::string& path, std::string& note) {
     auto index = index_truehd(*source_);
     if (!index) {
         return std::unexpected(fmt::format(
@@ -560,7 +547,12 @@ std::expected<std::size_t, std::string> Session::render(StreamDecoder& decoder,
                 decoder.note_lost_data();
             }
         } else {
-            bytes = units_[next_];
+            bytes = reader_->view(units_[next_]);
+            if (bytes.size() != units_[next_].size) {
+                // As above: the source holds less than it did.
+                next_ = units;
+                break;
+            }
         }
         const auto unit_samples = static_cast<std::uint32_t>(start_of(next_ + 1) - start_of(next_));
         if (sent) {
@@ -604,6 +596,7 @@ void Session::choose_associated(std::optional<int> bsmod) {
     associated_.reset();
     associated_units_.clear();
     associated_starts_.clear();
+    service_reader_.reset();
     if (!bsmod || facts_.karaoke) {
         return;
     }
@@ -614,27 +607,47 @@ void Session::choose_associated(std::optional<int> bsmod) {
     }
     const auto programme = std::ranges::find(scanned_.programmes, chosen->id,
                                              &ac3::io::ScannedProgramme::substreamid);
-    associated_units_ = programme->access_units;
+    const apps::IndexedProgramme& service =
+        programme_units_[static_cast<std::size_t>(programme - scanned_.programmes.begin())];
+    associated_units_ = service.units;
     associated_starts_.reserve(associated_units_.size() + 1);
     std::uint64_t at = 0;
-    for (const std::span<const std::byte> unit : associated_units_) {
+    for (const std::uint32_t samples : service.samples) {
         associated_starts_.push_back(at);
-        at += unit_samples(unit);
+        at += samples;
     }
     associated_starts_.push_back(at);
+    // Its own window: the programme's unit and the service's are decoded together.
+    service_reader_.emplace(source_);
     associated_ = *chosen;
 }
 
 std::span<const std::span<const std::byte>> Session::service_units(std::uint64_t from,
-                                                                   std::uint64_t to) const {
+                                                                   std::uint64_t to) {
     // The two programmes' frame periods are the same ones (§E2.3.1.2), so a unit of the service
     // starts where one of the programme does.
     const auto first = std::ranges::lower_bound(associated_starts_.begin(),
                                                 std::prev(associated_starts_.end()), from);
     const auto last = std::ranges::lower_bound(first, std::prev(associated_starts_.end()), to);
-    return std::span<const std::span<const std::byte>>(associated_units_)
-        .subspan(static_cast<std::size_t>(first - associated_starts_.begin()),
-                 static_cast<std::size_t>(last - first));
+    service_views_.clear();
+    if (first == last) {
+        return service_views_;
+    }
+    // One view holds them all, because a view is valid until the next.
+    const auto units = std::span<const apps::CodedUnit>(associated_units_)
+                           .subspan(static_cast<std::size_t>(first - associated_starts_.begin()),
+                                    static_cast<std::size_t>(last - first));
+    const std::uint64_t begin = units.front().offset;
+    const auto bytes =
+        service_reader_->view(begin, static_cast<std::size_t>(units.back().end() - begin));
+    for (const apps::CodedUnit& unit : units) {
+        if (unit.end() - begin > bytes.size()) {
+            break;  // The source holds less than it did.
+        }
+        service_views_.push_back(
+            bytes.subspan(static_cast<std::size_t>(unit.offset - begin), unit.size));
+    }
+    return service_views_;
 }
 
 std::optional<std::size_t> Session::ac4_presentation(

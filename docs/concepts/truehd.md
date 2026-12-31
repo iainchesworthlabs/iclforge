@@ -100,7 +100,8 @@ ICL Forge decodes the 16 channel substream, and it reads the positions of the ob
 frame. `forge decode` can write the objects to files or put them on a speaker layout. `forge
 truehd-atmos` writes an Atmos stream with a 7.1 bed and a maximum of 16 object channels.
 
-This part is provisional. The owner's specification gives two different layouts for the evolution
+This part is experimental. The open-source `truehdd` decoder reads the objects of our streams, but a
+licensed decoder can refuse them. The owner's specification gives two different layouts for the evolution
 frame. Substream 3 of the owner's discs decodes at 48 kHz, but we did not test 96 and 192 kHz. See
 [Capabilities](../library/capabilities.md#truehd-and-mlp) for the parts that are complete and the parts
 that are not.

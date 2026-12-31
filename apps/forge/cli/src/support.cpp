@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "ac4_encode_core.hpp"
 #include "associated_mix.hpp"
 #include "code_pages.hpp"
 #include "commands/truehd.hpp"
@@ -822,34 +823,6 @@ std::optional<std::pair<std::size_t, std::string_view>> match_numbered(std::stri
     return std::make_pair(n, rest.substr(1));
 }
 
-// An EMDF payload as <id>:<hex bytes>, the id from 1 (Part 1 Table 79's
-// emdf_payload_id), the bytes two hex digits each, none for an empty payload.
-std::optional<iclforge::ac4::EmdfPayload> parse_emdf_payload(std::string_view value) {
-    const std::size_t colon = value.find(':');
-    if (colon == std::string_view::npos) {
-        return std::nullopt;
-    }
-    const std::string_view id_text = value.substr(0, colon);
-    const std::string_view hex = value.substr(colon + 1);
-    int id = 0;
-    const auto [ptr, ec] = std::from_chars(id_text.data(), id_text.data() + id_text.size(), id);
-    if (id_text.empty() || ec != std::errc{} || ptr != id_text.data() + id_text.size() || id < 1 ||
-        hex.size() % 2 != 0) {
-        return std::nullopt;
-    }
-    iclforge::ac4::EmdfPayload payload;
-    payload.id = id;
-    for (std::size_t i = 0; i < hex.size(); i += 2) {
-        unsigned byte = 0;
-        const auto [end, error] = std::from_chars(hex.data() + i, hex.data() + i + 2, byte, 16);
-        if (error != std::errc{} || end != hex.data() + i + 2) {
-            return std::nullopt;
-        }
-        payload.bytes.push_back(static_cast<std::uint8_t>(byte));
-    }
-    return payload;
-}
-
 // A comma-separated list of numbers, each read by `one`; false where one does
 // not read or the list is empty.
 template <typename T, typename Read>
@@ -1055,7 +1028,7 @@ MetadataOptionResult parse_ac4_substream_option(
         return MetadataOptionResult::kOk;
     }
     if (suffix == "emdf") {
-        const auto payload = parse_emdf_payload(value);
+        const auto payload = iclforge::apps::parse_ac4_emdf_payload(value);
         if (!payload) {
             return refuse("emdf is <id>:<hex bytes>, the id from 1");
         }
@@ -1166,7 +1139,7 @@ MetadataOptionResult parse_ac4_presentation_option(
         return MetadataOptionResult::kOk;
     }
     if (suffix == "emdf") {
-        const auto payload = parse_emdf_payload(value);
+        const auto payload = iclforge::apps::parse_ac4_emdf_payload(value);
         if (!payload) {
             return refuse("emdf is <id>:<hex bytes>, the id from 1");
         }
@@ -3244,6 +3217,31 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             out.lyrics_path = std::string{value};
             continue;
         }
+        if (key.starts_with("imf-")) {
+            const auto which = key.substr(4);
+            const bool several = which == "language" || which == "app";
+            std::string* const one = which == "title"    ? &out.imf_title
+                                     : which == "base"   ? &out.imf_base_cpl
+                                     : which == "kind"   ? &out.imf_kind
+                                     : which == "issuer" ? &out.imf_issuer
+                                                         : nullptr;
+            if (one != nullptr || several) {
+                if (command != "imf-package") {
+                    fmt::println(stderr, "error: {}= goes with imf-package", key);
+                    return false;
+                }
+                if (value.empty()) {
+                    fmt::println(stderr, "error: {}= needs a value", key);
+                    return false;
+                }
+                if (one != nullptr) {
+                    *one = std::string{value};
+                } else {
+                    (which == "app" ? out.imf_applications : out.imf_languages).emplace_back(value);
+                }
+                continue;
+            }
+        }
         if (key == "overwrite") {
             if (command != "lyrics-to-lrc") {
                 fmt::println(stderr, "error: overwrite= goes with lyrics-to-lrc");
@@ -3390,12 +3388,10 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             continue;
         }
         if (key == "codec" && value == "truehd") {
-            // A lossless take of what the device hears, written as a bare .thd: record only (a live
-            // session sends what it encodes to an output as it goes, and nothing here sends TrueHD).
-            if (command != "record") {
+            // A lossless take of what the device hears.
+            if (command != "record" && command != "live") {
                 fmt::println(stderr,
-                             "error: {} does not code TrueHD; codec=truehd is for record, which "
-                             "writes a bare .thd",
+                             "error: {} does not code TrueHD; codec=truehd is for record and live",
                              command);
                 return false;
             }
@@ -3410,8 +3406,8 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             }
             continue;
         }
-        if (key == "coding" &&
-            (command == "atmos-adm" || command == "atmos-iab" || command == "atmos-encode")) {
+        if (key == "coding" && (command == "atmos-adm" || command == "atmos-iab" ||
+                                command == "atmos-encode" || command == "live")) {
             if (value == "ajoc") {
                 out.ac4_atmos_coding = iclforge::ac4::ObjectCoding::kAjoc;
             } else if (value == "direct") {

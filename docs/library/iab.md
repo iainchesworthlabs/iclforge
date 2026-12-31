@@ -6,6 +6,7 @@ The library `iclforge::iab` reads and writes the Immersive Audio Bitstream (IAB,
 |---|---|
 | Read the bitstream | `iclforge/iab/ac3iab.hpp` |
 | Read and write MXF Track Files | `iclforge/iab/mxf.hpp` |
+| Write the IMF package around a Track File | `iclforge/iab/imf_package.hpp` |
 | Write the bitstream | `iclforge/iab/writer.hpp` |
 | Decode and encode lossless audio (DLC) | `iclforge/iab/dlc.hpp` |
 
@@ -108,7 +109,7 @@ const auto written = iclforge::iab::write_mxf_iab("feature_iab.mxf", frames, opt
 
 - the Identification strings and the timestamp
 - the reference image edit rate and the audio alignment level of ST 2067-2 Annex E. The defaults are the frame rate and -20 dBFS.
-- whether the file has the Channel SubDescriptors
+- whether the file has the Channel SubDescriptors (`channel_sub_descriptors`) and the IAB Maximum Object Count (`max_object_count`). Only the 2026 edition of ST 2067-201 has these items. Set the two to `false` for a tool that knows the 2021 edition only.
 - a seed for the UUIDs and the package identifier. With a seed, the same input gives the same bytes.
 
 `libs/iab/ERRATA.md` has the interpretations that the writer uses.
@@ -119,7 +120,38 @@ const auto written = iclforge::iab::write_mxf_iab("feature_iab.mxf", frames, opt
 - FFmpeg reads the partitions, the Header Metadata, the timecode and the duration. It does not know the IAB Essence Descriptor, and thus shows the audio stream as unsupported.
 - The Photon IMF validator of Netflix (5.1.0-rc.3, for ST 2067-201:2026) opens a file with no error. [Validation](../verification.md#imf-iab-track-files) tells you what this includes.
 
-The result is a Track File only. This project does not write a Composition Playlist, a Packing List or an Asset Map for an IMP.
+## Writing an IMF package
+
+`write_imf_package(directory, track_file, options)` writes the documents of an Interoperable Master Package (IMP) adjacent to a Track File:
+
+| File | Standard |
+|---|---|
+| `CPL_<id>.xml`, the Composition Playlist | ST 2067-3:2016, with the `IABSequence` of ST 2067-201 |
+| `PKL_<id>.xml`, the Packing List, with the size and the SHA-1 of each file | ST 2067-2:2020 |
+| `ASSETMAP.xml`, the Asset Map | ST 429-9:2014. This edition has no `VOLINDEX.xml`, and thus the function does not write one |
+
+The function reads the duration, the rate, the ID and the essence descriptor from the MXF file. Thus the file can come from `write_mxf_iab()` or from a different tool. `read_iab_track_file_info()` gives you the same data. In the CPL, the descriptor is a RegXML fragment (ST 2001-1).
+
+**Pictures.** ST 2067-2 permits a composition only with one sequence of pictures, and this project does not write pictures. Thus there are two types of package:
+
+- **With `base_cpl`,** the CPL is a new version of a composition that has pictures. The function adds the IAB track to each segment, and changes no other sequence. The package has only the new CPL and the IAB file. The pictures stay in their first package. The IAB must have the same length as the pictures.
+- **Without `base_cpl`,** the CPL has the IAB track only. An IMF tool can read each document, but the composition is not complete. `PackageResult::has_main_image` is then `false`.
+
+```cpp
+iclforge::iab::PackageOptions options;
+options.content_title = "Feature";
+options.base_cpl = "original/CPL_original.xml";
+const auto package = iclforge::iab::write_imf_package("out", "feature_iab.mxf", options);
+if (!package) {
+    fmt::println(stderr, "{}", iclforge::iab::describe(package.error()));
+}
+```
+
+The function refuses a directory that has an `ASSETMAP.xml`. It writes this file last. If it cannot write a document, it removes the documents that it wrote before. The name of the Track File can have a maximum of 100 characters. ST 429-9 permits only a-z, A-Z, 0-9, `-`, `_` and `.` in it.
+
+It does not sign the documents. A new version of a signed CPL has no signature, because the signature was for the original.
+
+The command `forge imf-package` does all the steps from an `.iab` file ([Commands](../forge/cli/commands.md#imf-packages)). [Validation](../verification.md#imf-packages) tells you which tools examined the packages.
 
 ## Consulted, never copied
 
@@ -157,6 +189,14 @@ std::expected<std::vector<std::byte>, MxfWriteError> write_mxf_iab(std::span<con
 std::expected<void, MxfWriteError> write_mxf_iab(const std::string& path,
                                                  std::span<const IABitstreamFrame> frames,
                                                  const MxfWriteOptions& options = {});
+```
+
+```cpp
+// imf_package.hpp
+std::expected<IabTrackFileInfo, PackageError> read_iab_track_file_info(const std::string& path);
+std::expected<PackageResult, PackageError> write_imf_package(const std::string& directory,
+                                                             const std::string& track_file,
+                                                             const PackageOptions& options = {});
 ```
 
 ```cpp

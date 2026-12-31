@@ -13,6 +13,7 @@
 // needs to - every handle this file's *_create() hands out is NULL, and a
 // NULL handle is all *_destroy() and friends ever see back.
 
+#include <algorithm>
 #include <cstdint>
 
 #include "iclforge_c/iclforge.h"
@@ -64,6 +65,7 @@ void iclforge_ac4_decoder_config_init(iclforge_ac4_decoder_config_t* config) {
     iclforge_ac4_presentation_choice_init(&config->presentation);
     config->level = 7;
     config->decoding = ICLFORGE_AC4_DECODING_FULL;
+    std::ranges::fill(config->reserved, std::uint64_t{0});
 }
 
 // iclforge::ac4::ObjectProperties{}'s defaults (libs/ac4/include/iclforge/ac4/core/toc.hpp).
@@ -218,7 +220,8 @@ void iclforge_ac4_encoder_config_init(iclforge_ac4_encoder_config_t* config) {
                                             .substreams = nullptr,
                                             .substream_count = 0,
                                             .presentations = nullptr,
-                                            .presentation_count = 0};
+                                            .presentation_count = 0,
+                                            .reserved = {}};
     config->experimental.frame_rate_fraction = 1;
 }
 

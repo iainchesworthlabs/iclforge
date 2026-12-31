@@ -70,6 +70,8 @@ qt_add_executable(forge-gui
     ../../shared/media/src/content_signer.hpp
     ../../shared/media/src/take_encoder.cpp
     ../../shared/media/src/take_encoder.hpp
+    ../../shared/media/src/truehd_take.cpp
+    ../../shared/media/src/truehd_take.hpp
     ../../shared/media/src/qc_report.cpp
     ../../shared/media/src/qc_report.hpp
     ../../shared/media/src/container_input.cpp
@@ -78,6 +80,8 @@ qt_add_executable(forge-gui
     ../../shared/media/src/stream_playback.hpp
     ../../shared/media/src/ac4_encode_core.cpp
     ../../shared/media/src/ac4_encode_core.hpp
+    ../../shared/media/src/ac4_object_render.cpp
+    ../../shared/media/src/ac4_object_render.hpp
     ../../shared/media/src/ac4_objects_core.cpp
     ../../shared/media/src/ac4_objects_core.hpp
     ../../shared/media/src/ac4_channels.hpp

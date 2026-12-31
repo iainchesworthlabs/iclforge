@@ -69,6 +69,43 @@ const char* iclforge_status_message(iclforge_status_t status) {
         case ICLFORGE_ERROR_TRUEHD_ENCODE_VERIFY_FAILED:
             return "TrueHD stream does not decode to the input";
         case ICLFORGE_ERROR_TRUEHD_ENCODE_INTERNAL: return "internal TrueHD encoder error";
+        case ICLFORGE_ERROR_EDIT_BAD_SYNC_WORD: return "no syncframe where one has to start";
+        case ICLFORGE_ERROR_EDIT_TRUNCATED: return "truncated syncframe";
+        case ICLFORGE_ERROR_EDIT_UNSUPPORTED_BSID: return "unsupported bsid";
+        case ICLFORGE_ERROR_EDIT_RESERVED_VALUE: return "reserved value";
+        case ICLFORGE_ERROR_EDIT_FIELD_ABSENT:
+            return "the stream does not carry that metadata field";
+        case ICLFORGE_ERROR_EDIT_OUT_OF_RANGE: return "metadata value out of range";
+        case ICLFORGE_ERROR_EDIT_CANNOT_INSERT: return "a frame cannot take that metadata field";
+        case ICLFORGE_ERROR_EDIT_NO_SPARE_BITS:
+            return "an AC-3 frame has too little padding for that metadata field";
+        case ICLFORGE_ERROR_MUX_NO_FRAMES: return "no frames to write";
+        case ICLFORGE_ERROR_MUX_INVALID_TRACK: return "invalid track for this container";
+        case ICLFORGE_ERROR_MUX_INVALID_OPTIONS: return "invalid container options";
+        case ICLFORGE_ERROR_MUX_FRAME_TOO_LARGE: return "frame too large for this container";
+        case ICLFORGE_ERROR_MUX_FILE_TOO_LARGE: return "file too large for this container";
+        case ICLFORGE_ERROR_MUX_NO_CORE: return "this stream cannot carry an AC-3 core";
+        case ICLFORGE_ERROR_DEMUX_WRONG_FORMAT: return "not a file of this container";
+        case ICLFORGE_ERROR_DEMUX_TRUNCATED: return "truncated file";
+        case ICLFORGE_ERROR_DEMUX_MALFORMED: return "malformed file";
+        case ICLFORGE_ERROR_DEMUX_NO_AUDIO: return "no audio track that can be read";
+        case ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED: return "file exceeds a limit of the reader";
+        case ICLFORGE_ERROR_DEMUX_INDEX_AT_END:
+            return "the index follows the audio, so the file must be read as a whole";
+        case ICLFORGE_ERROR_DEMUX_ENCRYPTED: return "encrypted audio track, and no key was given";
+        case ICLFORGE_ERROR_DEMUX_MISSING_KEY: return "no key for the key ID of the audio track";
+        case ICLFORGE_ERROR_DEMUX_WRONG_KEY: return "the key does not decrypt the audio track";
+        case ICLFORGE_ERROR_DEMUX_UNSUPPORTED_ENCRYPTION: return "unsupported encryption";
+        case ICLFORGE_ERROR_DEMUX_UNSUPPORTED_COMPRESSION: return "unsupported track compression";
+        case ICLFORGE_ERROR_DEMUX_BAD_KEYS: return "the decryption keys cannot be read";
+        case ICLFORGE_ERROR_BURST_NOT_A_FRAME: return "not a frame of the burst type";
+        case ICLFORGE_ERROR_BURST_FRAME_TOO_LARGE: return "frame too large for its burst";
+        case ICLFORGE_ERROR_BURST_UNSUPPORTED_RATE: return "unsupported rate for the burst type";
+        case ICLFORGE_ERROR_BURST_RATE_CHANGED:
+            return "the rate changed in the middle of the stream";
+        case ICLFORGE_ERROR_BURST_NO_SYNC: return "no IEC 61937 burst";
+        case ICLFORGE_ERROR_BURST_TRUNCATED: return "truncated IEC 61937 burst";
+        case ICLFORGE_ERROR_BURST_INVALID: return "invalid IEC 61937 burst";
     }
     return "unknown status";
 }

@@ -109,7 +109,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | Other bytes before the first major sync | Ignored (a maximum of 64 KiB), with a warning | Two streams with such bytes |
 | Heavy DRC in the restart header | Not read | The specification does not put it there |
 | Encoder: 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits, FIR prediction, matrices, extra data, self-check | Written (`forge truehd-encode`, `iclforge_truehd_encoder_*`) | FFmpeg, sample for sample (43 cases and a fuzz test) |
-| Encoder: MLP, 1 to 6 channels in one substream, 44.1 to 192 kHz, 16, 20 and 24 bits | Written (`forge truehd-encode` with a `.mlp` output, C++ library). The C API does not write it. | FFmpeg, sample for sample (11 cases) |
+| Encoder: MLP, 1 to 6 channels in one substream, 44.1 to 192 kHz, 16, 20 and 24 bits | Written (`forge truehd-encode` with a `.mlp` output, C++ library, C API and the bindings) | FFmpeg, sample for sample (11 cases) |
 | Encoder: the presentations with 2 and 6 channels as downmixes (`DownmixMode::kStandard`) | Written | FFmpeg for the full presentation. There is no reference for the downmix. |
 | Encoder: IIR filter, LSB bypass, negative output shift, heavy DRC, noise | Refused with a reason | No reference |
 | Containers: MP4, Matroska, MPEG-TS (Blu-ray), IEC 61937 MAT | Written and read | FFmpeg, bit for bit. There is no reference to read MAT. |
@@ -118,18 +118,18 @@ We compared it with the `-ac 2` output of FFmpeg.
 | `forge`: `play`, `monitor`, `transcode` (to AC-3, E-AC-3 or AC-4), and project files | Available. `play` sends MAT to a receiver, or plays the decode. | The tests of `forge`. There is no recorded run of `play` with a receiver. |
 | `forge`: `fmp4` | Refused (exit status 1) with a reason | No reference |
 | C API: decode and encode | `iclforge_truehd_*` | The SHA-256 of FFmpeg |
-| Atmos: substream 3 (16 channels), the object metadata and the evolution frame | Provisional. Refer to the text below. | The lossless check of the stream, a Python version, and FFmpeg for the bed. The object channels of three streams from Dolby's encoder are the same as the output of the Dolby Reference Player. For the metadata, there is **no reference** outside this project (`libs/truehd/ERRATA.md` entries 60 to 69). |
+| Atmos: substream 3 (16 channels), the object metadata and the evolution frame | Provisional. Refer to the text below. | The lossless check of the stream, a Python version, and FFmpeg for the bed. The object channels of three streams from Dolby's encoder are the same as the output of the Dolby Reference Player. The open-source `truehdd` decoder reads the objects and the positions that our encoder writes (`libs/truehd/ERRATA.md` entries 60 to 69, and 104). |
 | A tag in the evolution frame | Available (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with your own key. It is not the method of Dolby ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). | A Python version that writes the same bytes |
 | The content signature of the specification | Not available | The specification does not confirm the layout ([Signing](signing.md#the-seam-for-other-codecs)) |
 | `mlpa` tracks with Common Encryption | Read with your key, with the code for the other codecs ([Protected files](../concepts/protected-files.md)) | Files that this project encrypted |
-| Python, JavaScript (WebAssembly) and Rust | Probe, scan, decode and encode. Only C++ has the Atmos functions. | The tests of each binding |
+| Python, JavaScript (WebAssembly) and Rust | Probe, scan, decode and encode, with MLP, the Atmos objects and the metadata edits. | The tests of each binding |
 | Forge GUI | Plays, examines and encodes TrueHD. Plays and examines MLP. | The tests of the GUI |
 | Hearth | Plays TrueHD and MLP. Sends MAT to a receiver through ALSA and PipeWire, and access units to sinks. | One receiver, an Onkyo TX-RZ740, from a Raspberry Pi 4B |
 | Hearth for Android | Sends MAT to the receiver, or decodes the stream if the receiver refuses it | For MAT, one run, from a Shield Pro to an Onkyo TX-RZ740 |
 | Crucible | A TrueHD 5.1 output mode, which you select | Simulated devices, and no receiver |
 | ESP32-P4 and ESP32-S3 | Available with `CONFIG_ICLFORGE_TRUEHD`, and in the published images since v0.13.0-beta.1. The P4 plays to 5.1, and the S3 only 2.0. | Runs on boards |
 
-**Atmos in TrueHD.** The decoder gives substream 3 as 16 channels, and reads the evolution frame. `forge decode truehd-presentation=all` writes the channels, the objects (`objects_dir`, `adm_out`), and a render to speakers (`truehd-render=`). `forge truehd-atmos` and `EncoderConfig::object_channels` write a 7.1 bed and a maximum of 16 object channels. At 48 kHz, substream 3 of the commercial discs that we have decodes, and each lossless check passes. We did not test 96 and 192 kHz.
+**Atmos in TrueHD.** The decoder gives substream 3 as 16 channels, and reads the evolution frame. `forge decode truehd-presentation=all` writes the channels, the objects (`objects_dir`, `adm_out`), and a render to speakers (`truehd-render=`). `forge truehd-atmos` and `AtmosConfig::object_channels` write a 7.1 bed and a maximum of 16 object channels. At 48 kHz, substream 3 of the commercial discs that we have decodes, and each lossless check passes. We did not test 96 and 192 kHz.
 
 ### Inspection
 
@@ -216,7 +216,7 @@ In `iclforge::containers::iamf` ([IAMF](iamf.md)):
 
 | Component | Function |
 |---|---|
-| `iclforge::iab` | Reads and writes the Immersive Audio Bitstream (SMPTE ST 2098-2), as `.iab` or in an MXF track file (ST 2067-201). This includes the lossless DLC audio. It is on by default ([IAB reading](iab.md)). |
+| `iclforge::iab` | Reads and writes the Immersive Audio Bitstream (SMPTE ST 2098-2), as `.iab` or in an MXF track file (ST 2067-201). This includes the lossless DLC audio. It also writes the IMF package around the track file (CPL, PKL and Asset Map). It is on by default ([IAB reading](iab.md)). |
 | `iclforge::adm` | Reads and writes BW64 and RF64 with the Audio Definition Model (ITU-R BS.2088-1, BS.2076-2). It changes the beds and objects into the input of `iclforge::ac3::oba::AtmosEncoder`, and lists what it cannot keep (`forge atmos-adm`, [ADM bridging](adm-bridge.md)). It is off by default (`-DICLFORGE_BUILD_ADM=ON`), because it needs Boost, libbw64 and libadm. |
 
 **Audio devices** (`iclforge::audio`):
@@ -226,7 +226,7 @@ In `iclforge::containers::iamf` ([IAMF](iamf.md)):
 | Capture | Records an input or the output of a device: WASAPI, ALSA, PipeWire, or CoreAudio (only inputs). |
 | `iclforge::audio::PassthroughSink` | Sends a bitstream to a receiver, with WASAPI, ALSA, PipeWire, CoreAudio, or an `AudioTrack` on Android. AC-3 and E-AC-3 are on all of them. AC-4 is only on ALSA and Android. TrueHD (MAT) ran on ALSA, PipeWire and Android. Windows, Android and the Raspberry Pi have a test with a real receiver, and CoreAudio has none. |
 | `iclforge::audio::MonitorSink` | Plays decoded PCM on a usual output. We tested it on real Windows hardware. |
-| `iclforge::audio::LivePositionSource` | Gets object positions from OSC over UDP, a MIDI input or a game controller. `forge live mode=atmos positions=` and the live session of the GUI use it. By default, it accepts OSC only from the same computer, and `osc:any:<port>` or the "any interface" option accepts the network. MIDI and game controllers operate on Linux, Windows and macOS (`libs/audio/src/control`), and not on Android. There is no recorded test with a MIDI or game controller device. Refer to the [threat model](../threat-model.md#trust-boundary). |
+| `iclforge::audio::LivePositionSource` | Gets object positions from OSC over UDP, a MIDI input or a game controller. `forge live mode=atmos positions=` and the live session of the GUI use it. By default, it accepts OSC only from the same computer, and `osc:any:<port>` or the "any interface" option accepts the network. MIDI and game controllers operate on Linux, Windows and macOS (`libs/audio/src/control`), and on Android with the devices that the application passes on (`iclforge/audio/android_controls.hpp`). There is no recorded test with a MIDI or game controller device. Refer to the [threat model](../threat-model.md#trust-boundary). |
 
 ## What it does not do
 

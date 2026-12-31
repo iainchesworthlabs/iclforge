@@ -56,6 +56,9 @@ ICLFORGE_BUILD_TESTS = "OFF"
 ICLFORGE_BUILD_EXAMPLES = "OFF"
 ICLFORGE_BUILD_FUZZERS = "OFF"
 ICLFORGE_BUILD_ADM = "OFF"
+# Python has no module for IAB, and its IMF writer needs std::filesystem, which macOS has from 10.15:
+# the Intel wheels are for 10.9 and later.
+ICLFORGE_BUILD_IAB = "OFF"
 # Off for the same reason as the rest of this list: Hearth (libs/sendspin, apps/hearth) is no part
 # of the F2 binding surface, and this option's default is ON (root CMakeLists.txt), so leaving it
 # unset here tries to find_package() cpp-httplib/mbedTLS/libFLAC/Opus/mdns that cibuildwheel's

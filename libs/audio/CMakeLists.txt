@@ -550,6 +550,10 @@ elseif(APPLE)
     target_link_libraries(iclforge_audio PRIVATE "-framework CoreMIDI" "-framework IOKit")
 elseif(LINUX)
     target_sources(iclforge_audio PRIVATE src/control/linux/control_input.cpp)
+elseif(ANDROID)
+    # What the app passes on (iclforge/audio/android_controls.hpp): Android gives an app no device
+    # nodes.
+    target_sources(iclforge_audio PRIVATE src/control/android/control_input.cpp)
 else()
     target_sources(iclforge_audio PRIVATE src/control/none/control_input.cpp)
 endif()

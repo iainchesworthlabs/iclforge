@@ -213,8 +213,35 @@ if(ICLFORGE_BUILD_AC4)
 endif()
 
 # ---------------------------------------------------------------------------
+# The AC-3 and E-AC-3 encoders with their metadata, and the edits of a finished stream's metadata, for
+# the package (bindings/js/src/ac3.ts). A module of its own, and not a part of the encode demo's: that
+# one has the wide layouts and the loudness meter behind an interface made for its page. It has no
+# page, so the directory holds the module alone. The flags are the TrueHD module's, below.
+# ---------------------------------------------------------------------------
+
+add_executable(iclforge_wasm_ac3 ac3_bindings.cpp)
+target_link_libraries(iclforge_wasm_ac3 PRIVATE iclforge::ac3 iclforge::warnings)
+
+target_compile_options(iclforge_wasm_ac3 PRIVATE "-fexceptions")
+target_link_options(iclforge_wasm_ac3 PRIVATE
+    "-fexceptions"
+    "--bind"
+    "-sMODULARIZE=1"
+    "-sEXPORT_NAME=createIclForgeAc3Module"
+    "-sALLOW_MEMORY_GROWTH=1"
+    "-sINITIAL_MEMORY=67108864"
+    "-sMAXIMUM_MEMORY=1073741824"
+    "-sENVIRONMENT=web,node"
+    "-sNO_EXIT_RUNTIME=1")
+
+set_target_properties(iclforge_wasm_ac3 PROPERTIES
+    OUTPUT_NAME "iclforge_ac3"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/wasm_ac3_module")
+
+# ---------------------------------------------------------------------------
 # TrueHD and MLP (libs/truehd): probe, the scan into access units, the scan of a whole stream for its
-# length and its joining points, the decoder and the encoder, as a module of its own
+# length and its joining points, the decoder, the encoder with the object layer of Atmos, and the
+# edit of the metadata, as a module of its own
 # (truehd_bindings.cpp), because a page that plays AC-3 or AC-4 has no use for the codec's size and
 # nothing in the other modules shares code with it. Guarded on ICLFORGE_BUILD_TRUEHD (default ON).
 #
@@ -230,7 +257,9 @@ endif()
 
 if(ICLFORGE_BUILD_TRUEHD)
     add_executable(iclforge_wasm_truehd truehd_bindings.cpp)
-    target_link_libraries(iclforge_wasm_truehd PRIVATE iclforge::truehd iclforge::warnings)
+    target_link_libraries(iclforge_wasm_truehd PRIVATE iclforge::truehd iclforge::objects iclforge::warnings)
+    # truehd_atmos.hpp: the object layer, which the C API and the Python module also compile in.
+    target_include_directories(iclforge_wasm_truehd PRIVATE "${PROJECT_SOURCE_DIR}/libs/capi/shared")
 
     target_compile_options(iclforge_wasm_truehd PRIVATE "-fexceptions")
     target_link_options(iclforge_wasm_truehd PRIVATE
@@ -258,4 +287,33 @@ if(ICLFORGE_BUILD_TRUEHD)
             "${CMAKE_CURRENT_SOURCE_DIR}/favicon-32.png"
             "${CMAKE_BINARY_DIR}/bin/wasm_truehd_demo"
         COMMENT "Assembling the servable wasm_truehd_demo/ directory")
+endif()
+
+# ---------------------------------------------------------------------------
+# iclforge_wasm_bench - iclforge-bench (tests/performance/bench_encoder.cpp) as a module for Node, so
+# that docs/platforms/wasm.md's speed figures come from the workloads that the native series times.
+# Not part of a build: `cmake --build <dir> --target iclforge_wasm_bench`, then
+# `node <dir>/bin/wasm_bench/iclforge_bench.js`. Node and Chromium share V8. NODERAWFS lets it read
+# testdata/audio's fixture from the disk.
+# ---------------------------------------------------------------------------
+if(ICLFORGE_BUILD_AC4 AND ICLFORGE_BUILD_TRUEHD)
+    add_executable(iclforge_wasm_bench EXCLUDE_FROM_ALL
+        "${CMAKE_SOURCE_DIR}/tests/performance/bench_encoder.cpp"
+        "${CMAKE_SOURCE_DIR}/tests/performance/bench_encoder_truehd.cpp")
+    target_link_libraries(iclforge_wasm_bench PRIVATE
+        iclforge::ac3 iclforge::ac4 iclforge::truehd iclforge::warnings iclforge::fmt)
+    target_include_directories(iclforge_wasm_bench PRIVATE "${CMAKE_SOURCE_DIR}/tests/performance")
+    target_compile_definitions(iclforge_wasm_bench PRIVATE
+        "ICLFORGE_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\"")
+    target_compile_options(iclforge_wasm_bench PRIVATE "-fexceptions")
+    target_link_options(iclforge_wasm_bench PRIVATE
+        "-fexceptions"
+        "-sENVIRONMENT=node"
+        "-sNODERAWFS=1"
+        "-sEXIT_RUNTIME=1"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sSTACK_SIZE=4194304")
+    set_target_properties(iclforge_wasm_bench PROPERTIES
+        OUTPUT_NAME "iclforge_bench"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/wasm_bench")
 endif()

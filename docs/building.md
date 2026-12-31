@@ -596,7 +596,7 @@ Each platform in [Presets](#presets) has a preset `pack-<platform>`, except the 
 
 There are separate packages for the programs (`runtime`) and for the libraries (`library` and `libruntime`, in `iclforge-dev-*`). On Linux, the libraries are also DEB and RPM packages. `iclforge::audio` is not in a package. See [Using the libraries](library/index.md) and [What gets published](releasing.md#what-gets-published).
 
-**CI** makes the package of `windows-msvc` in each run that builds it, and the packages of macOS each night. A push of a `vX.Y.Z` tag starts `release.yml`, which builds, signs and publishes the packages. These are for Windows and Linux (x64 and arm64), with one universal `.dmg` for macOS.
+**CI** makes the packages of `windows-msvc` and `windows-msvc-arm64` in each run that builds them, and the packages of macOS each night. A push of a `vX.Y.Z` tag starts `release.yml`, which builds, signs and publishes the packages. These are for Windows and Linux (x64 and arm64), with one universal `.dmg` for macOS.
 
 Each beta release from v0.2.0-beta.1 used this procedure. See [Releasing](releasing.md).
 
@@ -645,7 +645,7 @@ A pull request runs the gate in `pr-gate.yml`. The other builds run after the me
 | When | Builds |
 |---|---|
 | After each merge (`t2`) | windows-msvc, windows-llvm, linux-gcc, linux-llvm, linux-gcc-arm64, macos-llvm |
-| Each night, in addition | windows-msvc-arm64 (experimental), linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan, macos-llvm-x64 |
+| Each night, in addition | windows-msvc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan, macos-llvm-x64 |
 
 These other checks use the build:
 

@@ -9,7 +9,7 @@ Not all the commands use all the options. Each command also uses `quiet`, `verbo
 | `silence` | None |
 | `record`, `live mode=channels` | `drc=`, `heavy`, `dialnorm=<n>`, `cmixlev=`, `surmixlev=`, `mixmeta`, `lfemix=`, `dmixmod=`, `fast-mdct=off`, `container=`, `fmp4-window=`, `layout=`, `codec=` and `watchdog=` |
 | `live` only | `capture2=`, `objects=`, `map=` and `downmix=` |
-| `live mode=atmos` | From the metadata group, only `dialnorm=<n>` and `fast-mdct=off`. The TS 103 420 structure of its stream is fixed. |
+| `live mode=atmos` | From the metadata group, only `dialnorm=<n>` and `fast-mdct=off`. The TS 103 420 structure of its stream is fixed. With `codec=ac4`, it uses `coding=` and `dialnorm=<1..31>`. |
 | `atmos`, `atmos-path`, `atmos-encode` | `dialnorm=<n>`, `fast-mdct=off`, `joc-domain=`, `numblkscod=` and the object-signing options |
 | `atmos-adm`, `atmos-iab` | `dialnorm=<n>`, `fast-mdct=off`, `joc-domain=` and `numblkscod=`. They do not use the object-signing options. |
 | `atmos-encode`, `atmos-adm`, `atmos-iab` with `codec=ac4` | `coding=` and `dialnorm=<1..31>`. `atmos-encode` also uses `crc=`. |
@@ -668,6 +668,7 @@ The layout selects the codec. A layout that is wider than AC-3 can carry needs d
 - `codec=eac3` uses E-AC-3 for all layouts. Use it to test a receiver with Dolby Digital Plus.
 - `codec=ac3` uses AC-3. If AC-3 cannot carry the layout, the program refuses it and gives the name of the layout.
 - `codec=ac4` uses AC-4 (ETSI TS 103 190), with the same encoder as `ac4-encode`.
+- `codec=truehd` uses TrueHD, without a layout. See [TrueHD in a live session](#truehd-in-a-live-session).
 
 These are the properties of a session with `codec=ac4`:
 
@@ -687,13 +688,45 @@ These are the properties of a session with `codec=ac4`:
 | Monitor (`live`) | Decodes the AC-4 that it encodes |
 | Passthrough (`live`) | The parallel 5.1 AC-3 stream (`downmix=`), because we did not find a receiver that accepts AC-4 over IEC 61937 |
 
-`layout=` and `codec=` are for a **channel** session. `live mode=atmos` always encodes the structure of TS 103 420, which is a 5.1 E-AC-3 bed and an object layer. The program refuses these two options with `mode=atmos`.
+`layout=` is for a **channel** session. `live mode=atmos` encodes objects, and refuses `layout=` and `codec=ac3`:
+
+- Without `codec=`, or with `codec=eac3`, the stream has the structure of TS 103 420: a 5.1 E-AC-3 bed and an object layer.
+- With `codec=ac4`, the stream has [AC-4 objects](#ac-4-objects-in-a-live-session), and no bed.
+
+### AC-4 objects in a live session
+
+`live mode=atmos codec=ac4` writes each object slot as an AC-4 object. These are the differences from the table above:
+
+| Property | Value |
+|---|---|
+| Objects | The slots of [`objects=` and `map=`](#objects-and-map-modeatmos), 1 to 15. There is no bed and no LFE object. |
+| `coding=` | `ajoc` (the default) or `direct`, as for `atmos-encode` |
+| Positions | One for each object in each AC-4 frame (2048 samples), with a ramp from the last one. With `positions=`, the program uses the last position that came before the frame. It moves a position or a gain that AC-4 cannot code to the nearest one that it can. |
+| Monitor | Decodes the AC-4 and plays the objects in 5.1 |
+| Passthrough | A second encode of the same objects as E-AC-3 at 640 kbps. A receiver that accepts only AC-3 gets the 5.1 bed of that stream (`downmix=`). |
+
+### TrueHD in a live session
+
+`live codec=truehd` writes a lossless stream while the capture runs. It is only for `mode=channels`:
+
+| Property | Value |
+|---|---|
+| Channels | The channels of the device, one to eight. The program does not route or fold them. Eight channels are L R C LFE, the back pair and the side pair. |
+| Sample rates | 48 or 44.1 kHz. `record codec=truehd` also accepts the higher rates. |
+| Containers | A raw `.thd`, `container=mkv`, `container=ts` (the transport stream of Blu-ray) and `container=spdif` (MAT bursts in a WAV file with eight channels). `container=fmp4` is refused, because CMAF, HLS and DASH have no definition for TrueHD. |
+| Other options | `capture2=`, `watchdog=` and `downmix=`. The program refuses `layout=` and the metadata options. |
+| Monitor | Decodes the TrueHD that it encodes. The encoder supplies 107 ms of audio at a time (at 48 kHz), and thus the monitor has that additional delay. |
+| Passthrough | The TrueHD stream in MAT bursts, if the output accepts them. If not, a parallel AC-3 stream at `[bitrate_kbps]`, in mono, stereo or 5.1. `downmix=off` refuses the AC-3 stream. There is no recorded run with a receiver. |
+
+The meters show the parallel AC-3 mix, and not the TrueHD channels.
 
 ```bash
 forge record out.ec3 30 448 0 layout=51
 forge record out.ec3 30 384 0 layout=stereo codec=eac3
 forge live out.ec3 0 30 448 -1 -1 channels layout=714
 forge record out.ac4 30 192 0 layout=51 codec=ac4 drc=film-light
+forge live out.ac4 0 30 384 -1 -2 atmos codec=ac4 coding=direct
+forge live out.mkv 0 30 448 -1 -2 channels codec=truehd container=mkv
 ```
 
 ### `watchdog=`
@@ -1067,6 +1100,7 @@ Some options are for one codec family only:
 | `syntax-trace=<file>` | Writes each syntax element that the encoder writes, one on each line |
 | `atmos-encode`, `atmos-adm`, `atmos-iab` with `codec=ac4` | `coding=ajoc\|direct` and `dialnorm=1..31`. `atmos-encode` also has `crc=`. |
 | `transcode` to `.ac4` or with `codec=ac4` | `drc=<profile>` and `dialnorm=`. It refuses the AC-3 and E-AC-3 options that AC-4 does not have. |
+| `live mode=atmos` with `codec=ac4` | `coding=ajoc\|direct`, `container=` (not `mkv`) and `dialnorm=<1..31>` |
 | `record`, `live` with `codec=ac4` | `layout=` (mono, stereo, 5.0 or 5.1), `container=` (not `mkv`), `dialnorm=<1..31>` and `drc=` with a profile |
 
 `ac4-encode` refuses `heavy`, `heavy2`, `drc2=`, `dialnorm2=`, `mixmeta`, `infomdat` and `annexd`. They are for AC-3 and E-AC-3 metadata that AC-4 does not have.

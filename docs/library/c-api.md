@@ -27,11 +27,13 @@ target_link_libraries(your_target PRIVATE iclforge::c)
 |---|---|
 | `ICLFORGE_ERROR_INVALID_ARGUMENT` (1) | An incorrect argument |
 | `ICLFORGE_ERROR_OUT_OF_MEMORY` (2), `ICLFORGE_ERROR_INTERNAL` (3) | An exception in the library. No exception goes to your program. |
-| `ICLFORGE_ERROR_UNSUPPORTED` (4) | The library does not contain this codec |
+| `ICLFORGE_ERROR_UNSUPPORTED` (4) | The library does not contain this codec or container |
 | `ICLFORGE_ERROR_ENCODE_*`, `ICLFORGE_ERROR_DECODE_*` | `iclforge::ac3::FrameError` and `iclforge::ac3::DecodeError` |
-| `ICLFORGE_ERROR_SCAN_*` | `iclforge::ac3::io::ScanError` |
+| `ICLFORGE_ERROR_SCAN_*`, `ICLFORGE_ERROR_EDIT_*` | `iclforge::ac3::io::ScanError` and `EditError` |
 | `ICLFORGE_ERROR_AC4_DECODE_*`, `ICLFORGE_ERROR_AC4_ENCODE_*` | `iclforge::ac4::DecodeError` and `iclforge::ac4::EncodeError` |
 | `ICLFORGE_ERROR_TRUEHD_*`, `ICLFORGE_ERROR_TRUEHD_ENCODE_*` | `iclforge::truehd::ErrorKind` and `EncodeErrorKind` |
+| `ICLFORGE_ERROR_MUX_*`, `ICLFORGE_ERROR_DEMUX_*` | A container that the library cannot write or read |
+| `ICLFORGE_ERROR_BURST_*` | An IEC 61937 burst |
 
 **Handles.** Each `..._t` handle, such as `iclforge_encoder_t`, is a pointer to a hidden structure:
 
@@ -39,7 +41,7 @@ target_link_libraries(your_target PRIVATE iclforge::c)
 - A result with a variable size is also a handle, for example a decoded frame. Thus you do not have to know the size before the call. Read it with its functions, and then destroy it.
 - If a call fails, it does not change the output pointer.
 
-**Configurations.** Each configuration structure has an `_init()` function, which sets the same defaults as C++. Always call it, because a structure with only zeros is not correct (for example, a `dialnorm` of 0). A `has_*` flag tells the library to read the related field.
+**Configurations.** Each configuration structure has an `_init()` function, which sets the same defaults as C++. Always call it, because a structure with only zeros is not correct (for example, a `dialnorm` of 0). Do not change the `reserved` fields: a `_create()` function refuses a value that is not 0. A `has_*` flag tells the library to read the related field.
 
 **Versions.** Before v1.0, the ABI can change. For a newer version, compile your program again ([API stability](api-stability.md)). `iclforge_version()` gives the version of the library that is loaded.
 
@@ -704,7 +706,7 @@ If a sample is out of the range of `bits`, the error is `ICLFORGE_ERROR_TRUEHD_E
 
 ### TrueHD Atmos
 
-An Atmos stream has a 7.1 bed and 1 to 16 object channels. This part is experimental: we have no record of a different decoder that reads the objects of a stream from this encoder.
+An Atmos stream has a 7.1 bed and 1 to 16 object channels. This part is experimental. The open-source `truehdd` decoder reads the objects of a stream from this encoder, but a licensed decoder can refuse them.
 
 ```c
 iclforge_truehd_atmos_config_t atmos;
@@ -739,6 +741,78 @@ status = iclforge_truehd_edit_channel_meaning(stream, size, ICLFORGE_TRUEHD_MEAN
 
 If a value is too large for its field, the stream does not change. `iclforge_truehd_channel_meaning_problem()` gives the reason.
 
+## Containers
+
+These functions write and read a Matroska, MP4, fragmented MP4 or MPEG-2 transport stream file with one audio track. A frame is one access unit, and the library does not change it. [Containers and sinks](muxing-and-sinks.md) has the details of each format.
+
+Write a file in one call:
+
+```c
+iclforge_container_track_t track;
+iclforge_container_track_init(&track);           /* E-AC-3, 48 kHz, 2 channels, 1536 samples */
+track.channels = 6;
+
+iclforge_bytes_t* config_box = NULL;             /* only an MP4 needs it */
+status = iclforge_scanned_stream_codec_config(scanned, &config_box);
+track.codec_config = iclforge_bytes_data(config_box);
+track.codec_config_size = iclforge_bytes_size(config_box);
+
+iclforge_bytes_t* file = NULL;
+status = iclforge_mux(ICLFORGE_CONTAINER_MP4, &track, NULL, frames, frame_sizes, frame_count,
+                      NULL, &file);
+```
+
+- **Configuration box.** For TrueHD, use `iclforge_truehd_codec_config()`. For AC-4, use `iclforge_ac4_build_dac4()`.
+- **Options.** `iclforge_mux_options_init(&options, container)` sets the defaults for one container. These are the edit list of an MP4, the length of a cluster or segment, and the PIDs and service of a transport stream.
+- **Frame by frame.** `iclforge_muxer_create()`, `iclforge_muxer_header()`, `iclforge_muxer_push()` and `iclforge_muxer_finish()` give the bytes as they become complete. A full MP4 needs all the frames, so use `ICLFORGE_CONTAINER_FRAGMENTED_MP4` here.
+- **Blu-ray.** With `ICLFORGE_CONTAINER_M2TS` and TrueHD, `iclforge_muxer_push_core()` adds the AC-3 frames that a disc has beside the TrueHD units.
+
+Read a file in one call:
+
+```c
+iclforge_demuxed_t* demuxed = NULL;
+iclforge_bytes_t* detail = NULL;                 /* a sentence, if the call fails */
+status = iclforge_demux(ICLFORGE_CONTAINER_MATROSKA, file, file_size, NULL, &demuxed, &detail);
+for (size_t i = 0; i < iclforge_demuxed_frame_count(demuxed); ++i) {
+    size_t size = 0;
+    const uint8_t* frame = iclforge_demuxed_frame(demuxed, i, &size);   /* points into `file` */
+}
+iclforge_demuxed_destroy(demuxed);
+```
+
+- **The track.** `iclforge_demux_options_t` selects the track, the codecs that you accept, and the programme of a transport stream. `iclforge_demuxed_contents()` gives the codec, language, configuration box, edit list, service and other tracks.
+- **Encrypted tracks.** Put the text of a key file in `keys`. The frames are then decrypted.
+- **Transport streams.** A frame here is the payload of a PES packet, which can hold a part of a unit or more than one. Join the payloads, then split them with `iclforge_scan()` or `iclforge_truehd_scan()`.
+- **In pieces.** `iclforge_demuxer_push()` takes the file in pieces of any size, and does not keep it. An MP4 with its index at the end gives `ICLFORGE_ERROR_DEMUX_INDEX_AT_END`, and only `iclforge_demux()` can read it.
+
+### IEC 61937 bursts
+
+`iclforge_burst_packer_t` puts AC-3, E-AC-3, AC-4 or TrueHD units into bursts for S/PDIF or HDMI. The result is 16-bit little-endian words. `iclforge_burst_unwrap()` gives the coded stream back:
+
+```c
+iclforge_burst_packer_t* packer = NULL;
+status = iclforge_burst_packer_create(ICLFORGE_BURST_TRUEHD, &packer);
+status = iclforge_burst_packer_push(packer, unit, unit_size, &bytes);  /* empty until a burst is full */
+status = iclforge_burst_packer_finish(packer, &bytes);
+```
+
+## AC-3 and E-AC-3 metadata edits
+
+These functions change the metadata of a complete stream and calculate the CRCs again. The coded audio does not change.
+
+```c
+iclforge_metadata_edit_t edit = {0};
+edit.has_dialnorm = 1;
+edit.dialnorm = 27;
+iclforge_metadata_edit_summary_t summary;
+status = iclforge_metadata_edit_stream(stream, size, &edit, &summary);   /* in place */
+```
+
+- **Fields.** `dialnorm`, `compr`, `bsmod` and `dsurmod`, with `dialnorm2` and `compr2` for dual mono.
+- **A field that the stream does not have.** `iclforge_metadata_edit_stream()` returns `ICLFORGE_ERROR_EDIT_FIELD_ABSENT`. `iclforge_metadata_insert_stream()` adds the field and gives a new stream. An AC-3 frame must have sufficient padding for it, or use `next_ac3_bit_rate`.
+- **Reading.** `iclforge_read_frame_metadata()` gives the metadata of one syncframe, with no decode.
+- **Errors.** If an edit fails, the stream does not change.
+
 ## What is deliberately out of scope
 
 These functions are only in C++:
@@ -765,6 +839,6 @@ An access unit with more than one programme (`AccessUnitConfig::additional`) is 
 - your own source of extra data, the signatures of evolution frames, and the research settings of the object matrices (paths, slopes and a general downmix)
 - the details of a stream other than `iclforge_truehd_probe()`, and the cut of a stream to its lower presentations.
 
-**Containers.** MP4, Matroska and MPEG-TS are not in this header.
+**Containers.** HLS and DASH manifests, IAMF, and reading a file through a callback.
 
-**Scenes.** `iclforge::objects::oba::ObjectScene` is not here ([Spatial & Atmos objects](spatial-and-atmos.md#the-scene-iclforgeobjectsobaobjectscene)). We do not want to make an experimental type part of a stable interface. Read and write the JSON in your own language, and give the placements to the encoder.
+**Scenes.** `iclforge::objects::oba::ObjectScene` is not here ([Spatial & Atmos objects](spatial-and-atmos.md#the-scene-iclforgeobjectsobaobjectscene)). A C program does not need the type. Read and write the JSON in your own language, and give the placements to the encoder.

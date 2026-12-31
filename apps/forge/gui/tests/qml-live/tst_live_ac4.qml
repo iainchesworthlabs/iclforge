@@ -44,6 +44,7 @@ TestCase {
         tryCompare(EncoderController, "liveActive", false, 10000);
         tryCompare(EncoderController, "recording", false, 10000);
         EncoderController.atmosEnabled = false;
+        EncoderController.ac4ObjectCodingIndex = 0;
         EncoderController.ac4MeasureDialnorm = false;
         EncoderController.codecIndex = 0;
     }
@@ -142,8 +143,72 @@ TestCase {
         EncoderController.ac4Crc = false;
         refused("without a CRC");
         EncoderController.ac4Crc = true;
+        // Objects read fewer of the page's settings, and Record writes no objects.
         EncoderController.atmosEnabled = true;
-        refused("written as E-AC-3");
+        EncoderController.ac4MeasureDialnorm = true;
+        refused("no bed to measure a loudness on");
+        EncoderController.ac4MeasureDialnorm = false;
+        EncoderController.ac4Crc = false;
+        refused("without a CRC");
+        EncoderController.ac4Crc = true;
+        EncoderController.bitrateKbps = 1;
+        refused("This session cannot be encoded");
+        EncoderController.startRecording(0, takeUrl("refused.ac4"));
+        compare(EncoderController.recording, false);
+        verify(EncoderController.status.indexOf("Record writes channels, not objects") >= 0,
+               EncoderController.status);
+    }
+
+    // The room's objects as AC-4 objects: the session has room for eight, the capture's two
+    // channels play in the first two, and a move in the room reaches the stream.
+    function test_anObjectSessionWritesAc4Objects_data() {
+        return [
+            {tag: "A-JOC", coding: 0, token: ""},
+            {tag: "direct", coding: 1, token: " coding=direct"}
+        ];
+    }
+
+    function test_anObjectSessionWritesAc4Objects(data) {
+        EncoderController.atmosEnabled = true;
+        compare(EncoderController.codecIndex, 2);
+        EncoderController.ac4ObjectCodingIndex = data.coding;
+        EncoderController.bitrateKbps = 512;
+        verify(win.cliLine.indexOf(" out.ac4 0 10 512 ") > 0, win.cliLine);
+        verify(win.cliLine.endsWith(" atmos codec=ac4" + data.token), win.cliLine);
+
+        EncoderController.startLiveSession(0, true, -1, true, takeUrl("objects.ac4"));
+        compare(EncoderController.liveActive, true, EncoderController.status);
+        compare(EncoderController.liveMonitoring, true);
+        compare(EncoderController.objectCount, 8);
+        EncoderController.setObjectPosition(0, 1, 1, 0);
+        EncoderController.setObjectPosition(1, 1, 1, 0);
+        tryVerify(() => EncoderController.liveFramesEncoded > 90 || !EncoderController.liveActive,
+                  20000);
+        compare(EncoderController.liveActive, true, EncoderController.status);
+        EncoderController.stopLiveSession();
+        tryCompare(EncoderController, "liveActive", false, 20000);
+
+        compare(cliRunner.run("forge decode objects.ac4 decoded.wav objects", folder), 0);
+        for (let i = 0; i < 8; i++) {
+            const peak = audioFixtures.channelPeak(takeUrl("objects/object_0" + i + ".wav"), 0);
+            if (i < 2) {
+                verify(peak > 0.08 && peak < 0.2, "object " + i + " peaks at " + peak);
+            } else {
+                verify(peak < 0.02, "object " + i + " peaks at " + peak);
+            }
+        }
+        // Both went to the back right corner, where no object starts.
+        const back = audioFixtures.channelPeak(takeUrl("decoded.wav"), 5);
+        verify(back > 0.03, "the right back channel peaks at " + back);
+    }
+
+    function test_theEchoedLineOfAnObjectSessionIsOneForgeLiveTakes() {
+        EncoderController.atmosEnabled = true;
+        EncoderController.bitrateKbps = 512;
+        EncoderController.ac4Dialnorm = 27;
+        verify(win.cliLine.indexOf("codec=ac4 dialnorm=27") > 0, win.cliLine);
+        compare(cliRunner.run(win.cliLine, folder), 0);
+        compare(cliRunner.run("forge decode out.ac4 decoded.wav objects", folder), 0);
     }
 
     // The command bar's line is `forge live`'s own: run on the same device, it writes a stream

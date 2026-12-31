@@ -161,6 +161,21 @@ impl DrcProfile {
     }
 }
 
+c_enum! {
+    /// `iclforge_encoder_search_t` — which measure the encoder's per-frame parameter search
+    /// minimises. The two searches code each frame several times and cost time.
+    #[derive(Default)]
+    EncoderSearch: iclforge_encoder_search_t {
+        /// The parameters that the encoder's fixed rules choose.
+        #[default]
+        None = iclforge_encoder_search_ICLFORGE_ENCODER_SEARCH_NONE,
+        /// The power of the reconstruction noise.
+        Distortion = iclforge_encoder_search_ICLFORGE_ENCODER_SEARCH_DISTORTION,
+        /// The noise-to-mask ratio.
+        Perceptual = iclforge_encoder_search_ICLFORGE_ENCODER_SEARCH_PERCEPTUAL,
+    }
+}
+
 /// `iclforge_centre_mix_level_t` — A/52 Table 5.9 (§5.4.2.4). The default is −4.5 dB, the
 /// library's own (`iclforge_encoder_config_init()`, `iclforge::ac3::EncoderConfig::cmixlev`) - not the
 /// first variant.

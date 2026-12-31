@@ -9,11 +9,11 @@
 // The header includes nothing from ESP-IDF, which is what makes this possible
 // and is worth keeping true.
 //
-// Each interleave case runs twice, once per conversion: FloatConversion, which
-// a part with a floating-point unit compiles in, and BitConversion, which a
-// part without one does (see the top of interleave.hpp). Both are checked
-// against to_pcm16 and to_slot_24in32 themselves, the float forms, because the
-// two conversions are meant to give the same integers and the float forms are
+// Each interleave case runs once per conversion: FloatConversion, which a part
+// with a floating-point unit compiles in, MinMaxConversion, which a RISC-V one
+// does, and BitConversion, which a part without a unit does (see the top of
+// interleave.hpp). All are checked against to_pcm16 and to_slot_24in32
+// themselves, because they are meant to give the same integers and these are
 // what the sinks were written and measured against.
 
 #include <array>
@@ -59,7 +59,8 @@ struct Comparison {
             return;
         }
         const auto sample = std::bit_cast<float>(bits);
-        const bool pcm16 = iclforge::to_pcm16_from_bits(sample) != iclforge::to_pcm16(sample);
+        const bool pcm16 = iclforge::to_pcm16_from_bits(sample) != iclforge::to_pcm16(sample) ||
+                           iclforge::to_pcm16_min_max(sample) != iclforge::to_pcm16(sample);
         const bool slot =
             iclforge::to_slot_24in32_from_bits(sample) != iclforge::to_slot_24in32(sample);
         if ((pcm16 || slot) && pcm16_differ + slot_differ == 0) {
@@ -81,7 +82,7 @@ struct Comparison {
 }  // namespace
 
 TEMPLATE_TEST_CASE("interleave lays channels out slot by slot", "[io][interleave]",
-                   iclforge::FloatConversion, iclforge::BitConversion) {
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     // Distinct per channel AND per frame, so a transposed index shows up as a
     // wrong value rather than passing by symmetry.
     const std::vector<std::vector<float>> planes = {
@@ -97,14 +98,13 @@ TEMPLATE_TEST_CASE("interleave lays channels out slot by slot", "[io][interleave
     for (std::size_t frame = 0; frame < 3; ++frame) {
         for (std::size_t ch = 0; ch < 2; ++ch) {
             CAPTURE(frame, ch);
-            REQUIRE(out[(frame * 2) + ch] ==
-                    iclforge::to_slot_24in32(planes[ch][frame]));
+            REQUIRE(out[(frame * 2) + ch] == iclforge::to_slot_24in32(planes[ch][frame]));
         }
     }
 }
 
-TEMPLATE_TEST_CASE("interleave zeroes the slots a 5.1 programme does not fill",
-                   "[io][interleave]", iclforge::FloatConversion, iclforge::BitConversion) {
+TEMPLATE_TEST_CASE("interleave zeroes the slots a 5.1 programme does not fill", "[io][interleave]",
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     // The case the sink exists to get right: six channels on an eight-slot bus.
     // Slots 6 and 7 have nothing to carry and MUST be written, because the DMA
     // buffer is reused and whatever was there last frame is what the DAC clocks
@@ -135,7 +135,7 @@ TEMPLATE_TEST_CASE("interleave zeroes the slots a 5.1 programme does not fill",
 }
 
 TEMPLATE_TEST_CASE("interleave never writes past the slot count", "[io][interleave]",
-                   iclforge::FloatConversion, iclforge::BitConversion) {
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     // More channels than slots is a misconfiguration, not a crash: the extra
     // channels are dropped and nothing is written out of bounds.
     std::vector<std::vector<float>> planes;
@@ -153,7 +153,8 @@ TEMPLATE_TEST_CASE("interleave never writes past the slot count", "[io][interlea
 }
 
 TEMPLATE_TEST_CASE("16-bit TDM lays channels out slot by slot and zeroes the rest",
-                   "[io][interleave]", iclforge::FloatConversion, iclforge::BitConversion) {
+                   "[io][interleave]", iclforge::FloatConversion, iclforge::MinMaxConversion,
+                   iclforge::BitConversion) {
     // Seven-point-one-shaped: eight slots, distinct values per channel and per
     // frame so a transposed index reads as a wrong value.
     constexpr std::size_t kSlots = 8;
@@ -193,7 +194,7 @@ TEMPLATE_TEST_CASE("16-bit TDM lays channels out slot by slot and zeroes the res
 }
 
 TEMPLATE_TEST_CASE("16-bit TDM takes a later line's channels from a subspan", "[io][interleave]",
-                   iclforge::FloatConversion, iclforge::BitConversion) {
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     // How a second line would call it: the channels past line 0's, into a
     // frame of the same width, the unused tail zeroed.
     std::vector<std::vector<float>> planes;
@@ -217,7 +218,7 @@ TEMPLATE_TEST_CASE("16-bit TDM takes a later line's channels from a subspan", "[
 }
 
 TEMPLATE_TEST_CASE("16-bit TDM never writes past the slot count", "[io][interleave]",
-                   iclforge::FloatConversion, iclforge::BitConversion) {
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     std::vector<std::vector<float>> planes;
     for (int ch = 0; ch < 8; ++ch) {
         planes.emplace_back(2, 0.25F);
@@ -236,7 +237,7 @@ TEMPLATE_TEST_CASE("16-bit TDM never writes past the slot count", "[io][interlea
 }
 
 TEMPLATE_TEST_CASE("16-bit stereo pairs interleave left then right", "[io][interleave]",
-                   iclforge::FloatConversion, iclforge::BitConversion) {
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     const std::vector<std::vector<float>> planes = {
         {0.125F, -0.25F, 0.375F},
         {-0.5F, 0.625F, -0.75F},
@@ -267,8 +268,8 @@ TEST_CASE("an interleave with no conversion named uses the part's", "[io][interl
     REQUIRE(out[3] == iclforge::to_pcm16(-0.1F));
 }
 
-TEMPLATE_TEST_CASE("16-bit conversion is full scale at +-1 and clipped past it",
-                   "[io][interleave]", iclforge::FloatConversion, iclforge::BitConversion) {
+TEMPLATE_TEST_CASE("16-bit conversion is full scale at +-1 and clipped past it", "[io][interleave]",
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     REQUIRE(TestType::pcm16(0.0F) == 0);
     REQUIRE(TestType::pcm16(1.0F) == 32767);
     REQUIRE(TestType::pcm16(-1.0F) == -32767);
@@ -279,7 +280,7 @@ TEMPLATE_TEST_CASE("16-bit conversion is full scale at +-1 and clipped past it",
 }
 
 TEMPLATE_TEST_CASE("slot conversion is 24-bit left-justified in 32", "[io][interleave]",
-                   iclforge::FloatConversion, iclforge::BitConversion) {
+                   iclforge::FloatConversion, iclforge::MinMaxConversion, iclforge::BitConversion) {
     // The low byte is always clear: a DAC takes the top 24 bits of the slot, so
     // the sample is scaled to 24-bit and shifted up rather than scaled to 32.
     REQUIRE((TestType::slot_24in32(0.5F) & 0xFF) == 0);

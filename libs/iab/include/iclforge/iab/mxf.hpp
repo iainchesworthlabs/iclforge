@@ -136,6 +136,11 @@ struct MxfWriteOptions {
 
     // false leaves out the IAB Channel SubDescriptors (Annex E; "should").
     bool channel_sub_descriptors = true;
+    // false leaves out IABMaxObjectCount (Table 3; optional). Both are new in ST 2067-201:2026. A
+    // file without them conforms to the 2021 edition as well, which a validator that knows only
+    // that edition may need: Photon 5.0.1 reports an error for the first and a warning for the
+    // second.
+    bool max_object_count = true;
 
     // Times written to the Preface, Identification and both Packages. Now when unset.
     std::optional<std::chrono::sys_seconds> timestamp;

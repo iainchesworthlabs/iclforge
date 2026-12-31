@@ -532,7 +532,7 @@ with `--handbuilt`, on the hand-built streams, whose manifest says what FFmpeg d
     reading and finding it differs from the source is a decode-and-compare that removes a mark with a number. It needs a switch in the decoder for each
     alternative. **Recommendation:** three test-only switches that `forge decode` refuses by name unless given, and a scored set for each; without them the
     marks of questions 5, 6 and 18 stay until the owner says what the rescore alone is to count as.
-    **Answered by the owner on 2026-10-31: yes. Built:** `AlternativeReadings` in `DecoderConfig`, `forge decode truehd-reading=` (`seed-shr7-32`, `zero-histories`, `shift-by-position`,
+    **Answered by the owner on 2026-10-31: yes. Built:** `AlternativeReadings` in `DecoderConfig::diagnostics`, `forge decode truehd-reading=` (`seed-shr7-32`, `zero-histories`, `shift-by-position`,
     `fold-by-position`; only `decode` takes it), five library test cases and one CLI test, each switch held by a test that fails when the switch is made a no-op. The results are under
     questions 5, 6 and 18.
 
@@ -943,7 +943,7 @@ stream decides the plan; a later payload that describes another programme is cou
 (channel for channel against the multichannel decode, over `hb_atmos_objects`, whose payloads `build_payload` made). **Provisional, owner
 to confirm** (questions 61 and 62): only E-AC-3's reader (`libs/objects`) and the stream's own channel count check the metadata.
 
-**63. The Atmos stream the encoder writes (§4.5, §6.4, §7.2, §14.2, §15.3; entries 17, 46, 47, 60 and 61).** `EncoderConfig::object_channels`
+**63. The Atmos stream the encoder writes (§4.5, §6.4, §7.2, §14.2, §15.3; entries 17, 46, 47, 60 and 61).** `AtmosConfig::object_channels`
 (1 to 16, with `channels` 8 and 48 kHz) adds a fourth substream: restart sync 0x31EC, `min_chan` 0, `max_chan` and `max_matrix_chan` the
 channel count less one, the identity `ch_assign`, no matrix, a FIR filter per channel as for the others, no terminatorB (the discs have none,
 entry 3). The major sync has four substreams, `substream_info` 0xFC, `extended_substream_info` 3, `extra_present` and the 16-channel extension
@@ -952,7 +952,7 @@ major sync of the discs. `encode()` takes `channels` + `object_channels` values 
 7.1 encode of the bed alone writes, byte for byte (`test_encoder_atmos.cpp`), so a decoder that reads three substreams finds it. The decode of
 the stream by this library and by `tools/references/truehd_syntax.py` (which reads the longer major sync by its CRC, as the library does) is
 the bed and the object channels, sample for sample, for the real-audio programme of the test. `verify` decodes each unit with both presentations.
-**Provisional, owner to confirm** (question 63); no decoder outside this repository reads restart sync 0x31EC.
+**Provisional, owner to confirm** (question 63); entry 104 has the decoder outside this repository that reads it.
 
 **64. The metadata `truehd-atmos` writes (§15.4, §15.5.3, §16.1; entries 61 to 63).** Frame k of the object audio metadata starts at sample
 1536 k. It is carried in the extra data of the access unit that holds that sample (40 samples a unit at 48 kHz), the update's own sample offset
@@ -1102,7 +1102,7 @@ agrees sample for sample. **The decoder had a defect this stream found:** a pres
 scale (2^-width in place of 2^-(width + 1)), the inherited widths, the deltas standing under A = 0 and the zero base fails the decode of this stream. The Python reference now reads A = 0 (the last set stands) and B = 0 (the last headers stand) as the
 decoder does, and clears the set at a restart. Still provisional: the rules rest on the owner's streams and this repository's reading, and no outside decoder confirms them. The reserved 2 bits after each width stay unread.
 
-**70. The object substream the encoder writes with matrices (`EncoderConfig::object_layout` `kBedMatrices`; entries 60, 63, 65, 68 and 69).** The structure the owner's discs and DEE's
+**70. The object substream the encoder writes with matrices (`AtmosConfig::object_layout` `kBedMatrices`; entries 60, 63, 65, 68 and 69).** The structure the owner's discs and DEE's
 encodes have, as far as entries 65 to 69 establish it: substream 3 has `min_chan` 8 and `max_chan` = `max_matrix_chan` = objects - 1, codes only the channels 8 and up, and its matrices
 rebuild the output channels 0 to objects - 1 from the rows 0 to 7 of substreams 0 to 2 (as those substreams decode them, before their own matrices) and the coded channels. Because the 7.1
 bed carries 8 channels of information and substream 3 only objects - 8, the bed cannot be an independent input: it is a function of the objects. So with `kBedMatrices` the PCM given to `encode()`
@@ -1695,3 +1695,10 @@ in MLP, and its MLP decoder refuses a unit that has one. A source that does not 
 **Tools that stay unwritten.** The IIR filter: question 91 measured no gain on real recordings. The LSB bypass outside `kBedMatrices`: it carries the low bit that a
 matrix with a gain of 2 on its own channel loses, and the pair matrices have a gain of 1. A negative output shift: it gains headroom (question 7), which the encoder finds
 by lowering the gains of a downmix instead, and FFmpeg's decoder does not apply it, so every player that uses FFmpeg would give other samples than the source.
+
+**104. An outside decoder reads the encoder's Atmos streams (entries 61 to 64 and 71).** On 2026-12-31, `truehdd` 0.8.0 (the open-source `truehd` package, library
+0.9.0), run as a closed program with nothing of its source read, decoded streams of `forge truehd-atmos` with 12 object channels in the `kIndependent` layout. At 48, 96
+and 192 kHz each object channel is the source, sample for sample. At 48 and 96 kHz the positions of a moving object agree within one coding step (0.033), and a fixed
+object has its position and its gain of -6 dB. Its report is that the streams conform and are not for disc authoring, with no errors; the warnings are about the high
+resolution output timing field. The 192 kHz stream was written with `allow_rate_violations`, and has buffer and latency warnings too. Lossless streams of 2.0, 5.1 (with
+the standard downmix) and 7.1 conform and are valid for Blu-ray, with no errors. **Not checked:** `kBedMatrices`, positions at 192 kHz, and a licensed decoder.

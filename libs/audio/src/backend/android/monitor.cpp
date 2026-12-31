@@ -21,6 +21,7 @@
 #include <thread>
 #include <vector>
 
+#include "iclforge/audio/output_gain.hpp"
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
 
@@ -34,6 +35,13 @@ namespace {
 // the timeout below elapses.
 constexpr std::int32_t kFramesPerWrite = 480;
 constexpr std::int64_t kWriteTimeoutNanos = 20'000'000;  // 20ms
+
+// The clock AAudio is asked to give its timestamps by.
+std::int64_t monotonic_now_ns() {
+    timespec now{};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (static_cast<std::int64_t>(now.tv_sec) * 1'000'000'000) + now.tv_nsec;
+}
 
 // How long to give AAudio to reach the state a pause or flush asked for.
 // Every transition here is asynchronous - requestPause() returns while the
@@ -106,6 +114,7 @@ std::string_view describe(MonitorError error) {
 struct MonitorSink::Impl {
     AAudioStream* stream = nullptr;
     std::unique_ptr<RingBuffer> queue;
+    OutputGain gain;
     // std::thread + a manual stop flag, not std::jthread/std::stop_token:
     // NDK r26's bundled libc++ does not implement <stop_token> at all (see
     // docs/platforms/android.md) - the Windows/ALSA backends use jthread
@@ -123,7 +132,7 @@ struct MonitorSink::Impl {
     // What the worker last saw of the stream's own counters, for position().
     // Only the worker calls AAudio - a stream is explicitly not thread-safe -
     // so a position() on the caller's thread reads the counter instead.
-    PlaybackCounter counter;
+    TimedPlaybackCounter counter;
     // Frame counters survive a flush ("not reset by a flush; they may be
     // advanced", AAudio.h), so position() counting from the last flush needs
     // a baseline of its own rather than the raw counter.
@@ -165,7 +174,7 @@ std::optional<MonitorPosition> MonitorSink::position() const {
     // the stream's presentation timestamp, which already counts the path to
     // the speaker. 0 latency here says there is nothing further to add, the
     // same value the field takes wherever a platform cannot say.
-    return impl_->counter.position(queued_here, /*latency=*/0);
+    return impl_->counter.position(queued_here, monotonic_now_ns());
 }
 
 void MonitorSink::flush() {
@@ -213,6 +222,10 @@ bool MonitorSink::paused() const {
     // A pause is a property of a running stream, so one cut off from its
     // device is not paused either.
     return running() && impl_->paused.load(std::memory_order_acquire);
+}
+
+void MonitorSink::set_gain(float gain) {
+    impl_->gain.set(gain);
 }
 
 bool MonitorSink::can_submit() const {
@@ -310,12 +323,13 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
     // Windows/ALSA backends.
     impl_->queue =
         std::make_unique<RingBuffer>(static_cast<std::size_t>(channels) * sample_rate);
+    impl_->gain.settle();
     impl_->stream = stream;
     impl_->channels = channels;
     impl_->submitted.store(0, std::memory_order_relaxed);
     impl_->rendered.store(0, std::memory_order_relaxed);
     impl_->underruns.store(0, std::memory_order_relaxed);
-    impl_->counter.restart();
+    impl_->counter.restart(sample_rate);
     impl_->frame_baseline.store(0, std::memory_order_relaxed);
     impl_->paused.store(false, std::memory_order_relaxed);
     impl_->flushing.store(false, std::memory_order_relaxed);
@@ -344,6 +358,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
             if (impl_->paused.load(std::memory_order_acquire)) {
                 if (device_running) {
                     device_running = !pause_stream(impl_->stream);
+                    impl_->counter.hold(monotonic_now_ns());
                 }
                 if (!impl_->flushing.load(std::memory_order_acquire)) {
                     if (disconnected(impl_->stream)) {
@@ -399,6 +414,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
                 device_running = true;
             }
             const auto got = impl_->queue->read(chunk);
+            impl_->counter.taking(kFramesPerWrite);
             if (got < chunk.size()) {
                 // Nothing queued: emit silence for the remainder, counted
                 // rather than hidden, matching the other backends' underrun
@@ -406,6 +422,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
                 std::fill(chunk.begin() + static_cast<std::ptrdiff_t>(got), chunk.end(), 0.0f);
                 impl_->underruns.fetch_add(1, std::memory_order_relaxed);
             }
+            impl_->gain.apply(chunk, channels);
             if (wide) {
                 std::ranges::transform(chunk, chunk16.begin(), [](float sample) {
                     return static_cast<std::int16_t>(
@@ -452,17 +469,20 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
             // started (or has just been flushed) has no timestamp to give
             // yet, and the frames its mixer has consumed are the closest
             // thing available until it does.
+            // The time that goes with the frame is part of the answer: it is
+            // as old as the mixer's last period, 20 ms and more on some.
             std::int64_t position = 0;
             std::int64_t nanos = 0;
             if (AAudioStream_getTimestamp(impl_->stream, CLOCK_MONOTONIC, &position, &nanos) !=
                 AAUDIO_OK) {
                 position = AAudioStream_getFramesRead(impl_->stream);
+                nanos = monotonic_now_ns();
             }
             const std::int64_t handed_over = AAudioStream_getFramesWritten(impl_->stream);
             const std::int64_t baseline = impl_->frame_baseline.load(std::memory_order_relaxed);
             impl_->counter.report(
                 static_cast<std::uint64_t>(std::max<std::int64_t>(0, handed_over - baseline)),
-                static_cast<std::uint64_t>(std::max<std::int64_t>(0, handed_over - position)));
+                position - baseline, nanos);
         }
 
         if (lost) {

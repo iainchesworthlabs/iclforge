@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "iclforge/base/boxed_optional.hpp"
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/encoder/object_paths.hpp"
 #include "iclforge/truehd/encoder/ratectl.hpp"
@@ -42,12 +43,12 @@
 //
 // What it does not write: noise generation (the generator is not defined, ERRATA.md open
 // question 5), and the evolution payload (this class only frames a payload it is handed, see
-// EncoderConfig::extra_data). The Atmos substream is written with EncoderConfig::object_channels.
+// EncoderConfig::extra_data). The Atmos substream is written with EncoderConfig::atmos.
 // The block data CRC is not written either, because the specification does not say what it covers
 // (ERRATA.md entry 21).
 //
-// Tools no external decoder exercises (FFmpeg's encoder never writes them) are behind
-// ExperimentalTools and off by default.
+// The Atmos substream is experimental: its settings are in AtmosConfig, apart from those of the
+// lossless encoder, which are stable (docs/library/api-stability.md).
 
 namespace iclforge::truehd {
 
@@ -90,17 +91,6 @@ struct DownmixGains {
     double rear_to_surround = 0.7071067811865476;  // Lrs into Ls, Rrs into Rs (7.1 to 5.1)
 };
 
-// Tools that no external decoder exercises: FFmpeg's encoder never writes them, so a stream that
-// uses one is read back by this library's decoder (and the Python reference) and by no other
-// decoder here. Off by default; tests label them "no external oracle".
-struct ExperimentalTools {
-    // An IIR filter after the FIR (TH spec §9.5; ERRATA.md entry 13 says what the streams show it
-    // predicts from). Not written yet: the encoder refuses the flag with kUnsupported.
-    bool iir = false;
-    // LSB bypass in the stereo matrix (TH spec §10.2). Not written yet: kUnsupported.
-    bool lsb_bypass = false;
-};
-
 // The payload of an access unit's extra data (TH spec §16): given the index of the unit, returns
 // the bytes of the evolution frame payload to frame into that unit, or nothing. The encoder
 // writes the framing of TH spec §16.1 and §16.4 around the bytes and never looks inside them.
@@ -124,12 +114,12 @@ enum class ObjectLayout : std::uint8_t {
 // What the encoder does when a unit would arrive later than the model of libs/truehd/ratectl.hpp
 // allows (ERRATA.md entry 71).
 enum class RateMode : std::uint8_t {
-    // Nothing: the stream is lossless, so a unit that does not fit is kRateExceeded (or counted, with
-    // EncoderConfig::allow_rate_violations).
+    // Nothing: the stream is lossless, so a unit that does not fit is kRateExceeded (or counted,
+    // with EncoderConfig::allow_rate_violations).
     kStrict,
     // The object channels of substream 3 give up low bits, one at a time, in the restart interval
-    // that does not fit, until it does (RateControl::max_shape_bits at most). The 7.1 bed of
-    // substreams 0 to 2 is never touched. The objects of such an interval are no longer the input's:
+    // that does not fit, until it does (AtmosConfig::object_max_shape_bits at most). The 7.1 bed of
+    // substreams 0 to 2 is never touched. The objects of such an interval are not the input's:
     // each sample is the input's rounded to a multiple of 2^k, and EncoderStats::shaped_intervals
     // says how many intervals it happened in. Needs object_channels. PROVISIONAL: whether the owner
     // accepts a lossy object substream at all is ERRATA.md question 71.
@@ -137,77 +127,28 @@ enum class RateMode : std::uint8_t {
 };
 
 struct RateControl {
-    RateMode mode = RateMode::kStrict;
     // The bitrate the stream is held to, over any 75 ms (the arrival model run at this rate). 0: the
     // declared peak data rate, which is as much as a decoder is told to expect. Above the declared
     // peak rate it changes nothing.
     std::uint32_t target_bitrate_bps = 0;
-    // kShape: the most low bits an interval's object channels give up beyond the ones the input
-    // leaves clear. 0 to 16.
-    int max_shape_bits = 8;
 };
 
-struct EncoderConfig {
-    // kMlp writes an MLP stream, the format of DVD-Audio: one substream of 1 to 6 channels, in the
-    // layouts of TH spec App. D that FFmpeg's MLP encoder writes (ERRATA.md entry 103), with `bits`
-    // as the declared word length. It has no downmix presentation, stereo mode, channel meaning or
-    // object channels; a configuration that sets one is refused. `peak_data_rate_bps` is as for
-    // TrueHD; the MLP streams of FFmpeg declare 9'600'000.
-    StreamKind kind = StreamKind::kTrueHd;
-    std::uint32_t sample_rate = 48000;
-    int channels = 2;  // 1..8
-    // The width of the PCM given to encode(): a sample is a signed integer of this many bits (16,
-    // 20 or 24), not left-justified.
-    int bits = 24;
-    // TH spec §13.1: the 13-bit channel assignment, naming the speakers in the order of the
-    // PCM's channels. 0 picks the layout for `channels`: mono C, stereo L R, 3.0, 4.0, 5.0, 5.1,
-    // 6.0 and 7.1 without LFE as 6 channels and 7.1 as 8 (the table in encoder.cpp).
-    std::uint32_t channel_assignment = 0;
-    // The access units between restart headers (TH spec §7.5): 1 or at least 8. A stream of fewer
-    // units than this has one restart header. A longer interval makes a smaller stream, a shorter
-    // one a smaller delay before the first unit leaves the encoder and a quicker random access.
-    int restart_interval_units = 128;
-    // The access units between major syncs: 0 (a major sync at every restart header, the default
-    // and what the encoder always wrote) or a multiple of restart_interval_units. The restarts
-    // between two major syncs have a restart header in every substream and no major sync
-    // (layout.hpp, LayoutCadence).
-    int major_sync_interval_units = 0;
-    // TH spec §4.4, §18: the rate the stream is declared not to exceed. 18 Mbps is Blu-ray's.
-    std::uint32_t peak_data_rate_bps = 18'000'000;
-    // What happens to a unit that would arrive late at that rate, or at the bitrate chosen in
-    // `rate_control` (ratectl.hpp). The extra_data source may be called more than once for a unit:
-    // a restart interval that is coded again asks again.
-    RateControl rate_control{};
-    // false: a stream that cannot be sent within peak_data_rate_bps and the 75 ms of TH spec §18
-    // is an error (kRateExceeded). true: it is written anyway and counted in
-    // EncoderStats::rate_violations.
-    bool allow_rate_violations = false;
-    DownmixMode downmix = DownmixMode::kNone;
-    DownmixGains downmix_gains{};
-    // The 2 channel mode of TH spec §5.4: 0 stereo, 1 Lt/Rt matrix encoded, 2 headphone.
-    unsigned stereo_mode = 0;
-    // TH spec §14: dialogue normalisation, mix levels, source formats, the control-enabled bits and
-    // the DRC start-up gains, per presentation (2, 6 and 8 channels), written into every major
-    // sync. All zero by default, as in FFmpeg's streams, so a configuration that does not set them
-    // writes the stream it always wrote. A field wider than its width (channel_meaning_problem())
-    // or `extra_present` (the sixteen-channel extension is not written) is kInvalidConfig, the
-    // detail naming the field. Provisional, no oracle until the DEE set: what the values mean
-    // (units, which presentation applies when, what a control-enabled bit gates) is ERRATA.md
-    // questions 51 to 55.
-    ChannelMeaning channel_meaning{};
+// The settings of TrueHD Atmos writing (EncoderConfig::atmos). EXPERIMENTAL and PROVISIONAL: they
+// are not part of the stable interface, and a minor release can change them.
+struct AtmosConfig {
     // TrueHD Atmos (TH spec §15, v3.9): the channels of substream 3, 1 to 16 (the Atmos
     // presentations are 12, 14 and 16, §15.17; the owner's discs have 12), written with restart
     // sync 0x31EC and the 16-channel extension of the major sync (§14.2). 0 writes none. The PCM
-    // given to encode() then has `channels` + `object_channels` values a frame: the 7.1 bed first
-    // (`channels` must be 8, substreams 0 to 2, 48, 96 or 192 kHz, §20.2; the two higher rates are
-    // PROVISIONAL, libs/truehd/notes/feature-truehd-atmos-96-192.md), then the object
-    // channels, which (ObjectLayout::kIndependent) are coded as substream 3 on their own, with no
-    // matrix or prediction from the bed; `object_layout` says what kBedMatrices changes. A decode
-    // of the best presentation gives the bed; Presentation::kAll gives the object channels. The
-    // programme they carry (which are beds, which objects) is the object audio metadata's, written
-    // by the caller in the extra data (`extra_data`); this only says in the major sync what
-    // `object_meaning` says. PROVISIONAL, no oracle but this library's decoder and the Python
-    // reference (ERRATA.md entry 63; questions 61 to 63).
+    // given to encode() then has EncoderConfig::channels + `object_channels` values a frame: the
+    // 7.1 bed first (`channels` must be 8, substreams 0 to 2, 48, 96 or 192 kHz, §20.2; the two
+    // higher rates are PROVISIONAL, libs/truehd/notes/feature-truehd-atmos-96-192.md), then the
+    // object channels, which (ObjectLayout::kIndependent) are coded as substream 3 on their own,
+    // with no matrix or prediction from the bed; `object_layout` says what kBedMatrices changes. A
+    // decode of the best presentation gives the bed; Presentation::kAll gives the object channels.
+    // The programme they carry (which are beds, which objects) is the object audio metadata's,
+    // written by the caller in the extra data (EncoderConfig::extra_data); this only says in the
+    // major sync what `object_meaning` says. PROVISIONAL, no oracle but this library's decoder and
+    // the Python reference (ERRATA.md entry 63; questions 61 to 63).
     int object_channels = 0;
     // How substream 3 relates to the bed (ERRATA.md entries 63 and 70).
     ObjectLayout object_layout = ObjectLayout::kIndependent;
@@ -264,11 +205,67 @@ struct EncoderConfig {
     // the encoder: the object channels, less the LFE of a dynamic-object-only programme, which is
     // how the owner's discs count them. Used only with object_channels.
     ExtraChannelMeaning object_meaning{};
+    // What the encoder does when a unit of the stream would arrive late.
+    RateMode object_rate_mode = RateMode::kStrict;
+    // RateMode::kShape: the most low bits an interval's object channels give up beyond the ones the
+    // input leaves clear. 0 to 16.
+    int object_max_shape_bits = 8;
+};
+struct EncoderConfig {
+    // kMlp writes an MLP stream, the format of DVD-Audio: one substream of 1 to 6 channels, in the
+    // layouts of TH spec App. D that FFmpeg's MLP encoder writes (ERRATA.md entry 103), with `bits`
+    // as the declared word length. It has no downmix presentation, stereo mode, channel meaning or
+    // object channels; a configuration that sets one is refused. `peak_data_rate_bps` is as for
+    // TrueHD; the MLP streams of FFmpeg declare 9'600'000.
+    StreamKind kind = StreamKind::kTrueHd;
+    std::uint32_t sample_rate = 48000;
+    int channels = 2;  // 1..8
+    // The width of the PCM given to encode(): a sample is a signed integer of this many bits (16,
+    // 20 or 24), not left-justified.
+    int bits = 24;
+    // TH spec §13.1: the 13-bit channel assignment, naming the speakers in the order of the
+    // PCM's channels. 0 picks the layout for `channels`: mono C, stereo L R, 3.0, 4.0, 5.0, 5.1,
+    // 6.0 and 7.1 without LFE as 6 channels and 7.1 as 8 (the table in encoder.cpp).
+    std::uint32_t channel_assignment = 0;
+    // The access units between restart headers (TH spec §7.5): 1 or at least 8. A stream of fewer
+    // units than this has one restart header. A longer interval makes a smaller stream, a shorter
+    // one a smaller delay before the first unit leaves the encoder and a quicker random access.
+    int restart_interval_units = 128;
+    // The access units between major syncs: 0 (a major sync at every restart header, the default
+    // and what the encoder always wrote) or a multiple of restart_interval_units. The restarts
+    // between two major syncs have a restart header in every substream and no major sync
+    // (layout.hpp, LayoutCadence).
+    int major_sync_interval_units = 0;
+    // TH spec §4.4, §18: the rate the stream is declared not to exceed. 18 Mbps is Blu-ray's.
+    std::uint32_t peak_data_rate_bps = 18'000'000;
+    // What happens to a unit that would arrive late at that rate, or at the bitrate chosen in
+    // `rate_control` (ratectl.hpp). The extra_data source may be called more than once for a unit:
+    // a restart interval that is coded again asks again.
+    RateControl rate_control{};
+    // false: a stream that cannot be sent within peak_data_rate_bps and the 75 ms of TH spec §18
+    // is an error (kRateExceeded). true: it is written anyway and counted in
+    // EncoderStats::rate_violations.
+    bool allow_rate_violations = false;
+    DownmixMode downmix = DownmixMode::kNone;
+    DownmixGains downmix_gains{};
+    // The 2 channel mode of TH spec §5.4: 0 stereo, 1 Lt/Rt matrix encoded, 2 headphone.
+    unsigned stereo_mode = 0;
+    // TH spec §14: dialogue normalisation, mix levels, source formats, the control-enabled bits and
+    // the DRC start-up gains, per presentation (2, 6 and 8 channels), written into every major
+    // sync. All zero by default, as in FFmpeg's streams, so a configuration that does not set them
+    // writes the stream it always wrote. A field wider than its width (channel_meaning_problem())
+    // or `extra_present` (the sixteen-channel extension is not written) is kInvalidConfig, the
+    // detail naming the field. Provisional, no oracle until the DEE set: what the values mean
+    // (units, which presentation applies when, what a control-enabled bit gates) is ERRATA.md
+    // questions 51 to 55.
+    ChannelMeaning channel_meaning{};
+    // TrueHD Atmos: substream 3 and its objects. Empty, or with no object channels, for a stream
+    // without them. EXPERIMENTAL: AtmosConfig can change in any release.
+    base::BoxedOptional<AtmosConfig> atmos{};
     // The largest FIR order tried (TH spec §9.3: 8). 0 turns prediction off.
     int max_fir_order = 8;
     // Decorrelate the channel pairs with a primitive matrix when it makes the stream smaller.
     bool matrix_search = true;
-    ExperimentalTools experimental{};
     ExtraDataSource extra_data{};
     // Decode every unit with this library's decoder as it is produced and compare with the input
     // (TH spec §19.2). Costs about as much again as the encode.

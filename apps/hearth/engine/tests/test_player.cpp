@@ -99,6 +99,9 @@ public:
         // A device that plays what it is given as soon as it has it: the
         // player is always behind it, as a slow machine can leave it.
         bool instant = false;
+        // The gain it was told to play at, and whether it can.
+        bool has_gain = false;
+        std::vector<float> gains{};
     };
 
     FakeDevice(std::shared_ptr<Log> log, std::size_t capacity)
@@ -158,6 +161,13 @@ public:
             log_->drained_at = log_->clock;
         }
         return true;
+    }
+
+    bool set_gain(float gain) override {
+        if (log_->has_gain) {
+            log_->gains.push_back(gain);
+        }
+        return log_->has_gain;
     }
 
     [[nodiscard]] std::optional<iclforge::audio::MonitorPosition> position() const override {
@@ -809,6 +819,35 @@ TEST_CASE("player: pause holds the output still, and seek drops what was queued"
     // From 500 ms on: the unit covering sample 24000 is unit 15, so 25 units
     // of 40 are left.
     CHECK(log->submitted_total == submitted + (25 * 1536));
+}
+
+// What a sink plays is up to seconds behind what it was given. One that applies the volume as it
+// plays is given the samples as they are, or a change would be heard when the queue has played out,
+// and then twice.
+TEST_CASE("player: the volume goes to a sink that applies it, and into the samples for another",
+          "[hearth][player][volume]") {
+    Library library;
+    library.files["tone.ec3"] = eac3_stream(10);
+    const auto played = [&library](bool has_gain, double db) {
+        auto log = std::make_shared<FakeDevice::Log>();
+        log->keep = true;
+        log->has_gain = has_gain;
+        const auto player = make_player(library, log);
+        CHECK(player->set_volume_db(db));
+        player->queue().add(item("tone.ec3"));
+        player->play();
+        REQUIRE(play_out(*player, *log));
+        return log;
+    };
+    const auto plain = played(false, 0.0);
+    const auto turned_down = played(false, -20.0);
+    const auto by_sink = played(true, -20.0);
+
+    REQUIRE(by_sink->gains.size() == 1);
+    CHECK(std::abs(by_sink->gains.front() - 0.1F) < 1e-6F);
+    CHECK(by_sink->kept == plain->kept);
+    CHECK(turned_down->gains.empty());
+    CHECK(turned_down->kept != plain->kept);
 }
 
 TEST_CASE("player: a seek made while stopped lands when that item starts, and only then",

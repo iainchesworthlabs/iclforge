@@ -6,9 +6,10 @@ use std::ptr;
 
 use crate::bytes::Bytes;
 use crate::error::Error;
+use crate::metadata::{AlternateBsi, BsiInfo};
 use crate::types::{
-    Acmod, CentreMixLevel, DecoderConfig, DrcProfile, HeavyConfig, KaraokeConfig, Latency,
-    SampleRate, SurroundMixLevel,
+    Acmod, CentreMixLevel, DecoderConfig, DrcProfile, EncoderSearch, HeavyConfig, KaraokeConfig,
+    Latency, SampleRate, SurroundMixLevel,
 };
 
 /// Mirrors `iclforge_encoder_config_t`. Construct with [`EncoderConfig::default`] (which calls
@@ -41,6 +42,17 @@ pub struct EncoderConfig {
     pub heavy2: Option<HeavyConfig>,
     pub cmixlev: CentreMixLevel,
     pub surmixlev: SurroundMixLevel,
+    /// 0..7, Table 7.11's fast gain; `None` is auto-from-bitrate.
+    pub fgaincod: Option<i32>,
+    pub dither: bool,
+    /// §7.2.2.6 where it saves bits.
+    pub delta_allocation: bool,
+    pub search: EncoderSearch,
+    /// `None` is [`BsiInfo::default`].
+    pub info: Option<BsiInfo>,
+    /// Annex D's syntax; `None` is the ordinary one. It uses the bits of the time codes, so both
+    /// together are [`Error::EncodeInvalidBsi`].
+    pub alternate_bsi: Option<AlternateBsi>,
 }
 
 impl EncoderConfig {
@@ -54,8 +66,12 @@ impl EncoderConfig {
         raw
     }
 
-    pub(crate) fn to_raw(&self) -> sys::iclforge_encoder_config_t {
-        sys::iclforge_encoder_config_t {
+    /// Calls `body` with the raw configuration, which points at the raw metadata and is therefore
+    /// good only inside the call.
+    fn with_raw<T>(&self, body: impl FnOnce(&sys::iclforge_encoder_config_t) -> T) -> T {
+        let info = self.info.as_ref().map(BsiInfo::to_raw);
+        let alternate_bsi = self.alternate_bsi.as_ref().map(AlternateBsi::to_raw);
+        body(&sys::iclforge_encoder_config_t {
             sample_rate: self.sample_rate.to_raw(),
             bitrate_kbps: self.bitrate_kbps,
             dialnorm: self.dialnorm,
@@ -78,9 +94,14 @@ impl EncoderConfig {
             heavy2: self.heavy2.unwrap_or_default().to_raw(),
             cmixlev: self.cmixlev.to_raw(),
             surmixlev: self.surmixlev.to_raw(),
-            // The later fields of the structure, at the values its own _init() gives.
-            ..Self::raw_default()
-        }
+            fgaincod: self.fgaincod.unwrap_or(-1),
+            dither: self.dither as i32,
+            delta_allocation: self.delta_allocation as i32,
+            search: self.search.to_raw(),
+            info: info.as_ref().map_or(ptr::null(), ptr::from_ref),
+            alternate_bsi: alternate_bsi.as_ref().map_or(ptr::null(), ptr::from_ref),
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
+        })
     }
 
     fn from_raw(raw: &sys::iclforge_encoder_config_t) -> Self {
@@ -111,6 +132,13 @@ impl EncoderConfig {
                 .expect("unrecognized cmixlev in encoder default"),
             surmixlev: SurroundMixLevel::from_raw(raw.surmixlev)
                 .expect("unrecognized surmixlev in encoder default"),
+            fgaincod: (raw.fgaincod >= 0).then_some(raw.fgaincod),
+            dither: raw.dither != 0,
+            delta_allocation: raw.delta_allocation != 0,
+            search: EncoderSearch::from_raw(raw.search)
+                .expect("unrecognized search in encoder default"),
+            info: None,
+            alternate_bsi: None,
         }
     }
 }
@@ -133,11 +161,11 @@ unsafe impl Send for Encoder {}
 
 impl Encoder {
     pub fn new(config: &EncoderConfig) -> Result<Self, Error> {
-        let raw_config = config.to_raw();
         let mut out: *mut sys::iclforge_encoder_t = ptr::null_mut();
-        // SAFETY: `raw_config` is a fully-initialized value (see `to_raw`); `out` is a valid
-        // out-parameter.
-        let status = unsafe { sys::iclforge_encoder_create(&raw_config, &mut out) };
+        // SAFETY: the raw config is a fully-initialized value whose pointers live through the call;
+        // `out` is a valid out-parameter.
+        let status = config
+            .with_raw(|raw_config| unsafe { sys::iclforge_encoder_create(raw_config, &mut out) });
         Error::check(status)?;
         let raw = ptr::NonNull::new(out)
             .expect("iclforge_encoder_create returned OK with a null encoder");
@@ -299,6 +327,23 @@ impl DecodedFrame {
     /// The frame's `bsmod` (A/52 Table 5.7): 7 with an [`Acmod`] above mono is karaoke.
     pub fn bsmod(&self) -> i32 {
         unsafe { sys::iclforge_decoded_frame_bsmod(self.raw.as_ptr()) }
+    }
+
+    /// The frame's informational fields. A field the frame did not carry has its default.
+    pub fn info(&self) -> BsiInfo {
+        let mut raw = BsiInfo::raw_default();
+        // SAFETY: `self.raw` is valid; `raw` is a valid out-parameter.
+        unsafe { sys::iclforge_decoded_frame_info(self.raw.as_ptr(), &mut raw) };
+        BsiInfo::from_raw(&raw)
+    }
+
+    /// Annex D's fields, of a frame with `bsid` 6.
+    pub fn alternate_bsi(&self) -> Option<AlternateBsi> {
+        let mut raw = AlternateBsi::raw_default();
+        // SAFETY: `self.raw` is valid; `raw` is a valid out-parameter.
+        let present =
+            unsafe { sys::iclforge_decoded_frame_alternate_bsi(self.raw.as_ptr(), &mut raw) };
+        (present != 0).then(|| AlternateBsi::from_raw(&raw))
     }
 
     /// Whether the frame is Annex C's karaoke main service, however the decoder was made.

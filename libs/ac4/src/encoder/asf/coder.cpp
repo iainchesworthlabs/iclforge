@@ -331,8 +331,16 @@ constexpr double kFastLimit = 8000.0;
     return x < 0.0 ? -magnitude : magnitude;
 }
 
+// g^-1 at each scale factor, 0 to 255.
 [[nodiscard]] double inverse_gain_of(int sf) {
-    return std::pow(2.0, -0.25 * static_cast<double>(sf - 100));
+    static const std::array<double, 256> kInverseGain = [] {
+        std::array<double, 256> all{};
+        for (std::size_t s = 0; s < all.size(); ++s) {
+            all[s] = std::pow(2.0, -0.25 * (static_cast<double>(s) - 100.0));
+        }
+        return all;
+    }();
+    return kInverseGain[static_cast<std::size_t>(sf)];
 }
 
 // A line quantises to zero when |x| g^-1 raised to 3/4, plus kRounding, is below

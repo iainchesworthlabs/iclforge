@@ -486,7 +486,7 @@ DecoderConfig random_config(Sequence& sequence) {
     DecoderConfig config;
     config.presentation = sequence.below(4) == 0 ? Presentation::kBest : Presentation::kAll;
     config.strictness = sequence.below(2) == 0 ? Strictness::kStrict : Strictness::kLenient;
-    config.lab.record_from = sequence.below(3) * 40;
+    config.diagnostics.emplace().lab.record_from = sequence.below(3) * 40;
     return config;
 }
 

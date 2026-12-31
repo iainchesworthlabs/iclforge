@@ -277,8 +277,9 @@ class SpeedBadgeTest(unittest.TestCase):
     def test_speed_is_the_slowest_workload_of_each_codec(self):
         """Each codec is held to its own rows, and the words say which one won."""
         rows = [
-            perf("plain_51", 4.0), perf("ac3_51_decode", 0.08),
-            perf("atmos_4obj", 8.0), perf("eac3_51_auto", 0.42), perf("eac3_51_decode", 0.08),
+            perf("plain_51_fast_mdct", 4.0), perf("ac3_51_decode", 0.08),
+            perf("atmos_4obj_qmf_fast_mdct", 8.0), perf("eac3_51_auto", 0.42),
+            perf("eac3_51_decode", 0.08),
             perf("ac4_51_encode", 3.83, AC4_BUDGET), perf("ac4_stereo_encode", 2.2, AC4_BUDGET),
             perf("ac4_51_decode", 0.43, AC4_BUDGET),
         ]
@@ -302,40 +303,51 @@ class SpeedBadgeTest(unittest.TestCase):
 
     def test_a_decode_workload_that_is_slower_wins_and_is_named_as_one(self):
         """The badge does not say "encode" unless the slowest row is one."""
-        rows = [perf("plain_51", 4.0), perf("ac3_51_decode", 32.0)]   # 8x and 1x
+        rows = [perf("plain_51_fast_mdct", 4.0), perf("ac3_51_decode", 32.0)]   # 8x and 1x
         got = badges.speed_badge(rows)
         self.assertTrue(got["message"].startswith("AC-3 5.1 decode: 1x |"))
 
     def test_one_codec_below_real_time_makes_the_badge_amber(self):
         """Worst case, not average: one workload below real time goes amber
         even when every other one is far above it, and 0.5x is not shown as 1x."""
-        b = badges.speed_badge([perf("plain_51", 64.0), perf("ac4_51_encode", 1.0, AC4_BUDGET)])
+        b = badges.speed_badge(
+            [perf("plain_51_fast_mdct", 64.0), perf("ac4_51_encode", 1.0, AC4_BUDGET)])
         self.assertEqual(b["color"], badges.AMBER)
         self.assertTrue(b["message"].startswith("AC-3 5.1 encode: 0.50x |"))
         self.assertEqual(badges.format_multiple(0.96), "0.96")
         self.assertEqual(badges.format_multiple(1.0), "1")
 
     def test_a_row_without_a_budget_is_held_to_the_ac3_frame(self):
-        b = badges.speed_badge([{"config": "plain_51", "ms_per_frame": 2.0}])
+        b = badges.speed_badge([{"config": "plain_51_fast_mdct", "ms_per_frame": 2.0}])
         self.assertTrue(b["message"].startswith("AC-3 5.1 encode: 16x |"))
         self.assertEqual(b["color"], badges.GREEN)
 
     def test_untimed_rows_give_no_data_and_are_not_classified(self):
         """Nothing to summarise, so nothing to file: a row with no time is skipped
         before its config is looked up."""
-        b = badges.speed_badge([{"config": "plain_51", "ms_per_frame": 0},
+        b = badges.speed_badge([{"config": "plain_51_fast_mdct", "ms_per_frame": 0},
                                 {"config": "not_a_workload", "ms_per_frame": "n/a"},
                                 {"ms_per_frame": True}])
         self.assertEqual((b["message"], b["color"]), (badges.NO_DATA, badges.GREY))
 
     def test_the_first_row_wins_a_tie(self):
-        rows = [perf("plain_51", 4.0, leg="linux-gcc"),
-                perf("plain_51_fast_mdct", 4.0, leg="linux-gcc-arm64")]
-        self.assertEqual(badges.slowest_per_codec(rows)["AC-3"]["config"], "plain_51")
+        rows = [perf("plain_51_fast_mdct", 4.0, leg="linux-gcc"),
+                perf("ac3_51_decode", 4.0, leg="linux-gcc-arm64")]
+        self.assertEqual(badges.slowest_per_codec(rows)["AC-3"]["config"], "plain_51_fast_mdct")
+
+    def test_the_reference_transforms_rows_do_not_set_the_speed(self):
+        """No encode runs the transform written as its formula unless asked, and at a
+        tenth of the speed it was every AC-3 and E-AC-3 figure on the README."""
+        rows = [perf("plain_51", 4.0), perf("plain_51_fast_mdct", 0.2),
+                perf("atmos_4obj", 8.0), perf("atmos_4obj_qmf_fast_mdct", 0.4)]
+        picked = badges.slowest_per_codec(rows)
+        self.assertEqual(picked["AC-3"]["config"], "plain_51_fast_mdct")
+        self.assertEqual(picked["E-AC-3"]["config"], "atmos_4obj_qmf_fast_mdct")
+        self.assertEqual(badges.speed_badge(rows[:1])["message"], badges.NO_DATA)
 
     def test_truehd_is_listed_once_the_series_holds_a_truehd_workload(self):
         """The unit of a TrueHD row is an access unit, 0.8333 ms, and the row says so itself."""
-        row = perf("plain_51", 4.0)
+        row = perf("plain_51_fast_mdct", 4.0)
         without = badges.speed_badge([row])["message"]
         self.assertNotIn("TrueHD", without)
         truehd = perf("truehd_51_decode", 0.01)
@@ -346,7 +358,7 @@ class SpeedBadgeTest(unittest.TestCase):
 
     def test_a_workload_the_table_does_not_list_is_refused(self):
         with self.assertRaises(badges.UnknownWorkload) as raised:
-            badges.speed_badge([perf("plain_51", 4.0), perf("dts_hd_51_encode", 4.0)])
+            badges.speed_badge([perf("plain_51_fast_mdct", 4.0), perf("dts_hd_51_encode", 4.0)])
         self.assertIn("dts_hd_51_encode", str(raised.exception))
         self.assertIn("WORKLOADS", str(raised.exception))
 
@@ -453,6 +465,11 @@ class WorkloadTableTest(unittest.TestCase):
             found.update(re.findall(r'wanted\("([a-z0-9_]+)"\)', text))
             found.update(name for name in re.findall(r'"([a-z0-9]+(?:_[a-z0-9]+)+)"', text)
                          if name.endswith(("_encode", "_decode")))
+        # The AC-4 rows come from one table that both benches read.
+        shared = (REPO / "tests" / "performance" / "ac4_bench.hpp").read_text(encoding="utf-8")
+        for name in re.findall(r'\.name = "([a-z0-9_]+)"', shared):
+            found.update((name + "_encode", name + "_decode"))
+        self.assertIn("ac4_16obj_encode", found)
         self.assertGreaterEqual(len(found), 14, "the scan found too few workloads to be reading "
                                 "the benches: " + ", ".join(sorted(found)))
         unclassified = sorted(found - set(badges.WORKLOADS))
@@ -537,8 +554,8 @@ class SiteScriptsRenderTest(unittest.TestCase):
 
     def fixture(self):
         self.write("performance-main", [
-            perf("plain_51", 4.0), perf("ac3_51_decode", 0.08),
-            perf("atmos_4obj", 8.0), perf("eac3_51_decode", 0.08),
+            perf("plain_51_fast_mdct", 4.0), perf("ac3_51_decode", 0.08),
+            perf("atmos_4obj_qmf_fast_mdct", 8.0), perf("eac3_51_decode", 0.08),
             perf("ac4_51_encode", 3.83, AC4_BUDGET), perf("ac4_51_decode", 0.43, AC4_BUDGET)])
         self.write("main", [
             record([58.1, 63.8, 58.1, 82.2, 22.8, 22.7], [56.0, 62.0, 57.0, 81.0, 21.0, 21.0]),
@@ -652,14 +669,15 @@ class SiteScriptsRenderTest(unittest.TestCase):
         names none, or the capture script's "unknown", adds nothing to its line."""
         self.fixture()
         self.write("performance-main", [
-            {**perf("plain_51", 4.376), "cpu_model": "AMD EPYC 7763 64-Core Processor"},
-            {**perf("plain_51", 3.248, leg="linux-gcc-arm64"), "cpu_model": "Neoverse-N2"},
-            {**perf("atmos_4obj", 8.0), "cpu_model": "unknown"},
+            {**perf("plain_51_fast_mdct", 4.376), "cpu_model": "AMD EPYC 7763 64-Core Processor"},
+            {**perf("plain_51_fast_mdct", 3.248, leg="linux-gcc-arm64"),
+             "cpu_model": "Neoverse-N2"},
+            {**perf("atmos_4obj_qmf_fast_mdct", 8.0), "cpu_model": "unknown"},
             perf("ac4_51_encode", 3.83, AC4_BUDGET)])
         whats = {line["codec"]: line["what"] for line in self.render("--page")["Speed"]["lines"]}
-        self.assertIn("5.1 encode (plain_51) on linux-gcc, AMD EPYC 7763 64-Core Processor: "
-                      "4.376 ms/frame", whats["AC-3"])
-        self.assertIn("(atmos_4obj) on linux-gcc: 8.000 ms/frame", whats["E-AC-3"])
+        self.assertIn("5.1 encode (plain_51_fast_mdct) on linux-gcc, "
+                      "AMD EPYC 7763 64-Core Processor: 4.376 ms/frame", whats["AC-3"])
+        self.assertIn("(atmos_4obj_qmf_fast_mdct) on linux-gcc: 8.000 ms/frame", whats["E-AC-3"])
         self.assertIn("(ac4_51_encode) on linux-gcc: 3.830 ms/frame", whats["AC-4"])
         self.assertIn("a different CPU model from run to run",
                       self.render("--page")["Speed"]["note"])
@@ -673,7 +691,7 @@ class SiteScriptsRenderTest(unittest.TestCase):
         for title in ("Speed", "Allocation per frame", "Live growth", "Decode accuracy"):
             self.assertNotIn("TrueHD", self.figures(without[title]))
         self.write("performance-main", [
-            perf("plain_51", 4.0), perf("truehd_51_decode", 0.01, 40 / 48.0)])
+            perf("plain_51_fast_mdct", 4.0), perf("truehd_51_decode", 0.01, 40 / 48.0)])
         self.write("memory-main", [
             mem("ac3_51_encode", 20110.6, growth=2048),
             mem("truehd_51_encode", 3072.0, growth=512, allocs=2.0)])
@@ -849,7 +867,7 @@ class SiteScriptsRenderTest(unittest.TestCase):
 
     def test_a_codec_with_no_rows_says_so_on_its_own_line(self):
         self.fixture()
-        self.write("performance-main", [perf("plain_51", 4.0)])
+        self.write("performance-main", [perf("plain_51_fast_mdct", 4.0)])
         cards = self.render()
         speed = {line["codec"]: line for line in cards["Speed"]["lines"]}
         self.assertEqual(speed["AC-4"]["figure"], "—")
@@ -889,7 +907,7 @@ class HistoryAndMainTest(unittest.TestCase):
     def test_main_writes_five_badges(self):
         (self.dir / "performance-dev.jsonl").write_text(json.dumps(
             {"commit": "0123456789abcdef", "commit_date": "2026-10-12T02:09:14Z",
-             "config": "plain_51", "ms_per_frame": 4.0,
+             "config": "plain_51_fast_mdct", "ms_per_frame": 4.0,
              "real_time_budget_ms_per_frame": 32.0}) + "\n")
         code, out = self.run_main()
         self.assertEqual(code, 0)
@@ -949,7 +967,7 @@ class HistoryAndMainTest(unittest.TestCase):
         Non-zero, so the workflow step fails, and no half-written badge set is
         left in the checkout for the commit step to pick up.
         """
-        rows = [{"commit": "x", "config": "plain_51", "ms_per_frame": 4.0},
+        rows = [{"commit": "x", "config": "plain_51_fast_mdct", "ms_per_frame": 4.0},
                 {"commit": "x", "config": "dts_hd_51_encode", "ms_per_frame": 9.0}]
         (self.dir / "performance-dev.jsonl").write_text(
             "".join(json.dumps(r) + "\n" for r in rows))

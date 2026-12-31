@@ -18,7 +18,8 @@
 // The axis is the operating system, as src/net/'s is, and not the audio backend: a Linux build has
 // the same raw MIDI and joystick nodes whether its audio is ALSA, PipeWire or none. CMake compiles
 // one directory: linux/ (device nodes), windows/ (WinMM and XInput), macos/ (CoreMIDI and IOKit
-// HID) or none/ (Android, and any system not named here), which finds nothing and opens nothing.
+// HID), android/ (what the app passes on, iclforge/audio/android_controls.hpp) or none/ (any system
+// not named here), which finds nothing and opens nothing.
 
 namespace iclforge::audio::control {
 
