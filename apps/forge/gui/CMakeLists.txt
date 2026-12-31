@@ -76,6 +76,8 @@ qt_add_executable(forge-gui
     ../../shared/media/src/stream_playback.hpp
     ../../shared/media/src/ac4_encode_core.cpp
     ../../shared/media/src/ac4_encode_core.hpp
+    ../../shared/media/src/ac4_object_render.cpp
+    ../../shared/media/src/ac4_object_render.hpp
     ../../shared/media/src/ac4_objects_core.cpp
     ../../shared/media/src/ac4_objects_core.hpp
     ../../shared/media/src/ac4_channels.hpp

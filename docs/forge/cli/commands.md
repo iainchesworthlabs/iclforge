@@ -20,7 +20,7 @@ Usage:
   forge lyrics-to-lrc <in.lrc|in.srt|in.ass|in.kar> <out.lrc> (Writes a lyrics file as UTF-8 LRC, which each player can read. It keeps the singers of a duet, the word times and the gaps between cues. lyrics-encoding=<page> reads a file in a code page (windows-1252, shift-jis, gbk, ...). It never replaces the file that it reads, and it replaces a different file only with overwrite=1.)
   forge strip-objects <in.ec3> <out.ec3>                      (removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical bed)
   forge record        <out.ac3|out.ec3|out.ac4> [seconds] [bitrate_kbps] [device_index] (Captures audio directly to a file. layout=, codec= and container= set its shape, and codec=ac4 encodes AC-4.)
-  forge live          <out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4. Its monitor decodes that stream, and a receiver gets a 5.1 AC-3 version.)
+  forge live          <out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4, and AC-4 objects with the mode atmos. Its monitor decodes that stream, and a receiver gets an AC-3 or E-AC-3 version.)
   forge encode        <in.wav> <out.ac3> [bitrate_kbps] [layout] [in2.wav] (in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, you can also use src= and map=.)
   forge eac3-silence  <out.ec3> [seconds] [bitrate_kbps] [layout]
   forge eac3-sine     <out.ec3> [seconds] [bitrate_kbps] [freq_hz] [amp_pct] [layout]
@@ -2102,7 +2102,7 @@ If the device supplies IEC 61937 bursts and not PCM, `record` writes the **eleme
 The mode has two values:
 
 - `channels` (the default) encodes the captured channels onto `layout=`. The default is stereo, and the maximum is 7.1.4. It uses the direction of each channel, the same as `encode`.
-- `atmos` makes each captured channel an object and pans it into a 5.1 bed. The objects move in each frame, the same as with the `atmos` command. With `positions=`, they get their positions from a live source. This mode always encodes the structure of TS 103 420, and refuses `layout=` and `codec=`.
+- `atmos` makes each captured channel an object and pans it into a 5.1 bed. The objects move in each frame, the same as with the `atmos` command. With `positions=`, they get their positions from a live source. The stream is E-AC-3 with the structure of TS 103 420, or [AC-4 objects](metadata-options.md#ac-4-objects-in-a-live-session) with `codec=ac4`. This mode refuses `layout=` and `codec=ac3`.
 
 **Containers.** `record` and `live` write each container **while the capture runs**. They use the memory of one frame, or of one fragment for `fmp4`. If a device stops, the session ends with exit `5`, and the captured audio stays on the disk. For all the rules, and for `codec=ac4`, see
 [Options & grammars](metadata-options.md#recordlive-options-record-live-container-layout-codec-watchdog).

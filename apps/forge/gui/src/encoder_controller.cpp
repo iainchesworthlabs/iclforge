@@ -16,6 +16,10 @@
 #include <QSysInfo>
 #include <QTimer>
 
+// Qt defines `slots` as a macro, and iclforge::render's layouts, which ac4_object_render.hpp
+// reaches, have members of that name (as in apps/hearth/ui/src/network_controller.cpp).
+#undef slots
+
 #include <iterator>
 
 #include <algorithm>
@@ -60,6 +64,7 @@
 #include "decryption_key_secrets.hpp"
 #include "ac4_channels.hpp"
 #include "ac4_encode_core.hpp"
+#include "ac4_object_render.hpp"
 #include "content_signer.hpp"
 #include "iclforge/ac4/io/content_signature.hpp"
 #include "sink_wait.hpp"
@@ -652,6 +657,17 @@ bool wants_downmix_leg(bool main_needs_eac3, bool main_is_ac4,
            receiver.supports_ac3_passthrough;
 }
 
+// The objects a live session has room for, from the channels of its devices: see
+// startLiveSession, which binds them.
+int live_object_slots(std::size_t capture_channels) {
+    return static_cast<int>(std::clamp<std::size_t>(capture_channels, 8, 15));
+}
+
+// The rate of the E-AC-3 objects beside an AC-4 object session, which go to the meters and the
+// receiver: the page's rate is the AC-4 stream's. The highest that E-AC-3 has at the frame size
+// every receiver takes over IEC 61937, as `forge live` uses.
+constexpr std::uint32_t kAc4ObjectReceiverKbps = 640;
+
 // Opens a PassthroughSink for `receiver`, or explains why it did not - the
 // same open-and-explain logic startLiveSession's own initial open always
 // used, factored out so switchLiveReceiver's mid-session hot-swap (running
@@ -729,9 +745,11 @@ std::vector<float> interleave_reordered(std::span<const std::vector<float>> chan
 }
 
 // The PCM of one AC-4 sync frame, interleaved in the WAV order MonitorSink takes, as `forge live`
-// monitors it; nothing while the decoder waits for an I-frame or where it refuses the frame.
+// monitors it; nothing while the decoder waits for an I-frame or where it refuses the frame. A
+// frame's objects are rendered by `objects`, where it is given.
 std::optional<std::vector<float>> decode_ac4_unit(iclforge::ac4::Decoder& decoder,
-                                                  std::span<const std::byte> unit) {
+                                                  std::span<const std::byte> unit,
+                                                  iclforge::apps::Ac4ObjectRenderer* objects) {
     const iclforge::ac4::ScanResult scanned = iclforge::ac4::scan(unit);
     if (scanned.frames.empty()) {
         return std::nullopt;
@@ -741,6 +759,12 @@ std::optional<std::vector<float>> decode_ac4_unit(iclforge::ac4::Decoder& decode
         return std::nullopt;
     }
     const iclforge::ac4::DecodedFrame& pcm = **decoded;
+    if (objects != nullptr) {
+        std::vector<std::vector<float>> rendered;
+        objects->render(pcm, rendered);
+        return interleave_reordered(
+            rendered, iclforge::apps::ac4_order(objects->speakers(), iclforge::apps::ac4_wav_rank));
+    }
     return interleave_reordered(
         pcm.channels,
         iclforge::apps::ac4_order(std::span{pcm.speakers}, iclforge::apps::ac4_wav_rank));
@@ -1547,10 +1571,10 @@ QString EncoderController::ac4Refusal() const {
 }
 
 QString EncoderController::ac4TakeRefusal(bool live) const {
-    if (atmos_enabled_) {
+    if (atmos_enabled_ && !live) {
         return QStringLiteral(
-            "Objects from a capture device are written as E-AC-3, as forge live mode=atmos "
-            "does; pick Dolby Digital Plus, or turn objects off.");
+            "Record writes channels, not objects. Start a live session, which writes AC-4 objects, "
+            "or turn objects off.");
     }
     if (container_index_ == kContainerMatroska) {
         return QStringLiteral("Matroska registers no AC-4 codec ID; pick another container.");
@@ -1559,6 +1583,18 @@ QString EncoderController::ac4TakeRefusal(bool live) const {
         return QStringLiteral(
             "An MP4 file is written once the whole take is known. For a live session pick the "
             "fragmented MP4, or Record, which can write one.");
+    }
+    if (atmos_enabled_) {
+        // Objects read fewer of the page's settings than channels do.
+        if (const auto refused = forge_gui::ac4_object_settings_refusal(ac4_)) {
+            return QStringLiteral("forge refuses this: %1.").arg(QString::fromStdString(*refused));
+        }
+        if (!ac4_.crc) {
+            return QStringLiteral(
+                "A take in AC-4 has no option for frames without a CRC. Reset it on the AC-4 "
+                "page.");
+        }
+        return QString();
     }
     if (const auto unsupported = forge_gui::ac4_take_refusal(ac4_)) {
         return QStringLiteral("A take in AC-4 has no option for %1. Reset it on the AC-4 page.")
@@ -1569,6 +1605,12 @@ QString EncoderController::ac4TakeRefusal(bool live) const {
 
 QString EncoderController::ac4TakeTokens() const {
     QStringList tokens{QStringLiteral("codec=ac4")};
+    if (atmos_enabled_) {
+        for (const std::string& token : forge_gui::ac4_object_cli_tokens(ac4_, /*mp4=*/false)) {
+            tokens.append(QString::fromStdString(token));
+        }
+        return tokens.join(QLatin1Char(' '));
+    }
     if (bed_acmod_ == iclforge::ac3::Acmod::k1_0) {
         tokens.append(QStringLiteral("layout=mono"));
     } else if (bed_acmod_ == iclforge::ac3::Acmod::k3_2) {
@@ -5702,10 +5744,34 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
     // for how it describes its stream to the container; the session's own is
     // runLiveSession's.
     const bool ac4 = p.codec == plan::Codec::kAc4;
+    const bool ac4_objects = ac4 && atmos_enabled_;
+    if (ac4_objects && !iclforge::apps::ac4_objects_take_rate(device.sample_rate)) {
+        setStatus(QStringLiteral("\"%1\" runs at %2 Hz; AC-4 objects need 44.1 or 48 kHz.")
+                      .arg(QString::fromStdString(device.name))
+                      .arg(device.sample_rate));
+        emit encodeRefused(status_);
+        return;
+    }
     std::optional<RecordingSink::Ac4Carriage> ac4_take;
     if (ac4) {
         iclforge::apps::TakeEncoder probe;
-        if (const std::string why = probe.open(p); !why.empty()) {
+        std::string why;
+        if (ac4_objects) {
+            // As many as the session has with its second device, which is not open yet and may
+            // yet refuse: fewer objects ask less of the rate.
+            std::size_t inputs = device.channels;
+            if (live_selected_devices_.size() > 1) {
+                const auto second = static_cast<std::size_t>(live_selected_devices_[1]);
+                inputs += second < devices_.size() ? std::size_t{devices_[second].channels} : 0;
+            }
+            why = probe.open_objects(
+                forge_gui::ac4_objects_params(ac4_, device.sample_rate, bitrate_kbps_), {},
+                std::vector<iclforge::objects::oba::ObjectPlacement>(
+                    static_cast<std::size_t>(live_object_slots(inputs))));
+        } else {
+            why = probe.open(p);
+        }
+        if (!why.empty()) {
             setStatus(QStringLiteral("This session cannot be encoded: %1")
                           .arg(QString::fromStdString(why)));
             emit encodeRefused(status_);
@@ -5794,11 +5860,15 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
     // decoder's gate is keyed, and forging that key is deliberately not
     // done), so an Atmos session's receiver leg is always just its 5.1 bed,
     // independent of what the device itself can bitstream.
+    //
+    // An AC-4 object session's receiver gets that same bed: no receiver takes
+    // AC-4 over IEC 61937 yet, and runLiveSession encodes the E-AC-3 objects
+    // beside the AC-4 ones, for the meters and for this leg.
     const bool eac3 = atmos_enabled_ || p.codec == plan::Codec::kEac3;
     bool passthrough_ok = false;
     live_downmix_leg_ = false;
     if (want_passthrough) {
-        live_downmix_leg_ = wants_downmix_leg(eac3, ac4, receiver);
+        live_downmix_leg_ = wants_downmix_leg(eac3, ac4 && !ac4_objects, receiver);
         auto opened = open_live_passthrough(receiver, eac3 && !live_downmix_leg_, atmos_enabled_,
                                             live_downmix_leg_, device.sample_rate,
                                             channelShapeName(), liveLegShapeName());
@@ -5856,7 +5926,8 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
         // rather than re-deriving those cases here.
         const auto mstarted =
             msink->start(std::string{}, device.sample_rate,
-                         static_cast<std::uint16_t>(renderedChannelCount()));
+                         // AC-4 objects have no bed, and are rendered to 5.1.
+                         static_cast<std::uint16_t>(ac4_objects ? 6 : renderedChannelCount()));
         if (mstarted) {
             monitor_ok = true;
             live_monitor_sink_ = std::move(msink);
@@ -5884,8 +5955,7 @@ void EncoderController::startLiveSession(int captureDeviceIndex, bool monitor,
         // grow into; a device (or a master+slave pair) with more than eight
         // combined channels simply starts with all of them bound (see the
         // identity binding built below).
-        const int nobjects =
-            std::clamp(std::max<int>(8, static_cast<int>(combined_channels)), 8, 15);
+        const int nobjects = live_object_slots(combined_channels);
         if (object_count_ != nobjects) {
             // Whatever is here right now is a loaded file's own object
             // state (or a previous live session's, already the device's own
@@ -6065,10 +6135,14 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
     p.vbr = std::nullopt;
     const bool atmos = atmos_enabled_;
     const bool eac3 = atmos || p.codec == plan::Codec::kEac3;
-    const bool ac4 = p.codec == plan::Codec::kAc4;
+    const bool ac4 = !atmos && p.codec == plan::Codec::kAc4;
+    const std::optional<iclforge::apps::Ac4ObjectsParams> ac4_objects =
+        ac4Objects()
+            ? std::optional{forge_gui::ac4_objects_params(ac4_, device.sample_rate, bitrate_kbps_)}
+            : std::nullopt;
+    const std::uint32_t eac3_kbps = ac4_objects ? kAc4ObjectReceiverKbps : p.bitrate_kbps;
     const bool downmix_leg = live_downmix_leg_;
-    const std::uint32_t downmix_bitrate_kbps =
-        iclforge::ac3::clamp_to_legal_ac3_bitrate(p.bitrate_kbps);
+    const std::uint32_t downmix_bitrate_kbps = iclforge::ac3::clamp_to_legal_ac3_bitrate(eac3_kbps);
 
     // The master alone routes into the coded bed - see runLiveSession's own
     // design note (docs/forge/gui/live-session.md): route()'s panning model treats
@@ -6180,10 +6254,10 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
     const QString shape_name = channelShapeName();
     const QString leg_shape = liveLegShapeName();
 
-    jobs_.run([this, p, atmos, eac3, ac4, downmix_leg, downmix_bitrate_kbps, cp = std::move(cp),
-               routing = std::move(routing), nobjects, channels, channels2, combined_channels,
-               sample_rate, sample_rate2, monitor, passthrough, write_to_disk, file_path,
-               shape_name, leg_shape, device_name = QString::fromStdString(device.name),
+    jobs_.run([this, p, atmos, eac3, ac4, ac4_objects, eac3_kbps, downmix_leg, downmix_bitrate_kbps,
+               cp = std::move(cp), routing = std::move(routing), nobjects, channels, channels2,
+               combined_channels, sample_rate, sample_rate2, monitor, passthrough, write_to_disk,
+               file_path, shape_name, leg_shape, device_name = QString::fromStdString(device.name),
                device2_name = device2 ? QString::fromStdString(device2->name) : QString(),
                has_device2 = device2.has_value(), writers = std::move(writers)]() mutable {
         // Heap-allocated: each of these carries a multi-KB internal history/
@@ -6204,13 +6278,29 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
             ac4_problem = ac4_encoder.open(p);
             ac4_monitor_decoder.emplace();
         }
+        // An AC-4 object session's monitor plays the objects of the stream itself, on the 5.1
+        // that startLiveSession opened it at.
+        std::optional<iclforge::apps::Ac4ObjectRenderer> ac4_monitor_objects;
+        if (ac4_objects) {
+            std::vector<iclforge::objects::oba::ObjectPlacement> initial(nobjects);
+            const auto snapshot = liveObjectSnapshot();
+            for (std::size_t i = 0; i < nobjects; ++i) {
+                const auto config = i < snapshot.size() ? snapshot[i] : ObjectConfig{};
+                initial[i] = {.position = {.x = config.x, .y = config.y, .z = config.z},
+                              .gain = 0.7 / std::sqrt(static_cast<double>(nobjects)),
+                              .lfe_send = 0.0};
+            }
+            ac4_problem = ac4_encoder.open_objects(*ac4_objects, {}, initial);
+            ac4_monitor_decoder.emplace();
+            ac4_monitor_objects.emplace(iclforge::ac4::DownmixTarget::k5X, sample_rate);
+        }
         std::unique_ptr<iclforge::ac3::oba::AtmosEncoder> atmos_encoder;
         if (atmos) {
             atmos_encoder = std::make_unique<iclforge::ac3::oba::AtmosEncoder>(
                 iclforge::ac3::oba::AtmosConfig{.sample_rate = p.sample_rate,
-                                      .bitrate_kbps = p.bitrate_kbps,
-                                      .dialnorm = p.meta.dialnorm,
-                                      .num_bands_idx = 4},
+                                                .bitrate_kbps = eac3_kbps,
+                                                .dialnorm = p.meta.dialnorm,
+                                                .num_bands_idx = 4},
                 static_cast<int>(nobjects));
         }
         // positions=: seeded from whatever the room held at session start
@@ -6598,6 +6688,17 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
                 }
                 meter.process(bed_views);
                 unit_bytes = unit->bytes;
+                if (ac4_objects) {
+                    // The positions are the ones in force now: nobody knows where a hand or a
+                    // network source takes an object by the end of the AC-4 frame.
+                    auto units = ac4_encoder.encode_objects(std::span{object_views}.first(nobjects),
+                                                            std::span{placement}.first(nobjects));
+                    if (!units) {
+                        ac4_problem = std::move(units.error());
+                        break;
+                    }
+                    ac4_units = std::move(*units);
+                }
             } else {
                 for (int i = 0; i < iclforge::ac3::kSamplesPerFrame; ++i) {
                     const std::size_t base = static_cast<std::size_t>(i) * channels;
@@ -6632,9 +6733,11 @@ void EncoderController::runLiveSession(iclforge::audio::DeviceInfo device,
 
             if (monitor) {
                 std::vector<std::vector<float>> to_play;
-                if (ac4) {
+                if (ac4 || ac4_objects) {
                     for (const auto& unit : ac4_units) {
-                        if (auto pcm = decode_ac4_unit(*ac4_monitor_decoder, unit.bytes)) {
+                        if (auto pcm = decode_ac4_unit(
+                                *ac4_monitor_decoder, unit.bytes,
+                                ac4_monitor_objects ? &*ac4_monitor_objects : nullptr)) {
                             to_play.push_back(std::move(*pcm));
                         }
                     }

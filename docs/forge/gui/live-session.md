@@ -39,9 +39,9 @@ If the codec on the [Format tab](format-and-channels.md#ac-4) is AC-4, a live se
 These rules apply:
 
 - **The settings.** Forge uses the DRC profile of the AC-4 tab, and a dialnorm in full dB (1 to 31). It refuses the other settings of the tab before the session starts, and gives their names. `forge live` and `forge record` have no option for them.
-- **Objects.** An object session writes E-AC-3, and not AC-4.
+- **Objects.** An object session writes AC-4 objects, without a bed. The AC-4 tab sets the coding, A-JOC or direct. **Monitor** plays the objects of the stream in 5.1. The meters show the 5.1 bed that the receiver gets. **Record…** writes channels only.
 - **The file.** It can be a raw `.ac4`, an MPEG-TS, a folder with fragmented MP4, or an IEC 61937 WAV. **Record…** can also write an MP4. Forge refuses Matroska, which has no codec ID for AC-4.
-- **The receiver.** It gets a parallel AC-3 stream with the channels of the bed. We found no receiver that accepts AC-4. See [Live & hardware](../cli/commands.md#live-hardware).
+- **The receiver.** It gets a parallel AC-3 stream with the channels of the bed. In an object session, it gets the objects as E-AC-3 if it accepts that. We found no receiver that accepts AC-4. See [Live & hardware](../cli/commands.md#live-hardware).
 
 TrueHD is not possible in the window. `forge record codec=truehd` records it.
 

@@ -708,7 +708,7 @@ TEST_CASE("live refuses what a session cannot be, once the capture device is kno
         const auto log = dir / "live_atmos_layout.log";
         CHECK(run_cli(null_config(), "live \"" + take + "\" 0 1 384 -2 -2 atmos layout=51", log) ==
               1);
-        CHECK(contains(read_text(log), "layout=/codec= describe a channel session"));
+        CHECK(contains(read_text(log), "takes no layout= and no codec=ac3"));
     }
     {
         const auto log = dir / "live_capture2_range.log";
@@ -1022,6 +1022,90 @@ TEST_CASE("live encodes an AC-4 session and monitors it through the AC-4 decoder
     CHECK(contains(out, "monitoring on \"default endpoint\""));
     CHECK(contains(out, "AC-4 frames (64 kbps, 2/0 stereo)"));
     decoded_ac4(take);
+}
+
+TEST_CASE("live mode=atmos codec=ac4 writes the capture as AC-4 objects and monitors them",
+          "[cli][audio-io][alsa-null][concurrency][ac4]") {
+    // Two channels that differ, so that an object that carries the wrong one shows.
+    const auto dir = scratch_dir();
+    const auto raw = dir / "live_objects_tones.raw";
+    {
+        std::ofstream out{raw, std::ios::binary | std::ios::trunc};
+        for (int n = 0; n < 3 * 48000; ++n) {
+            const double t = static_cast<double>(n) / 48000.0;
+            for (const double hz : {500.0, 2000.0}) {
+                const auto sample =
+                    static_cast<float>(0.4 * std::sin(2.0 * std::numbers::pi * hz * t));
+                out.write(reinterpret_cast<const char*>(&sample), sizeof(sample));
+            }
+        }
+        REQUIRE(out.good());
+    }
+    const auto config = carrier_config(dir / "live_objects.conf", raw);
+    const auto log = dir / "live_objects_ac4.log";
+    for (const std::string coding : {"ajoc", "direct"}) {
+        INFO(coding);
+        const auto take = dir / ("live_objects_" + coding + ".ac4");
+        REQUIRE(run_cli(config,
+                        "live " + quoted(take) +
+                            " 0 2 256 -1 -2 atmos codec=ac4 objects=2 coding=" + coding,
+                        log) == 0);
+        const auto out = read_text(log);
+        check_clean(out);
+        CHECK(contains(out, "monitoring on \"default endpoint\""));
+        CHECK(contains(out, "AC-4 frames (256 kbps, objects)"));
+        CHECK(contains(out, "2 object slots, 2 bound to captured channels, 0 carried silent"));
+        const auto objects = dir / ("live_objects_" + coding);
+        fs::remove_all(objects);
+        REQUIRE(run_cli(config,
+                        "decode " + quoted(take) + " " + quoted(dir / "live_objects.wav") + " " +
+                            quoted(objects),
+                        log) == 0);
+        for (std::size_t i = 0; i < 2; ++i) {
+            INFO("object " << i);
+            const auto wav = iclforge::ac3::io::read_wav(
+                (objects / ("object_0" + std::to_string(i) + ".wav")).string());
+            REQUIRE(wav.has_value());
+            CHECK(wav->frame_count() > 90000);
+            const std::span<const float> middle = std::span{wav->channels[0]}.subspan(24000, 48000);
+            const auto level = [&](double hz) {
+                double re = 0.0;
+                double im = 0.0;
+                for (std::size_t n = 0; n < middle.size(); ++n) {
+                    const double angle =
+                        2.0 * std::numbers::pi * hz * static_cast<double>(n) / 48000.0;
+                    re += static_cast<double>(middle[n]) * std::cos(angle);
+                    im += static_cast<double>(middle[n]) * std::sin(angle);
+                }
+                return std::hypot(re, im) * 2.0 / static_cast<double>(middle.size());
+            };
+            const double own = level(i == 0 ? 500.0 : 2000.0);
+            const double other = level(i == 0 ? 2000.0 : 500.0);
+            CHECK(own > 0.3);
+            CHECK(other < 0.05);
+        }
+    }
+}
+
+TEST_CASE("live mode=atmos refuses what its objects cannot be, by name",
+          "[cli][audio-io][alsa-null][concurrency][ac4]") {
+    const auto dir = scratch_dir();
+    const auto log = dir / "live_objects_refused.log";
+    const auto refused = [&](const std::string& name, const std::string& options) {
+        const auto rc =
+            run_cli(null_config(), "live " + quoted(dir / name) + " 0 1 256 -2 -2 " + options, log);
+        return std::pair{rc, read_text(log)};
+    };
+    const auto ac3 = refused("r.ac3", "atmos codec=ac3");
+    CHECK(ac3.first == 1);
+    CHECK(contains(ac3.second, "takes no layout= and no codec=ac3"));
+    const auto coding = refused("r.ec3", "atmos coding=direct");
+    CHECK(coding.first == 1);
+    CHECK(contains(coding.second, "coding= is for the objects of mode=atmos with codec=ac4"));
+    const auto matroska = refused("r.mkv", "atmos codec=ac4 container=mkv");
+    CHECK(matroska.first == kExitOutput);
+    CHECK(contains(matroska.second, "Matroska"));
+    CHECK_FALSE(fs::exists(dir / "r.mkv"));
 }
 
 TEST_CASE("monitor decodes and plays an AC-4 stream to the end on the default output",

@@ -45,12 +45,14 @@ iclforge_add_test_binary(iclforge-app-media-tests PROJECT app-media SOURCES
     test_sink_wait.cpp
     test_source_frame.cpp
     test_stream_playback.cpp
+    test_take_encoder.cpp
     test_truehd_play_route.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/fmp4_folder_writer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/recording_sink.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/container_input.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/qc_report.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/stream_playback.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/take_encoder.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/associated_mix.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/ac4_encode_core.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/ac4_objects_core.cpp")
