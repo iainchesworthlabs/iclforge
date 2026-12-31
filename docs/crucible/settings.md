@@ -86,7 +86,8 @@ Low latency makes the E-AC-3 frame one block long. The bitrate increases to 1.5 
 objects fits in the short frame. It does not change the decode delay of the receiver. AC-3 has no short frame. On a
 Dolby Digital 5.1 output, Crucible collects six blocks for each AC-3 frame, so the frame stays at 32 ms.
 
-There is no measurement of the latency of the full chain.
+We measured the full chain on one Windows computer with a stereo output. It took about 108 ms with normal latency, and about
+91 ms with low latency ([the measurement](../platforms/windows-demo.md#low-latency-mode)). There is no measurement through a receiver.
 [Troubleshooting](troubleshooting.md#sound-is-behind-the-picture) gives an estimate.
 
 The setting has no effect on the pinned **TrueHD 5.1** mode, and the page tells you this. See
