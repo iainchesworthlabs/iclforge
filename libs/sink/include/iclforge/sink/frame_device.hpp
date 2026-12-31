@@ -36,6 +36,10 @@ class FrameDevice {
     // The frames handed over and not heard yet: the device's queue and whatever delay the platform
     // adds after it. A frame submitted now is heard this many frames from now.
     [[nodiscard]] virtual std::uint64_t pending_frames() const = 0;
+    // The part of pending_frames() that is after the device's queue, and is there however little is
+    // queued: the platform's buffer, which it fills with silence, and the delay it states. A frame
+    // submitted later than this before it is due is late. 0 where the device has none.
+    [[nodiscard]] virtual std::uint64_t delay_frames() const { return 0; }
     // Drops what was queued and not yet played.
     virtual void flush() = 0;
     // Periods the device played with nothing queued, since open().

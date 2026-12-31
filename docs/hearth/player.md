@@ -86,6 +86,8 @@ If a karaoke item has a lyrics file, the player shows the words in time, on its 
 
 Each burst has the time at which it must play, on the clock of the player. The player keeps the decoded frames until 150 ms before that time, and then puts them in the queue of the device.
 
+Some outputs have a delay of their own after that queue, such as a Bluetooth speaker or a TV. If the delay is more than 50 ms, the player puts the frames in the queue earlier. The new time is the delay and 100 ms, with a maximum of one second. The player gets the delay from the device after it opens it. Thus the first stream can lose some of its first sound.
+
 When a burst must play, the player asks the device when the sound will come out. This includes the queue of the device and the delay of the platform. The difference is the **sync error**. The player corrects it as follows:
 
 - **At the start of a stream,** the first burst sets the alignment, with silence if it is early.

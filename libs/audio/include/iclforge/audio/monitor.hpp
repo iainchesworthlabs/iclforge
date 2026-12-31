@@ -64,6 +64,10 @@ struct MonitorPosition {
     // the further delay between a frame leaving the device buffer and being
     // heard. 0 where the platform does not say, which is not "no latency".
     std::uint32_t latency_frames = 0;
+    // The part of frames_queued that the device's own buffer holds: past this
+    // sink's queue, and always full, with silence where the queue ran short.
+    // With latency_frames, the least time from submit() to being heard.
+    std::uint64_t frames_in_device = 0;
 };
 
 class MonitorSink {
