@@ -53,8 +53,9 @@ std::shared_ptr<apps::ByteSource> source_of(Bytes bytes) {
 // five bits after the sync word (A/52 Table E1.2). A scan reads no checksum.
 Bytes renumbered(std::span<const std::byte> frame, unsigned strmtyp, unsigned substreamid) {
     Bytes out(frame.begin(), frame.end());
-    out[2] = static_cast<std::byte>((strmtyp << 6U) | (substreamid << 3U) |
-                                    (std::to_integer<unsigned>(out[2]) & 0x7U));
+    std::byte& numbers = out.at(2);  // at(): GCC 16 takes an empty frame for possible
+    numbers = static_cast<std::byte>((strmtyp << 6U) | (substreamid << 3U) |
+                                    (std::to_integer<unsigned>(numbers) & 0x7U));
     return out;
 }
 
