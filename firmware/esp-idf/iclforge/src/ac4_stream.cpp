@@ -250,7 +250,7 @@ Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte> sync_frame,
 void Ac4Stream::add_objects(const iclforge::render::LayoutRenderer& renderer,
                             std::span<const std::span<float>> out) {
     if (impl_->delivering != nullptr) {
-        impl_->placer.add(*impl_->delivering, renderer, out);
+        impl_->placer.add(*impl_->delivering, renderer, out, impl_->config.executor);
     }
 }
 

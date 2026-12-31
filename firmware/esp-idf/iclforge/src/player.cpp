@@ -819,7 +819,8 @@ struct Player::Impl {
                                                      .object_metadata = nullptr},
                              block.samples, volume.load(), out,
                              [&](std::size_t, std::span<const std::span<float>> slots) {
-                                 ac4_placer.add(block, renderer, slots);
+                                 // The decoder is done with its second lane by now.
+                                 ac4_placer.add(block, renderer, slots, ac4_config.executor);
                              });
         fed_slots.fetch_or(config.layout.connected_slots());
         write_block(index, block.samples, entered);

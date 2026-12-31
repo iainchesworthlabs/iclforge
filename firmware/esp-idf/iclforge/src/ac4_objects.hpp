@@ -6,9 +6,11 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <vector>
 
 #include "iclforge/ac4/decoder/decoder.hpp"
+#include "iclforge/base/executor.hpp"
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/render/object_glide.hpp"
 #include "iclforge/render/render.hpp"
@@ -74,9 +76,11 @@ class ObjectPlacer {
     // Each object starts afresh, at its own gains and with no ramp, with the next block.
     void reset() { tracks_.clear(); }
 
-    // `block`'s objects added into the slots of `renderer`'s layout.
+    // `block`'s objects added into the slots of `renderer`'s layout. With an `executor` that has a
+    // second lane, which nothing else may use for this time, the lanes share the slots; the samples
+    // are the same.
     void add(const iclforge::ac4::PcmBlock& block, const iclforge::render::LayoutRenderer& renderer,
-             std::span<const std::span<float>> out) {
+             std::span<const std::span<float>> out, iclforge::base::Executor* executor = nullptr) {
         // Blocks that nobody placed, or another set of objects: the tracks say nothing of these.
         if (block.position != next_ || tracks_.size() != block.objects.size()) {
             tracks_.assign(block.objects.size(), Track{});
@@ -89,23 +93,76 @@ class ObjectPlacer {
             }
         }
         next_ = block.position + block.samples;
+        // First what each slot has to do, in order, and then the slots.
+        steps_.clear();
         for (std::size_t o = 0; o < block.objects.size(); ++o) {
             const iclforge::ac4::BlockObject& object = block.objects[o];
             Track& track = tracks_[o];
             std::size_t at = 0;
+            std::size_t left = track.glide.left();
             for (const iclforge::ac4::ObjectUpdate& update : object.updates) {
                 const std::size_t until = std::clamp(update.sample, at, object.samples.size());
-                track.glide.mix(object.samples.subspan(at, until - at), out, at);
+                steps_.push_back(Step{.glide = &track.glide,
+                                      .samples = object.samples.subspan(at, until - at),
+                                      .at = at,
+                                      .left = left,
+                                      .moves = true,
+                                      .ramp = update.ramp_samples,
+                                      .to = gains_of(object, update.properties, renderer, track)});
                 at = until;
-                track.glide.move_to(gains_of(object, update.properties, renderer, track),
-                                    update.ramp_samples);
+                left = Glide::ramp_of(update.ramp_samples);
             }
-            track.glide.mix(object.samples.subspan(at), out, at);
+            steps_.push_back(Step{.glide = &track.glide,
+                                  .samples = object.samples.subspan(at),
+                                  .at = at,
+                                  .left = left});
+            track.glide.set_left(Glide::left_after(left, object.samples.size() - at));
+        }
+        struct Work {
+            std::span<const Step> steps;
+            std::span<const std::span<float>> out;
+
+            void one(std::size_t slot) const {
+                float* const dst = slot < out.size() ? out[slot].data() : nullptr;
+                for (const Step& step : steps) {
+                    step.glide->mix_slot(slot, step.samples,
+                                         dst != nullptr ? dst + step.at : nullptr, step.left);
+                    if (step.moves) {
+                        step.glide->move_slot(slot, step.to[slot], step.ramp);
+                    }
+                }
+            }
+        };
+        Work work{.steps = steps_, .out = out};
+        constexpr std::size_t kSlots = std::tuple_size_v<Gains>;
+        if (executor != nullptr && executor->lanes() > 1) {
+            executor->run(
+                kSlots,
+                [](void* context, std::size_t slot, std::size_t /*lane*/) {
+                    static_cast<const Work*>(context)->one(slot);
+                },
+                &work);
+            return;
+        }
+        for (std::size_t slot = 0; slot < kSlots; ++slot) {
+            work.one(slot);
         }
     }
 
    private:
-    using Gains = iclforge::render::ObjectGlide::Gains;
+    using Glide = iclforge::render::ObjectGlide;
+    using Gains = Glide::Gains;
+
+    // One stretch of an object's samples, and the update that comes after it.
+    struct Step {
+        Glide* glide = nullptr;
+        std::span<const float> samples;
+        std::size_t at = 0;    // the first of them in the block
+        std::size_t left = 0;  // of the ramp, before the first of them
+        bool moves = false;
+        int ramp = 0;
+        Gains to{};
+    };
 
     struct Track {
         iclforge::render::ObjectGlide glide;
@@ -146,6 +203,7 @@ class ObjectPlacer {
     }
 
     std::vector<Track> tracks_;
+    std::vector<Step> steps_;  // kept for its memory
     std::uint64_t next_ = 0;  // the position of the block after the last one placed
 };
 

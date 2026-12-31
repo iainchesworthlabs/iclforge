@@ -85,3 +85,15 @@ TEST_CASE("the progress lines of a stream are left for another task to print",
     CHECK(out.status.counters.bursts_played == 20);
     CHECK(reports == 2);
 }
+
+TEST_CASE("AC-4 objects are placed the same from one core and from two",
+          "[burst-player][ac4][lanes][objects]") {
+    for (const char* name :
+         {"bed-ajoc-2to4", "encoder-ajoc-beds-decorr", "ajoc-5lfe-aspx-decorr-sparse"}) {
+        CAPTURE(name);
+        std::vector<std::vector<std::uint8_t>> chunks =
+            fwhost::ac4_chunks("ac4/objects/" + std::string(name) + ".ac4");
+        REQUIRE(chunks.size() >= 8);
+        same_on_one_core_and_two(chunks, {.together = 4, .layout = "5.1.4", .max_objects = 24}, 10);
+    }
+}
