@@ -170,13 +170,13 @@ The strict decode of FFmpeg gives the same samples as the input (`tools/checks/v
 
 ### Atmos streams
 
-With `EncoderConfig::object_channels`, the encoder writes an Atmos stream. The 7.1 bed is in substreams 0 to 2, and 1 to 16 object channels are in substream 3. That substream has the restart sync `0x31EC`, no matrix and FIR prediction. The major sync has the 16-channel extension. `forge truehd-atmos` supplies the metadata.
+With `AtmosConfig::object_channels` in `EncoderConfig::atmos`, the encoder writes an Atmos stream. The 7.1 bed is in substreams 0 to 2, and 1 to 16 object channels are in substream 3. That substream has the restart sync `0x31EC`, no matrix and FIR prediction. The major sync has the 16-channel extension. `forge truehd-atmos` supplies the metadata.
 
 The substreams of the bed are the same, byte for byte, as in a 7.1 stream of the bed only. Thus the strict decode of FFmpeg, which ignores substream 3, gives the bed.
 
 **This is provisional** (entry 63). There are two layouts, and only this repository reads substream 3:
 
-| `EncoderConfig::object_layout` | Structure |
+| `AtmosConfig::object_layout` | Structure |
 |---|---|
 | The default | The bed and the objects are separate. The discs of the owner predict one from the other. |
 | `ObjectLayout::kBedMatrices` | The structure of the discs (entry 70). `min_chan` is 8, and the stream codes the channels from 8 up. Primitive matrices, with optional noise and one LSB bypass, make all 9 to 16 objects from the bed. The bed is a fixed render of the objects, and thus `encode()` takes only the objects. The render does not change in a restart interval. |
@@ -239,7 +239,7 @@ For the DEE streams, ALTER means that an option of DEE changes the audio. There 
 **In the encoder:**
 
 - It writes MLP (`EncoderConfig::kind`) with one substream only. It refuses a downmix, a stereo mode and a channel meaning for MLP. MLP has no end-of-stream marker, thus a decode can have zero samples at its end, to fill the last access unit. Entry 103 has the layouts, and the fields that come from the streams of FFmpeg.
-- It does not write an IIR filter, a negative output shift, heavy DRC or a block data CRC. It writes LSB bypass and noise only with `kBedMatrices`. It refuses `ExperimentalTools::iir` and `lsb_bypass`, with a reason.
+- It does not write an IIR filter, a negative output shift, heavy DRC or a block data CRC. It writes LSB bypass and noise only with `kBedMatrices`.
 - It has no model of the 30,000-byte FIFO of §18.1. If you ask for a restart interval of 1 unit, it uses that for the full stream, which §7.5 does not permit.
 - Its streams are larger than those of FFmpeg in these conditions: 192 kHz (order 4 against the order 7 of FFmpeg), full-scale square waves, a restart interval of 1, and downmix presentations.
 

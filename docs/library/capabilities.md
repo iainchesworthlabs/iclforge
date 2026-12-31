@@ -129,7 +129,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | Crucible | A TrueHD 5.1 output mode, which you select | Simulated devices, and no receiver |
 | ESP32-P4 and ESP32-S3 | Available with `CONFIG_ICLFORGE_TRUEHD`, and not in the published images. The S3 plays only 2.0. | Runs on boards |
 
-**Atmos in TrueHD.** The decoder gives substream 3 as 16 channels, and reads the evolution frame. `forge decode truehd-presentation=all` writes the channels, the objects (`objects_dir`, `adm_out`), and a render to speakers (`truehd-render=`). `forge truehd-atmos` and `EncoderConfig::object_channels` write a 7.1 bed and a maximum of 16 object channels. Substream 3 of the commercial discs that we have does not decode yet.
+**Atmos in TrueHD.** The decoder gives substream 3 as 16 channels, and reads the evolution frame. `forge decode truehd-presentation=all` writes the channels, the objects (`objects_dir`, `adm_out`), and a render to speakers (`truehd-render=`). `forge truehd-atmos` and `AtmosConfig::object_channels` write a 7.1 bed and a maximum of 16 object channels. Substream 3 of the commercial discs that we have does not decode yet.
 
 ### Inspection
 

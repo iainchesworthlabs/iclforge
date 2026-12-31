@@ -2487,7 +2487,8 @@ ICLFORGE_C_EXPORT void iclforge_ac4_presentation_config_init(
     iclforge_ac4_presentation_config_t* presentation);
 
 /* Mirrors iclforge::ac4::EncoderConfig::Experimental: syntax only this project's readers
- * have read from this encoder, off unless asked for. */
+ * have read from this encoder, off unless asked for. The flags are not part of the stable
+ * interface, but the size of the structure is: a new flag takes its place from `reserved`. */
 typedef struct iclforge_ac4_experimental {
     int aspx_balance;    /* the ASPX mode's pairs as sum and balance where that is fewer bits */
     int aspx_varvar;     /* the ASPX mode's VARVAR framing */
@@ -2505,6 +2506,7 @@ typedef struct iclforge_ac4_experimental {
     int noise_fill;          /* spectral noise fill (Part 1 clause 5.1.4) */
     int frame_rate_fraction; /* the efficient high frame rate mode: 2 or 4; 0 or 1 is off */
     int twenty_two_two;      /* the 22.2 channel element: 24 input channels */
+    int reserved[17];        /* 0: room for more flags */
 } iclforge_ac4_experimental_t;
 
 /* Mirrors iclforge::ac4::EncoderConfig, less its syntax trace. With no substreams, no

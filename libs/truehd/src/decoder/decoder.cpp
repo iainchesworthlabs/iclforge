@@ -227,6 +227,8 @@ void take_terminator(int index, std::span<const std::byte> payload, BitReader& r
 struct Decoder::Impl {
     explicit Impl(const DecoderConfig& configuration)
         : config(configuration),
+          diagnostics(configuration.diagnostics ? *configuration.diagnostics
+                                                : DecoderDiagnostics{}),
           rows(static_cast<std::size_t>(kMaxSamplesPerAccessUnit) * kRowStride),
           matrixed(static_cast<std::size_t>(kMaxSamplesPerAccessUnit) * kRowStride),
           pcm(static_cast<std::size_t>(kMaxSamplesPerAccessUnit) * kMaxChannels) {
@@ -234,7 +236,9 @@ struct Decoder::Impl {
     }
 
     DecoderConfig config;
+    DecoderDiagnostics diagnostics;  // the configuration's, or the defaults
     DecoderCounters counters;
+    DecoderLabRecord lab_record;
     std::optional<MajorSync> major_sync;
     std::array<SubstreamState, kMaxSubstreams> substreams;
     std::vector<std::int32_t> rows;
@@ -267,7 +271,7 @@ struct Decoder::Impl {
     void record_tail(int index, BitReader reader, std::size_t left);
     [[nodiscard]] std::expected<void, Error> apply_block_header(
         SubstreamState& state, const BlockHeaderSpec& header) const;
-    // Appends a block header's matrices and output shifts to counters.block_header_log.
+    // Appends a block header's matrices and output shifts to lab_record.block_header_log.
     void log_block_header(int index, unsigned block, int sample_in_unit, bool restart,
                           const BlockHeaderSpec& header, const RestartHeader& restart_header);
     [[nodiscard]] std::expected<void, Error> decode_block(int index, SubstreamState& state,
@@ -393,22 +397,22 @@ std::expected<void, Error> Decoder::Impl::begin_restart(int index, SubstreamStat
     // TH spec §7.3: this header carries the check of the interval that ends here.
     if (state.running && state.interval_open) {
         if (index == kObjectSubstream &&
-            counters.object_checks_kept < DecoderCounters::kObjectChecksKept) {
-            counters.object_check_stored[counters.object_checks_kept] = header->lossless_check;
-            counters.object_check_folded[counters.object_checks_kept] =
+            lab_record.object_checks_kept < DecoderLabRecord::kObjectChecksKept) {
+            lab_record.object_check_stored[lab_record.object_checks_kept] = header->lossless_check;
+            lab_record.object_check_folded[lab_record.object_checks_kept] =
                 lossless_check_of(state.interval_fold);
             for (std::size_t col = 0; col < state.column_fold.size(); ++col) {
-                counters.object_column_bytes[counters.object_checks_kept][col] =
+                lab_record.object_column_bytes[lab_record.object_checks_kept][col] =
                     lossless_check_of(state.column_fold[col]);
             }
-            ++counters.object_checks_kept;
+            ++lab_record.object_checks_kept;
         }
         if (index == kObjectSubstream &&
-            counters.object_interval_log.size() < DecoderCounters::kObjectIntervalsKept) {
+            lab_record.object_interval_log.size() < DecoderLabRecord::kObjectIntervalsKept) {
             const bool passed = lossless_check_of(state.interval_fold) == header->lossless_check;
-            counters.object_interval_log.push_back(static_cast<std::uint8_t>(
+            lab_record.object_interval_log.push_back(static_cast<std::uint8_t>(
                 (passed ? 1U : 0U) | (std::min(state.object_updates, 127U) << 1U)));
-            DecoderCounters::ObjectIntervalFacts facts;
+            DecoderLabRecord::ObjectIntervalFacts facts;
             facts.matrices = static_cast<std::uint8_t>(state.matrix_count);
             for (int m = 0; m < state.matrix_count; ++m) {
                 facts.max_noise_shift = std::max<std::uint8_t>(
@@ -426,12 +430,13 @@ std::expected<void, Error> Decoder::Impl::begin_restart(int index, SubstreamStat
             facts.coded_bits = bits_of(state.peak_coded);
             facts.bed_bits = bits_of(state.peak_bed);
             facts.out_bits = bits_of(state.peak_out);
-            if (counters.object_interval_facts.empty()) {
-                counters.object_quant_step = state.quant_step;
-                counters.object_output_shift = state.output_shift;
+            if (lab_record.object_interval_facts.empty()) {
+                lab_record.object_quant_step = state.quant_step;
+                lab_record.object_output_shift = state.output_shift;
             }
-            facts.samples_so_far = static_cast<std::uint32_t>(counters.object_first_out.size() / 12);
-            counters.object_interval_facts.push_back(facts);
+            facts.samples_so_far =
+                static_cast<std::uint32_t>(lab_record.object_first_out.size() / 12);
+            lab_record.object_interval_facts.push_back(facts);
         }
         if (lossless_check_of(state.interval_fold) == header->lossless_check) {
             ++counters.lossless_checks_ok;
@@ -466,7 +471,7 @@ std::expected<void, Error> Decoder::Impl::begin_restart(int index, SubstreamStat
     // of it (PREfast's C6262, alerts 9861 and 9862), and one on the heap was an allocation in every
     // restart of a stream that is otherwise allocation free. reset_for_restart lists every member
     // of SubstreamState: a member added to it must be added there too.
-    const bool carry_history = state.running && !config.readings.zero_histories_at_restart;
+    const bool carry_history = state.running && !diagnostics.readings.zero_histories_at_restart;
     reset_for_restart(state, carry_history);
     state.running = true;
     state.restart = *header;
@@ -798,7 +803,8 @@ std::expected<void, Error> Decoder::Impl::decode_block(int index, SubstreamState
         ICLFORGE_ZONE_SCOPED_N("truehd_noise");
         if (!state.context.noise_type) {
             kernels::generate_noise(block, state.noise_seed, restart.noise_shift, rows_base,
-                                    kRowStride, kMaxChannels, config.readings.seed_shr7_32_bit);
+                                    kRowStride, kMaxChannels,
+                                    diagnostics.readings.seed_shr7_32_bit);
         } else if (!state.noise_filled) {
             state.noise_seed =
                 detail::fill_noise_buffer(state.noise_seed, noise_size, state.noise_buffer.data());
@@ -866,8 +872,8 @@ std::expected<void, Error> Decoder::Impl::decode_block(int index, SubstreamState
             }
         }
     }
-    if (index == kObjectSubstream && counters.object_checks_kept < 10) {
-        auto& stats = counters.object_stats;
+    if (index == kObjectSubstream && lab_record.object_checks_kept < 10) {
+        auto& stats = lab_record.object_stats;
         for (int i = 0; i < block; ++i) {
             const std::int32_t* const coded = rows_base + static_cast<std::ptrdiff_t>(i) * kRowStride;
             const std::int32_t* const out = matrix_base + static_cast<std::ptrdiff_t>(i) * kRowStride;
@@ -891,13 +897,14 @@ std::expected<void, Error> Decoder::Impl::decode_block(int index, SubstreamState
     if (index == kObjectSubstream) {
         // Lab: the output samples from `record_from` on, up to 51,200 of them, by matrix channel.
         for (int i = 0; i < block; ++i) {
-            if (counters.object_samples_total + static_cast<std::uint64_t>(i) < config.lab.record_from ||
-                counters.object_first_out.size() / 12 >= 51200) {
+            if (lab_record.object_samples_total + static_cast<std::uint64_t>(i) <
+                    diagnostics.lab.record_from ||
+                lab_record.object_first_out.size() / 12 >= 51200) {
                 continue;
             }
             const std::int32_t* const out = matrix_base + static_cast<std::ptrdiff_t>(i) * kRowStride;
             for (int ch = 0; ch < 12; ++ch) {
-                counters.object_first_out.push_back(ch < out_channels ? out[ch] : 0);
+                lab_record.object_first_out.push_back(ch < out_channels ? out[ch] : 0);
             }
         }
     }
@@ -911,8 +918,9 @@ std::expected<void, Error> Decoder::Impl::decode_block(int index, SubstreamState
         state.interval_fold = kernels::assign_output(
             block, out_channels, state.output_source.data(), state.output_shift.data(), matrix_base,
             kRowStride, emit ? pcm_base : nullptr, state.interval_fold,
-            config.readings.output_shift_by_position, config.readings.fold_by_position);
-        if (index == kObjectSubstream && counters.object_checks_kept < DecoderCounters::kObjectChecksKept) {
+            diagnostics.readings.output_shift_by_position, diagnostics.readings.fold_by_position);
+        if (index == kObjectSubstream &&
+            lab_record.object_checks_kept < DecoderLabRecord::kObjectChecksKept) {
             for (int i = 0; i < block; ++i) {
                 const std::ptrdiff_t at = static_cast<std::ptrdiff_t>(i) * kRowStride;
                 for (int c = 0; c < 12 && c < out_channels; ++c) {
@@ -940,7 +948,7 @@ std::expected<void, Error> Decoder::Impl::decode_block(int index, SubstreamState
 void Decoder::Impl::log_block_header(int index, unsigned block, int sample_in_unit, bool restart,
                                      const BlockHeaderSpec& header,
                                      const RestartHeader& restart_header) {
-    DecoderCounters::BlockHeaderLog entry;
+    DecoderLabRecord::BlockHeaderLog entry;
     entry.unit = counters.units - 1U;  // counters.units counts the unit being decoded
     entry.substream = static_cast<std::uint8_t>(index);
     entry.block = static_cast<std::uint16_t>(block);
@@ -960,7 +968,7 @@ void Decoder::Impl::log_block_header(int index, unsigned block, int sample_in_un
         entry.deltas_sent = set.deltas_sent;
         for (unsigned m = 0; m < set.count; ++m) {
             const MatrixSpec& spec = set.items[m];
-            DecoderCounters::BlockHeaderLog::Matrix row;
+            DecoderLabRecord::BlockHeaderLog::Matrix row;
             row.out = spec.out_ch;
             row.frac_bits = spec.frac_bits;
             row.lsb_bypass = spec.lsb_bypass;
@@ -980,7 +988,7 @@ void Decoder::Impl::log_block_header(int index, unsigned block, int sample_in_un
             entry.matrices.push_back(row);
         }
     }
-    counters.block_header_log.push_back(std::move(entry));
+    lab_record.block_header_log.push_back(std::move(entry));
 }
 
 std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
@@ -1053,7 +1061,7 @@ std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
             const BlockHeaderSpec* const header = &header_scratch;
             state.block_header_end_bit = reader.bit_position();
             if (!read) {
-                if (index == kObjectSubstream && counters.object_error_context.empty()) {
+                if (index == kObjectSubstream && lab_record.object_error_context.empty()) {
                     // Lab: where in the segment the object block header failed, and the state it
                     // was read against (counts and widths only).
                     std::string text = "unit " + std::to_string(counters.units) + ": block header at bit " + std::to_string(header_start) +
@@ -1073,7 +1081,7 @@ std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
                     text.append(read.error().detail);
                     text += "\"; blocks of the segment: ";
                     text += segment_trace;
-                    counters.object_error_context = std::move(text);
+                    lab_record.object_error_context = std::move(text);
                 }
                 state.running = false;
                 return std::unexpected(read.error());
@@ -1084,13 +1092,14 @@ std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
                 if (header->matrices->count > 0) {
                     ++state.object_updates;
                 }
-                if (header->matrices->count > 0 && counters.object_samples_total < kLabLogSamples) {
-                    DecoderCounters::ObjectSection section;
-                    section.sample = static_cast<std::uint32_t>(counters.object_samples_total);
+                if (header->matrices->count > 0 &&
+                    lab_record.object_samples_total < kLabLogSamples) {
+                    DecoderLabRecord::ObjectSection section;
+                    section.sample = static_cast<std::uint32_t>(lab_record.object_samples_total);
                     section.extension = header->matrices->extension;
                     for (unsigned m = 0; m < header->matrices->count; ++m) {
                         const MatrixSpec& spec = header->matrices->items[m];
-                        DecoderCounters::ObjectMatrixHeader row;
+                        DecoderLabRecord::ObjectMatrixHeader row;
                         row.out = spec.out_ch;
                         row.frac_bits = spec.frac_bits;
                         row.f_shift = spec.f_shift;
@@ -1106,12 +1115,12 @@ std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
                         }
                         section.items.push_back(row);
                     }
-                    counters.object_sections.push_back(std::move(section));
+                    lab_record.object_sections.push_back(std::move(section));
                 }
-                if (header->matrices->count > 0 && counters.object_first_matrices.empty()) {
+                if (header->matrices->count > 0 && lab_record.object_first_matrices.empty()) {
                     for (unsigned m = 0; m < header->matrices->count; ++m) {
                         const MatrixSpec& spec = header->matrices->items[m];
-                        DecoderCounters::ObjectMatrixHeader row;
+                        DecoderLabRecord::ObjectMatrixHeader row;
                         row.out = spec.out_ch;
                         row.frac_bits = spec.frac_bits;
                         row.f_shift = spec.f_shift;
@@ -1124,7 +1133,7 @@ std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
                                 row.mask |= static_cast<std::uint16_t>(1U << c);
                             }
                         }
-                        counters.object_first_matrices.push_back(row);
+                        lab_record.object_first_matrices.push_back(row);
                     }
                 }
             }
@@ -1132,7 +1141,7 @@ std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
                 state.running = false;
                 return std::unexpected(applied.error());
             }
-            if (config.lab.log_block_headers && (header->matrices || header->output_shift)) {
+            if (diagnostics.lab.log_block_headers && (header->matrices || header->output_shift)) {
                 log_block_header(index, blocks_in_segment, result.samples, restart_here, *header,
                                  state.restart);
             }
@@ -1181,53 +1190,53 @@ std::expected<SegmentResult, Error> Decoder::Impl::decode_segment(
                            "more than 255 samples in an access unit (TH spec §3.3)"));
         }
         if (index == kObjectSubstream && state.context.object_matrices &&
-            counters.object_samples_total < kLabLogSamples) {
-            DecoderCounters::ObjectBlock block;
-            block.sample = static_cast<std::uint32_t>(counters.object_samples_total);
+            lab_record.object_samples_total < kLabLogSamples) {
+            DecoderLabRecord::ObjectBlock block;
+            block.sample = static_cast<std::uint32_t>(lab_record.object_samples_total);
             block.size = static_cast<std::uint16_t>(state.block_size);
             block.header = block_header;
             block.carries = block_carries;
             block.matrices = block_matrices;
             block.extension = block_extension;
-            counters.object_blocks.push_back(block);
+            lab_record.object_blocks.push_back(block);
         }
         const std::size_t block_start = reader.bit_position();
         if (auto decoded = decode_block(index, state, reader, payload, result.samples, emit);
             !decoded) {
-            if (index == kObjectSubstream && counters.object_error_context.empty()) {
+            if (index == kObjectSubstream && lab_record.object_error_context.empty()) {
                 int bypassing = 0;
                 for (int m = 0; m < state.matrix_count; ++m) {
                     bypassing += state.matrices[static_cast<std::size_t>(m)].lsb_bypass ? 1 : 0;
                 }
-                counters.object_error_context =
-                    "unit " + std::to_string(counters.units) + ": block data at bit " + std::to_string(block_start) + " failed at bit " +
+                lab_record.object_error_context =
+                    "unit " + std::to_string(counters.units) + ": block data at bit " +
+                    std::to_string(block_start) + " failed at bit " +
                     std::to_string(reader.bit_position()) + ", size " +
                     std::to_string(state.block_size) + ", matrices " +
                     std::to_string(state.matrix_count) + " of which " + std::to_string(bypassing) +
                     " with bypass, channels " + std::to_string(state.context.min_chan) + " to " +
                     std::to_string(state.context.max_chan) + " of " +
                     std::to_string(state.context.max_matrix_chan + 1) + ", error \"" +
-                    std::string(decoded.error().detail) +
-                    "\"; data check " + std::to_string(state.restart.data_check_present ? 1 : 0) +
-                    "; channels:";
+                    std::string(decoded.error().detail) + "\"; data check " +
+                    std::to_string(state.restart.data_check_present ? 1 : 0) + "; channels:";
                 for (int ch = state.context.min_chan; ch <= state.context.max_chan; ++ch) {
                     const ChannelState& channel = state.channels[static_cast<std::size_t>(ch)];
-                    counters.object_error_context +=
+                    lab_record.object_error_context +=
                         " [" + std::to_string(ch) + ": type " + std::to_string(channel.huff_type) +
                         " lsbs " + std::to_string(channel.huff_lsbs) + " offset " +
                         std::to_string(channel.huff_offset) + " step " +
-                        std::to_string(state.quant_step[static_cast<std::size_t>(ch)]) +
-                        " fir " + std::to_string(channel.fir.order) + " iir " +
+                        std::to_string(state.quant_step[static_cast<std::size_t>(ch)]) + " fir " +
+                        std::to_string(channel.fir.order) + " iir " +
                         std::to_string(channel.iir.order) + "]";
                 }
-                counters.object_error_context += "; blocks of the segment: " + segment_trace;
+                lab_record.object_error_context += "; blocks of the segment: " + segment_trace;
             }
             state.running = false;
             return std::unexpected(decoded.error());
         }
         result.samples += state.block_size;
         if (index == kObjectSubstream) {
-            counters.object_samples_total += static_cast<std::uint64_t>(state.block_size);
+            lab_record.object_samples_total += static_cast<std::uint64_t>(state.block_size);
         }
         const std::size_t data_end = reader.bit_position();
         const bool last = reader.read(1) != 0;
@@ -1357,6 +1366,10 @@ const DecoderCounters& Decoder::counters() const noexcept {
     return impl_->counters;
 }
 
+const DecoderLabRecord& Decoder::lab() const noexcept {
+    return impl_->lab_record;
+}
+
 void Decoder::lost_data() noexcept {
     for (auto& substream : impl_->substreams) {
         substream.running = false;
@@ -1365,6 +1378,7 @@ void Decoder::lost_data() noexcept {
 
 void Decoder::Impl::clear() noexcept {
     counters = DecoderCounters{};
+    lab_record = DecoderLabRecord{};
     major_sync.reset();
     // Rebuilt where they stand: a substream's state is several kilobytes, and a temporary of it
     // on the stack is what a small task stack cannot take.

@@ -510,13 +510,13 @@ TEST_CASE("the crossing is written with the plan's paths and its bed is close to
 
     EncoderConfig writer;
     writer.channels = 8;
-    writer.object_channels = elements;
-    writer.object_layout = ObjectLayout::kBedMatrices;
-    writer.object_meaning.dyn_object_only = true;
-    writer.object_meaning.lfe_present = true;
-    writer.object_paths = object_paths_of(plan);
+    writer.atmos.emplace().object_channels = elements;
+    writer.atmos->object_layout = ObjectLayout::kBedMatrices;
+    writer.atmos->object_meaning.dyn_object_only = true;
+    writer.atmos->object_meaning.lfe_present = true;
+    writer.atmos->object_paths = object_paths_of(plan);
     // with the slopes the matrices side works out the deltas (it decides them, not this test)
-    writer.object_extension = slopes ? ObjectExtension::kSlopes : ObjectExtension::kNone;
+    writer.atmos->object_extension = slopes ? ObjectExtension::kSlopes : ObjectExtension::kNone;
     writer.verify = true;
     std::vector<std::int32_t> interleaved(samples * static_cast<std::size_t>(elements));
     for (std::size_t t = 0; t < samples; ++t) {
@@ -593,16 +593,16 @@ TEST_CASE("clustered elements are written as substream 3 and decode losslessly, 
     }
     EncoderConfig writer;
     writer.channels = 8;
-    writer.object_channels = elements;
-    writer.object_layout = ObjectLayout::kBedMatrices;
+    writer.atmos.emplace().object_channels = elements;
+    writer.atmos->object_layout = ObjectLayout::kBedMatrices;
     writer.restart_interval_units = kUnitsPerInterval;
-    writer.object_meaning.dyn_object_only = true;
-    writer.object_meaning.lfe_present = true;
+    writer.atmos->object_meaning.dyn_object_only = true;
+    writer.atmos->object_meaning.lfe_present = true;
     writer.verify = true;
     // the bed the plan asks for, not the fixed render: the plan's gains as the encoder's paths
     // (the signals are written a quarter their size, the gains are not)
-    writer.object_paths = object_paths_of(make_render_plan(result));
-    CHECK(writer.object_paths.size() == static_cast<std::size_t>(elements - kRenderBedRows));
+    writer.atmos->object_paths = object_paths_of(make_render_plan(result));
+    CHECK(writer.atmos->object_paths.size() == static_cast<std::size_t>(elements - kRenderBedRows));
     const Encoded encoded = encode_all(writer, interleaved);
     REQUIRE_FALSE(encoded.units.empty());
     CHECK(encoded.stats.verified_units == encoded.units.size());

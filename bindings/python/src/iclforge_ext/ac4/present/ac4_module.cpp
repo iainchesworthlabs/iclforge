@@ -149,7 +149,7 @@ struct PyEncoderConfig : iclforge::ac4::EncoderConfig {
         iclforge::ac4::SubstreamConfig substream;
         substream.codec_mode = std::exchange(out.codec_mode, iclforge::ac4::CodecMode::kAuto);
         substream.dialogue = std::exchange(out.dialogue, std::nullopt);
-        substream.objects = config.objects;
+        substream.objects = *config.objects;
         out.substreams.push_back(std::move(substream));
     }
     return out;

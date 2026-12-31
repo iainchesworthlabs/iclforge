@@ -1270,6 +1270,7 @@ impl Experimental {
             noise_fill: self.noise_fill as i32,
             frame_rate_fraction: self.frame_rate_fraction,
             twenty_two_two: self.twenty_two_two as i32,
+            reserved: [0; 17],
         }
     }
 }

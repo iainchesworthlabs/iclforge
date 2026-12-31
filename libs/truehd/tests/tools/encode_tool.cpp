@@ -10,7 +10,7 @@
 //       [object-drop=0|1] [object-split=0|1] [object-stretch=N]
 //
 // object-bed=1 reads the file's 9 to 16 channels as the objects of an Atmos stream whose 7.1 bed is
-// made from them (EncoderConfig::object_layout kBedMatrices, ERRATA.md entry 70, 48 kHz).
+// made from them (AtmosConfig::object_layout kBedMatrices, ERRATA.md entry 70, 48 kHz).
 // object-motion moves the objects in the bed (tools/checks/verify_truehd_object_bed.py defines the
 // same paths): every `object-stretch` samples (24,000) object k goes from its own bed row to the
 // next object's (slow: a straight line across the stretch; jump: a step at its end), alternating.
@@ -166,6 +166,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     EncoderConfig config;
+    config.atmos.emplace();  // no object channels unless object-bed says so
     config.sample_rate = wav.sample_rate;
     config.channels = wav.channels;
     config.bits = std::min(wav.bits, 24);
@@ -205,37 +206,37 @@ int main(int argc, char** argv) {
         } else if (option(arg, "object-bed", value)) {
             object_bed = value != "0";
         } else if (option(arg, "object-noise", value)) {
-            config.object_noise_shift = std::atoi(value.c_str());
+            config.atmos->object_noise_shift = std::atoi(value.c_str());
         } else if (option(arg, "object-bypass", value)) {
-            config.object_lsb_bypass = value != "0";
+            config.atmos->object_lsb_bypass = value != "0";
         } else if (option(arg, "object-bypass-bits", value)) {
-            config.object_bypass_bits = std::atoi(value.c_str());
+            config.atmos->object_bypass_bits = std::atoi(value.c_str());
         } else if (option(arg, "object-motion", value)) {
             object_motion = value;
         } else if (option(arg, "object-slopes", value)) {
-            config.object_extension =
+            config.atmos->object_extension =
                 value != "0" ? ObjectExtension::kSlopes : ObjectExtension::kNone;
         } else if (option(arg, "object-update", value)) {
-            config.object_update_units = std::atoi(value.c_str());
+            config.atmos->object_update_units = std::atoi(value.c_str());
         } else if (option(arg, "object-split", value)) {
-            config.object_split_mixes = value != "0";
+            config.atmos->object_split_mixes = value != "0";
         } else if (option(arg, "object-stretch", value)) {
             object_stretch = std::atoll(value.c_str());
         } else if (option(arg, "object-drop", value)) {
-            config.object_drop_idle_matrices = value != "0";
+            config.atmos->object_drop_idle_matrices = value != "0";
         } else {
             std::fprintf(stderr, "error: unknown option %s\n", argv[i]);
             return 2;
         }
     }
     if (object_bed) {
-        config.object_channels = wav.channels;
+        config.atmos->object_channels = wav.channels;
         config.channels = 8;
-        config.object_layout = ObjectLayout::kBedMatrices;
-        config.object_meaning.dyn_object_only = true;
-        config.object_meaning.lfe_present = true;
+        config.atmos->object_layout = ObjectLayout::kBedMatrices;
+        config.atmos->object_meaning.dyn_object_only = true;
+        config.atmos->object_meaning.lfe_present = true;
         if (object_motion != "static") {
-            config.object_paths = motion_paths(
+            config.atmos->object_paths = motion_paths(
                 wav.channels, wav.samples.size() / static_cast<std::size_t>(wav.channels),
                 object_stretch, object_motion == "jump");
         }

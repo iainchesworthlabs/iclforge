@@ -19,7 +19,7 @@
 #include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/io/access_unit.hpp"
 
-// Hidden lab cases for the outside-decoder question of EncoderConfig::object_downmix (they write
+// Hidden lab cases for the outside-decoder question of AtmosConfig::object_downmix (they write
 // and read files named by the environment and assert little):
 //   [downmix-interop-write]  ICL_DOWNMIX_OUT=<dir>: streams of both scalings, the objects, the
 //                            downmix worked out in doubles and this library's decodes, as raw files
@@ -123,15 +123,16 @@ TEST_CASE("lab: write object_downmix streams of both scalings for an outside dec
     for (const Case& c : cases) {
         EncoderConfig config;
         config.channels = kBed;
-        config.object_channels = kObjects;
-        config.object_layout = ObjectLayout::kBedMatrices;
-        config.object_downmix_scaling = c.scaling;
+        config.atmos.emplace().object_channels = kObjects;
+        config.atmos->object_layout = ObjectLayout::kBedMatrices;
+        config.atmos->object_downmix_scaling = c.scaling;
         for (const auto& row : c.rows) {
-            config.object_downmix.insert(config.object_downmix.end(), row.begin(), row.end());
+            config.atmos->object_downmix.insert(config.atmos->object_downmix.end(), row.begin(),
+                                                row.end());
         }
         config.restart_interval_units = 8;
-        config.object_meaning.dyn_object_only = true;
-        config.object_meaning.lfe_present = true;
+        config.atmos->object_meaning.dyn_object_only = true;
+        config.atmos->object_meaning.lfe_present = true;
         config.verify = true;
         const Encoded encoded = encode_all(config, pcm);
         std::vector<std::byte> stream;

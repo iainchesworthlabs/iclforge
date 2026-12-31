@@ -2985,6 +2985,10 @@ TEST_CASE("iclforge_ac4_*_config_init match their C++ struct defaults", "[capi][
     CHECK(encoder_config.experimental.back_pair == 0);
     CHECK(encoder_config.experimental.ajcc == 0);
     CHECK(encoder_config.experimental.objects == 0);
+    // The size of the structure stays, so that a flag can come or go in 1.x.
+    static_assert(sizeof(iclforge_ac4_experimental_t) == 32 * sizeof(int));
+    CHECK(std::ranges::all_of(encoder_config.experimental.reserved,
+                              [](int value) { return value == 0; }));
     CHECK(encoder_config.objects == nullptr);
 
     // The object types' defaults are the C++ structs': room centre, unity gain,

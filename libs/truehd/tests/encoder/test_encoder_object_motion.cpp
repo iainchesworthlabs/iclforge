@@ -22,7 +22,7 @@
 #include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/io/access_unit.hpp"
 
-// Moving objects in the object substream (EncoderConfig::object_paths, ERRATA.md entries 69 and
+// Moving objects in the object substream (AtmosConfig::object_paths, ERRATA.md entries 69 and
 // 70, libs/truehd/notes/feature-truehd-atmos-encoder-matrices.md): the matrices that mix the
 // objects into the bed change from block to block, the sections that say so are written in the
 // cheapest form that gets the decoder there, and with the extension the coefficients slide with
@@ -645,18 +645,18 @@ struct Case {
 EncoderConfig motion_config(const Case& c, int objects, std::size_t frames) {
     EncoderConfig config;
     config.channels = kBed;
-    config.object_channels = objects;
-    config.object_layout = ObjectLayout::kBedMatrices;
-    config.object_noise_shift = c.noise;
-    config.object_lsb_bypass = c.bypass_bits != 0;
-    config.object_bypass_bits = c.bypass_bits != 0 ? c.bypass_bits : 1;
+    config.atmos.emplace().object_channels = objects;
+    config.atmos->object_layout = ObjectLayout::kBedMatrices;
+    config.atmos->object_noise_shift = c.noise;
+    config.atmos->object_lsb_bypass = c.bypass_bits != 0;
+    config.atmos->object_bypass_bits = c.bypass_bits != 0 ? c.bypass_bits : 1;
     config.restart_interval_units = kUnitsPerInterval;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
-    config.object_paths = moving_paths(objects, frames, c.stretch, c.jump);
-    config.object_extension = c.slopes ? ObjectExtension::kSlopes : ObjectExtension::kNone;
-    config.object_update_units = c.update_units;
-    config.object_drop_idle_matrices = c.drop_idle;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
+    config.atmos->object_paths = moving_paths(objects, frames, c.stretch, c.jump);
+    config.atmos->object_extension = c.slopes ? ObjectExtension::kSlopes : ObjectExtension::kNone;
+    config.atmos->object_update_units = c.update_units;
+    config.atmos->object_drop_idle_matrices = c.drop_idle;
     config.verify = true;  // the encoder's own strict decode
     return config;
 }
@@ -802,13 +802,13 @@ TEST_CASE("moving objects come back exactly and the bed follows their paths",
     const std::vector<std::int32_t> bed = decode_all(encoded.units, 24, kBed);
     std::vector<double> ideal;
     std::vector<double> reach;
-    ideal_bed(pcm, kObjects, config.object_paths, ideal, reach);
+    ideal_bed(pcm, kObjects, config.atmos->object_paths, ideal, reach);
     REQUIRE(bed.size() == ideal.size());
     CHECK(samples_off(bed, ideal, reach, c.places, c.extra) == 0);
     EncoderConfig fixed = config;
-    fixed.object_paths.clear();
-    fixed.object_extension = ObjectExtension::kNone;
-    fixed.object_update_units = 1;
+    fixed.atmos->object_paths.clear();
+    fixed.atmos->object_extension = ObjectExtension::kNone;
+    fixed.atmos->object_update_units = 1;
     CHECK(decode_all(encode_all(fixed, pcm).units, 24, kBed) != bed);
 }
 
@@ -876,12 +876,12 @@ TEST_CASE("paths that put every object where the fixed render has it are the fix
     const std::vector<std::int32_t> pcm = quiet_objects(kObjects, 40 * kUnitsPerInterval * 2);
     EncoderConfig config;
     config.channels = kBed;
-    config.object_channels = kObjects;
-    config.object_layout = ObjectLayout::kBedMatrices;
-    config.object_noise_shift = 1;
+    config.atmos.emplace().object_channels = kObjects;
+    config.atmos->object_layout = ObjectLayout::kBedMatrices;
+    config.atmos->object_noise_shift = 1;
     config.restart_interval_units = kUnitsPerInterval;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
     const Encoded fixed = encode_all(config, pcm);
     for (int k = 0; k + kBed < kObjects; ++k) {
         ObjectPath path;
@@ -889,7 +889,7 @@ TEST_CASE("paths that put every object where the fixed render has it are the fix
         ObjectGainKnot knot;
         knot.gain[static_cast<std::size_t>(kRowOfObject[k])] = kGain;
         path.knots = {knot};
-        config.object_paths.push_back(path);
+        config.atmos->object_paths.push_back(path);
     }
     const Encoded explicit_paths = encode_all(config, pcm);
     REQUIRE(fixed.units.size() == explicit_paths.units.size());
@@ -897,7 +897,7 @@ TEST_CASE("paths that put every object where the fixed render has it are the fix
         CHECK(fixed.units[u].bytes == explicit_paths.units[u].bytes);
     }
     // and with the slopes on, a path that does not move sends no slope at all
-    config.object_extension = ObjectExtension::kSlopes;
+    config.atmos->object_extension = ObjectExtension::kSlopes;
     const Encoded still = encode_all(config, pcm);
     REQUIRE(fixed.units.size() == still.units.size());
     for (std::size_t u = 0; u < fixed.units.size(); ++u) {
@@ -915,34 +915,35 @@ TEST_CASE("object paths and extension settings the stream cannot carry are refus
     CHECK(refusal(good).empty());
     SECTION("slopes between updates further apart than a unit") {
         EncoderConfig config = good;
-        config.object_extension = ObjectExtension::kSlopes;
-        config.object_update_units = 2;
+        config.atmos->object_extension = ObjectExtension::kSlopes;
+        config.atmos->object_update_units = 2;
         CHECK(refusal(config).find("object_update_units") != std::string::npos);
     }
     SECTION("bypass bits outside the two bits of the field") {
         EncoderConfig config = good;
-        config.object_bypass_bits = 4;
+        config.atmos->object_bypass_bits = 4;
         CHECK(refusal(config).find("object_bypass_bits") != std::string::npos);
-        config.object_bypass_bits = 0;
+        config.atmos->object_bypass_bits = 0;
         CHECK(refusal(config).find("object_bypass_bits") != std::string::npos);
     }
     SECTION("a path for an object that is not above the bed") {
         EncoderConfig config = good;
-        config.object_paths.front().object = 3;
+        config.atmos->object_paths.front().object = 3;
         CHECK(refusal(config).find("above the bed") != std::string::npos);
         config = good;
-        config.object_paths.front().object = 12;
+        config.atmos->object_paths.front().object = 12;
         CHECK(refusal(config).find("above the bed") != std::string::npos);
     }
     SECTION("knots out of order, too far apart, or a gain past 1.98") {
         EncoderConfig config = good;
-        std::swap(config.object_paths.front().knots[0], config.object_paths.front().knots[1]);
+        std::swap(config.atmos->object_paths.front().knots[0],
+                  config.atmos->object_paths.front().knots[1]);
         CHECK(refusal(config).find("ascending") != std::string::npos);
         config = good;
-        config.object_paths.front().knots.back().sample = std::int64_t{1} << 27;
+        config.atmos->object_paths.front().knots.back().sample = std::int64_t{1} << 27;
         CHECK(refusal(config).find("apart") != std::string::npos);
         config = good;
-        config.object_paths.front().knots.front().gain[0] = 140000;
+        config.atmos->object_paths.front().knots.front().gain[0] = 140000;
         CHECK(refusal(config).find("1.98") != std::string::npos);
     }
 }
@@ -968,9 +969,9 @@ TEST_CASE("slopes run at 96 and 192 kHz and the objects come back exactly",
     CHECK(decode_objects(encoded.units, kObjects) == pcm);
     // the slopes moved the bed: it is not the fixed render
     EncoderConfig fixed = config;
-    fixed.object_paths.clear();
-    fixed.object_extension = ObjectExtension::kNone;
-    fixed.object_update_units = 1;
+    fixed.atmos->object_paths.clear();
+    fixed.atmos->object_extension = ObjectExtension::kNone;
+    fixed.atmos->object_update_units = 1;
     CHECK(decode_all(encode_all(fixed, pcm).units, 24, kBed) !=
           decode_all(encoded.units, 24, kBed));
 }

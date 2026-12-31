@@ -135,7 +135,7 @@ void StructureSurvey::decode(std::span<const std::byte> stream, bool log_block_h
     th::DecoderConfig config;
     config.presentation = th::Presentation::kAll;
     config.strictness = th::Strictness::kLenient;
-    config.lab.log_block_headers = log_block_headers;
+    config.diagnostics.emplace().lab.log_block_headers = log_block_headers;
     th::Decoder decoder(config);
     th::ElementaryReader reader(stream);
     while (const auto unit = reader.next()) {
@@ -150,6 +150,7 @@ void StructureSurvey::decode(std::span<const std::byte> stream, bool log_block_h
         }
     }
     counters_ = decoder.counters();
+    lab_ = decoder.lab();
     decoded_ = true;
 }
 
@@ -361,7 +362,7 @@ void StructureSurvey::print_text() const {
 
 namespace {
 
-using BlockLog = th::DecoderCounters::BlockHeaderLog;
+using BlockLog = th::DecoderLabRecord::BlockHeaderLog;
 
 // The tallies the summary prints for each substream: the log is complete (no cap), so a zero here
 // is a stream that sends none.
@@ -405,7 +406,7 @@ std::string column_name(std::size_t c, int matrix_channels) {
 }  // namespace
 
 void StructureSurvey::print_matrix_text() const {
-    const auto& log = counters_.block_header_log;
+    const auto& log = lab_.block_header_log;
     const auto tallies = tally_block_log(log);
     fmt::println("{:<16}{} block header(s) with matrices or output shifts, all substreams, "
                  "no cap",
@@ -464,7 +465,7 @@ void StructureSurvey::print_matrix_text() const {
 }
 
 void StructureSurvey::write_matrix_json(iclforge::apps::JsonSink& json) const {
-    const auto& log = counters_.block_header_log;
+    const auto& log = lab_.block_header_log;
     const auto tallies = tally_block_log(log);
     json.begin_object();
     json.member("block_headers", static_cast<std::uint64_t>(log.size()));

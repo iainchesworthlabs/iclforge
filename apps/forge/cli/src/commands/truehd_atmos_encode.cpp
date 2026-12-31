@@ -1,6 +1,6 @@
 // `truehd-atmos`: object channels in a WAV, with the objects' positions, to a TrueHD Atmos stream:
 // a 7.1 bed in substreams 0 to 2, the object channels in substream 3 (iclforge::truehd::Encoder,
-// EncoderConfig::object_channels) and the object audio metadata in the evolution frames of the
+// AtmosConfig::object_channels) and the object audio metadata in the evolution frames of the
 // access units' extra data. PROVISIONAL, OWNER TO CONFIRM (libs/truehd/ERRATA.md entries 61 to 64;
 // questions 61 to 64): nothing outside this repository reads the stream.
 
@@ -410,11 +410,11 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
 
     th::EncoderConfig config;
     config.channels = static_cast<int>(kBedChannels);
-    config.object_channels = static_cast<int>(channels);
+    config.atmos.emplace().object_channels = static_cast<int>(channels);
     config.sample_rate = objects_wav->sample_rate;
     config.bits = 24;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = lfe;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = lfe;
     config.downmix =
         opts.downmix == "standard" ? th::DownmixMode::kStandard : th::DownmixMode::kNone;
     if (opts.downmix_gains) {
@@ -433,10 +433,10 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         config.rate_control.target_bitrate_bps = *opts.bitrate_kbps * 1000U;
     }
     if (opts.shape) {
-        config.rate_control.mode = th::RateMode::kShape;
+        config.atmos->object_rate_mode = th::RateMode::kShape;
     }
     if (opts.shape_bits) {
-        config.rate_control.max_shape_bits = *opts.shape_bits;
+        config.atmos->object_max_shape_bits = *opts.shape_bits;
     }
     if (opts.major_sync_units) {
         config.major_sync_interval_units = *opts.major_sync_units;
