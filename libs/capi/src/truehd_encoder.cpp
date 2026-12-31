@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -16,6 +17,8 @@
 using iclforge_c::c_string;
 using iclforge_c::from_cpp;
 using iclforge_c::guard;
+using iclforge_c::truehd_objects::AtmosOptions;
+using iclforge_c::truehd_objects::StreamEncoder;
 
 namespace {
 
@@ -44,26 +47,27 @@ std::string_view unknown_value(const iclforge_truehd_encoder_config_t& config) {
     return {};
 }
 
-// A value the narrower C++ fields cannot take, which the C++ encoder would not see.
+// The object layer of a configuration with no unknown_value().
+std::optional<AtmosOptions> atmos_of(const iclforge_truehd_encoder_config_t& config) {
+    const iclforge_truehd_atmos_config_t* atmos = config.atmos;
+    if (atmos == nullptr) {
+        return std::nullopt;
+    }
+    return AtmosOptions{.channels = atmos->channels,
+                        .lfe = atmos->lfe != 0,
+                        .layout = static_cast<iclforge::truehd::ObjectLayout>(
+                            iclforge_c::stored_value(atmos->layout)),
+                        .dialogue_norm = atmos->dialogue_norm,
+                        .mix_level = atmos->mix_level,
+                        .emit_object_metadata = atmos->emit_object_metadata != 0,
+                        .max_shape_bits = atmos->max_shape_bits};
+}
+
+// A channel meaning the narrower C++ fields cannot take, which the C++ encoder would not see.
 std::string_view wide_value(const iclforge_truehd_encoder_config_t& config) {
     iclforge::truehd::ChannelMeaning scratch;
-    if (const std::string_view field = iclforge::truehd::apply_edit(
-            iclforge_c::edit_of(iclforge_c::kAllMeaningFields, config.channel_meaning), scratch);
-        !field.empty()) {
-        return field;
-    }
-    if (const iclforge_truehd_atmos_config_t* atmos = config.atmos) {
-        if (atmos->channels < (atmos->lfe != 0 ? 2 : 1) || atmos->channels > 16) {
-            return "1 to 16 object channels are written, and at least one of them is not the LFE";
-        }
-        if (atmos->dialogue_norm < 0 || atmos->dialogue_norm > 31) {
-            return "the dialogue norm of the objects must be 0 to 31";
-        }
-        if (atmos->mix_level < 0 || atmos->mix_level > 63) {
-            return "the mix level of the objects must be 0 to 63";
-        }
-    }
-    return {};
+    return iclforge::truehd::apply_edit(
+        iclforge_c::edit_of(iclforge_c::kAllMeaningFields, config.channel_meaning), scratch);
 }
 
 // For a configuration with no unknown_value() and no wide_value().
@@ -92,21 +96,6 @@ iclforge::truehd::EncoderConfig to_cpp(const iclforge_truehd_encoder_config_t& c
     static_cast<void>(iclforge::truehd::apply_edit(
         iclforge_c::edit_of(iclforge_c::kAllMeaningFields, config.channel_meaning),
         out.channel_meaning));
-    if (const iclforge_truehd_atmos_config_t* atmos = config.atmos) {
-        iclforge::truehd::AtmosConfig& objects = out.atmos.emplace();
-        objects.object_channels = atmos->channels;
-        objects.object_layout =
-            static_cast<iclforge::truehd::ObjectLayout>(iclforge_c::stored_value(atmos->layout));
-        if (atmos->max_shape_bits != 0) {
-            objects.object_rate_mode = iclforge::truehd::RateMode::kShape;
-            objects.object_max_shape_bits = atmos->max_shape_bits;
-        }
-        objects.object_meaning.dyn_object_only = true;
-        objects.object_meaning.lfe_present = atmos->lfe != 0;
-        objects.object_meaning.sixteench_dialogue_norm =
-            static_cast<std::uint8_t>(atmos->dialogue_norm);
-        objects.object_meaning.sixteench_mix_level = static_cast<std::uint8_t>(atmos->mix_level);
-    }
     out.max_fir_order = config.max_fir_order;
     out.matrix_search = config.matrix_search != 0;
     out.verify = config.verify != 0;
@@ -193,7 +182,7 @@ const char* iclforge_truehd_encoder_refusal_reason(const iclforge_truehd_encoder
     if (const std::string_view reason = wide_value(*config); !reason.empty()) {
         return c_string(reason);
     }
-    return c_string(iclforge::truehd::Encoder::refusal_reason(to_cpp(*config)));
+    return c_string(iclforge_c::truehd_objects::refusal_reason(to_cpp(*config), atmos_of(*config)));
 }
 
 iclforge_status_t iclforge_truehd_encoder_create(const iclforge_truehd_encoder_config_t* config,
@@ -205,30 +194,11 @@ iclforge_status_t iclforge_truehd_encoder_create(const iclforge_truehd_encoder_c
         return ICLFORGE_ERROR_TRUEHD_ENCODE_INVALID_CONFIG;
     }
     return guard([&config, &out_encoder]() -> iclforge_status_t {
-        namespace objects = iclforge_c::truehd_objects;
-        iclforge::truehd::EncoderConfig cpp = to_cpp(*config);
-        // Checked before the extra data source is made, which divides by what the sample rate says.
-        if (!iclforge::truehd::Encoder::refusal_reason(cpp).empty()) {
-            return from_cpp(iclforge::truehd::Encoder::create(cpp).error().kind);
-        }
-        std::shared_ptr<objects::Timeline> timeline;
-        if (config->atmos != nullptr && config->atmos->emit_object_metadata != 0) {
-            const bool lfe = config->atmos->lfe != 0;
-            timeline =
-                std::make_shared<objects::Timeline>(config->atmos->channels - (lfe ? 1 : 0), lfe);
-            cpp.extra_data = objects::extra_data_of(timeline, config->sample_rate);
-        }
-        auto encoder = iclforge::truehd::Encoder::create(cpp);
+        auto encoder = StreamEncoder::create(to_cpp(*config), atmos_of(*config));
         if (!encoder.has_value()) {
             return from_cpp(encoder.error().kind);
         }
-        const iclforge::truehd::AtmosConfig atmos =
-            cpp.atmos ? *cpp.atmos : iclforge::truehd::AtmosConfig{};
-        const int bed =
-            atmos.object_layout == iclforge::truehd::ObjectLayout::kBedMatrices ? 0 : cpp.channels;
-        auto owned = std::make_unique<iclforge_truehd_encoder>(
-            std::move(*encoder), bed + atmos.object_channels, std::move(timeline));
-        *out_encoder = owned.release();
+        *out_encoder = new iclforge_truehd_encoder(std::move(*encoder));
         return ICLFORGE_OK;
     });
 }
@@ -240,8 +210,8 @@ void iclforge_truehd_encoder_destroy(iclforge_truehd_encoder_t* encoder) {
 iclforge_status_t iclforge_truehd_encoder_place_objects(
     iclforge_truehd_encoder_t* encoder, const iclforge_object_placement_t* placements,
     size_t count) {
-    if (encoder == nullptr || placements == nullptr || !encoder->timeline ||
-        count != encoder->timeline->dynamic_objects()) {
+    if (encoder == nullptr || placements == nullptr || count == 0 ||
+        count != encoder->impl.dynamic_objects()) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&]() -> iclforge_status_t {
@@ -253,12 +223,12 @@ iclforge_status_t iclforge_truehd_encoder_place_objects(
                                                         .gain = p.gain,
                                                         .lfe_send = p.lfe_send});
         }
-        return encoder->timeline->place(values) ? ICLFORGE_OK : ICLFORGE_ERROR_INVALID_ARGUMENT;
+        return encoder->impl.place(values) ? ICLFORGE_OK : ICLFORGE_ERROR_INVALID_ARGUMENT;
     });
 }
 
 int iclforge_truehd_encoder_input_channels(const iclforge_truehd_encoder_t* encoder) {
-    return encoder == nullptr ? 0 : encoder->channels;
+    return encoder == nullptr ? 0 : encoder->impl.input_channels();
 }
 
 iclforge_status_t iclforge_truehd_encoder_encode(iclforge_truehd_encoder_t* encoder,
@@ -267,7 +237,7 @@ iclforge_status_t iclforge_truehd_encoder_encode(iclforge_truehd_encoder_t* enco
     if (encoder == nullptr || out_encoded == nullptr || (pcm == nullptr && frames != 0)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
-    const auto channels = static_cast<size_t>(encoder->channels);
+    const auto channels = static_cast<size_t>(encoder->impl.input_channels());
     if (channels != 0 && frames > std::numeric_limits<size_t>::max() / channels) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
@@ -277,12 +247,6 @@ iclforge_status_t iclforge_truehd_encoder_encode(iclforge_truehd_encoder_t* enco
         if (!result.has_value()) {
             encoder->last_detail = result.error().detail;
             return from_cpp(result.error().kind);
-        }
-        if (encoder->timeline) {
-            encoder->coded_units += result->size();
-            encoder->timeline->advance(
-                frames, encoder->coded_units *
-                            static_cast<std::uint64_t>(encoder->impl.samples_per_access_unit()));
         }
         return hand_over(std::move(*result), out_encoded);
     });
@@ -300,10 +264,6 @@ iclforge_status_t iclforge_truehd_encoder_flush(iclforge_truehd_encoder_t* encod
             encoder->last_detail = result.error().detail;
             return from_cpp(result.error().kind);
         }
-        if (encoder->timeline) {
-            encoder->coded_units = 0;
-            encoder->timeline->restart();
-        }
         return hand_over(std::move(*result), out_encoded);
     });
 }
@@ -313,11 +273,11 @@ const char* iclforge_truehd_encoder_last_error_detail(const iclforge_truehd_enco
 }
 
 int iclforge_truehd_encoder_samples_per_access_unit(const iclforge_truehd_encoder_t* encoder) {
-    return encoder == nullptr ? 0 : encoder->impl.samples_per_access_unit();
+    return encoder == nullptr ? 0 : encoder->impl.encoder().samples_per_access_unit();
 }
 
 int iclforge_truehd_encoder_substreams(const iclforge_truehd_encoder_t* encoder) {
-    return encoder == nullptr ? 0 : encoder->impl.substreams();
+    return encoder == nullptr ? 0 : encoder->impl.encoder().substreams();
 }
 
 void iclforge_truehd_encoder_stats(const iclforge_truehd_encoder_t* encoder,
@@ -325,7 +285,7 @@ void iclforge_truehd_encoder_stats(const iclforge_truehd_encoder_t* encoder,
     if (encoder == nullptr || out == nullptr) {
         return;
     }
-    const iclforge::truehd::EncoderStats& stats = encoder->impl.stats();
+    const iclforge::truehd::EncoderStats& stats = encoder->impl.encoder().stats();
     *out = iclforge_truehd_encoder_stats_t{
         .access_units = stats.access_units,
         .restart_intervals = stats.restart_intervals,
@@ -345,7 +305,7 @@ void iclforge_truehd_encoder_atmos_stats(const iclforge_truehd_encoder_t* encode
     if (encoder == nullptr || out == nullptr) {
         return;
     }
-    const iclforge::truehd::EncoderStats& stats = encoder->impl.stats();
+    const iclforge::truehd::EncoderStats& stats = encoder->impl.encoder().stats();
     *out =
         iclforge_truehd_atmos_stats_t{.mix_reduced_intervals = stats.object_mix_reduced_intervals,
                                       .shaped_intervals = stats.shaped_intervals,

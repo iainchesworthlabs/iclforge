@@ -146,6 +146,8 @@ iclforge_add_library(capi
     EXPORT_HEADER iclforge_c/export.h
     SOURCES ${_capi_sources}
     EMBEDS ${_capi_embeds})
+# truehd_atmos.hpp, which the Python module and the browser modules also compile in.
+target_include_directories(iclforge_capi_objects PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/shared")
 if(_capi_lyrics)
     target_include_directories(iclforge_capi_objects PRIVATE "${_capi_lyrics_dir}/include")
 endif()

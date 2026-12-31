@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "internal.hpp"
-#include "truehd_atmos_metadata.hpp"
+#include "truehd_atmos.hpp"
 
 #include "iclforge/truehd/core/error.hpp"
 #include "iclforge/truehd/core/format.hpp"
@@ -70,14 +70,9 @@ struct iclforge_truehd_decoded {
 };
 
 struct iclforge_truehd_encoder {
-    iclforge_truehd_encoder(iclforge::truehd::Encoder encoder, int channel_count,
-                            std::shared_ptr<iclforge_c::truehd_objects::Timeline> placements)
-        : impl(std::move(encoder)), channels(channel_count), timeline(std::move(placements)) {}
-    iclforge::truehd::Encoder impl;
-    int channels;  // the values in a frame of the input, the object channels included
-    // Shared with the encoder's extra data source; null when no metadata is written.
-    std::shared_ptr<iclforge_c::truehd_objects::Timeline> timeline;
-    std::uint64_t coded_units = 0;  // the access units of this stream so far, for the timeline
+    explicit iclforge_truehd_encoder(iclforge_c::truehd_objects::StreamEncoder encoder)
+        : impl(std::move(encoder)) {}
+    iclforge_c::truehd_objects::StreamEncoder impl;
     // A string literal's view (iclforge::truehd::EncodeError::detail), so data() is NUL-terminated.
     std::string_view last_detail;
 };

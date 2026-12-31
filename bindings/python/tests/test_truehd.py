@@ -375,3 +375,182 @@ def test_the_default_channel_assignment_names_the_speakers() -> None:
     pcm = surround_pcm(6, 24)
     stream, _ = encode(truehd.EncoderConfig(channels=6, channel_assignment=assignment), pcm)
     assert len(truehd.decode(stream).speakers) == 6
+
+
+# --- MLP and the rate -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(("channels", "bits"), [(2, 16), (6, 24)])
+def test_the_encoder_writes_mlp(channels: int, bits: int) -> None:
+    pcm = surround_pcm(channels, bits)
+    config = truehd.EncoderConfig(kind="mlp", channels=channels, bits=bits)
+    assert config.kind == "mlp"
+    stream, _ = encode(config, pcm)
+    info = truehd.probe(stream)
+    assert info.kind == "mlp"
+    assert info.channel_meaning is None
+    decoded = truehd.decode(stream).pcm
+    # MLP has no end-of-stream marker, so the zeros that fill the last unit stay.
+    np.testing.assert_array_equal(decoded[: len(pcm)], pcm << (24 - bits))
+    assert not decoded[len(pcm) :].any()
+
+
+def test_the_kind_is_one_of_two_names() -> None:
+    assert truehd.EncoderConfig().kind == "truehd"
+    with pytest.raises(ValueError, match="'flac'"):
+        truehd.EncoderConfig(kind="flac")
+    eight = truehd.EncoderConfig(kind="mlp", channels=8)
+    assert truehd.Encoder.refusal_reason(eight) != ""
+
+
+def test_rate_and_major_sync_settings() -> None:
+    pcm = surround_pcm(2, 16, 48000)
+    config = truehd.EncoderConfig(
+        bits=16,
+        restart_interval_units=8,
+        major_sync_interval_units=64,
+        target_bitrate_bps=4_000_000,
+    )
+    assert config.target_bitrate_bps == 4_000_000
+    stream, stats = encode(config, pcm)
+    np.testing.assert_array_equal(truehd.decode(stream).pcm, pcm << 8)
+    assert stats.min_headroom_us >= 0
+    assert truehd.scan(stream, restart_spacing=0).major_syncs < stats.restart_intervals
+    config.target_bitrate_bps = 1_000_000
+    noise = np.random.default_rng(5).integers(-32768, 32768, (48000, 2)).astype(np.int32)
+    with pytest.raises(ac3.TruehdEncodeError) as error:
+        encode(config, noise)
+    assert error.value.kind == truehd.EncodeErrorKind.kRateExceeded
+
+
+# --- the channel meaning ----------------------------------------------------------
+
+
+def test_the_encoder_writes_the_channel_meaning() -> None:
+    meaning = truehd.ChannelMeaningEdit(twoch_dialogue_norm=27, drc_start_up_gain=-3)
+    stream, _ = encode(truehd.EncoderConfig(channel_meaning=meaning), surround_pcm(2, 24))
+    read = truehd.probe(stream).channel_meaning
+    assert (read.twoch_dialogue_norm, read.drc_start_up_gain) == (27, -3)
+
+    wide = truehd.EncoderConfig(channel_meaning=truehd.ChannelMeaningEdit(twoch_dialogue_norm=300))
+    assert truehd.Encoder.refusal_reason(wide) != ""
+    with pytest.raises(ac3.TruehdEncodeError) as error:
+        truehd.Encoder.create(wide)
+    assert error.value.kind == truehd.EncodeErrorKind.kInvalidConfig
+
+
+def test_an_edit_changes_the_metadata_and_not_the_audio() -> None:
+    stream = (FIXTURES / "truehd_m51_s24.thd").read_bytes()
+    edit = truehd.ChannelMeaningEdit(sixch_dialogue_norm=24, sixch_control_enabled=True)
+    edited, summary = truehd.edit_channel_meaning(stream, edit)
+    assert len(edited) == len(stream)
+    assert summary.changed == summary.major_syncs > 0
+    assert summary.after.sixch_dialogue_norm == 24
+    assert summary.before.sixch_dialogue_norm != 24
+    assert truehd.probe(edited).channel_meaning.sixch_control_enabled is True
+    np.testing.assert_array_equal(truehd.decode(edited).pcm, truehd.decode(stream).pcm)
+
+
+def test_an_edit_refuses_a_wide_value_and_mlp() -> None:
+    stream = (FIXTURES / "truehd_m51_s24.thd").read_bytes()
+    with pytest.raises(ac3.TruehdError):
+        truehd.edit_channel_meaning(stream, truehd.ChannelMeaningEdit(sixch_mix_level=64))
+    mlp = (FIXTURES / "mlp_m51_s24.mlp").read_bytes()
+    with pytest.raises(ac3.TruehdError):
+        truehd.edit_channel_meaning(mlp, truehd.ChannelMeaningEdit(sixch_mix_level=1))
+
+
+# --- Atmos ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("rate", [48000, 96000])
+def test_atmos_objects_come_back_with_their_audio_and_positions(rate: int) -> None:
+    atmos = truehd.AtmosConfig(channels=4, lfe=True, dialogue_norm=27)
+    config = truehd.EncoderConfig(sample_rate=rate, channels=8, atmos=atmos)
+    encoder = truehd.Encoder.create(config)
+    assert encoder.input_channels == 12
+    assert encoder.dynamic_objects == 3
+    assert encoder.substreams == 4
+
+    def place(x: float) -> None:
+        encoder.place_objects(
+            [ac3.ObjectPlacement(position=ac3.Position(x=x, y=0.5, z=0.0), gain=g)
+             for g in (1.0, 0.5, 1.0)]
+        )
+
+    pcm = surround_pcm(12, 24, 24000)
+    place(0.0)
+    units = encoder.encode(pcm[:12000])
+    place(1.0)
+    units += encoder.encode(pcm[12000:]) + encoder.flush()
+    stream = b"".join(unit.data for unit in units)
+
+    bed = truehd.decode(stream)
+    np.testing.assert_array_equal(bed.pcm, pcm[:, :8])
+    everything = truehd.decode(stream, presentation=truehd.Presentation.kAll)
+    np.testing.assert_array_equal(everything.pcm, pcm[:, 8:])
+
+    metadata = everything.object_metadata
+    assert metadata.bed_channels == 1
+    assert metadata.bed_labels == ["LFE"]
+    assert metadata.dynamic_objects == 3
+    samples = [update.sample for update in metadata.updates]
+    assert samples == sorted(set(samples))
+    before = [u for u in metadata.updates if u.sample < 12000]
+    after = [u for u in metadata.updates if u.sample >= 12000]
+    assert before
+    assert after
+    assert {round(u.objects[0].position.x, 2) for u in before} == {0.0}
+    assert {round(u.objects[0].position.x, 2) for u in after} == {1.0}
+    assert after[-1].objects[1].gain_db == pytest.approx(-6.0, abs=0.6)
+
+    first = truehd.Decoder(presentation=truehd.Presentation.kAll).decode(units[0].data)
+    assert first.object_metadata.dynamic_objects == 3
+    assert len(first.extra_data) > 0
+    assert truehd.probe(stream).has_object_substream
+
+
+def test_atmos_presentations_can_be_mixes_of_the_objects() -> None:
+    atmos = truehd.AtmosConfig(channels=12, layout=truehd.ObjectLayout.kBedMatrices)
+    encoder = truehd.Encoder.create(truehd.EncoderConfig(channels=8, atmos=atmos, verify=True))
+    assert encoder.input_channels == 12
+    pcm = surround_pcm(12, 24) // 8
+    units = encoder.encode(pcm) + encoder.flush()
+    stream = b"".join(unit.data for unit in units)
+    decoded = truehd.decode(stream, presentation=truehd.Presentation.kAll).pcm
+    np.testing.assert_array_equal(decoded, pcm)
+    assert encoder.stats.verified_units == len(units)
+    assert encoder.stats.shaped_intervals == 0
+
+
+def test_atmos_placements_and_settings_are_checked() -> None:
+    plain = truehd.Encoder.create(truehd.EncoderConfig())
+    assert plain.dynamic_objects == 0
+    with pytest.raises(ValueError, match="no object metadata"):
+        plain.place_objects([])
+
+    silent = truehd.AtmosConfig(channels=2, emit_object_metadata=False)
+    without = truehd.Encoder.create(truehd.EncoderConfig(channels=8, atmos=silent))
+    assert without.input_channels == 10
+    assert without.dynamic_objects == 0
+
+    encoder = truehd.Encoder.create(
+        truehd.EncoderConfig(channels=8, atmos=truehd.AtmosConfig(channels=3))
+    )
+    with pytest.raises(ValueError, match="expected 2 placements"):
+        encoder.place_objects([ac3.ObjectPlacement()])
+    with pytest.raises(ValueError, match="lfe_send"):
+        encoder.place_objects([ac3.ObjectPlacement(lfe_send=1.0)] * 2)
+    with pytest.raises(ValueError, match="shape"):
+        encoder.encode(np.zeros((40, 8), dtype=np.int32))
+
+    for bad in (
+        truehd.AtmosConfig(channels=17),
+        truehd.AtmosConfig(channels=1),
+        truehd.AtmosConfig(dialogue_norm=32),
+        truehd.AtmosConfig(mix_level=-1),
+    ):
+        config = truehd.EncoderConfig(channels=8, atmos=bad)
+        assert truehd.Encoder.refusal_reason(config) != ""
+        with pytest.raises(ac3.TruehdEncodeError):
+            truehd.Encoder.create(config)

@@ -533,7 +533,7 @@ The message is the text of `iclforge::ac4::describe()`, or the reason of the ref
 
 ## TrueHD and MLP
 
-`iclforge.truehd` has the lossless decoder for TrueHD and MLP, and the encoder for TrueHD. It also gives the length, the timing and the seek points of a stream. The PCM is an `int32` array with the shape `(samples, channels)`. Each value has 24 bits, and those of a 16-bit stream are multiples of 256. The channels have the sequence of the stream, and `speakers` names them if the major sync does.
+`iclforge.truehd` has the lossless decoder for TrueHD and MLP, and the encoder. It also gives the length, the timing and the seek points of a stream. The PCM is an `int32` array with the shape `(samples, channels)`. Each value has 24 bits, and those of a 16-bit stream are multiples of 256. The channels have the sequence of the stream, and `speakers` names them if the major sync does.
 
 ```python
 import iclforge as ac3
@@ -559,7 +559,7 @@ frame = joined.pcm[scan.sample_at_seconds(90.0) - scan.unit_start_sample(restart
 
 **`scan(data, restart_spacing=256)`** reads the stream one time. A decoder can start only at a unit with a major sync. The scan keeps these units at a distance of `restart_spacing` or more, and 0 or 1 keeps all of them. `restart_for_sample()` gives the last one at or before a sample. `samples` does not include the padding at the end.
 
-An error raises `TruehdError`, which is a `ValueError`, with the type in `.kind` (`truehd.ErrorKind`). The module does not have the Atmos objects or the metadata edits.
+An error raises `TruehdError`, which is a `ValueError`, with the type in `.kind` (`truehd.ErrorKind`).
 
 ### Encoding TrueHD
 
@@ -577,8 +577,43 @@ open("film.thd", "wb").write(b"".join(unit.data for unit in units))
 - `has_major_sync` is true for a unit where a decoder can start. A container needs this value.
 - With `verify=True`, the library decodes each unit and compares it with the input. `stats` gives the numbers for the stream.
 - `Encoder.refusal_reason(config)` tells you why `create()` refuses a configuration.
+- For MLP, use `kind="mlp"`, with a maximum of 6 channels. MLP has no marker for the end, so the zeros that fill the last unit stay in the stream.
 
 An error raises `TruehdEncodeError`, which is a `TruehdError`, with the type in `.kind` (`truehd.EncodeErrorKind`). After `kBadInput`, you can continue. After a different error, make a new encoder. [TrueHD and MLP](truehd.md) describes the options.
+
+### TrueHD Atmos
+
+With `EncoderConfig.atmos`, the encoder also writes a substream of up to 16 object channels. If `lfe` is true, the first of them is the LFE.
+
+```python
+config = ac3.truehd.EncoderConfig(channels=8, atmos=ac3.truehd.AtmosConfig(channels=12))
+encoder = ac3.truehd.Encoder.create(config)     # encoder.input_channels is 20: 7.1, then the objects
+
+placements = [ac3.ObjectPlacement(position=ac3.Position(x=0.5, y=0.0, z=0.0))] * encoder.dynamic_objects
+encoder.place_objects(placements)               # from the next sample on
+units = encoder.encode(pcm)
+
+objects = ac3.truehd.decode(stream, presentation=ac3.truehd.Presentation.kAll)
+for update in objects.object_metadata.updates:
+    print(update.sample, update.ramp, update.objects[0].position.x)
+```
+
+- With `ObjectLayout.kBedMatrices`, the input has only the object channels, and the encoder makes the other presentations from them.
+- `place_objects()` takes one placement for each object channel except the LFE. The objects stay there until the next call.
+- `object_metadata` has the names of the bed channels, and the position, the gain and the time of each object. A `DecodedUnit` has it for one unit.
+- With `max_shape_bits` more than 0, the objects are not lossless if the bit rate is too small. `stats.shaped_intervals` gives the number of these intervals.
+
+### Metadata of a TrueHD stream
+
+`probe(stream).channel_meaning` gives the levels and the controls of each presentation. The encoder writes the values in `EncoderConfig.channel_meaning`. `edit_channel_meaning()` changes a complete stream, and the audio stays the same:
+
+```python
+edit = ac3.truehd.ChannelMeaningEdit(sixch_dialogue_norm=24)
+edited, summary = ac3.truehd.edit_channel_meaning(stream, edit)
+print(summary.changed, "of", summary.major_syncs)
+```
+
+A field that is `None` stays as it is.
 
 ## What isn't exposed
 
