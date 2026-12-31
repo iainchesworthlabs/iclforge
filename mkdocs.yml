@@ -126,6 +126,7 @@ nav:
   - Performance & quality:
       - Overview: performance-quality.md
       - Performance trend: performance-trend.md
+      - Player performance: player-performance.md
       - TrueHD against FFmpeg and DEE: truehd-comparison.md
       - Quality trend: quality-trend.md
       - Tool comparison trend: tool-comparison-trend.md

@@ -10,10 +10,10 @@
 opens each stream in a new Hearth window. The two read the memory and the processor time of the
 process once a second, and leave the first seconds out of the figures (--warmup). `window` also
 reads the time of each frame that Qt Quick draws. `delay` (Linux with a PulseAudio or PipeWire
-server, and an X display with xdotool) plays a stream in Hearth, operates mute, pause and play, and
-finds each change in the sound that comes out of the monitor SOURCE of the output. `android`
-reads the memory and the frame times of the app that is open on a device or an emulator; start the
-stream yourself.
+server, and an X display with xdotool) plays a stream in Hearth, operates the volume, pause and
+play, and finds each change in the sound that comes out of the monitor SOURCE of the output.
+`android` reads the memory and the frame times of the app that is open on a device or an emulator;
+start the stream yourself.
 
 Hearth opens with settings of its own for the measurement: a temporary directory on Linux, and on
 Windows the registry key, which this saves first and puts back at the end. Close Hearth first,
@@ -516,8 +516,8 @@ def measure_delay(args: argparse.Namespace, stream: Path) -> dict[str, Any]:
 
     figures: dict[str, list[float]] = {
         "start": [],
-        "mute": [],
-        "unmute": [],
+        "quieter": [],
+        "louder": [],
         "pause": [],
         "play": [],
     }
@@ -528,29 +528,33 @@ def measure_delay(args: argparse.Namespace, stream: Path) -> dict[str, Any]:
         try:
             wait_for(lambda: bool(listener.levels) and listener.levels[-1][1] > 1e-3, 30, "sound")
             started = first_change(listener.levels, opened, 1e-2, down=False)
-            window = xdotool("search", "--name", "^Hearth$").splitlines()[0]
+            window = xdotool(
+                "search", "--sync", "--onlyvisible", "--name", "^Hearth$"
+            ).splitlines()[0]
             _, x_text, y_text, w_text, h_text, *_ = [
                 part.partition("=")[2]
                 for part in xdotool("getwindowgeometry", "--shell", window).splitlines()
             ]
             x, y, width, height = int(x_text), int(y_text), int(w_text), int(h_text)
-            # The transport bar is 48 high at the foot of the window, whatever its size: the speaker
-            # button (mute) is 225 from its right edge, and play or pause 79 from its left.
-            mute = (x + width - 225, y + height - 24)
+            # The transport bar is 48 high at the foot of the window. The volume slider is from 198
+            # to 90 from its right edge, and play or pause is 79 from its left.
+            quiet = (x + width - 195, y + height - 24)
+            loudest = (x + width - 91, y + height - 24)
             pause = (x + 79, y + height - 24)
 
             def click(at: tuple[int, int]) -> float:
                 xdotool("mousemove", str(at[0]), str(at[1]))
                 time.sleep(0.2)
+                before = time.monotonic()
                 xdotool("click", "1")
-                return time.monotonic()
+                return before
 
             time.sleep(4)  # the queue ahead of the device fills
             for _ in range(args.repeats):
                 loud = statistics.median(level for _, level in listener.levels[-100:])
                 for name, at, down in (
-                    ("mute", mute, True),
-                    ("unmute", mute, False),
+                    ("quieter", quiet, True),
+                    ("louder", loudest, False),
                     ("pause", pause, True),
                     ("play", pause, False),
                 ):
@@ -701,7 +705,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.command
         ]
         rows = [measure(args, stream) for stream in args.streams]
-    print(f"{platform.system()} {platform.machine()}, {os.cpu_count()} logical processors\n")
+    if args.command != "android":
+        print(f"{platform.system()} {platform.machine()}, {os.cpu_count()} logical processors\n")
     print(table(rows))
     if args.json:
         args.json.write_text(json.dumps({"command": args.command, "rows": rows}, indent=1) + "\n")
