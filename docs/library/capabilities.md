@@ -109,7 +109,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | Other bytes before the first major sync | Ignored (a maximum of 64 KiB), with a warning | Two streams with such bytes |
 | Heavy DRC in the restart header | Not read | The specification does not put it there |
 | Encoder: 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits, FIR prediction, matrices, extra data, self-check | Written (`forge truehd-encode`, `iclforge_truehd_encoder_*`) | FFmpeg, sample for sample (43 cases and a fuzz test) |
-| Encoder: MLP, 1 to 6 channels in one substream, 44.1 to 192 kHz, 16, 20 and 24 bits | Written (`forge truehd-encode` with a `.mlp` output, C++ library). The C API does not write it. | FFmpeg, sample for sample (11 cases) |
+| Encoder: MLP, 1 to 6 channels in one substream, 44.1 to 192 kHz, 16, 20 and 24 bits | Written (`forge truehd-encode` with a `.mlp` output, C++ library, C API and the bindings) | FFmpeg, sample for sample (11 cases) |
 | Encoder: the presentations with 2 and 6 channels as downmixes (`DownmixMode::kStandard`) | Written | FFmpeg for the full presentation. There is no reference for the downmix. |
 | Encoder: IIR filter, LSB bypass, negative output shift, heavy DRC, noise | Refused with a reason | No reference |
 | Containers: MP4, Matroska, MPEG-TS (Blu-ray), IEC 61937 MAT | Written and read | FFmpeg, bit for bit. There is no reference to read MAT. |
