@@ -105,7 +105,8 @@ class WasmTest(unittest.TestCase):
         contents["wasm_truehd_demo/iclforge_truehd.wasm"] = os.urandom(MIB)
         code, out = self.run_wasm(contents)
         self.assertEqual(code, 1)
-        self.assertIn("over its limit of 240 KiB", out)
+        limit = sizes.WASM_LIMITS_KIB["wasm_truehd_demo/iclforge_truehd.wasm"]
+        self.assertIn(f"over its limit of {limit} KiB", out)
 
     def test_a_missing_module_fails(self):
         code, out = self.run_wasm({})
