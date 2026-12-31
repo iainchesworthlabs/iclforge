@@ -409,12 +409,6 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
-      # Unconditional - not folded into the GPG-gated step below the way it used to be.
-      # GPG signing is optional (docs/releasing.md#provisioning-the-gpg-signing-key), but
-      # manifest-bump.yml (manifest bump automation) cross-checks the Homebrew cask's and winget's
-      # digests against this file for every release, signed or not; gating it on a key
-      # that may not be provisioned would silently break that cross-check instead of the
-      # digests it protects.
       # A size jump is information for the maintainer, never a reason to stop a release that is
       # built and checked, so neither the script nor a failed lookup fails the job.
       - name: Compare the download sizes with the last release
@@ -429,6 +423,12 @@ jobs:
           python3 tools/ci/check_download_sizes.py release \
             --dir release-artifacts --previous "${RUNNER_TEMP}/previous-release.json"
 
+      # Unconditional - not folded into the GPG-gated step below the way it used to be.
+      # GPG signing is optional (docs/releasing.md#provisioning-the-gpg-signing-key), but
+      # manifest-bump.yml (manifest bump automation) cross-checks the Homebrew cask's and winget's
+      # digests against this file for every release, signed or not; gating it on a key
+      # that may not be provisioned would silently break that cross-check instead of the
+      # digests it protects.
       - name: Generate SHA512SUMS
         shell: bash
         run: |
