@@ -16,6 +16,7 @@ Usage:
   forge atmos-encode  <in.wav> <out.ec3|out.ac4|out.mp4> [bitrate_kbps] [objects] [paths.txt] (Makes each source channel an object. A scene file is optional, in the same formats as for atmos-path. It moves the objects that it names, and the others keep their default positions. With codec=ac4, the output is AC-4 objects (A-JOC, or coding=direct) in a raw stream or an MP4 file.)
   forge atmos-adm     <in.adm.wav> <out.ec3|out.ac4> [bitrate_kbps] [programme_id] (UNAVAILABLE HERE)
   forge atmos-iab     <in.iab|in.mxf> <out.ec3|out.ac4> [bitrate_kbps] (UNAVAILABLE HERE)
+  forge imf-package   <in.iab|in.mxf> <out_dir>               (Makes an IMF package around an Immersive Audio Bitstream. It writes an IMF IAB track file (SMPTE ST 2067-201) from a .iab file, or copies an MXF track file as it is. Beside it, it writes the composition playlist (CPL), the packing list (PKL) and ASSETMAP.xml. With imf-base=, the CPL is a new version of a composition that has pictures.)
   forge atmos-cbi     <in.wav> <out.ec3> [bitrate_kbps] [layout] (Encodes a channel-based immersive bed to E-AC-3 with JOC, with no dynamic objects (program.bed != 0). This is the shape of --input-format cbi_wav of Dolby's dee_ddpjoc_encoder. The layout is 5.1.4, 7.1.4 or 9.1.6 (default: from the number of channels in the file).)
   forge lyrics-to-lrc <in.lrc|in.srt|in.ass|in.kar> <out.lrc> (Writes a lyrics file as UTF-8 LRC, which each player can read. It keeps the singers of a duet, the word times and the gaps between cues. lyrics-encoding=<page> reads a file in a code page (windows-1252, shift-jis, gbk, ...). It never replaces the file that it reads, and it replaces a different file only with overwrite=1.)
   forge strip-objects <in.ec3> <out.ec3>                      (removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical bed)
@@ -578,6 +579,44 @@ forge atmos-iab master.iab out.ac4 256 codec=ac4 coding=direct
 If there is an error, the command prints the cause. The cause can be a bit stream or MXF error (`iclforge::iab::IabError`). It can also be an error in the conversion (`iclforge::adm::BridgeError`), such as a reserved `ChannelID` of Table 19, or missing audio essence.
 
 For the parser and the conversion, see [IAB reading](../../library/iab.md) and [ADM → Atmos bridging](../../library/adm-bridge.md#bridging-iab). For a small example program that does the same, see [`examples/encode_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_iab.cpp).
+
+### IMF packages
+
+`imf-package` makes an Interoperable Master Package (IMP) around an Immersive Audio Bitstream (SMPTE ST 2098-2). It writes these files in the directory that you name:
+
+- the IMF IAB Track File (SMPTE ST 2067-201). From an `.iab` file, the command writes this MXF file. It copies an MXF file with no change.
+- the Composition Playlist (CPL), the Packing List (PKL) and `ASSETMAP.xml`.
+
+```bash
+forge imf-package feature.iab feature_imp "imf-title=My Feature" imf-language=en imf-kind=feature
+```
+
+**An IMF composition must have pictures,** and Forge does not write pictures. If you have a composition with pictures, give its CPL. The command then writes a new version of that composition with the IAB track:
+
+```bash
+forge imf-package feature.iab feature_atmos imf-base=original/CPL_original.xml
+```
+
+The new package has only the CPL and the IAB track. Send it together with the original package, because the pictures stay there. The IAB must have the same length as the pictures. Without `imf-base=`, the CPL has the IAB track only, and the command tells you this.
+
+| Option | What it sets |
+|---|---|
+| `imf-title=` | The title of the composition. The default is the title in the MXF file, or the name of the file |
+| `imf-base=` | The CPL of a composition with pictures |
+| `imf-language=` | The spoken language, as a BCP 47 tag. You can repeat it |
+| `imf-kind=` | The kind of the content, for example `feature`, `episode` or `trailer` |
+| `imf-app=` | The URI of an IMF application that the composition conforms to. You can repeat it |
+| `imf-issuer=` | Who issues the package. The default is `iclforge` |
+
+`imf-language=`, `imf-kind=` and `imf-app=` do not go with `imf-base=`, because the original composition has its own values.
+
+The command refuses these inputs:
+
+- a directory that has an `ASSETMAP.xml`
+- audio that ST 2067-201 does not permit, for example 16-bit or lossless (DLC) audio
+- a file name with a space or other special characters. ST 429-9 permits only a-z, A-Z, 0-9, `-`, `_` and `.`.
+
+This command needs a build with `-DICLFORGE_BUILD_IAB=ON`, which is the default. See [IAB: writing an IMF package](../../library/iab.md#writing-an-imf-package).
 
 ### Object-layer strip
 

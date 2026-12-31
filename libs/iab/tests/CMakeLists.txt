@@ -4,6 +4,7 @@ iclforge_add_test_binary(iclforge-iab-tests PROJECT iab SOURCES
     test_ac3iab_truncation.cpp
     test_dlc.cpp
     test_iab_writer.cpp
+    test_imf_package.cpp
     test_mxf_reader.cpp
     test_mxf_writer.cpp)
 

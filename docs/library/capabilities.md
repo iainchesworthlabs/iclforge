@@ -216,7 +216,7 @@ In `iclforge::containers::iamf` ([IAMF](iamf.md)):
 
 | Component | Function |
 |---|---|
-| `iclforge::iab` | Reads and writes the Immersive Audio Bitstream (SMPTE ST 2098-2), as `.iab` or in an MXF track file (ST 2067-201). This includes the lossless DLC audio. It is on by default ([IAB reading](iab.md)). |
+| `iclforge::iab` | Reads and writes the Immersive Audio Bitstream (SMPTE ST 2098-2), as `.iab` or in an MXF track file (ST 2067-201). This includes the lossless DLC audio. It also writes the IMF package around the track file (CPL, PKL and Asset Map). It is on by default ([IAB reading](iab.md)). |
 | `iclforge::adm` | Reads and writes BW64 and RF64 with the Audio Definition Model (ITU-R BS.2088-1, BS.2076-2). It changes the beds and objects into the input of `iclforge::ac3::oba::AtmosEncoder`, and lists what it cannot keep (`forge atmos-adm`, [ADM bridging](adm-bridge.md)). It is off by default (`-DICLFORGE_BUILD_ADM=ON`), because it needs Boost, libbw64 and libadm. |
 
 **Audio devices** (`iclforge::audio`):

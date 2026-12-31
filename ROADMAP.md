@@ -140,7 +140,7 @@ A release has these functions, but some work remains.
 | Subject | What remains |
 |---|---|
 | **IAMF** (was IM3) | Nothing is planned. The module does not encode or decode Opus, AAC-LC and FLAC, and does not encrypt its output. It also does not render or mix, because the standard gives this work to the Open Audio Renderer. |
-| **IAB** (was IM1) | A full IMF package (IMP). The library writes the track file, and Photon found no error in it. It writes no CPL, PKL or ASSETMAP. |
+| **IAB** (was IM1) | A check of an IMF package by a commercial IMF tool, and of `imf-base=` with a real package that has pictures. Netflix Photon found no error in the packages ([Validation](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/verification.md#imf-packages)). |
 | **Object signing of E-AC-3** | Nothing is planned. The project does not supply a key. See [Object signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/concepts/object-signing.md#decode-modes). |
 | **AC-4 content signing** | The open questions at the top of `libs/ac4/ERRATA.md`. The code does not have a second entry, revocation and other digests, and it refuses an MP4 file. The project does not supply a key or a certificate. TrueHD does not have this function. See [Signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/signing.md#ac-4-content-signing). |
 | **Dolby reference content** | See the list below. |

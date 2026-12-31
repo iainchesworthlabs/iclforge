@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 171> kOptionTokens{{
+constexpr std::array<OptionToken, 177> kOptionTokens{{
     {"couple", "use channel coupling in each encode of this command"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -318,6 +318,12 @@ constexpr std::array<OptionToken, 171> kOptionTokens{{
      "encode/eac3-encode/ac4-encode/lyrics-to-lrc: the code page of a lyrics file that is not "
      "UTF-8 or UTF-16 (windows-1252, shift-jis, gbk, big5, ...)"},
     {"overwrite=", "lyrics-to-lrc: 1 replaces the output file if there is one"},
+    {"imf-title=", "imf-package: the title of the composition"},
+    {"imf-base=", "imf-package: a CPL that has pictures, to add the IAB track to"},
+    {"imf-language=", "imf-package: the spoken language, a BCP 47 tag; repeat it for more"},
+    {"imf-kind=", "imf-package: the kind of content (feature, episode, trailer, test, ...)"},
+    {"imf-app=", "imf-package: an application identifier (a URI); repeat it for more"},
+    {"imf-issuer=", "imf-package: who issues the package"},
     {"map=",
      "the destination of each source channel. For truehd-encode, use TrueHD channel names, for "
      "example 0.0:L,0.1:R,1.0:C,2.0:LFE,2.1:Ls,2.2:Rs."},
@@ -1493,6 +1499,27 @@ void print_option_blocks(std::uint32_t mask) {
         fmt::println("                    they are.");
         fmt::println("  overwrite=1       replaces the output file if there is one. The command never");
         fmt::println("                    writes over its input.");
+    }
+    if ((mask & topic::kImfPackage) != 0) {
+        fmt::println("");
+        fmt::println("imf-package options (imf-package; any order, after the positional arguments):");
+        fmt::println("  imf-title=<text>  the title of the composition. The default is the title in");
+        fmt::println("                    the MXF file, or the name of the file.");
+        fmt::println("  imf-base=<cpl.xml>");
+        fmt::println("                    makes a new version of a composition that has pictures, with");
+        fmt::println("                    the IAB track added. The IAB must be as long as the pictures.");
+        fmt::println("                    The pictures stay in their own package. An IMF composition");
+        fmt::println("                    must have pictures. Without this option, the CPL has the IAB");
+        fmt::println("                    track only.");
+        fmt::println("  imf-language=<tag>");
+        fmt::println("                    the spoken language, a BCP 47 tag. Repeat it for more.");
+        fmt::println("  imf-kind=<kind>   feature, episode, trailer, teaser, short, test, documentary");
+        fmt::println("                    or a different kind of SMPTE ST 2067-3");
+        fmt::println("  imf-app=<uri>     an application that the composition conforms to. Repeat it");
+        fmt::println("                    for more.");
+        fmt::println("  imf-issuer=<text> who issues the package (default: iclforge)");
+        fmt::println("  imf-kind=, imf-language= and imf-app= do not go with imf-base=, because the base");
+        fmt::println("  has its own.");
     }
     if ((mask & topic::kProbe) != 0) {
         fmt::println("");

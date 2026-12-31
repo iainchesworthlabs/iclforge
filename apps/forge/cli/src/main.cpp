@@ -32,6 +32,7 @@
 #include "commands/synth.hpp"
 #include "commands/truehd.hpp"
 #include "exit_codes.hpp"
+#include "imf/imf_package.hpp"
 #include "platform/console_encoding.hpp"
 #include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
@@ -152,7 +153,10 @@ struct Args {
 // same way regardless: adm/atmos_adm.hpp's forge_cli::adm_capability(), backed by exactly one of
 // adm/enabled/atmos_adm.cpp or adm/disabled/atmos_adm.cpp (see run_atmos_adm's own comment for
 // why a CMake-selected file, not a preprocessor conditional, decides this).
-enum class Needs : std::uint8_t { kNothing, kCapture, kPassthrough, kMonitor, kSpatial, kAdm };
+//
+// kIab ('imf-package') asks the same of iclforge::iab (ICLFORGE_BUILD_IAB, default ON), through
+// imf/{enabled,disabled}/imf_package.cpp.
+enum class Needs : std::uint8_t { kNothing, kCapture, kPassthrough, kMonitor, kSpatial, kAdm, kIab };
 
 // The unmet requirement, or nullptr when this build/platform can satisfy it.
 //
@@ -176,6 +180,10 @@ const iclforge::audio::Capability* unmet(Needs needs) {
         case Needs::kAdm: {
             const auto& adm = forge_cli::adm_capability();
             return adm.available ? nullptr : &adm;
+        }
+        case Needs::kIab: {
+            const auto& iab = forge_cli::iab_capability();
+            return iab.available ? nullptr : &iab;
         }
     }
     return nullptr;
@@ -219,13 +227,13 @@ int run_words(const std::vector<std::string>& words) {
     return run_main(static_cast<int>(pointers.size()), pointers.data());
 }
 
-// 48 commands, always - including atmos-adm and atmos-iab, whether or not ICLFORGE_BUILD_ADM
+// Every command, always - including atmos-adm and atmos-iab, whether or not ICLFORGE_BUILD_ADM
 // linked iclforge::adm into this particular build (see Needs::kAdm/unmet()
 // above and run_atmos_adm's own comment): a command this build cannot run is listed with Needs
 // gating it, never sized out of the table entirely - the identical "listed, not hidden" treatment
 // kCapture/kPassthrough/kMonitor commands already get (see print_usage()'s own comment below on
 // why hiding would be a lie about a command that exists and would work elsewhere).
-constexpr std::array<Command, 50> kCommands{{
+constexpr std::array<Command, 51> kCommands{{
     {"silence", 2, "<out.ac3|out.thd> [seconds] [bitrate_kbps]", "", topic::kNone,
      Needs::kNothing,
      [](const Args& x) {
@@ -302,6 +310,23 @@ constexpr std::array<Command, 50> kCommands{{
      topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kAdm,
      [](const Args& x) { return run_atmos_iab(x.str(1), x.str(2), x.u32(3, 448), x.meta); }},
+    {"imf-package", 3, "<in.iab|in.mxf> <out_dir>",
+     "Makes an IMF package around an Immersive Audio Bitstream. It writes an IMF IAB track file "
+     "(SMPTE ST 2067-201) from a .iab file, or copies an MXF track file as it is. Beside it, it "
+     "writes the composition playlist (CPL), the packing list (PKL) and ASSETMAP.xml. With "
+     "imf-base=, the CPL is a new version of a composition that has pictures.",
+     topic::kImfPackage,
+     Needs::kIab,
+     [](const Args& x) {
+         return run_imf_package({.input = std::string(x.str(1)),
+                                 .directory = std::string(x.str(2)),
+                                 .title = x.meta.imf_title,
+                                 .base_cpl = x.meta.imf_base_cpl,
+                                 .kind = x.meta.imf_kind,
+                                 .issuer = x.meta.imf_issuer,
+                                 .languages = x.meta.imf_languages,
+                                 .applications = x.meta.imf_applications});
+     }},
     {"atmos-cbi", 3, "<in.wav> <out.ec3> [bitrate_kbps] [layout]",
      "Encodes a channel-based immersive bed to E-AC-3 with JOC, with no dynamic objects "
      "(program.bed != 0). This is the shape of --input-format cbi_wav of Dolby's "

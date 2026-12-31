@@ -3244,6 +3244,31 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             out.lyrics_path = std::string{value};
             continue;
         }
+        if (key.starts_with("imf-")) {
+            const auto which = key.substr(4);
+            const bool several = which == "language" || which == "app";
+            std::string* const one = which == "title"    ? &out.imf_title
+                                     : which == "base"   ? &out.imf_base_cpl
+                                     : which == "kind"   ? &out.imf_kind
+                                     : which == "issuer" ? &out.imf_issuer
+                                                         : nullptr;
+            if (one != nullptr || several) {
+                if (command != "imf-package") {
+                    fmt::println(stderr, "error: {}= goes with imf-package", key);
+                    return false;
+                }
+                if (value.empty()) {
+                    fmt::println(stderr, "error: {}= needs a value", key);
+                    return false;
+                }
+                if (one != nullptr) {
+                    *one = std::string{value};
+                } else {
+                    (which == "app" ? out.imf_applications : out.imf_languages).emplace_back(value);
+                }
+                continue;
+            }
+        }
         if (key == "overwrite") {
             if (command != "lyrics-to-lrc") {
                 fmt::println(stderr, "error: overwrite= goes with lyrics-to-lrc");

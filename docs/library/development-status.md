@@ -250,6 +250,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | More than 15 bed channels and objects besides the LFE | 🟢 | High | Important | `reduce_objects` (`iclforge/objects/reduce.hpp`) mixes a maximum of 128 into the 15 that TS 103 420 §8.3.2.2 permits with the LFE. `forge atmos-iab`, `atmos-adm` and `truehd-atmos` use it, also for ADM. We did not compare it with the reduction of a different tool |
 | **Writer** | IAB encode | 🟢 | Low | Nice-to-have | `write_iaframe` and `write_iabitstream`, with `encode_dlc` for lossless audio |
 | | MXF Track File write (ST 2067-201) | 🟢 | Low | Nice-to-have | `write_mxf_iab`. It refuses what ST 2067-201 does not permit. FFmpeg and Netflix Photon 5.1.0-rc.3 found no error ([Validation](../verification.md#imf-iab-track-files)) |
+| | IMF package: CPL, PKL and Asset Map (ST 2067-3, ST 2067-2, ST 429-9) | 🟢 | Low | Nice-to-have | `write_imf_package` and `forge imf-package`. It can add the IAB track to a composition that has pictures. The schemas of SMPTE and Photon 5.0.1 found no error ([Validation](../verification.md#imf-packages)) |
 
 ---
 
@@ -394,7 +395,7 @@ This is a list of only the **open** items (🟡 or 🔴) for each standard. The 
 | §5.5, §10, zone control | OAMD has only the six presets of TS 103 420 Table 20 | 🟡🔵 |
 | §10.3.5 Table 19 | The positions of channels without a bed label come from the text of ST 2098-5 Annex B, because no document gives coordinates | 🟡🔵 |
 | §10.3.10, §10.5.9, §10.5.18 | Decorrelation and snap tolerance have no OAMD field | 🔴🔵 |
-| Writer | No IMF packager put a file in an IMP. This project writes no CPL, PKL or ASSETMAP | 🟡🔵 |
+| IMF package | No commercial IMF tool read a package, and no package with real pictures was available for `base_cpl` | 🟡🔵 |
 
 ### ITU-R BS.2076 / BS.2088 (ADM / BW64)
 

@@ -148,7 +148,7 @@ We examined a `struct_size` field, as in Vulkan, and did not select it. It adds 
 
 An installed module that is on by default can be outside the promise of `v1.0.0`. A new module starts as Experimental, and a decision on this page is necessary to change that. These modules are Experimental now:
 
-- **`iclforge::iab`** (`ICLFORGE_BUILD_IAB`), the reader and writer for SMPTE ST 2098-2. `forge atmos-iab` uses it through `iclforge::adm`, and the GUI does not. It now also writes the bitstream and the MXF Track File ([Header map](header-map.md)), and we continue to add to its model.
+- **`iclforge::iab`** (`ICLFORGE_BUILD_IAB`), the reader and writer for SMPTE ST 2098-2. `forge atmos-iab` uses it through `iclforge::adm`, and the GUI does not. It writes the bitstream, the MXF track file and, new in this version, the IMF package ([Header map](header-map.md)). We continue to add to its model.
 - **`iclforge::truehd`** (`ICLFORGE_BUILD_TRUEHD`), and the `iclforge_truehd_*` functions of the C API. For the full interoperability tests (`IM6`), we need MLP and FBA material that is not public.
 - **`iclforge::ac4`**, with its inspector, decoder and encoder ([AC-4](ac4.md)). We made its interface for channels, and then added fields for the immersive layouts, core decoding and objects. The code that the decoder and the encoder share has private headers, and thus no tier.
 - **`iclforge::render`**, which started in the ESP32 player, and is now also in the desktop player. Its speaker management is new.
