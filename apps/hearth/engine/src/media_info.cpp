@@ -4,9 +4,11 @@
 #include <cmath>
 #include <fmt/format.h>
 #include <memory>
+#include <numeric>
 #include <span>
 #include <utility>
 
+#include "coded_stream.hpp"
 #include "iclforge/ac3/analysis/levels.hpp"
 #include "iclforge/ac3/decoder/decoder.hpp"
 #include "iclforge/sendspin/json.hpp"
@@ -20,6 +22,29 @@
 namespace iclforge::hearth {
 
 namespace {
+
+// How much of a stream is looked at to tell TrueHD, whose sync word is not at its start.
+constexpr std::size_t kSniffBytes = 64 * 1024;
+
+// Bytes that an item holds, read as a source: they outlive it, and are not copied.
+class HeldBytes final : public ByteSource {
+   public:
+    explicit HeldBytes(std::span<const std::byte> bytes) : bytes_(bytes) {}
+
+    [[nodiscard]] std::uint64_t size() const override { return bytes_.size(); }
+    [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::byte> out) override {
+        if (offset >= bytes_.size()) {
+            return 0;
+        }
+        const auto from = bytes_.subspan(static_cast<std::size_t>(offset));
+        const std::size_t count = std::min(from.size(), out.size());
+        std::ranges::copy(from.first(count), out.begin());
+        return count;
+    }
+
+   private:
+    std::span<const std::byte> bytes_;
+};
 
 // TS 103 190 Annex G's sync words, 0xAC40 and 0xAC41 (the second with a CRC):
 // what tells an AC-4 stream from an AC-3 or E-AC-3 one, whose 0x0B77 no AC-4
@@ -764,13 +789,13 @@ MediaInfo describe_media(const std::string& path, const LoadedItem& loaded) {
     info.skip_samples = loaded.skip_samples;
     info.play_samples = loaded.play_samples;
     info.note = loaded.note;
-    const std::span<const std::byte> bytes{loaded.bytes};
+    // A source is read by offset and is this thread's own: the loader gave it for this call.
+    const std::shared_ptr<ByteSource> source =
+        loaded.source ? loaded.source : std::make_shared<HeldBytes>(loaded.bytes);
+    apps::StreamWindow stream{source};
 
-    if (loaded.source || loaded.truehd || apps::looks_like_truehd(bytes)) {
-        // One pass over the stream, as the session makes of it. A source is read by offset and is
-        // this thread's own: the loader gave it for this call.
-        std::shared_ptr<ByteSource> source =
-            loaded.source ? loaded.source : std::make_shared<MemoryByteSource>(loaded.bytes);
+    if (loaded.truehd || apps::looks_like_truehd(stream.view(0, kSniffBytes))) {
+        // One pass over the stream, as the session makes of it.
         auto index = index_truehd(*source);
         if (!index) {
             info.error = fmt::format("The stream could not be read: {}.", index.error());
@@ -789,9 +814,15 @@ MediaInfo describe_media(const std::string& path, const LoadedItem& loaded) {
         return info;
     }
 
-    if (is_ac4(bytes)) {
+    if (is_ac4(stream.view(0, 2))) {
         info.codec = MediaCodec::kAc4;
-        auto summary = apps::probe_json::summarize_ac4(bytes);
+        // On the heap: a decoder's state is more than a stack frame should carry.
+        const auto summarizer = std::make_unique<apps::probe_json::Ac4Summarizer>();
+        const apps::Ac4Walk walk = apps::walk_ac4(
+            stream,
+            [&summarizer](const apps::CodedUnit&, std::span<const std::byte>,
+                          const iclforge::ac4::SyncFrame& frame) { summarizer->add(frame); });
+        auto summary = summarizer->finish(walk.stopped_at, walk.tail);
         if (summary.first_frame) {
             const iclforge::ac4::Toc& toc = summary.first_frame->toc;
             info.sample_rate = static_cast<std::uint32_t>(toc.sample_rate_hz);
@@ -809,25 +840,30 @@ MediaInfo describe_media(const std::string& path, const LoadedItem& loaded) {
         return info;
     }
 
-    const auto scanned = ac3::io::scan(bytes);
-    if (!scanned) {
-        info.error = fmt::format("The stream could not be read: {}.", ac3::io::describe(scanned.error()));
+    const auto index = apps::index_ac3(stream);
+    if (!index) {
+        info.error =
+            fmt::format("The stream could not be read: {}.", ac3::io::describe(index.error()));
         return info;
     }
+    const ac3::io::ScannedStream* const scanned = &index->stream;
     info.codec = codec_of(scanned->kind);
     info.sample_rate = sample_rate_hz(scanned->sample_rate);
-    info.stream_samples = ac3::io::stream_duration_samples(*scanned);
-    for (const ac3::io::ScannedProgramme& programme : scanned->programmes) {
-        info.programmes.push_back(MediaProgramme{
-            .substreamid = programme.substreamid,
-            .acmod = programme.acmod,
-            .lfe = programme.lfe,
-            .channels = programme.channels,
-            .bsid = programme.bsid,
-            .bsmod = programme.bsmod,
-            .substreams_per_unit = programme.substreams_per_unit,
-            .complexity_index = programme.oba_complexity_index,
-            .access_units = programme.access_units.size()});
+    const apps::ProgrammeUnits& lead = index->programmes.front();
+    info.stream_samples =
+        std::accumulate(lead.samples.begin(), lead.samples.end(), std::uint64_t{0});
+    for (std::size_t i = 0; i < scanned->programmes.size(); ++i) {
+        const ac3::io::ScannedProgramme& programme = scanned->programmes[i];
+        info.programmes.push_back(
+            MediaProgramme{.substreamid = programme.substreamid,
+                           .acmod = programme.acmod,
+                           .lfe = programme.lfe,
+                           .channels = programme.channels,
+                           .bsid = programme.bsid,
+                           .bsmod = programme.bsmod,
+                           .substreams_per_unit = programme.substreams_per_unit,
+                           .complexity_index = programme.oba_complexity_index,
+                           .access_units = index->programmes[i].units.size()});
     }
     info.associated_services = scanned->associated_substreams;
     info.channel_map = scanned->channel_map;
@@ -855,17 +891,15 @@ MediaInfo describe_media(const std::string& path, const LoadedItem& loaded) {
         }
     };
     ac3::io::Prober prober{std::move(options)};
-    for (std::size_t index = 0; index < scanned->access_units.size(); ++index) {
-        if (const auto pushed = prober.push(scanned->access_units[index]); !pushed) {
-            info.error = fmt::format("Access unit {} could not be read: {}.", index,
+    for (std::size_t unit = 0; unit < lead.units.size(); ++unit) {
+        if (const auto pushed = prober.push(stream.view(lead.units[unit])); !pushed) {
+            info.error = fmt::format("Access unit {} could not be read: {}.", unit,
                                      ac3::io::describe(pushed.error()));
             break;
         }
     }
     info.probe = prober.report();
-    if (!scanned->access_units.empty()) {
-        info.bitstream = read_bitstream(scanned->access_units.front());
-    }
+    info.bitstream = read_bitstream(stream.view(lead.units.front()));
     return info;
 }
 

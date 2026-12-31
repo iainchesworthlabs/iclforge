@@ -113,13 +113,16 @@ struct StreamOptions {
 [[nodiscard]] StreamedTrack index_container_track(ByteSource& file, const CodecSet& codecs = {},
                                                   const StreamOptions& options = {});
 
-// The track's stream, to read from: where it lies in `file`, or its unpacked bytes.
+// The track's stream, to read from: where it lies in `file`, or its unpacked bytes. The bytes are
+// those that elementary_stream_from_bytes gives: an MP4's AC-4 samples are wrapped in sync frames
+// as they are read.
 [[nodiscard]] std::shared_ptr<ByteSource> track_source(std::shared_ptr<ByteSource> file,
                                                        StreamedTrack track);
 
-// The track's stream in memory, byte for byte what elementary_stream_from_bytes gives for the same
-// file (AC-4 samples wrapped in sync frames). For a track that is small enough to hold; a TrueHD
-// track is read through track_source instead.
+// The same stream in memory, for a track that is small enough to hold.
 [[nodiscard]] std::vector<std::byte> read_track_bytes(ByteSource& file, const StreamedTrack& track);
+
+// What keep_whole_frames() would leave out of the stream, read a window at a time.
+[[nodiscard]] CutEnds find_cut_ends(const std::shared_ptr<ByteSource>& source);
 
 }  // namespace iclforge::apps

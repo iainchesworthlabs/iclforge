@@ -1,4 +1,5 @@
 #include "ac4_stream.hpp"
+#include "coded_stream.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
 #include "iclforge/ac4/io/elementary.hpp"
 
@@ -44,28 +45,17 @@ std::span<const std::byte> raw_frame_of(std::span<const std::byte> sync_frame) {
     return scanned.frames.front().raw_ac4_frame;
 }
 
-std::expected<Ac4Units, std::string> read_ac4_units(std::span<const std::byte> bytes) {
-    const iclforge::ac4::ScanResult scanned = iclforge::ac4::scan(bytes);
-    if (scanned.frames.empty()) {
-        return std::unexpected(scanned.stopped_at
-                                   ? fmt::format("No AC-4 sync frame could be read: {}.",
-                                                 iclforge::ac4::describe(*scanned.stopped_at))
-                                   : std::string{"It holds no AC-4 sync frame."});
-    }
+std::expected<Ac4Units, std::string> read_ac4_units(apps::StreamWindow& stream) {
     Ac4Units units;
-    const std::size_t count = scanned.frames.size();
-    units.frames.reserve(count);
-    units.samples.reserve(count);
-    units.iframes.assign(count, false);
     std::optional<int> phase;
     std::optional<iclforge::ac4::Toc> last_toc;
-    for (std::size_t i = 0; i < count; ++i) {
-        const iclforge::ac4::SyncFrame& frame = scanned.frames[i];
+    std::string undefined;
+    const auto take = [&](const apps::CodedUnit& unit, std::span<const std::byte>,
+                          const iclforge::ac4::SyncFrame& frame) {
+        const std::size_t i = units.frames.size();
         // The whole frame: its raw_ac4_frame, and the CRC word after it.
-        const auto raw_end = static_cast<std::size_t>(frame.raw_ac4_frame.data() - bytes.data()) +
-                             frame.raw_ac4_frame.size();
-        const std::size_t end = raw_end + (frame.sync_word == 0xAC41 ? 2U : 0U);
-        units.frames.push_back(bytes.subspan(frame.offset, end - frame.offset));
+        units.frames.push_back(unit);
+        units.iframes.push_back(false);
 
         const std::expected<iclforge::ac4::RawFrame, iclforge::ac4::Error> parsed =
             iclforge::ac4::parse_raw_frame(frame.raw_ac4_frame);
@@ -74,17 +64,17 @@ std::expected<Ac4Units, std::string> read_ac4_units(std::span<const std::byte> b
             ++units.unread;
             phase = phase ? (*phase + 1) % kPhases : 0;
             units.samples.push_back(last_toc ? ac4_frame_samples(*last_toc, *phase) : 0);
-            continue;
+            return;
         }
         const iclforge::ac4::Toc& toc = parsed->toc;
         const int counter = toc.sequence_counter;
         phase = counter != 0 ? counter % kPhases : (phase ? (*phase + 1) % kPhases : 0);
         const std::uint32_t samples = ac4_frame_samples(toc, *phase);
-        if (samples == 0) {
-            return std::unexpected(fmt::format(
+        if (samples == 0 && undefined.empty()) {
+            undefined = fmt::format(
                 "Frame {} has a frame rate this decoder does not define (frame_rate_index "
                 "{} at {} Hz).",
-                i, toc.frame_rate_index, toc.sample_rate_hz));
+                i, toc.frame_rate_index, toc.sample_rate_hz);
         }
         if (units.sample_rate == 0) {
             units.sample_rate = static_cast<std::uint32_t>(toc.sample_rate_hz);
@@ -93,12 +83,22 @@ std::expected<Ac4Units, std::string> read_ac4_units(std::span<const std::byte> b
         units.samples.push_back(samples);
         units.iframes[i] = toc.b_iframe_global;
         last_toc = toc;
+    };
+    const apps::Ac4Walk walk = apps::walk_ac4(stream, take);
+    if (units.frames.empty()) {
+        return std::unexpected(walk.stopped_at
+                                   ? fmt::format("No AC-4 sync frame could be read: {}.",
+                                                 iclforge::ac4::describe(*walk.stopped_at))
+                                   : std::string{"It holds no AC-4 sync frame."});
+    }
+    if (!undefined.empty()) {
+        return std::unexpected(std::move(undefined));
     }
     if (units.sample_rate == 0) {
         return std::unexpected(std::string{"No AC-4 frame's table of contents could be read."});
     }
     // Frames before the first that read take its length.
-    for (std::size_t i = 0; i < count && units.samples[i] == 0; ++i) {
+    for (std::size_t i = 0; i < units.samples.size() && units.samples[i] == 0; ++i) {
         units.samples[i] = ac4_frame_samples(units.first.toc, 0);
     }
     return units;

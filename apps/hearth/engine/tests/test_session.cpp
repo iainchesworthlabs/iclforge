@@ -10,6 +10,8 @@
 #include <expected>
 #include <fstream>
 #include <iterator>
+#include <limits>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -430,4 +432,94 @@ TEST_CASE("session: an AC-3 karaoke stream is karaoke, as it was", "[hearth][ses
     };
     CHECK(opens_as_karaoke(ac3_stream(iclforge::ac3::meta::BitstreamMode::kVoiceOverOrKaraoke)));
     CHECK_FALSE(opens_as_karaoke(ac3_stream(iclforge::ac3::meta::BitstreamMode::kCompleteMain)));
+}
+
+namespace {
+
+// A file as a session reads one: what it was asked for, and a point past which it gives nothing, as
+// a file that something shortened does.
+class WatchedSource final : public iclforge::hearth::ByteSource {
+   public:
+    explicit WatchedSource(std::vector<std::byte> bytes) : bytes_(std::move(bytes)) {}
+
+    [[nodiscard]] std::uint64_t size() const override { return bytes_.size(); }
+    [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::byte> out) override {
+        largest = std::max(largest, out.size());
+        const std::uint64_t there = std::min<std::uint64_t>(bytes_.size(), ends_at);
+        if (offset >= there) {
+            return 0;
+        }
+        const auto count =
+            static_cast<std::size_t>(std::min<std::uint64_t>(out.size(), there - offset));
+        std::copy_n(bytes_.begin() + static_cast<std::ptrdiff_t>(offset), count, out.begin());
+        return count;
+    }
+
+    std::size_t largest = 0;
+    std::uint64_t ends_at = std::numeric_limits<std::uint64_t>::max();
+
+   private:
+    std::vector<std::byte> bytes_;
+};
+
+}  // namespace
+
+// Hearth held an item's whole stream until 1.0.0. It reads one from its file a window at a time.
+TEST_CASE("session: an E-AC-3 item is read a window at a time, and ends where its file does",
+          "[hearth][session][windows]") {
+    const std::vector<std::byte> once = joined(held_back_frames());
+    std::vector<std::byte> stream;
+    constexpr std::uint64_t kTimes = 200;
+    for (std::uint64_t i = 0; i < kTimes; ++i) {
+        stream.insert(stream.end(), once.begin(), once.end());
+    }
+    constexpr std::uint64_t kUnits = kTimes * static_cast<std::uint64_t>(kFrames);
+    const std::size_t unit = once.size() / static_cast<std::size_t>(kFrames);
+    const auto source = std::make_shared<WatchedSource>(stream);
+    REQUIRE(source->size() > 4 * iclforge::apps::StreamWindow::kDefaultWindowBytes);
+    const ItemLoader loader =
+        [&source](const std::string&) -> std::expected<LoadedItem, std::string> {
+        return LoadedItem{.source = source};
+    };
+    auto session = Session::open("long.ec3", loader);
+    REQUIRE(session.has_value());
+    CHECK(session->unit_count() == kUnits);
+    CHECK(session->total_samples() == kUnits * iclforge::ac3::kSamplesPerFrame);
+    CHECK(std::ranges::equal(session->first_unit(), std::span(once).first(unit)));
+
+    const auto layout = iclforge::render::OutputLayout::parse("2.0");
+    REQUIRE(layout.has_value());
+    StreamDecoder decoder{*layout, 48000};
+    std::uint64_t delivered = 0;
+    const StreamDecoder::BlockFn deliver = [&delivered](std::span<const std::span<const float>>,
+                                                        std::size_t n) { delivered += n; };
+    // Every unit that is sent is the stream's own, in order.
+    std::uint64_t at = 0;
+    bool same = true;
+    const Session::SentFn sent = [&](std::span<const std::byte> bytes, std::uint32_t,
+                                     std::uint64_t) {
+        same = same && std::ranges::equal(bytes, std::span(stream).subspan(
+                                                     static_cast<std::size_t>(at) * unit, unit));
+        ++at;
+    };
+    const auto play_to_end = [&] {
+        while (!session->finished()) {
+            REQUIRE(session->render(decoder, deliver, 48000, {}, sent).has_value());
+        }
+    };
+    play_to_end();
+    CHECK(at == kUnits);
+    CHECK(same);
+    CHECK(delivered == session->total_samples());
+    CHECK(source->largest <= iclforge::apps::StreamWindow::kDefaultWindowBytes);
+
+    // Back to 32 s, which is unit 1000, and the file is now shorter than its index says.
+    delivered = 0;
+    at = 1000;
+    session->seek(std::chrono::seconds{32}, decoder);
+    source->ends_at = 1800 * unit;
+    play_to_end();
+    CHECK(same);
+    CHECK(at == 1800);
+    CHECK(delivered == 800ULL * iclforge::ac3::kSamplesPerFrame);
 }

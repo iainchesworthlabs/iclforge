@@ -18,6 +18,7 @@
 #include "item_source.hpp"
 #include "container_input.hpp"
 #include "container_stream.hpp"
+#include "stream_window.hpp"
 
 namespace iclforge::hearth::ui {
 
@@ -54,8 +55,8 @@ constexpr iclforge::apps::CodecSet kPlayedCodecs{
 // decides whether to read the file at all.
 constexpr std::size_t kSniffBytes = 64 * 1024;
 
-// A TrueHD or MLP file read as the player plays it (iclforge::hearth::ByteSource): by offset, a
-// window at a time, so that a film's lossless track is not held in memory.
+// A file read as the player plays it (iclforge::hearth::ByteSource): by offset, a window at a time,
+// so that no more than that of a film's track is held in memory.
 class FileByteSource final : public iclforge::hearth::ByteSource {
 public:
     FileByteSource(const std::string& path, std::uint64_t size)
@@ -101,8 +102,8 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
     });
 }
 
-// The item for a track found in a container file. A TrueHD track is read where it lies, a window
-// at a time (iclforge::apps::ExtentSource); any other is small, and is read whole.
+// The item for a track found in a container file, which is read where it lies, a window at a time
+// (iclforge::apps::track_source).
 [[nodiscard]] std::expected<LoadedItem, std::string> track_item(
     const std::shared_ptr<FileByteSource>& file, iclforge::apps::StreamedTrack track,
     bool offer_compressed) {
@@ -121,10 +122,8 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
                     file, iclforge::apps::index_container_track(*file, kCompressedCodecs), false);
             };
         }
-        item.source = iclforge::apps::track_source(file, std::move(track));
-    } else {
-        item.bytes = iclforge::apps::read_track_bytes(*file, track);
     }
+    item.source = iclforge::apps::track_source(file, std::move(track));
     return item;
 }
 
@@ -186,17 +185,18 @@ iclforge::hearth::ItemLoader make_file_item_loader() {
         }
         const iclforge::apps::ContainerKind kind = iclforge::apps::sniff_container(head);
         if (kind == iclforge::apps::ContainerKind::kUnknown) {
-            // A bare TrueHD or MLP stream is not read into memory: the session indexes it and
-            // reads it as it plays.
+            // A bare stream is not read into memory: the session indexes it and reads it as it
+            // plays.
             if (iclforge::apps::looks_like_truehd(head)) {
                 return LoadedItem{.source = std::move(file), .truehd = true};
             }
-            std::vector<std::byte> bytes(static_cast<std::size_t>(size));
-            if (file->read(0, bytes) != bytes.size()) {
-                return std::unexpected("could not read the file");
+            const auto cut = iclforge::apps::find_cut_ends(file);
+            std::shared_ptr<iclforge::hearth::ByteSource> stream = std::move(file);
+            if (cut.skipped != 0 || cut.dropped != 0) {
+                stream = std::make_shared<iclforge::apps::SliceSource>(
+                    std::move(stream), cut.skipped, size - cut.skipped - cut.dropped);
             }
-            const auto cut = iclforge::apps::keep_whole_frames(bytes);
-            return LoadedItem{.bytes = std::move(bytes),
+            return LoadedItem{.source = std::move(stream),
                               .note = iclforge::apps::cut_ends_note(cut)};
         }
         if (kind == iclforge::apps::ContainerKind::kMpegTs) {

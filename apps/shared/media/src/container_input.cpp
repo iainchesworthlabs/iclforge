@@ -1,6 +1,7 @@
 #include "container_input.hpp"
 #include "ac4_key_check.hpp"
 #include "container_stream.hpp"
+#include "stream_window.hpp"
 #include "operator_keys.hpp"
 
 #include <algorithm>
@@ -298,6 +299,11 @@ void append_ac4_sync_frame(std::vector<std::byte>& out, std::span<const std::byt
         put(static_cast<std::uint32_t>(sample.size()), 2);
     }
     out.insert(out.end(), sample.begin(), sample.end());
+}
+
+// The size append_ac4_sync_frame() gives a sample of `length` bytes.
+[[nodiscard]] std::uint64_t ac4_sync_frame_size(std::size_t length) {
+    return std::uint64_t{length} + (length >= 0xFFFF ? 7U : 4U);
 }
 
 [[nodiscard]] ContainerFacts mp4_facts(
@@ -1202,9 +1208,163 @@ StreamedTrack index_container_track(ByteSource& file, const CodecSet& codecs,
     return failed("unrecognised container");
 }
 
+namespace {
+
+// What find_cut_ends() looks at to find the first whole frame: more than keep_whole_frames() looks
+// through, so that it is not taken for a whole stream.
+constexpr std::size_t kHeadView = 136 * 1024;
+
+// More than any syncframe: 4,096 bytes is the most an E-AC-3 one takes. A header that does not read
+// from this many bytes does not read from more.
+constexpr std::size_t kFrameView = 8192;
+
+// Whether the source holds nothing but zero bytes from `offset` on.
+[[nodiscard]] bool zeros_from(StreamWindow& stream, std::uint64_t offset) {
+    while (offset < stream.size()) {
+        const auto piece = stream.view(offset, StreamWindow::kDefaultWindowBytes);
+        if (piece.empty() ||
+            !std::ranges::all_of(piece, [](std::byte b) { return b == std::byte{0}; })) {
+            return false;
+        }
+        offset += piece.size();
+    }
+    return true;
+}
+
+// Whether a frame opens a period, as whole_access_units() reads it: an AC-3 frame, or independent
+// substream 0 (A/52 §E2.3.1.2).
+[[nodiscard]] bool opens_period(const iclforge::ac3::io::FrameHeader& header) {
+    return header.kind == iclforge::ac3::io::StreamKind::kAc3 ||
+           (header.strmtyp != iclforge::ac3::eac3::StreamType::kDependent &&
+            header.substreamid == 0);
+}
+
+// An MP4's AC-4 samples as a stream. A sample is the raw_ac4_frame alone (TS 103 190-2 Annex E.4),
+// and a run of the map; each is wrapped in Annex G.3.1's ac4_syncframe as it is read.
+class Ac4SampleSource final : public ByteSource {
+   public:
+    Ac4SampleSource(std::shared_ptr<ByteSource> file, ExtentMap map)
+        : file_(std::move(file)), map_(std::move(map)) {
+        starts_.reserve(map_.runs() + 1);
+        std::uint64_t at = 0;
+        for (const ExtentMap::Run& run : map_.all()) {
+            starts_.push_back(at);
+            at += ac4_sync_frame_size(run.length);
+        }
+        starts_.push_back(at);
+    }
+
+    [[nodiscard]] std::uint64_t size() const override { return starts_.back(); }
+
+    [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::byte> out) override {
+        std::size_t copied = 0;
+        while (copied < out.size() && offset < size()) {
+            const auto after = std::ranges::upper_bound(starts_, offset);
+            const auto index = static_cast<std::size_t>(after - starts_.begin()) - 1;
+            if (!wrap(index)) {
+                break;
+            }
+            const auto from = static_cast<std::size_t>(offset - starts_[index]);
+            const std::size_t count = std::min(out.size() - copied, frame_.size() - from);
+            std::ranges::copy(std::span<const std::byte>(frame_).subspan(from, count),
+                              out.subspan(copied).begin());
+            copied += count;
+            offset += count;
+        }
+        return copied;
+    }
+
+   private:
+    // Makes frame_ the sample `index`, wrapped. False when the file does not hold all of it.
+    [[nodiscard]] bool wrap(std::size_t index) {
+        if (wrapped_ == index) {
+            return true;
+        }
+        wrapped_.reset();
+        const ExtentMap::Run& run = map_.all()[index];
+        sample_.resize(run.length);
+        if (map_.read(*file_, run.stream_offset, sample_) != run.length) {
+            return false;
+        }
+        frame_.clear();
+        append_ac4_sync_frame(frame_, sample_);
+        wrapped_ = index;
+        return true;
+    }
+
+    std::shared_ptr<ByteSource> file_;
+    ExtentMap map_;
+    // Where each wrapped sample starts, and the end of the last.
+    std::vector<std::uint64_t> starts_;
+    std::optional<std::size_t> wrapped_;
+    std::vector<std::byte> sample_;
+    std::vector<std::byte> frame_;
+};
+
+}  // namespace
+
+CutEnds find_cut_ends(const std::shared_ptr<ByteSource>& source) {
+    StreamWindow stream{source};
+    const std::uint64_t size = stream.size();
+    const auto view = stream.view(0, kHeadView);
+    std::vector<std::byte> head(view.begin(), view.end());
+    if (head.size() == size) {
+        return keep_whole_frames(head);
+    }
+    if (has_riff_wave_magic(head) || is_ac4_stream(head) || looks_like_truehd(head)) {
+        return {};
+    }
+    const std::uint64_t start = iclforge::ac3::io::whole_access_units(head).skipped;
+    if (start == 0 && !iclforge::ac3::io::read_frame_header(head).has_value()) {
+        // No AC-3 or E-AC-3 frame: AC-4, perhaps, whose end is not looked at.
+        return {.skipped = keep_whole_frames(head).skipped};
+    }
+
+    // The frames, to the last whole one, and the start of the period before the one it is in.
+    std::uint64_t at = start;
+    std::uint64_t period = start;
+    std::uint64_t period_before = start;
+    std::size_t frames = 0;
+    while (at < size) {
+        const auto header = iclforge::ac3::io::read_frame_header(stream.view(at, kFrameView));
+        if (!header || at + header->bytes > size) {
+            break;
+        }
+        if (opens_period(*header)) {
+            period_before = std::exchange(period, at);
+        }
+        ++frames;
+        at += header->bytes;
+    }
+    CutEnds cut{.skipped = static_cast<std::size_t>(start)};
+    if (at >= size) {
+        return cut;
+    }
+    if (size - at >= kFrameView) {
+        // Not a frame cut short. Padding is left out, and damage is left for index_ac3() to report.
+        if (frames < 2 || !zeros_from(stream, at)) {
+            return {};
+        }
+        cut.dropped = static_cast<std::size_t>(size - at);
+        return cut;
+    }
+    // Two periods are enough for whole_access_units() to say what of the end to drop.
+    const auto end = iclforge::ac3::io::whole_access_units(
+        stream.view(period_before, static_cast<std::size_t>(size - period_before)));
+    if (end.dropped == 0) {
+        return {};
+    }
+    cut.dropped = end.dropped;
+    cut.frame_cut_off = end.frame_cut_off;
+    return cut;
+}
+
 std::shared_ptr<ByteSource> track_source(std::shared_ptr<ByteSource> file, StreamedTrack track) {
     if (track.unpacked != nullptr) {
         return std::move(track.unpacked);
+    }
+    if (track.codec == TrackCodec::kAc4 && track.container.kind == ContainerKind::kMp4) {
+        return std::make_shared<Ac4SampleSource>(std::move(file), std::move(track.extents));
     }
     return std::make_shared<ExtentSource>(std::move(file), std::move(track.extents));
 }

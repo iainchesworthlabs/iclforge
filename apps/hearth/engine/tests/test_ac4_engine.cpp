@@ -98,6 +98,18 @@ fs::path baseline(std::string_view leg) {
     return fs::path{ICLFORGE_GOLDEN_EXTERNAL_BASELINE_DIR} / leg / "dee.ac4";
 }
 
+// A stream in memory, read as a session reads one, and the bytes of one of its units.
+std::expected<iclforge::hearth::Ac4Units, std::string> read_units(std::vector<std::byte> bytes) {
+    iclforge::apps::StreamWindow stream{
+        std::make_shared<iclforge::hearth::MemoryByteSource>(std::move(bytes))};
+    return iclforge::hearth::read_ac4_units(stream);
+}
+
+std::span<const std::byte> unit_bytes(std::span<const std::byte> stream,
+                                      const iclforge::apps::CodedUnit& unit) {
+    return stream.subspan(static_cast<std::size_t>(unit.offset), unit.size);
+}
+
 // Every committed AC-4 stream: DEE's, the constructed ones and the
 // multiplexed presentations with their sources - the set
 // libs/ac4/tests/decoder/test_api.cpp decodes through the API.
@@ -193,7 +205,7 @@ Played play_item(const std::vector<std::byte>& bytes, const iclforge::render::Ou
 std::vector<std::vector<float>> reference(const std::vector<std::byte>& bytes,
                                           const iclforge::render::OutputLayout& layout,
                                           const iclforge::ac4::DecoderConfig& config) {
-    const auto units = iclforge::hearth::read_ac4_units(bytes);
+    const auto units = read_units(bytes);
     REQUIRE(units.has_value());
     std::vector<std::vector<float>> out(layout.slots());
     iclforge::ac4::Decoder decoder(config);
@@ -234,7 +246,8 @@ std::vector<std::vector<float>> reference(const std::vector<std::byte>& bytes,
     // Where the decoder's first output starts, after any silence of frames that waited.
     std::optional<std::size_t> first;
     for (std::size_t i = 0; i < units->frames.size(); ++i) {
-        const auto decoded = decoder.decode(iclforge::hearth::raw_frame_of(units->frames[i]));
+        const auto decoded =
+            decoder.decode(iclforge::hearth::raw_frame_of(unit_bytes(bytes, units->frames[i])));
         INFO("frame " << i << ": " << decoder.refusal_reason());
         REQUIRE(decoded.has_value());
         if (!decoded->has_value()) {
@@ -458,13 +471,14 @@ TEST_CASE("hearth ac4: an item's units last what the decoder puts out for each",
          {"ac4-ims-music-64-2997", "ac4-ims-music-128-25", "ac4-20-tones-192"}) {
         INFO(leg);
         const std::vector<std::byte> bytes = read_file(baseline(leg));
-        const auto units = iclforge::hearth::read_ac4_units(bytes);
+        const auto units = read_units(bytes);
         REQUIRE(units.has_value());
         CHECK(units->unread == 0);
         iclforge::ac4::Decoder decoder;
         std::uint64_t decoded = 0;
         for (std::size_t i = 0; i < units->frames.size(); ++i) {
-            const auto frame = decoder.decode(iclforge::hearth::raw_frame_of(units->frames[i]));
+            const auto frame =
+                decoder.decode(iclforge::hearth::raw_frame_of(unit_bytes(bytes, units->frames[i])));
             REQUIRE(frame.has_value());
             if (frame->has_value()) {
                 CHECK((*frame)->samples == units->samples[i]);
@@ -493,7 +507,7 @@ TEST_CASE("hearth ac4: an item's units last what the decoder puts out for each",
         CHECK(*facts.bitrate_kbps > 32.0);
     }
     // The alternation itself, which Table 47 gives phase by phase.
-    const auto ims = iclforge::hearth::read_ac4_units(read_file(baseline("ac4-ims-music-64-2997")));
+    const auto ims = read_units(read_file(baseline("ac4-ims-music-64-2997")));
     REQUIRE(ims.has_value());
     CHECK(std::ranges::count(ims->samples, 1601U) + std::ranges::count(ims->samples, 1602U) ==
           static_cast<std::ptrdiff_t>(ims->samples.size()));
@@ -1090,11 +1104,15 @@ TEST_CASE("hearth ac4: an AC-4 decoder takes settings in place, and an E-AC-3 on
     // Nothing decoded yet: in place.
     CHECK(decoder.apply(changed));
     CHECK(decoder.settings() == changed);
-    const auto units = iclforge::hearth::read_ac4_units(tones());
+    const std::vector<std::byte> stream = tones();
+    const auto units = read_units(stream);
     REQUIRE(units.has_value());
     const StreamDecoder::BlockFn ignore = [](std::span<const std::span<const float>>, std::size_t) {
     };
-    REQUIRE(decoder.decode(units->frames.front(), ignore, {}, units->samples.front()).has_value());
+    REQUIRE(
+        decoder
+            .decode(unit_bytes(stream, units->frames.front()), ignore, {}, units->samples.front())
+            .has_value());
     changed.ac4.output_level_dbfs = -20.0;
     CHECK(decoder.apply(changed));
     // A concealment policy is fixed for an AC-4 decoder.

@@ -86,6 +86,7 @@ endif()
 # take it up too.
 target_sources(hearth_engine PRIVATE
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/associated_mix.cpp"
+    "${PROJECT_SOURCE_DIR}/apps/shared/media/src/coded_stream.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/probe_json.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/stream_playback.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/truehd_stream.cpp"
