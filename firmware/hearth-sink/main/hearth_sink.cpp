@@ -314,20 +314,22 @@ void report_ac4(const char* label, unsigned long value, const iclforge::PlayerSt
     const std::uint64_t others = s.render_us + s.sink_us + s.ac4_hash_us;
     const std::uint64_t decoder_us = s.decode_us > others ? s.decode_us - others : 0;
     const std::uint64_t audio_us = (s.ac4_samples * 1000000ULL) / kSampleRate;
-    std::printf("ac4.%s=%lu frames=%lu samples=%lu audio_ms=%lu decode_us=%lu render_us=%lu "
-                "sink_us=%lu hash_us=%lu decoder_us=%lu decoder_us_per_frame=%lu "
-                "audio_us_per_frame=%lu decoder_permille=%lu worst_frame_us=%lu pcm_hash=%08lx%08lx\n",
-                label, value, static_cast<unsigned long>(s.frames_played),
-                static_cast<unsigned long>(s.ac4_samples), static_cast<unsigned long>(audio_us / 1000),
-                static_cast<unsigned long>(s.decode_us), static_cast<unsigned long>(s.render_us),
-                static_cast<unsigned long>(s.sink_us), static_cast<unsigned long>(s.ac4_hash_us),
-                static_cast<unsigned long>(decoder_us),
-                static_cast<unsigned long>(decoder_us / s.frames_played),
-                static_cast<unsigned long>(audio_us / s.frames_played),
-                static_cast<unsigned long>((decoder_us * 1000) / (audio_us > 0 ? audio_us : 1)),
-                static_cast<unsigned long>(s.worst_frame_us),
-                static_cast<unsigned long>(s.ac4_pcm_hash >> 32),
-                static_cast<unsigned long>(s.ac4_pcm_hash & 0xFFFFFFFFULL));
+    std::printf(
+        "ac4.%s=%lu frames=%lu samples=%lu audio_ms=%lu decode_us=%lu render_us=%lu "
+        "sink_us=%lu hash_us=%lu decoder_us=%lu decoder_us_per_frame=%lu "
+        "audio_us_per_frame=%lu decoder_permille=%lu worst_frame_us=%lu worst_render_us=%lu "
+        "pcm_hash=%08lx%08lx\n",
+        label, value, static_cast<unsigned long>(s.frames_played),
+        static_cast<unsigned long>(s.ac4_samples), static_cast<unsigned long>(audio_us / 1000),
+        static_cast<unsigned long>(s.decode_us), static_cast<unsigned long>(s.render_us),
+        static_cast<unsigned long>(s.sink_us), static_cast<unsigned long>(s.ac4_hash_us),
+        static_cast<unsigned long>(decoder_us),
+        static_cast<unsigned long>(decoder_us / s.frames_played),
+        static_cast<unsigned long>(audio_us / s.frames_played),
+        static_cast<unsigned long>((decoder_us * 1000) / (audio_us > 0 ? audio_us : 1)),
+        static_cast<unsigned long>(s.worst_frame_us), static_cast<unsigned long>(s.worst_render_us),
+        static_cast<unsigned long>(s.ac4_pcm_hash >> 32),
+        static_cast<unsigned long>(s.ac4_pcm_hash & 0xFFFFFFFFULL));
 }
 #endif
 
@@ -358,11 +360,14 @@ void describe(const iclforge::StreamInfo& info) {
 #else
     const char* const codec = info.eac3 ? "E-AC-3" : "AC-3";
 #endif
-    std::printf("stream: %s acmod=%d channels=%d substreams=%d dialnorm=-%d objects=%s, onto %s "
-                "(%d slots%s)\n",
-                codec, info.acmod, info.channels, info.substreams,
-                info.dialnorm, info.objects ? "yes" : "no", g_layout.text().data(), info.slots,
-                info.objects_rendered ? ", objects placed" : "");
+    const std::string_view left_out{info.objects_left_out};
+    std::printf(
+        "stream: %s acmod=%d channels=%d substreams=%d dialnorm=-%d objects=%s, onto %s "
+        "(%d slots%s%s%s)\n",
+        codec, info.acmod, info.channels, info.substreams, info.dialnorm,
+        info.objects ? "yes" : "no", g_layout.text().data(), info.slots,
+        info.objects_rendered ? ", objects placed" : "",
+        left_out.empty() ? "" : ", left out: ", info.objects_left_out);
 }
 
 // One run of the player: from source_open to the verdict.
@@ -520,6 +525,11 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     config.ac4.parallel = location.find("parallel=on") != std::string_view::npos ||
                           (CONFIG_ICLFORGE_EXAMPLE_AC4_PARALLEL != 0 &&
                            location.find("parallel=off") == std::string_view::npos);
+    // objects=all is a play of every object, whatever the board's limit, which measures what is
+    // past it.
+    config.ac4.max_objects = location.find("objects=all") != std::string_view::npos
+                                 ? -1
+                                 : CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS;
     // below=N is this play's allocation limit for internal RAM, so that one image
     // compares limits; without it the Kconfig's value holds.
     if (const auto at = location.find("below="); at != std::string_view::npos) {

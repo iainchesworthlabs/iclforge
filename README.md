@@ -179,7 +179,7 @@ last two columns show the results in emulation and on real hardware:
    the network on, AC-3 and E-AC-3 5.1 decode in real time, but E-AC-3 7.1 does not. QEMU does not emulate
    this part. See [ESP32-C6](docs/platforms/bare-metal/esp32-c6.md).
 10. A board at 360 MHz, with no network, decodes all the fixtures in real time. With Wi-Fi on, it decodes
-    AC-4 2.0 and 5.1 in real time. It decodes AC-4 5.1.4 in real time from a file or a URL, but not from a server. QEMU does not emulate this
+    AC-4 2.0, 5.1 and 5.1.4 in real time. QEMU does not emulate this
     part. [ESP32-P4](docs/platforms/bare-metal/esp32-p4.md) gives the measurements.
 11. Correct in QEMU's `mps2-an385`. There is no test on real silicon.
 

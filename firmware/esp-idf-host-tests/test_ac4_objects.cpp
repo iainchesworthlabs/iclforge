@@ -16,6 +16,7 @@
 
 #include "ac4_bridge.hpp"
 #include "ac4_harness.hpp"
+#include "ac4_objects.hpp"
 #include "harness.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "iclforge/ac4_sync_frame.hpp"
@@ -55,7 +56,7 @@ using Gains = std::array<double, LayoutRenderer::kMaxSlots>;
     wanted.active = p.active;
     renderer.set_objects(std::span(&wanted, 1));
     for (std::size_t s = 0; s < renderer.layout().slots(); ++s) {
-        out[s] = renderer.object_gain(0, s);
+        out[s] = static_cast<double>(renderer.object_gain(0, s));
     }
     return out;
 }
@@ -242,4 +243,63 @@ TEST_CASE("AC-4 objects start afresh after a clear", "[burst-player][ac4][object
             CHECK(std::equal(a.end() - 4096, a.end(), b.end() - 4096));
         }
     }
+}
+
+TEST_CASE("a play leaves out what is past the board's limit, and nothing below it",
+          "[player][ac4][objects]") {
+    using iclforge::ac4bridge::ObjectsLeftOut;
+    struct Frame {
+        ObjectsLeftOut out = ObjectsLeftOut::kNone;
+        std::size_t channels = 0;
+        std::size_t objects = 0;
+        std::vector<float> first;  // the first channel, or the first object where there is none
+    };
+    // The first frame of a stream from a decoder of `config`, and what `max` has a play leave out
+    // of it.
+    const auto first_frame = [](const Chunks& chunks, const iclforge::ac4::DecoderConfig& config,
+                                std::size_t max) {
+        iclforge::ac4::Decoder decoder{config};
+        Frame frame;
+        const auto decoded = decoder.decode_by_block(
+            iclforge::ac4_raw_frame(std::as_bytes(std::span(chunks[0]))),
+            [&](const iclforge::ac4::PcmBlock& block) {
+                frame.out = iclforge::ac4bridge::to_leave_out(block, max);
+                frame.channels = block.channels.size();
+                frame.objects = block.objects.size();
+                const std::span<const float> samples =
+                    block.channels.empty() ? block.objects[0].samples : block.channels[0];
+                frame.first.insert(frame.first.end(), samples.begin(), samples.end());
+            });
+        REQUIRE(decoded.has_value());
+        REQUIRE(decoded->has_value());
+        return frame;
+    };
+
+    // A 5.1 bed and four objects: nine without the LFE.
+    const Chunks bed = fwhost::ac4_chunks("ac4/objects/bed-ajoc-2to4.ac4");
+    iclforge::ac4::DecoderConfig config;
+    const Frame whole = first_frame(bed, config, 9);
+    CHECK(whole.out == ObjectsLeftOut::kNone);
+    CHECK(whole.channels == 6);
+    CHECK(whole.objects == 4);
+    REQUIRE(first_frame(bed, config, 8).out == ObjectsLeftOut::kObjects);
+    iclforge::ac4bridge::leave_out(ObjectsLeftOut::kObjects, config);
+    const Frame alone = first_frame(bed, config, 8);
+    CHECK(alone.out == ObjectsLeftOut::kNone);
+    CHECK(alone.objects == 0);
+    CHECK(alone.first == whole.first);
+
+    // Four objects coded in two signals, and no bed.
+    const Chunks objects = fwhost::ac4_chunks("ac4/objects/ajoc-2to4-coarse.ac4");
+    config = {};
+    const Frame four = first_frame(objects, config, 4);
+    CHECK(four.out == ObjectsLeftOut::kNone);
+    CHECK(four.channels == 0);
+    CHECK(four.objects == 4);
+    REQUIRE(first_frame(objects, config, 3).out == ObjectsLeftOut::kReconstruction);
+    iclforge::ac4bridge::leave_out(ObjectsLeftOut::kReconstruction, config);
+    const Frame two = first_frame(objects, config, 3);
+    CHECK(two.out == ObjectsLeftOut::kNone);
+    CHECK(two.objects == 2);
+    CHECK(two.first.size() == four.first.size());
 }

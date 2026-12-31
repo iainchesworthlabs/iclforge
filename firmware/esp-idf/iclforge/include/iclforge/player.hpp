@@ -216,6 +216,12 @@ struct PlayerConfig {
         // part that has two and where the decode task is pinned to one
         // (CONFIG_ICLFORGE_EXAMPLE_AC4_PARALLEL; the PCM is the same bit for bit).
         bool parallel = false;
+        // The objects and channels of a presentation that has objects, together and with the LFEs
+        // left out, that this board decodes in real time; -1 is no limit. A play of more leaves
+        // some out rather than run dry: the objects beside channels, or the reconstruction of
+        // objects alone (StreamInfo::objects_left_out). The listener's objects setting "always"
+        // removes the limit (CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS).
+        int max_objects = -1;
     };
     Ac4Options ac4;
 #endif
@@ -252,6 +258,10 @@ struct StreamInfo {
     // them in its order.
     bool ac4 = false;
 #endif
+    // What this play leaves out because the stream has more objects than the board decodes in real
+    // time (Ac4Options::max_objects): empty for nothing, "objects" where the channels play alone,
+    // and "separation" where the objects play as the fewer signals that they are coded in.
+    const char* objects_left_out = "";
 };
 
 struct PlayerStats {
@@ -263,6 +273,7 @@ struct PlayerStats {
     // paced sink, sink_us is mostly the wait for the DAC's clock.
     std::uint64_t decode_us = 0;
     std::uint64_t render_us = 0;
+    std::uint32_t worst_render_us = 0;  // of one block
     std::uint64_t sink_us = 0;
     std::uint64_t worst_frame_us = 0;
     std::uint64_t fetched_bytes = 0;    // taken from the source

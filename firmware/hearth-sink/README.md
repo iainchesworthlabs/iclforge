@@ -323,12 +323,12 @@ These routes are only for a board with a screen:
 
 ```
 {"state":"finished","location":"http://10.0.2.2:8000/demo.ec3","source":"http","sink":"capture-i2s","layout":"2.0","volume":1.000,
- "stream":{"codec":"E-AC-3","acmod":7,"channels":6,"substreams":1,"dialnorm":-31,"objects":true,"objects_rendered":false,"slots":2},
+ "stream":{"codec":"E-AC-3","acmod":7,"channels":6,"substreams":1,"dialnorm":-31,"objects":true,"objects_rendered":false,"objects_left_out":"","slots":2},
  "frames":250,"held":0,"us_per_frame":4075,"worst_frame_us":46299,"render_us_per_frame":112,"sink_us_per_frame":252,"realtime_permille":127,
  "resync_bytes":0,"fetched_bytes":448000,"ring_low":6144,"passes":1,"layout_mismatches":0,"finished":true,"failed":false,"why":"end of stream","error":0}
 ```
 
-`sink_slots` is the maximum number of slots of the sink. In `stream`, `layout` is the layout of this play, and the `layout` at the top is that of the next play. `render` is `loro`, `ltrt` or `mono` for a fold, `channels` for placed channels, or `objects` for placed objects. `coded` gives the channels of the stream, and `silent` gives the loudspeakers that get no signal:
+`sink_slots` is the maximum number of slots of the sink. In `stream`, `layout` is the layout of this play, and the `layout` at the top is that of the next play. `render` is `loro`, `ltrt` or `mono` for a fold, `channels` for placed channels, or `objects` for placed objects. `objects_left_out` tells what an AC-4 play leaves out because the board cannot decode all the objects in real time: `objects` if only the bed plays, `separation` if the objects play as the fewer signals that contain them, or nothing. `coded` gives the channels of the stream, and `silent` gives the loudspeakers that get no signal:
 
 ```
 "sink":"capture-tdm","sink_slots":12, ...
@@ -500,13 +500,15 @@ sendspin.rms[0]=7891
 sendspin.rms[1]=7414
 ```
 
-`heap_free` is the least free internal heap during the stream. `ring_high` is the largest quantity in the ring. `read_ahead`, at the end of the line, is the number of AC-4 chunks that the second core read before their turn. `burst_us` is the average time to decode and render a chunk, and `sink_us` is the time in the sink.
+`heap_free` is the least free internal heap during the stream. `ring_high` is the largest quantity in the ring. `read_ahead`, at the end of the line, is the number of AC-4 chunks that the second core read before their turn. `burst_us` is the average time to decode and render a chunk, and `sink_us` is the time in the sink. `worst_between_us` is the longest delay of the player between two chunks. It does not include the wait for a chunk to arrive.
 
 During a stream, a `sendspin.progress` line comes after each `CONFIG_ICLFORGE_EXAMPLE_REPORT_EVERY_FRAMES` chunks (125, about four seconds):
 
 ```
-sendspin.progress chunks=18750 late=0 underruns=0 resyncs=0 burst_us=20074 worst_burst_us=41083 sink_us=11410 ring_high=117504 heap_free=723 heap_largest=108 heap_least=43
+sendspin.progress chunks=18750 late=0 underruns=0 resyncs=0 burst_us=20074 worst_burst_us=41083 sink_us=11410 ring_high=117504 heap_free=723 heap_largest=108 heap_least=43 worst_between_us=212 worst_print_us=4310
 ```
+
+`worst_print_us` is the longest time to write one of these lines to the console. If a computer is connected to the USB console but does not read it, a write can take 50 ms. For this reason, the main task writes the line, and not the player.
 
 The options for the buffers, the stacks and the ring are under *Sendspin player* in `idf.py menuconfig`.
 
@@ -648,6 +650,7 @@ A play ends with `ac4.lap` (the times and the PCM hash) and `ac4.heap` (the memo
 | `ICLFORGE_EXAMPLE_AC4_CORE` | Core decoding | `?decoding=core` |
 | `ICLFORGE_EXAMPLE_AC4_PCM_HASH` | The hash of the samples, which takes 0.6 ms for each frame at 2.0 | `?hash=off` |
 | `ICLFORGE_EXAMPLE_AC4_PARALLEL` | The second core | `?parallel=off`, `?parallel=on` |
+| `ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS` | The maximum number of objects and channels, if the stream has objects ([Objects](../../docs/platforms/bare-metal/esp32-p4.md#objects)) | `?objects=all` for no maximum |
 
 With the second core, the player decodes a frame when the next frame is there. The decoder reads the syntax of the next frame while it reconstructs this one (`Decoder::decode(frame, next)`).
 

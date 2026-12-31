@@ -1,0 +1,1 @@
+**The USB console of an ESP32 board does not stop its sound.** If a computer was connected to the console but did not read it, a play from a server could have a group of short dropouts. The player does not write its progress line to the console now. The main task writes it.

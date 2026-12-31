@@ -18,6 +18,7 @@
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/burst_player.hpp"
 #include "iclforge/render/layout.hpp"
+#include "iclforge/render/speaker_trim.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 
@@ -66,6 +67,14 @@ struct Ac4Play {
     // BurstPlayerConfig::max_ac4_objects and ::objects.
     std::size_t max_objects = 0;
     iclforge::ac3::render::ObjectsPolicy objects = iclforge::ac3::render::ObjectsPolicy::kAuto;
+    // The volume's percentages, one a group of `together` chunks, from the first again after the
+    // last; the player is idle when each is set.
+    std::vector<int> volume{};
+    // BurstPlayerConfig::report_every_chunks: the lines are printed between two groups.
+    std::uint32_t report_every = 0;
+    // Counts them, if it is there.
+    std::size_t* reports = nullptr;
+    iclforge::render::speaker_trim::SpeakerTrimTable trim{};
 };
 
 [[nodiscard]] inline Outcome play_ac4(const std::vector<std::vector<std::uint8_t>>& chunks,
@@ -78,6 +87,8 @@ struct Ac4Play {
     config.layout = *iclforge::render::OutputLayout::parse(how.layout);
     config.max_ac4_objects = how.max_objects;
     config.objects = how.objects;
+    config.speaker_trim = how.trim;
+    config.report_every_chunks = how.report_every;
     use_virtual_clock(kAc4Origin - kAc4Lead);
     CaptureSink sink(kAc4Rate, true);
     sink.set_origin(kAc4Origin - 30'000);
@@ -105,12 +116,18 @@ struct Ac4Play {
             player.clear();
             wait_idle();
         }
-        for (std::size_t i = 0; i < chunks.size();) {
+        for (std::size_t i = 0, group = 0; i < chunks.size(); ++group) {
             set_virtual_now(kAc4Origin - kAc4Lead + (at * 1'000'000 / kAc4Rate));
+            if (!how.volume.empty()) {
+                player.set_volume(how.volume[group % how.volume.size()], false);
+            }
             for (std::size_t k = 0; k < how.together && i < chunks.size(); ++k, ++i) {
                 send(i);
             }
             wait_idle();
+            if (player.print_progress() && how.reports != nullptr) {
+                ++*how.reports;
+            }
         }
         // The status is published when the clock has moved 100 ms, at the top of the task's loop.
         set_virtual_now(kAc4Origin + (at * 1'000'000 / kAc4Rate));

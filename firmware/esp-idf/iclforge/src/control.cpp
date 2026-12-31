@@ -595,6 +595,8 @@ struct Control::Impl {
                 out += std::to_string(info->dialnorm);
                 append_bool(out, "objects", info->objects);
                 append_bool(out, "objects_rendered", info->objects_rendered);
+                append_key(out, "objects_left_out");
+                append_json_string(out, info->objects_left_out);
                 append_number(out, "slots", static_cast<unsigned long long>(info->slots));
                 // How this play serves the layout.
                 append_key(out, "layout");

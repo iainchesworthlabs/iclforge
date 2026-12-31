@@ -575,6 +575,22 @@ config ICLFORGE_EXAMPLE_AC4_PARALLEL
         the same bit for bit. A play's location can say parallel=on or
         parallel=off.
 
+config ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS
+    int "AC-4 from a file or a URL: objects decoded in real time (-1 = no limit)"
+    depends on ICLFORGE_AC4
+    default 7 if IDF_TARGET_ESP32P4
+    default -1
+    range -1 32
+    help
+        The objects and channels, together and with the LFE left out, that the board decodes in
+        real time where a presentation has objects. A play of more leaves some out, so that the
+        sound has no gaps: beside a bed the objects, and where there are only objects their
+        reconstruction, so that they play as the fewer signals that they are coded in. The
+        console, the status and the board's page say so. On an ESP32-P4 at 360 MHz seven objects
+        played with no underrun, and a 5.1 bed with four objects, which counts as nine, ran dry.
+        A play's location can say objects=all, and the objects setting "always" removes the limit
+        too. A server is told a limit of its own (ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS).
+
 config ICLFORGE_EXAMPLE_DECODE_LANE
     int "AC-3 and E-AC-3: decode a frame's per-channel and per-object stages on both cores (1) or one (0)"
     default 1 if SPIRAM && (IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32P4)
@@ -913,9 +929,8 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4
 
         The support object states a width and a rate and no codec tool, so the figures are where
         the slowest stream a board is to be sent still keeps up. The ESP32-P4 keeps up with every
-        stream it was measured on up to 5.1 (2.0 0.28 to 0.69, 5.1 0.62 to 0.91 with the second
-        core), so it lists AC-4 and states 6 channels, which leaves
-        5.1.4 to the server. An ESP32-S3 with the decoder and the 64 KB data cache
+        stream it was measured on up to 5.1.4 (2.0 0.28 to 0.69, 5.1 0.62 to 0.91, 5.1.4 0.73 to
+        0.90 with the second core), so it lists AC-4 and states 10 channels. An ESP32-S3 with the decoder and the 64 KB data cache
         (sdkconfig.s3-fast and sdkconfig.s3-dcache, the s3-n16r8 profile) keeps up with every
         2.0 stream up to 25 frames a second over Sendspin, 0.48 to 0.59 of a frame at frame rate
         index 13 and 0.78 to 0.80 at 24 and 25, and falls behind at 29.97 (0.99, with underruns),
@@ -925,13 +940,14 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4
 
 config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_CODED_CHANNELS
     int "Widest AC-4 frame decoded in real time: channels (0 = no limit)"
-    default 6 if IDF_TARGET_ESP32P4
+    default 10 if IDF_TARGET_ESP32P4
     default 2
     range 0 24
     help
         The channel count the support object states for `ac4` (max_coded_channels), counted as the
         decoder puts the presentation out: 2.0 is 2, 5.1 is 6, 5.1.4 is 10. The ESP32-P4 states
-        6: at 360 MHz one of three 5.1.4 streams ran dry over Sendspin. A server sends a
+        10: at 360 MHz three 5.1.4 streams played over Sendspin with no underrun, the slowest in
+        38.5 ms of a frame of 42.7. A server sends a
         stream with more as PCM decoded on its own side, and a frame that has more reaches the
         decoder only from a server that did not read the figure, which the board then refuses with
         a console line. Objects are a limit of their own
@@ -955,14 +971,15 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_FRAME_RATE
 
 config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS
     int "AC-4 objects decoded and placed in real time (0 = none)"
-    default 5 if IDF_TARGET_ESP32P4 && ICLFORGE_AC4
+    default 7 if IDF_TARGET_ESP32P4 && ICLFORGE_AC4
     default 0
     range 0 16
     help
         The object count the support object states for `ac4` (max_objects), with the LFE left out.
         Where a presentation has channels too, the board counts them as objects, since they take
-        as long: with 5 it places three objects beside a stereo bed, and none beside a 5.1 one.
-        On an ESP32-P4 at 360 MHz, five objects played with no underrun and seven ran dry.
+        as long: with 7 it places five objects beside a stereo bed, and two beside a 5.1 one.
+        On an ESP32-P4 at 360 MHz, seven objects played with no underrun, in 39.5 ms of a frame of
+        42.7 at the slowest.
         A server sends a presentation with more as PCM decoded on its own side. A board that gets
         one all the same plays its channels, or refuses it where it has objects alone. With 0 the
         decoder leaves objects undecoded.

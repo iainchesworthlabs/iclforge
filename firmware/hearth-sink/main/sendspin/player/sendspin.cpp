@@ -1437,6 +1437,7 @@ void sendspin_poll() {
     if (r == nullptr) {
         return;
     }
+    (void)r->player->print_progress();
     const iclforge::BurstPlayerStatus status = r->player->status();
     const bool playing = status.stream != std::string_view("idle");
     const std::int64_t now = esp_timer_get_time();

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -254,14 +255,46 @@ class LayoutRenderer {
         if (lfe_topology_changed) {
             size_lfe_delay();
         }
+        direct_ = true;
         bed_reach_ = 0;
         for (std::size_t c = 0; c < bed_channels_; ++c) {
             for (std::size_t slot = 0; slot < layout_.slots(); ++slot) {
                 if (bed_gains_[c][slot] != 0.0F) {
+                    if (bed_gains_[c][slot] != 1.0F || ((bed_reach_ >> slot) & 1U) != 0) {
+                        direct_ = false;
+                    }
+                    direct_coded_[slot] = static_cast<std::uint8_t>(c);
                     bed_reach_ |= std::uint32_t{1} << slot;
                 }
             }
         }
+    }
+
+    // render_reached() without objects at unity gain, for a block it would only copy: each slot
+    // that the bed reaches carries one coded channel, at 1.0, and nothing works on the slots
+    // afterwards (no small speaker, no LFE held back for objects). `from[slot]` is then set to the
+    // first `n` samples of that channel for each slot in the mask it returns, which is
+    // render_reached()'s, and the caller reads the channels where they are. Nothing, with `from` as
+    // it was, for any other block. A sample of -0.0 stays -0.0, where the render would add it to
+    // 0.0 and give 0.0.
+    [[nodiscard]] std::optional<std::uint32_t> direct_slots(
+        const iclforge::render::PcmBlock& block, std::size_t n,
+        std::span<std::span<const float>> from) const {
+        if (!direct_ || has_small_ || lfe_delay_taken_ || block.channels.size() < bed_channels_ ||
+            from.size() < layout_.slots()) {
+            return std::nullopt;
+        }
+        for (std::size_t c = 0; c < bed_channels_; ++c) {
+            if (block.channels[c].size() < n) {
+                return std::nullopt;
+            }
+        }
+        for (std::size_t slot = 0; slot < layout_.slots(); ++slot) {
+            if (((bed_reach_ >> slot) & 1U) != 0) {
+                from[slot] = block.channels[direct_coded_[slot]].first(n);
+            }
+        }
+        return bed_reach_;
     }
 
     // The objects of the unit about to be rendered, as describe_objects sees
@@ -868,6 +901,10 @@ class LayoutRenderer {
     // The slots the bed's gains and the objects' gains reach, and the ones bass management always
     // works on, bit n for slot n (reached_slots()): kept beside the gains they come from.
     std::uint32_t bed_reach_ = 0;
+    // Whether each slot the bed reaches carries one coded channel at 1.0, and which
+    // (direct_slots()).
+    bool direct_ = false;
+    std::array<std::uint8_t, kMaxSlots> direct_coded_{};
     std::uint32_t object_reach_ = 0;
     std::uint32_t always_reach_ = 0;
     // Bass management: which slots are small, the LFE slot their bass is
