@@ -16,10 +16,13 @@ namespace {
 
 // TrueHD: a frame is an access unit (truehd_bench.hpp). The encoder takes one access unit's PCM a
 // call and does its analysis on the call that completes a restart interval, so the steady state is
-// three whole intervals (the first call only buffers), and the peak is what an interval holds.
+// three whole intervals, after the first two, over which the buffers of the encoder and of the
+// decoder reach their size, and the peak is what an interval holds.
+constexpr int kWarmUnits = 2 * perf::truehd_bench::kIntervalUnits + 1;
+
 Result bench_truehd_encode(std::string name, const perf::truehd_bench::Source& source,
                            const iclforge::truehd::EncoderConfig& config) {
-    constexpr int kUnits = 3 * perf::truehd_bench::kIntervalUnits + 1;
+    constexpr int kUnits = 5 * perf::truehd_bench::kIntervalUnits + 1;
     Result r{.name = std::move(name), .frames = kUnits};
 
     const Snap before = snap();
@@ -40,28 +43,12 @@ Result bench_truehd_encode(std::string name, const perf::truehd_bench::Source& s
         }
     };
 
-    const Snap before_first = snap();
-    reset_peak();
-    feed(0);
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (int unit = 1; unit < kUnits; ++unit) {
-        feed(unit);
-    }
-    const Snap steady_end = snap();
-    r.allocs_per_frame = static_cast<double>(steady_end.allocs - steady_start.allocs) / (kUnits - 1);
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / (kUnits - 1);
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    measure(r, kUnits, kWarmUnits, feed);
     return r;
 }
 
 Result bench_truehd_decode(std::string name, const perf::truehd_bench::Stream& stream) {
-    if (stream.units.size() < 2) {
+    if (stream.units.size() <= static_cast<std::size_t>(kWarmUnits)) {
         std::fprintf(stderr, "%s: encoding the TrueHD source stream failed\n", name.c_str());
         std::exit(1);
     }
@@ -74,31 +61,12 @@ Result bench_truehd_decode(std::string name, const perf::truehd_bench::Stream& s
     r.setup_allocs = after.allocs - before.allocs;
     r.setup_bytes = after.bytes - before.bytes;
 
-    const Snap before_first = snap();
-    reset_peak();
-    if (!decoder.decode(stream.units[0])) {
-        std::fprintf(stderr, "%s: iclforge::truehd::Decoder::decode failed\n", r.name.c_str());
-        std::exit(1);
-    }
-    const Snap after_first = snap();
-    r.first_allocs = after_first.allocs - before_first.allocs;
-    r.first_bytes = after_first.bytes - before_first.bytes;
-
-    const Snap steady_start = snap();
-    reset_peak();
-    for (std::size_t i = 1; i < stream.units.size(); ++i) {
-        if (!decoder.decode(stream.units[i])) {
+    measure(r, r.frames, kWarmUnits, [&](int unit) {
+        if (!decoder.decode(stream.units[static_cast<std::size_t>(unit)])) {
             std::fprintf(stderr, "%s: iclforge::truehd::Decoder::decode failed\n", r.name.c_str());
             std::exit(1);
         }
-    }
-    const Snap steady_end = snap();
-    const auto steady_frames = static_cast<double>(stream.units.size() - 1);
-    r.allocs_per_frame =
-        static_cast<double>(steady_end.allocs - steady_start.allocs) / steady_frames;
-    r.bytes_per_frame = static_cast<double>(steady_end.bytes - steady_start.bytes) / steady_frames;
-    r.steady_live_growth = steady_end.live - steady_start.live;
-    r.peak_live_delta = steady_end.peak - steady_start.live;
+    });
     return r;
 }
 

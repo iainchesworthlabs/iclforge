@@ -48,8 +48,8 @@
   // memory-main.jsonl, which record no codec of their own. A config missing here fails
   // loudly (UnknownWorkload) rather than being filed under a guessed codec.
   const WORKLOADS = {
-    "plain_51": ["AC-3", "5.1 encode"],
-    "plain_51_fast_mdct": ["AC-3", "5.1 encode, fast MDCT"],
+    "plain_51": ["AC-3", "5.1 encode, reference MDCT"],
+    "plain_51_fast_mdct": ["AC-3", "5.1 encode"],
     "ac3_51_encode": ["AC-3", "5.1 encode"],
     "ac3_51_decode": ["AC-3", "5.1 decode"],
     "eac3_51_auto": ["E-AC-3", "5.1 encode, automatic tools"],
@@ -57,15 +57,21 @@
     "eac3_51_encode": ["E-AC-3", "5.1 encode"],
     "eac3_51_decode": ["E-AC-3", "5.1 decode"],
     "ecpl_51_encode": ["E-AC-3", "5.1 enhanced-coupling encode"],
-    "atmos_4obj": ["E-AC-3", "Atmos 4-object encode"],
-    "atmos_4obj_fast_mdct": ["E-AC-3", "Atmos 4-object encode, fast MDCT"],
-    "atmos_4obj_qmf_fast_mdct": ["E-AC-3", "Atmos 4-object encode, QMF, fast MDCT"],
+    "atmos_4obj": ["E-AC-3", "Atmos 4-object encode, reference MDCT"],
+    "atmos_4obj_fast_mdct": ["E-AC-3", "Atmos 4-object encode, MDCT-band matrix"],
+    "atmos_4obj_qmf_fast_mdct": ["E-AC-3", "Atmos 4-object encode"],
     "atmos_4obj_encode": ["E-AC-3", "Atmos 4-object encode"],
     "atmos_4obj_decode": ["E-AC-3", "Atmos 4-object decode"],
     "ac4_stereo_encode": ["AC-4", "stereo encode"],
     "ac4_stereo_decode": ["AC-4", "stereo decode"],
     "ac4_51_encode": ["AC-4", "5.1 encode"],
     "ac4_51_decode": ["AC-4", "5.1 decode"],
+    "ac4_51_low_rate_encode": ["AC-4", "5.1 encode at 128 kbps"],
+    "ac4_51_low_rate_decode": ["AC-4", "5.1 decode at 128 kbps"],
+    "ac4_514_encode": ["AC-4", "5.1.4 encode"],
+    "ac4_514_decode": ["AC-4", "5.1.4 decode"],
+    "ac4_16obj_encode": ["AC-4", "16-object encode"],
+    "ac4_16obj_decode": ["AC-4", "16-object decode"],
     "truehd_stereo_encode": ["TrueHD", "stereo encode"],
     "truehd_stereo_decode": ["TrueHD", "stereo decode"],
     "truehd_51_encode": ["TrueHD", "5.1 encode"],
@@ -77,6 +83,11 @@
     "truehd_stereo_192k_encode": ["TrueHD", "stereo 192 kHz encode"],
     "truehd_stereo_192k_decode": ["TrueHD", "stereo 192 kHz decode"],
   };
+
+  // The encoders with the standard's transform written out as its formula gives it, which the
+  // fast one is held to. No encode takes it unless asked, and it costs more than ten times as
+  // much, so the speed figure leaves these two out. They stay on the trend page.
+  const REFERENCE_WORKLOADS = ["plain_51", "atmos_4obj"];
 
   const LAYOUTS = { "1": "mono", "2": "stereo", "6": "5.1", "8": "7.1" };
   const CHANNEL_NAMES = { L: "left", R: "right", C: "centre", LFE: "LFE", Ls: "left surround", Rs: "right surround" };
@@ -124,11 +135,13 @@
   // worst-case question, and an average over ten workloads would hide one of them dropping
   // below real time behind nine that did not. Against its own budget, not by raw ms/frame:
   // an AC-4 frame is 2 048 samples (42.67 ms) against A/52's 1 536 (32 ms). Encode and
-  // decode workloads compete, and the description says which one won.
+  // decode workloads compete, and the description says which one won. The reference
+  // transform's rows take no part.
   function slowestPerCodec(rows) {
     const picked = {};
     for (const row of rows) {
       if (!isNumber(row.ms_per_frame) || !(row.ms_per_frame > 0)) continue;
+      if (REFERENCE_WORKLOADS.includes(row.config)) continue;
       const [codec, words] = classify(row.config);
       const budget = row.real_time_budget_ms_per_frame || 32;
       const times = budget / row.ms_per_frame;

@@ -642,6 +642,9 @@ int main(int argc, char** argv) {
     }));
 
     perf::kernel_bench::add_truehd_kernels(results, audio.wav);
+    perf::kernel_bench::add_immersive_kernels(results, audio.wav);
+    perf::kernel_bench::add_iab_kernels(results, audio.wav);
+    perf::kernel_bench::add_adm_kernels(results, audio.wav);
 
     for (const auto& r : results) {
         fmt::printf("%-28s %10llu iters  %10.1f ns/call\n", r.name.c_str(),
