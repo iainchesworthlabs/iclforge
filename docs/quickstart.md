@@ -23,7 +23,7 @@ help with problems.
 | CMake | ≥ 3.28 | |
 | Ninja | any recent | The presets always use the Ninja generator. |
 | [vcpkg](https://github.com/microsoft/vcpkg) | any recent | Set `ICL_VCPKG_STORE`, and the first configure step makes a copy of vcpkg. As an alternative, set `VCPKG_ROOT` ([details](building.md#which-vcpkg-a-configure-uses)). vcpkg supplies fmt, Catch2 and the libraries of the default Hearth build. It supplies Boost and Tracy only for the optional `adm` and `profiling` features. |
-| Qt | 6.5+ for the GUI, 6.8+ for Hearth's window and Crucible | The library and the CLI do not use Qt. Use a prebuilt Qt, not one from vcpkg ([details](building.md)). Without Qt 6.8+, the build does not include Hearth's window and Crucible. The Windows x64 presets build the GUI. If you do not have Qt, set `-DICLFORGE_BUILD_GUI=OFF`. |
+| Qt | 6.5+ for the GUI, 6.8+ for Hearth's window and Crucible | The library and the CLI do not use Qt. Use a prebuilt Qt, not one from vcpkg ([details](building.md)). Without Qt 6.8+, the build does not include Hearth's window and Crucible. The Windows presets build the GUI. If you do not have Qt, set `-DICLFORGE_BUILD_GUI=OFF`. |
 
 ### Configure, build, and test
 

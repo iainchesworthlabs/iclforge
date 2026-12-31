@@ -1,12 +1,13 @@
 # Installs the test-signed IclForgeNullSink package on this machine and creates
 # its root-enumerated device. Run as administrator, with test signing on (see
 # README.md). Pass -PackageDir to point at a build output other than the
-# default Release x64 one. Needs nothing beyond Windows: the package is
+# Release one for this computer's processor (x64 or ARM64). Needs nothing beyond Windows: the package is
 # staged with pnputil and the device is created through SetupAPI
 # (NullSinkDevice.ps1), the sequence the WDK's devcon performs.
 [CmdletBinding()]
 param(
-    [string]$PackageDir = (Join-Path $PSScriptRoot 'x64\Release\package')
+    [string]$PackageDir = (Join-Path $PSScriptRoot `
+        "$(if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'x64' })\Release\package")
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'NullSinkDevice.ps1')

@@ -346,18 +346,10 @@
       // (see icl-common-infra's actions/setup-msvc-env) - every other
       // matrix.msvc leg omits it and gets the action's own x64 default.
       //
-      // No gui: true, unlike every other packageable leg. At authoring
-      // time, Qt's only Windows ARM64 kit for the pinned 6.9.3
-      // (win64_msvc2022_arm64_cross_compiled) is a cross-compile kit that
-      // expects a paired win64_msvc2022_64 install for its host tools, and
-      // aqtinstall has a documented CI bug against exactly that
-      // combination (qtpaths.bat pointing at the wrong x64 setup) - real
-      // complexity this leg's native-ARM64-host build doesn't need to
-      // take on for a first pass. CMakePresets.json's windows-msvc-arm64
-      // preset defaults ICLFORGE_BUILD_GUI off for exactly this reason
-      // (see its own description) - the same "Qt kit not assumed present"
-      // shape linux-gcc/linux-llvm/macos-llvm already use below, not a new
-      // pattern. See docs/platforms/windows.md's ARM64 section.
+      // The windowed applications: the preset has the GUI on, and _ci-windows.yml
+      // installs Qt's native arm64 kit (win64_msvc2022_arm64). Its tools are arm64
+      // programs, so no x64 kit is necessary beside it, as the older
+      // win64_msvc2022_arm64_cross_compiled kit needed.
       //
       // gold_reference: true - choco's ffmpeg package is x64-only, so this
       // leg installs BtbN's static win-arm64 ffmpeg build instead (see the
@@ -381,7 +373,10 @@
       "msvc_arch": "arm64",
       "packageable": true,
       "release_package": true,
-      "gold_reference": true
+      "gold_reference": true,
+      // Built, tested and packaged as on windows-msvc. The null-sink driver is not in
+      // the package, for the reason given there.
+      "crucible": true
     }
   ],
   "macos": [

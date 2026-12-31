@@ -61,7 +61,17 @@ if(WIN32)
         engine/src/platform/windows/driver_tools.cpp
         engine/src/platform/windows/driver_tools.hpp
         engine/src/platform/windows/foreground.cpp)
-    target_compile_definitions(crucible_engine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+    # A kernel driver has no emulation, so it is always of the computer's own processor. This is
+    # MSBuild's name for that platform, and thus the directory that holds the built package
+    # (windows/driver/IclForgeNullSink.sln).
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "ARM64")
+        set(_crucible_driver_platform ARM64)
+    else()
+        set(_crucible_driver_platform x64)
+    endif()
+    target_compile_definitions(crucible_engine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
+        ICLFORGE_CRUCIBLE_DRIVER_PLATFORM="${_crucible_driver_platform}")
+    unset(_crucible_driver_platform)
     # COM for the session manager and policy config, the shell for the
     # full-screen query and the Settings fallback.
     target_link_libraries(crucible_engine PRIVATE ole32 shell32 user32 version)

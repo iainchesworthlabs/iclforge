@@ -160,7 +160,7 @@ The checks with Dolby reference content are optional, and run only on a computer
 |---|---|---|
 | A GStreamer element, or an external encoder for FFmpeg, for more than 5.1 and for JOC | It would use the C API, and be in a different repository. | AP10 |
 | More checks with the Dolby Reference Player in CI | More than `none/cpl/spx/aht/all`, on a self-hosted Windows computer | VX5 |
-| Forge GUI, Hearth and Crucible for Windows on Arm | The CLI and `hearth-player` have ARM64 packages. Qt now supplies a native ARM64 kit for Windows. | — |
+| Tests of Windows on Arm on a computer with sound | CI builds, tests and starts Forge GUI, Hearth and Crucible for ARM64. The ARM64 driver of Crucible is built, but there is no test that loads it. | — |
 | Calibration of the perceptual criterion of the encoder | `kPerceptual` | EQ14 |
 | A plug-in for a DAW or an NLE | Only a study | — |
 | Common Encryption in the writers | The readers decrypt Common Encryption, WebM encryption, HLS SAMPLE-AES and DVB-CISSA with your keys ([Protected files](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/concepts/protected-files.md)). No writer encrypts. A packager can do this after `forge`. | — |

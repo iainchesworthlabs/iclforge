@@ -51,6 +51,7 @@ class BumpPlan:
     dmg_sha256: str | None = None
     winzip_sha256: str | None = None
     winexe_sha256: str | None = None
+    winarm64exe_sha256: str | None = None
     repo: str = REPO
     results: list[EditResult] = field(default_factory=list)
 
@@ -203,19 +204,22 @@ InstallerLocale: en-US
 Platform:
   - Windows.Desktop
 MinimumOSVersion: 10.0.17763.0
-{installer_type}Dependencies:
-  # The programs need the Visual C++ runtime. The packages have its DLLs after 0.11.0-beta.1
-  # (cmake/WindowsRuntime.cmake). In that release they have only its installer, which
-  # nothing starts.
-  PackageDependencies:
-    - PackageIdentifier: Microsoft.VCRedist.2015+.x64
+{installer_type}# The programs need the Visual C++ runtime. The packages have its DLLs after
+# 0.11.0-beta.1 (cmake/WindowsRuntime.cmake). In that release they have only its
+# installer, which nothing starts.
+# Each InstallerSha256 is of the release file. SHA512SUMS does not have it.
 Installers:
-  - Architecture: x64
-    InstallerUrl: {installer_url}
-    # The SHA-256 of the release file. SHA512SUMS does not have it.
-    InstallerSha256: {installer_sha256}
-ManifestType: installer
+{installers}ManifestType: installer
 ManifestVersion: 1.12.0
+"""
+
+_WINGET_ENTRY = """\
+  - Architecture: {architecture}
+    InstallerUrl: {installer_url}
+    InstallerSha256: {installer_sha256}
+    Dependencies:
+      PackageDependencies:
+        - PackageIdentifier: Microsoft.VCRedist.2015+.{architecture}
 """
 
 # The installer (NSIS) has forge, forge-gui and hearth, with Start Menu entries.
@@ -302,17 +306,27 @@ def bump_winget(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
     version_dir = base / plan.version
     bare_version = plan.version.split("-", 1)[0]
     installed = plan.winexe_sha256 is not None
-    installer_url = (
-        f"https://github.com/{plan.repo}/releases/download/{plan.tag}/"
-        f"iclforge-{bare_version}-win64.{'exe' if installed else 'zip'}"
+    # One manifest has one type of installer here, so arm64 is only beside the x64 installer.
+    files_for = [("x64", "win64", plan.winexe_sha256 if installed else plan.winzip_sha256)]
+    if installed and plan.winarm64exe_sha256 is not None:
+        files_for.append(("arm64", "win-arm64", plan.winarm64exe_sha256))
+    installers = "".join(
+        _WINGET_ENTRY.format(
+            architecture=architecture,
+            installer_url=(
+                f"https://github.com/{plan.repo}/releases/download/{plan.tag}/"
+                f"iclforge-{bare_version}-{system}.{'exe' if installed else 'zip'}"
+            ),
+            installer_sha256=digest,
+        )
+        for architecture, system, digest in files_for
     )
     release_notes_url = f"https://github.com/{plan.repo}/releases/tag/{plan.tag}"
 
     installer_yaml = _WINGET_INSTALLER_TEMPLATE.format(
         version=plan.version,
         installer_type=_WINGET_NSIS if installed else _WINGET_ZIP,
-        installer_url=installer_url,
-        installer_sha256=plan.winexe_sha256 if installed else plan.winzip_sha256,
+        installers=installers,
     )
     version_yaml = _WINGET_VERSION_TEMPLATE.format(version=plan.version)
     locale_yaml = _WINGET_LOCALE_TEMPLATE.format(
@@ -370,6 +384,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dmg-sha256", help="SHA256 of iclforge-*-Darwin.dmg, if it was built")
     parser.add_argument("--winzip-sha256", help="SHA256 of iclforge-*-win64.zip, if it was built")
     parser.add_argument("--winexe-sha256", help="SHA256 of iclforge-*-win64.exe, if it was built")
+    parser.add_argument(
+        "--winarm64exe-sha256", help="SHA256 of iclforge-*-win-arm64.exe, if it was built"
+    )
     parser.add_argument("--repo", default=REPO, help="owner/name; default: $GITHUB_REPOSITORY")
     parser.add_argument("--root", type=Path, default=Path())
     parser.add_argument("--dry-run", action="store_true")
@@ -384,6 +401,7 @@ def main(argv: list[str] | None = None) -> int:
         dmg_sha256=args.dmg_sha256,
         winzip_sha256=args.winzip_sha256,
         winexe_sha256=args.winexe_sha256,
+        winarm64exe_sha256=args.winarm64exe_sha256,
         repo=args.repo,
     )
     return run(plan, args.root, dry_run=args.dry_run)

@@ -61,9 +61,9 @@ LaunchBuildEnv.cmd
 msbuild <repo>\apps\crucible\windows\driver\IclForgeNullSink.sln /p:Configuration=Release /p:Platform=x64
 ```
 
-The result is in `x64\Release\package\` (the `.sys`, `.inf` and `.cat` files), with the test certificate in `x64\Release\package.cer`. We used the EWDK for Windows 11 26H1 (kit 10.0.28000, VS 2026 build tools). The driver compiles at `/W4 /WX`, and `infverif /w` accepts the INF.
+The result is in `x64\Release\package\` (the `.sys`, `.inf` and `.cat` files), with the test certificate in `x64\Release\package.cer`. For a computer with an Arm processor, use `/p:Platform=ARM64`. The result is then in `ARM64\Release\package\`. `install.ps1` and Crucible look in the directory for the processor of the computer. **CI builds and analyses the ARM64 driver. No computer has loaded it.** We used the EWDK for Windows 11 26H1 (kit 10.0.28000, VS 2026 build tools). The driver compiles at `/W4 /WX`, and `infverif /w` accepts the INF.
 
-**Without the EWDK, and in CI.** `packages.config` names three NuGet packages with the WDK and the SDK. The computer also needs two Visual Studio components: "Windows Driver Kit" and the Spectre-mitigated libraries. In a Visual Studio developer shell:
+**Without the EWDK, and in CI.** `packages.config` names the NuGet packages with the WDK and the SDK. The computer also needs two Visual Studio components: "Windows Driver Kit" and the Spectre-mitigated libraries. In a Visual Studio developer shell:
 
 ```powershell
 nuget restore .\packages.config -PackagesDirectory .\packages

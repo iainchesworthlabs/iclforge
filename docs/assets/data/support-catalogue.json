@@ -906,7 +906,7 @@
         "windows": [
           "published",
           "hardware",
-          "x64 only"
+          "x64; ARM64 since v1.0.0-rc.1, with no run with sound"
         ],
         "linux": [
           "published",
@@ -947,7 +947,7 @@
         "windows": [
           "published",
           "hardware",
-          "x64 UI/driver run; receiver output untested"
+          "x64 UI/driver run; receiver output untested; ARM64 since v1.0.0-rc.1, with no run with sound"
         ],
         "linux": [
           "published",
@@ -988,7 +988,7 @@
         "windows": [
           "published",
           "hardware",
-          "Qt/QML window with seven pages, built and run; ZIP and installer"
+          "Qt/QML window with seven pages, built and run; ZIP and installer; ARM64 since v1.0.0-rc.1, with no run with sound"
         ],
         "linux": [
           "published",
@@ -1188,9 +1188,9 @@
             "ships with Forge"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            "Qt kit is not wired"
+            "configured",
+            "experimental-ci",
+            "ships with Forge; built, tested and started in CI; not run with sound"
           ]
         ],
         [
@@ -1201,9 +1201,9 @@
             "UI/driver run; receiver output untested"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            ""
+            "configured",
+            "experimental-ci",
+            "built, tested and started in CI; not run with sound; the driver is built and never loaded"
           ]
         ],
         [
@@ -1214,9 +1214,9 @@
             "Qt/QML window with seven pages, built and run; ZIP and installer"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            ""
+            "configured",
+            "experimental-ci",
+            "ZIP and installer; built, tested and started in CI; not run with sound"
           ]
         ],
         [
@@ -1268,7 +1268,7 @@
           [
             "published",
             "experimental-ci",
-            "forge only"
+            "forge; forge-gui and Hearth from the next release"
           ]
         ],
         [
@@ -1281,7 +1281,7 @@
           [
             "published",
             "experimental-ci",
-            "library and forge; hearth-player decodes"
+            "library and forge; hearth-player decodes; forge-gui and Hearth from the next release"
           ]
         ],
         [
@@ -2499,7 +2499,7 @@
       "artifact": "NSIS installer or ZIP containing forge",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "The CI leg is experimental and forge-gui is not included."
+      "note": "The CI leg is experimental. The next release also contains forge-gui, and Hearth in the installer."
     },
     {
       "product": "Forge",
@@ -2543,6 +2543,16 @@
     },
     {
       "product": "Crucible",
+      "platform": "Windows",
+      "variant": "ARM64",
+      "state": "configured",
+      "artifact": "ZIP (iclforge-crucible)",
+      "action": "Open GitHub releases",
+      "url": "https://github.com/iainchesworthlabs/iclforge/releases",
+      "note": "The first release after v0.15.0-beta.1 has this package. CI builds, tests and starts it. Nobody has tested it with sound."
+    },
+    {
+      "product": "Crucible",
       "platform": "Linux",
       "variant": "x86_64",
       "state": "published",
@@ -2580,6 +2590,16 @@
       "action": "Read Hearth status",
       "url": "hearth/",
       "note": "Release v0.11.0-beta.1 is the first with this package. The window has seven pages. The installer makes Hearth the program that opens .ac3 and .ec3 files."
+    },
+    {
+      "product": "Hearth",
+      "platform": "Windows",
+      "variant": "ARM64",
+      "state": "configured",
+      "artifact": "ZIP, and inside the NSIS installer",
+      "action": "Read Hearth status",
+      "url": "hearth/",
+      "note": "The first release after v0.15.0-beta.1 has this package. CI builds, tests and starts it. Nobody has tested it with sound."
     },
     {
       "product": "Hearth",
