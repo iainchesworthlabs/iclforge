@@ -1,8 +1,8 @@
 // A typed wrapper over the TrueHD and MLP Embind module apps/demos/wasm/truehd_bindings.cpp builds
 // (apps/demos/wasm/CMakeLists.txt's `iclforge_wasm_truehd` target,
 // `-sEXPORT_NAME=createIclForgeTruehdModule`): the decoder and the encoder of iclforge::truehd,
-// the same surface bindings/python's iclforge.truehd and bindings/rust's iclforge::truehd have. The
-// Atmos layer and the metadata edit are not in the module.
+// the same surface bindings/python's iclforge.truehd and bindings/rust's iclforge::truehd have,
+// the object layer of Atmos and the edit of a finished stream's metadata with them.
 //
 // A plain ES module like ac4.ts, for the reasons ac4.ts gives: no Worker protocol (a decode here is
 // a call on bytes, and the bytes are a whole stream or a whole access unit), and the
@@ -125,8 +125,165 @@ export interface TruehdDownmixGains {
   rearToSurround?: number;
 }
 
-/** iclforge::truehd::EncoderConfig, less the Atmos layer. A field left out keeps the C++ default. */
+/**
+ * The metadata of a TrueHD major sync (TH spec §14.1): the levels and the source formats of the 2,
+ * 6 and 8 channel presentations and the start-up gains of DRC. The numbers are the values of the
+ * fields, as the stream has them.
+ */
+export interface TruehdChannelMeaning {
+  /** -32 to 31. */
+  heavyDrcStartUpGain: number;
+  /** -64 to 63. */
+  drcStartUpGain: number;
+  twochControlEnabled: boolean;
+  sixchControlEnabled: boolean;
+  eightchControlEnabled: boolean;
+  /** 0 to 63. */
+  twochDialogueNorm: number;
+  /** 0 to 63. */
+  twochMixLevel: number;
+  /** 0 to 31. */
+  sixchDialogueNorm: number;
+  /** 0 to 63. */
+  sixchMixLevel: number;
+  /** 0 to 31. */
+  sixchSourceFormat: number;
+  /** 0 to 31. */
+  eightchDialogueNorm: number;
+  /** 0 to 63. */
+  eightchMixLevel: number;
+  /** 0 to 63. */
+  eightchSourceFormat: number;
+}
+
+/** What {@link truehdEditChannelMeaning} found and changed. */
+export interface TruehdEditResult {
+  /** The edited stream. The data given is not changed. */
+  data: Uint8Array;
+  /** Access units read. */
+  units: number;
+  /** ... that carry a major sync, each of them written again. */
+  majorSyncs: number;
+  /** Major syncs whose bytes the edit changed. */
+  changed: number;
+  /** The different channel meanings that the major syncs had before. */
+  distinctBefore: number;
+  /** Bytes that belong to no access unit, which stay as they are. */
+  skippedBytes: number;
+  /** The metadata of the first major sync, before the edit. */
+  before: TruehdChannelMeaning;
+  /** ... and after. */
+  after: TruehdChannelMeaning;
+}
+
+/** iclforge::objects::oba::ZoneConstraint's own numeric order (oamd.hpp, TS 103 420 Table 20) - kept in sync by hand. */
+export enum TruehdObjectZone {
+  None = 0,
+  BackExcluded = 1,
+  SideExcluded = 2,
+  CentreAndBackOnly = 3,
+  ScreenOnly = 4,
+  SurroundOnly = 5,
+}
+
+/** The object layer of a TrueHD Atmos stream. A field left out keeps the default given here. */
+export interface TruehdAtmosOptions {
+  /** The channels of the object substream, 1 to 16, the LFE included. Default 12. */
+  channels?: number;
+  /** The first object channel is the LFE. Default `true`. */
+  lfe?: boolean;
+  /**
+   * `false` (the default): a frame of the input has the channels of the presentations, then the
+   * object channels. `true`: it has the object channels alone, and the presentations are mixes of
+   * them.
+   */
+  bedMatrices?: boolean;
+  /** 0 to 31. Default 0. */
+  dialogueNorm?: number;
+  /** 0 to 63. Default 0. */
+  mixLevel?: number;
+  /** Writes the positions of the objects. Default `true`. */
+  emitObjectMetadata?: boolean;
+  /**
+   * The low bits of the objects that an interval may lose when it is too large for the bit rate.
+   * 0, the default, keeps the objects lossless.
+   */
+  maxShapeBits?: number;
+}
+
+/** Where one object is, for {@link TruehdEncoder.placeObjects}. A field left out keeps the default given here. */
+export interface TruehdObjectPlacement {
+  /** 0 the left wall, 1 the right one. Default 0.5. */
+  x?: number;
+  /** 0 the front wall, 1 the back one. Default 0.5. */
+  y?: number;
+  /** -1 the floor, 0 ear height, 1 the ceiling. Default 0. */
+  z?: number;
+  /** Linear, 0 or more. Default 1. The audio is not changed: a renderer applies it. */
+  gain?: number;
+  /** The extent along each axis, 0 to 1. Default 0, a point. */
+  width?: number;
+  depth?: number;
+  height?: number;
+  /** Play the object from its nearest speaker. Default `false`. */
+  snap?: boolean;
+  zone?: TruehdObjectZone;
+  /** `false` keeps the object at ear height. Default `true`. */
+  enableElevation?: boolean;
+  /** 0 to 1. Default 0. */
+  divergence?: number;
+  /** The position is relative to the screen and not to the room. Default `false`. */
+  screenReference?: boolean;
+  /** 1/8 to 1. Default 1. */
+  screenFactor?: number;
+  /** 1/4 to 2. Default 1. */
+  depthFactor?: number;
+}
+
+/** One object as the metadata of a stream gives it. The axes are those of {@link TruehdObjectPlacement}. */
+export interface TruehdObjectState {
+  x: number;
+  y: number;
+  z: number;
+  gainDb: number;
+  /** `false` while the object is silent. */
+  active: boolean;
+  width: number;
+  depth: number;
+  height: number;
+  /** 0 to 1. */
+  priority: number;
+  snap: boolean;
+  zone: TruehdObjectZone;
+  enableElevation: boolean;
+  divergence: number;
+  screenReference: boolean;
+  screenFactor: number;
+  depthFactor: number;
+}
+
+/** The objects from one sample on. */
+export interface TruehdObjectUpdate {
+  /** Counted from the first sample of the access unit. */
+  sample: number;
+  /** The samples over which a renderer moves the objects to these positions. */
+  ramp: number;
+  objects: TruehdObjectState[];
+}
+
+/** The object audio metadata of an access unit. The channels of the object substream are those of the bed, then the objects. */
+export interface TruehdObjectMetadata {
+  bedChannels: number;
+  /** The speaker of each bed channel ("LFE", ...); empty where the metadata does not name them. */
+  bedLabels: string[];
+  dynamicObjects: number;
+  updates: TruehdObjectUpdate[];
+}
+
+/** iclforge::truehd::EncoderConfig. A field left out keeps the C++ default. */
 export interface TruehdEncoderOptions {
+  /** Writes MLP, the older format of DVD-Audio, with up to 6 channels, in place of TrueHD. */
+  isMlp?: boolean;
   /** 44100, 48000 (the default), 88200, 96000, 176400 or 192000. */
   sampleRate?: number;
   /** 1 to 8. Default 2. */
@@ -139,6 +296,14 @@ export interface TruehdEncoderOptions {
   restartIntervalUnits?: number;
   /** The rate the stream is declared not to exceed. Default 18000000. */
   peakDataRateBps?: number;
+  /** The bit rate that the stream is held to over any 75 ms, 1000000 or more; 0, the default, is the peak data rate. */
+  targetBitrateBps?: number;
+  /** Access units between major syncs: 0, the default, for one at each restart header, or a multiple of `restartIntervalUnits`. */
+  majorSyncIntervalUnits?: number;
+  /** The metadata of the major sync, for TrueHD only. A field left out is 0 or `false`. */
+  channelMeaning?: Partial<TruehdChannelMeaning>;
+  /** Writes an object layer, which makes the stream Atmos. TrueHD at 48, 96 or 192 kHz only. */
+  atmos?: TruehdAtmosOptions;
   /** Writes a stream that breaks the peak rate, and counts the units, in place of an error. */
   allowRateViolations?: boolean;
   /** Writes the 2.0 and 5.1 substreams as downmixes of the full layout, and not as its first channels. */
@@ -180,6 +345,14 @@ export interface TruehdEncoderStats {
   downmixReducedIntervals: number;
   /** Units {@link TruehdEncoderOptions.verify} decoded and compared. */
   verifiedUnits: number;
+  /** With {@link TruehdAtmosOptions.bedMatrices}: intervals whose mix of the objects had its gain lowered, or dropped, to stay within 24 bits. */
+  objectMixReducedIntervals: number;
+  /** The smallest margin of any unit under the declared peak rate, in microseconds; below 0 only with `allowRateViolations`. */
+  minHeadroomUs: number;
+  /** With {@link TruehdAtmosOptions.maxShapeBits}: intervals whose objects lost bits. */
+  shapedIntervals: number;
+  /** ... and the most bits that one of them lost. */
+  maxShapeBits: number;
 }
 
 export interface TruehdDecoderOptions {
@@ -211,6 +384,8 @@ export interface TruehdStreamInfo {
   hasObjectSubstream: boolean;
   /** Where the first access unit's header starts in the data given. */
   firstUnitOffset: number;
+  /** The metadata of the first major sync. Null for MLP, which has none. */
+  channelMeaning: TruehdChannelMeaning | null;
 }
 
 /** The access units of a bare stream, as views into the bytes that were scanned. */
@@ -243,8 +418,10 @@ export interface TruehdDecoded {
   paddingSamples: number;
   /** Interleaved, `samples * channels` values, each 24 bits wide and sign-extended (a 16-bit stream's values are multiples of 256). */
   pcm: Int32Array;
-  /** The unit's bytes after its last substream segment, uninterpreted (the object audio metadata is in them). */
+  /** The unit's bytes after its last substream segment, uninterpreted. */
   extraData: Uint8Array;
+  /** The object audio metadata in `extraData`. Null for a unit with none that reads. */
+  objectMetadata: TruehdObjectMetadata | null;
   /** The speaker of each channel by the major sync's channel assignment ("L", "R", "C", "LFE", "Ls", ...); empty where it does not name them. */
   layout: string[];
 }
@@ -328,6 +505,9 @@ export interface NativeTruehdEncoder {
   stats(): TruehdEncoderStats;
   samplesPerAccessUnit(): number;
   substreams(): number;
+  placeObjects(placements: TruehdObjectPlacement[]): RawFailure | null;
+  inputChannels(): number;
+  dynamicObjects(): number;
   delete(): void;
 }
 
@@ -339,6 +519,7 @@ export interface TruehdEmbindModule {
   TruehdDecoder: new (presentation: number, lenient: boolean) => NativeTruehdDecoder;
   TruehdEncoder: new (options: TruehdEncoderOptions) => NativeTruehdEncoder;
   defaultChannelAssignment(channels: number): number;
+  editChannelMeaning(data: Uint8Array, edit: Partial<TruehdChannelMeaning>): TruehdEditResult | RawFailure;
 }
 
 /** The MODULARIZE factory Emscripten attaches as `createIclForgeTruehdModule` - see apps/demos/wasm/CMakeLists.txt's link options. */
@@ -407,6 +588,24 @@ export function truehdScanUnits(module: TruehdEmbindModule, data: Uint8Array): T
     units: found.units.map(({ offset, size }) => data.subarray(offset, offset + size)),
     skippedBytes: found.skippedBytes,
   };
+}
+
+/**
+ * Changes the fields of `edit` in the metadata of each major sync of a complete TrueHD stream, and
+ * leaves the other fields as they are. The audio stays the same bit for bit. Throws
+ * {@link TruehdError} for a value that its field cannot hold, for an MLP stream, and for data
+ * without a major sync.
+ */
+export function truehdEditChannelMeaning(
+  module: TruehdEmbindModule,
+  data: Uint8Array,
+  edit: Partial<TruehdChannelMeaning>,
+): TruehdEditResult {
+  const result = module.editChannelMeaning(data, edit);
+  if (isFailure(result)) {
+    raise(result);
+  }
+  return result;
 }
 
 /** The spacing a scan keeps its restarts at when none is given: 0.21 s at 48 kHz. */
@@ -526,15 +725,19 @@ export function truehdDefaultChannelAssignment(module: TruehdEmbindModule, chann
   return module.defaultChannelAssignment(channels);
 }
 
+function raiseEncode(failure: RawFailure): never {
+  throw new TruehdEncodeError(failure.error as TruehdEncodeErrorKind, failure.message, failure.detail);
+}
+
 function encodedUnits(result: TruehdEncodedUnit[] | RawFailure): TruehdEncodedUnit[] {
   if (isFailure(result)) {
-    throw new TruehdEncodeError(result.error as TruehdEncodeErrorKind, result.message, result.detail);
+    raiseEncode(result);
   }
   return result;
 }
 
 /**
- * Writes integer PCM as a lossless TrueHD stream: the `data` of the units, joined, is a bare
+ * Writes integer PCM as a lossless TrueHD or MLP stream: the `data` of the units, joined, is a bare
  * `.thd` stream, and each is an MP4 sample.
  *
  * ```ts
@@ -569,6 +772,18 @@ export class TruehdEncoder {
     return encodedUnits(this.#native.encode(pcm));
   }
 
+  /**
+   * Places the objects from the next sample that {@link encode} takes, one placement for each of
+   * {@link dynamicObjects}. They stay there until the next call. Throws {@link TruehdEncodeError}
+   * for another count, a value the metadata cannot carry, or an encoder that writes no metadata.
+   */
+  placeObjects(placements: TruehdObjectPlacement[]): void {
+    const failure = this.#native.placeObjects(placements);
+    if (failure !== null) {
+      raiseEncode(failure);
+    }
+  }
+
   /** Ends the stream: returns the last units, the final one filled up with padding. Takes no input after this. */
   flush(): TruehdEncodedUnit[] {
     return encodedUnits(this.#native.flush());
@@ -587,6 +802,16 @@ export class TruehdEncoder {
   /** The substreams the stream has: 1, 2 or 3 by the channel count. */
   get substreams(): number {
     return this.#native.substreams();
+  }
+
+  /** The values in a frame of the input: the channels of the presentations, then those of the objects. */
+  get inputChannels(): number {
+    return this.#native.inputChannels();
+  }
+
+  /** The placements that {@link placeObjects} takes: the object channels except the LFE, or 0 without metadata. */
+  get dynamicObjects(): number {
+    return this.#native.dynamicObjects();
   }
 
   /** Releases the underlying WASM object. Call when done - Embind instances are not garbage collected. */

@@ -24,8 +24,9 @@ The demos show that the codec operates correctly in a browser. They are not gene
 | AC-4 demo | [Published](../wasm-ac4-demo.md) |
 | TrueHD demo | [Published](../wasm-truehd-demo.md) |
 | `iclforge-wasm-decoder` npm package | **Not in npm.** It is ready to publish, and contains the compiled modules. Build it from `bindings/js/` |
+| AC-3 module | Encodes AC-3 and E-AC-3 to 5.1, and changes the metadata of a stream. CI runs the compiled module in Node |
 | AC-4 module | Decodes and encodes AC-4, with objects, substreams and presentations. CI runs the compiled module in Node and in Chromium |
-| TrueHD module | Decodes, probes and scans TrueHD and MLP, and encodes TrueHD. CI runs the compiled module in Node and in Chromium, and compares the decoded samples with FFmpeg |
+| TrueHD module | Decodes, probes, scans and encodes TrueHD and MLP, with Atmos objects. Changes the metadata of TrueHD. CI runs the compiled module in Node and in Chromium, and compares the decoded samples with FFmpeg |
 | Correctness | CI checks properties of the streams and measurements of known signals. It does not compare the samples of the WASM decoder with the samples of the native decoder |
 | Hardware | Not applicable, because the target is the browser |
 
@@ -78,6 +79,14 @@ But SIMD made the TrueHD decode 20% to 38% slower. A browser without SIMD (for e
 **Speed.** The encoders do not need `pthreads` or `SharedArrayBuffer` ([Size and speed](#size-and-speed)). They have sufficient speed for a slower mobile processor, and for the microphone.
 
 **Loudness.** The page uses `iclforge::ac3::meta::LoudnessMeter` and `evaluate_qc_gate`, the same functions as `forge qc`. The integrated loudness is for the full programme, so the pass or fail result is available only at the end. `momentaryLkfs()` and `shortTermLkfs()` give live values.
+
+## AC-3 module
+
+`apps/demos/wasm/ac3_bindings.cpp` makes the module `iclforge_wasm_ac3` (`iclforge_ac3.js` and `.wasm`, `createIclForgeAc3Module`), for the package. It has no demo page. It contains the two frame encoders, with all their metadata, the variable bit rate and the short frames of E-AC-3. It also contains `read_frame_metadata`, `edit_stream_metadata` and `insert_stream_metadata`.
+
+The wide layouts and the Atmos encoder are only in the encode module. That module has an interface for its pages, and the package does not contain it.
+
+The package exports the wrapper `bindings/js/src/ac3.ts` as `./ac3`. The `build-wasm` job builds the module into `bin/wasm_ac3_module/`. `bindings/js/tests/ac3.test.js` tests the wrapper with a test double. `ac3-wasm.test.js` runs the compiled module, if `ICLFORGE_AC3_WASM` gives its path.
 
 ## Microphone in the decode demo
 
@@ -164,9 +173,10 @@ The page reads the tune on its main thread, in parts of two seconds.
 - `ElementaryReader`, which divides a stream into access units
 - `scan_stream`, which gives the length of a stream and the points where a decoder can start
 - `Decoder`
-- `Encoder`, with the same options as the [C API](../library/c-api.md#truehd-encoding).
+- `Encoder`, with the same options as the [C API](../library/c-api.md#truehd-encoding), and the placements of the objects
+- `edit_channel_meaning`, which changes the metadata of a complete stream.
 
-It does not contain the Atmos layer or the metadata functions. It is a separate module, so a page that plays AC-3 does not load it. The Python and Rust bindings have the same functions.
+It is a separate module, so a page that plays AC-3 does not load it. The Python and Rust bindings have the same functions.
 
 The module also runs in Node (`-sENVIRONMENT=web,node`), so that a test can run it. If a call fails, it returns `{ error, message, detail }`, and `bindings/js/src/truehd.ts` changes that into a `TruehdError` or a `TruehdEncodeError` with the error type of the library. All results are copies, so a decoded unit stays valid after the next call.
 
@@ -238,7 +248,7 @@ The **Words** panel of the page opens an LRC, SubRip, ASS or MIDI karaoke file. 
 | `ring-buffer.ts`, `decoder-worker.ts`, `worklet-processor.ts`, `decoder-node.ts` | The real-time pipeline. A Worker decodes, and the audio thread only reads a `SharedArrayBuffer` ring |
 | `fmp4.ts`, `hls-bridge.ts` | The hls.js/MSE bridge |
 
-The package also contains the compiled decode, AC-4 and TrueHD modules, in `wasm/`, with the licences of the parts in them. `npm run embed-wasm` copies them from a build. The repository does not contain them. Each API takes the factory function of a module, or a URL to it, so the user decides where to host the module.
+The package also contains the compiled decode, AC-3, AC-4 and TrueHD modules, in `wasm/`, with the licences of the parts in them. `npm run embed-wasm` copies them from a build. The repository does not contain them. Each API takes the factory function of a module, or a URL to it, so the user decides where to host the module.
 
 **The decode page** (`index.html`, `demo.js`) uses the package, and has no decode code of its own. Its room view shows each JOC output, as `iclforge::objects::oba::describe_objects()` describes it. A dynamic object has its own position, size and gain. A bed channel has the position of its speaker, and its label is on the button that plays it alone.
 

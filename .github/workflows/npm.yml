@@ -135,7 +135,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends ninja-build
           cmake --preset config-wasm-emscripten
           cmake --build build/config-wasm-emscripten \
-            --target iclforge_wasm_decode iclforge_wasm_ac4 iclforge_wasm_truehd
+            --target iclforge_wasm_decode iclforge_wasm_ac3 iclforge_wasm_ac4 iclforge_wasm_truehd
 
       - name: Install
         working-directory: bindings/js

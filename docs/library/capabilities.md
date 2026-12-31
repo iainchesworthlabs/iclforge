@@ -109,7 +109,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | Other bytes before the first major sync | Ignored (a maximum of 64 KiB), with a warning | Two streams with such bytes |
 | Heavy DRC in the restart header | Not read | The specification does not put it there |
 | Encoder: 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits, FIR prediction, matrices, extra data, self-check | Written (`forge truehd-encode`, `iclforge_truehd_encoder_*`) | FFmpeg, sample for sample (43 cases and a fuzz test) |
-| Encoder: MLP, 1 to 6 channels in one substream, 44.1 to 192 kHz, 16, 20 and 24 bits | Written (`forge truehd-encode` with a `.mlp` output, C++ library). The C API does not write it. | FFmpeg, sample for sample (11 cases) |
+| Encoder: MLP, 1 to 6 channels in one substream, 44.1 to 192 kHz, 16, 20 and 24 bits | Written (`forge truehd-encode` with a `.mlp` output, C++ library, C API and the bindings) | FFmpeg, sample for sample (11 cases) |
 | Encoder: the presentations with 2 and 6 channels as downmixes (`DownmixMode::kStandard`) | Written | FFmpeg for the full presentation. There is no reference for the downmix. |
 | Encoder: IIR filter, LSB bypass, negative output shift, heavy DRC, noise | Refused with a reason | No reference |
 | Containers: MP4, Matroska, MPEG-TS (Blu-ray), IEC 61937 MAT | Written and read | FFmpeg, bit for bit. There is no reference to read MAT. |
@@ -122,7 +122,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | A tag in the evolution frame | Available (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with your own key. It is not the method of Dolby ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). | A Python version that writes the same bytes |
 | The content signature of the specification | Not available | The specification does not confirm the layout ([Signing](signing.md#the-seam-for-other-codecs)) |
 | `mlpa` tracks with Common Encryption | Read with your key, with the code for the other codecs ([Protected files](../concepts/protected-files.md)) | Files that this project encrypted |
-| Python, JavaScript (WebAssembly) and Rust | Probe, scan, decode and encode. Only C++ has the Atmos functions. | The tests of each binding |
+| Python, JavaScript (WebAssembly) and Rust | Probe, scan, decode and encode, with MLP, the Atmos objects and the metadata edits. | The tests of each binding |
 | Forge GUI | Plays, examines and encodes TrueHD. Plays and examines MLP. | The tests of the GUI |
 | Hearth | Plays TrueHD and MLP. Sends MAT to a receiver through ALSA and PipeWire, and access units to sinks. | One receiver, an Onkyo TX-RZ740, from a Raspberry Pi 4B |
 | Hearth for Android | Sends MAT to the receiver, or decodes the stream if the receiver refuses it | For MAT, one run, from a Shield Pro to an Onkyo TX-RZ740 |

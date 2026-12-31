@@ -2002,7 +2002,7 @@ void emit_frame(BitWriter& w, const FrameConfig& config, std::uint32_t words,
         }
         if (config.acmod == Acmod::kDualMono) {
             const bool send_dynrng2 =
-                config.drc.has_value() &&
+                (config.drc.has_value() || config.drc2.has_value()) &&
                 (first || payload.dynrng2[static_cast<std::size_t>(blk)] !=
                               payload.dynrng2[static_cast<std::size_t>(blk) - 1]);
             w.put(send_dynrng2 ? 1 : 0, 1);  // dynrng2e
