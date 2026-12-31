@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ws:; media-src 'self' data: blob:; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Hearth player</title>
+<title data-text>Hearth player</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="player.css">
 <script type="module" src="player.js"></script>
 </head>
 <body>
 <main>
-  <h1>Hearth player</h1>
-  <p class="lede">This page plays the sound of Hearth, in time with the other players of the group.</p>
+  <h1 data-text>Hearth player</h1>
+  <p class="lede" data-text>This page plays the sound of Hearth, in time with the other players of the group.</p>
 
   <form id="setup">
-    <label for="name">Name of this player</label>
-    <input id="name" type="text" maxlength="60" autocomplete="off" spellcheck="false">
-    <button id="start" type="submit">Start</button>
+    <label for="name" data-text>Name of this player</label>
+    <input id="name" type="text" maxlength="60" autocomplete="off" spellcheck="false" dir="auto">
+    <button id="start" type="submit" data-text>Start</button>
     <p id="stopped" role="status" hidden></p>
   </form>
 
@@ -25,24 +25,30 @@
     <p id="status" role="status"></p>
 
     <div id="pairing" role="alert" hidden>
-      <p>Type this code in Hearth:</p>
-      <output id="code"></output>
+      <p data-text>Type this code in Hearth:</p>
+      <output id="code" dir="ltr"></output>
     </div>
 
-    <p id="track" hidden><strong id="title"></strong><span id="artist"></span></p>
+    <p id="track" hidden><strong id="title" dir="auto"></strong> <span id="artist" dir="auto"></span></p>
 
-    <label for="volume">Volume</label>
+    <label for="volume" data-text>Volume</label>
     <input id="volume" type="range" min="0" max="100" step="1">
-    <label class="check"><input id="muted" type="checkbox"> Mute</label>
+    <label class="check"><input id="muted" type="checkbox"> <span data-text>Mute</span></label>
 
-    <label for="delay">Delay of the loudspeaker (ms)</label>
+    <label for="delay" data-text>Delay of the loudspeaker (ms)</label>
     <input id="delay" type="number" min="0" max="5000" step="5" aria-describedby="delay-hint">
-    <p id="delay-hint" class="hint">If this player is late, for example with a Bluetooth loudspeaker, increase the value.</p>
+    <p id="delay-hint" class="hint" data-text>If this player is late, for example with a Bluetooth loudspeaker, increase the value.</p>
 
-    <button id="stop" type="button">Stop</button>
+    <button id="stop" type="button" data-text>Stop</button>
   </section>
 
-  <p class="hint">Keep this page open and the screen on. Many phones stop the sound of a page in the background.</p>
+  <p class="hint" data-text>Keep this page open and the screen on. Many phones stop the sound of a page in the background.</p>
+
+  <p class="language">
+    <label for="language" data-text>Language</label>
+    <select id="language"><option value="" data-text>Same as the browser</option></select>
+  </p>
+  <p id="machine" class="hint" data-text hidden>A machine made this translation, and no speaker checked it.</p>
 </main>
 </body>
 </html>
