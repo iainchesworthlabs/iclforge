@@ -119,7 +119,7 @@ quality values come from the waveform or from a model.
 FFmpeg is the only check for the MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts.
 
 Atmos in TrueHD is provisional. We compared the objects of three streams from Dolby's encoder with the output of the Dolby Reference Player, and
-the samples are the same. No decoder outside this repository has a recorded decode of the objects that our encoder writes. Heavy DRC is not built.
+the samples are the same. The open-source `truehdd` decoder reads the objects that our encoder writes, sample for sample. No licensed decoder did this. Heavy DRC is not built.
 
 See [Capabilities](docs/library/capabilities.md#truehd-and-mlp) and
 [Validation: TrueHD](docs/verification.md#truehd-and-mlp).

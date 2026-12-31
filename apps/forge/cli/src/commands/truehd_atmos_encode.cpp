@@ -2,8 +2,8 @@
 // to a TrueHD Atmos stream: a 7.1 bed in substreams 0 to 2, the object channels in substream 3
 // (iclforge::truehd::Encoder, AtmosConfig::object_channels) and the object audio metadata in the
 // evolution frames of the access units' extra data. PROVISIONAL, OWNER TO CONFIRM
-// (libs/truehd/ERRATA.md entries 61 to 64; questions 61 to 64): nothing outside this repository
-// reads the stream.
+// (libs/truehd/ERRATA.md entries 61 to 64, and questions 61 to 64). Entry 104 has the outside
+// decoder that reads the stream.
 
 #include <fmt/base.h>
 #include <algorithm>
@@ -674,8 +674,8 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
                            *signed_frames);
         }
         status_println(status,
-                       "  provisional: no decoder outside this repository reads substream 3 "
-                       "(libs/truehd/ERRATA.md entries 61 to 64)");
+                       "  experimental: no licensed decoder has read substream 3 of these streams "
+                       "(libs/truehd/ERRATA.md entries 61 to 64, and 104)");
         status_println(status,
                        "  the major sync carries the Atmos flag (0x1000, TH spec 4.1.1): a licensed "
                        "decoder checks the evolution frames' tags, and reports \"Consecutive Evo "

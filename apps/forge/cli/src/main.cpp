@@ -436,9 +436,9 @@ constexpr std::array<Command, 50> kCommands{{
      "positions of the objects go in the evolution frames of the access units, one frame each "
      "1536 samples. paths.txt is the scene file of atmos-path, for the objects after the LFE. The "
      "others stay in an even fan around the room. A decode with truehd-presentation=all gives the "
-     "object channels back, bit for bit, and the best presentation gives the bed. No program "
-     "outside this project reads substream 3. Thus the stream is provisional and has no "
-     "signature, and a licensed decoder can refuse it (libs/truehd/ERRATA.md entries 61 to 64). "
+     "object channels back, bit for bit, and the best presentation gives the bed. The "
+     "open-source truehdd decoder reads substream 3. The stream has no signature, and a licensed "
+     "decoder can refuse it (libs/truehd/ERRATA.md entries 61 to 64, and 104). "
      "The other truehd-* options are the same as for truehd-encode.",
      topic::kStdio | topic::kTruehd | topic::kObjects,
      Needs::kNothing,

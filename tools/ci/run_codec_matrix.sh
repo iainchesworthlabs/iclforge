@@ -2043,7 +2043,7 @@ done
 # 12 object channels (the LFE first) and a 7.1 bed, coded as substream 3 and substreams 0 to 2. FFmpeg
 # reads substreams 0 to 2 and leaves substream 3 alone, so its strict decode is the bed forge decodes
 # (best presentation), in the WAV order; forge's decode of all four substreams is the objects
-# it was given, byte for byte. No decoder outside this repository reads substream 3.
+# it was given, byte for byte. CI has no other decoder that reads substream 3.
 thd_sines ta_objects.wav 48000 12 7.1.4 pcm_s24le
 thd_sines ta_bed.wav 48000 8 7.1 pcm_s24le
 printf '0 0.0  0.9 0.5 0.0  1.0 0.0\n0 1.0  0.1 0.5 0.0  1.0 0.0\n' >ta_paths.txt

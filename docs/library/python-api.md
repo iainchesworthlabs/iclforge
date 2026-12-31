@@ -533,7 +533,7 @@ Thus you get the channels as they are in the stream. For a downmix, use numpy or
 
 **`decode_substream_into`.** It does not exist, because C++ does not have it. Only `FrameDecoder.decode_frame_into` and `Eac3Decoder.decode_access_unit_into` write into your buffers.
 
-**Scenes.** `iclforge::objects::oba::ObjectScene` is not in the module ([Spatial & Atmos objects](spatial-and-atmos.md#the-scene-iclforgeobjectsobaobjectscene)). We do not want to make an experimental type part of a stable interface. Read and write the JSON in Python, and give the placements to the encoder.
+**Scenes.** `iclforge::objects::oba::ObjectScene` is not in the module ([Spatial & Atmos objects](spatial-and-atmos.md#the-scene-iclforgeobjectsobaobjectscene)). A Python program does not need the type. Read and write the JSON in Python, and give the placements to the encoder.
 
 ---
 

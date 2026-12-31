@@ -704,7 +704,7 @@ If a sample is out of the range of `bits`, the error is `ICLFORGE_ERROR_TRUEHD_E
 
 ### TrueHD Atmos
 
-An Atmos stream has a 7.1 bed and 1 to 16 object channels. This part is experimental: we have no record of a different decoder that reads the objects of a stream from this encoder.
+An Atmos stream has a 7.1 bed and 1 to 16 object channels. This part is experimental. The open-source `truehdd` decoder reads the objects of a stream from this encoder, but a licensed decoder can refuse them.
 
 ```c
 iclforge_truehd_atmos_config_t atmos;
@@ -767,4 +767,4 @@ An access unit with more than one programme (`AccessUnitConfig::additional`) is 
 
 **Containers.** MP4, Matroska and MPEG-TS are not in this header.
 
-**Scenes.** `iclforge::objects::oba::ObjectScene` is not here ([Spatial & Atmos objects](spatial-and-atmos.md#the-scene-iclforgeobjectsobaobjectscene)). We do not want to make an experimental type part of a stable interface. Read and write the JSON in your own language, and give the placements to the encoder.
+**Scenes.** `iclforge::objects::oba::ObjectScene` is not here ([Spatial & Atmos objects](spatial-and-atmos.md#the-scene-iclforgeobjectsobaobjectscene)). A C program does not need the type. Read and write the JSON in your own language, and give the placements to the encoder.

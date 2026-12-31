@@ -952,7 +952,7 @@ major sync of the discs. `encode()` takes `channels` + `object_channels` values 
 7.1 encode of the bed alone writes, byte for byte (`test_encoder_atmos.cpp`), so a decoder that reads three substreams finds it. The decode of
 the stream by this library and by `tools/references/truehd_syntax.py` (which reads the longer major sync by its CRC, as the library does) is
 the bed and the object channels, sample for sample, for the real-audio programme of the test. `verify` decodes each unit with both presentations.
-**Provisional, owner to confirm** (question 63); no decoder outside this repository reads restart sync 0x31EC.
+**Provisional, owner to confirm** (question 63); entry 104 has the decoder outside this repository that reads it.
 
 **64. The metadata `truehd-atmos` writes (§15.4, §15.5.3, §16.1; entries 61 to 63).** Frame k of the object audio metadata starts at sample
 1536 k. It is carried in the extra data of the access unit that holds that sample (40 samples a unit at 48 kHz), the update's own sample offset
@@ -1695,3 +1695,10 @@ in MLP, and its MLP decoder refuses a unit that has one. A source that does not 
 **Tools that stay unwritten.** The IIR filter: question 91 measured no gain on real recordings. The LSB bypass outside `kBedMatrices`: it carries the low bit that a
 matrix with a gain of 2 on its own channel loses, and the pair matrices have a gain of 1. A negative output shift: it gains headroom (question 7), which the encoder finds
 by lowering the gains of a downmix instead, and FFmpeg's decoder does not apply it, so every player that uses FFmpeg would give other samples than the source.
+
+**104. An outside decoder reads the encoder's Atmos streams (entries 61 to 64 and 71).** On 2026-12-31, `truehdd` 0.8.0 (the open-source `truehd` package, library
+0.9.0), run as a closed program with nothing of its source read, decoded streams of `forge truehd-atmos` with 12 object channels in the `kIndependent` layout. At 48, 96
+and 192 kHz each object channel is the source, sample for sample. At 48 and 96 kHz the positions of a moving object agree within one coding step (0.033), and a fixed
+object has its position and its gain of -6 dB. Its report is that the streams conform and are not for disc authoring, with no errors; the warnings are about the high
+resolution output timing field. The 192 kHz stream was written with `allow_rate_violations`, and has buffer and latency warnings too. Lossless streams of 2.0, 5.1 (with
+the standard downmix) and 7.1 conform and are valid for Blu-ray, with no errors. **Not checked:** `kBedMatrices`, positions at 192 kHz, and a licensed decoder.
