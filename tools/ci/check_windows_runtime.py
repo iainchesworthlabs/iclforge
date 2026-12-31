@@ -5,6 +5,9 @@ Reads the import table of each program and DLL in the archive, and fails if one 
 of the Visual C++ runtime that is not in the directory of the programs. A build computer always has
 the runtime, thus a program that starts there proves nothing.
 
+Also fails if a program or a DLL is for a different processor from the others: a tool that copies
+DLLs can take an x64 one into an arm64 package.
+
 Usage: check_windows_runtime.py <archive.zip>...
 """
 
@@ -18,6 +21,30 @@ from pathlib import PurePosixPath
 
 RUNTIME = re.compile(r"(msvcp|vcruntime|concrt|vccorlib|vcomp)\d+[a-z0-9_]*\.dll")
 IMPORT_DIRECTORY = 1
+MACHINES = {0x14C: "x86", 0x8664: "x64", 0xAA64: "arm64"}
+# windeployqt adds Microsoft's installer of the runtime, which is an x86 program for each processor.
+RUNTIME_INSTALLER = re.compile(r"vc_?redist\..*\.exe")
+
+
+def machine(image: bytes) -> str:
+    """The processor that a PE image is for."""
+    if image[:2] != b"MZ":
+        raise ValueError("not a PE image")
+    header = struct.unpack_from("<I", image, 0x3C)[0]
+    if image[header : header + 4] != b"PE\0\0":
+        raise ValueError("not a PE image")
+    value = struct.unpack_from("<H", image, header + 4)[0]
+    return MACHINES.get(value, f"{value:#x}")
+
+
+def by_machine(archive: zipfile.ZipFile) -> dict[str, list[str]]:
+    """The programs and DLLs of the archive, by processor."""
+    found: dict[str, list[str]] = {}
+    for name in archive.namelist():
+        base = PurePosixPath(name).name.lower()
+        if base.endswith((".exe", ".dll")) and not RUNTIME_INSTALLER.fullmatch(base):
+            found.setdefault(machine(archive.read(name)), []).append(name)
+    return found
 
 
 def imports(image: bytes) -> list[str]:
@@ -88,6 +115,7 @@ def main(arguments: list[str]) -> int:
                 if not any(name.lower().endswith(".exe") for name in archive.namelist()):
                     print(f"{path}: no program, thus not examined")
                     continue
+                machines = by_machine(archive)
                 missing = missing_runtime(archive)
             examined += 1
         except (ValueError, KeyError, struct.error) as error:
@@ -100,8 +128,15 @@ def main(arguments: list[str]) -> int:
                 f"it ({users[0]}). See cmake/WindowsRuntime.cmake."
             )
             failed = True
+        if len(machines) > 1:
+            fewest = min(machines, key=lambda name: len(machines[name]))
+            print(
+                f"::error::{path}: files for {' and '.join(sorted(machines))} are together. "
+                f"For {fewest}: {', '.join(machines[fewest])}"
+            )
+            failed = True
         if not missing:
-            print(f"{path}: the Visual C++ runtime is beside the programs")
+            print(f"{path}: the Visual C++ runtime is beside the programs ({', '.join(machines)})")
     if not examined and not failed:
         print("::error::no archive has a program")
         failed = True

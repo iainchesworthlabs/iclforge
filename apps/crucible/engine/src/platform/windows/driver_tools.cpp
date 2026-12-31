@@ -288,7 +288,9 @@ private:
         return std::filesystem::exists(dir / "install.ps1", ec) &&
                std::filesystem::exists(dir / "remove.ps1", ec) &&
                std::filesystem::exists(
-                   dir / "Package" / "x64" / "Release" / "package" / "IclForgeNullSink.inf", ec);
+                   dir / "Package" / ICLFORGE_CRUCIBLE_DRIVER_PLATFORM / "Release" / "package" /
+                       "IclForgeNullSink.inf",
+                   ec);
     }
 
     // %LOCALAPPDATA%\iclforge\driver-<verb>.log. The engine library has no Qt,
@@ -314,7 +316,8 @@ private:
         verb_ = verb;
         const std::filesystem::path dir(package_dir_);
         const auto script_path = (dir / script).wstring();
-        const auto package = (dir / "Package" / "x64" / "Release" / "package").wstring();
+        const auto package =
+            (dir / "Package" / ICLFORGE_CRUCIBLE_DRIVER_PLATFORM / "Release" / "package").wstring();
         const auto log = log_path();
         std::error_code ec;
         std::filesystem::remove(log, ec);

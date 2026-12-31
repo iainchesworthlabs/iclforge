@@ -20,7 +20,7 @@ SECTION_ADDRESS = 0x1000
 SECTION_OFFSET = 0x200
 
 
-def image(*names: str, wide: bool = True) -> bytes:
+def image(*names: str, wide: bool = True, machine: int = 0x8664) -> bytes:
     """A PE image (64-bit, or 32-bit) that links the DLLs in `names`."""
     table = b""
     strings = b""
@@ -37,7 +37,7 @@ def image(*names: str, wide: bool = True) -> bytes:
         128, b"\0"
     )
     data = b"MZ".ljust(0x3C, b"\0") + struct.pack("<I", 0x40) + b"PE\0\0"
-    data += struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, len(optional), 0) + optional
+    data += struct.pack("<HHIIIHH", machine, 1, 0, 0, 0, len(optional), 0) + optional
     data += struct.pack(
         "<8s4I16x", b".rdata", len(section), SECTION_ADDRESS, len(section), SECTION_OFFSET
     )
@@ -94,6 +94,27 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("vcruntime140.dll", output)
         self.assertIn("msvcp140_atomic_wait.dll", output)
+
+    def test_a_dll_for_a_different_processor(self) -> None:
+        status, output = self.run_on(
+            {
+                "bin/forge-gui.exe": image("KERNEL32.dll", machine=0xAA64),
+                "bin/Qt6Core.dll": image("KERNEL32.dll", machine=0xAA64),
+                "bin/dxcompiler.dll": image("KERNEL32.dll"),
+            }
+        )
+        self.assertEqual(status, 1)
+        self.assertIn("For x64: bin/dxcompiler.dll", output)
+
+    def test_the_installer_of_the_runtime_can_be_x86(self) -> None:
+        status, output = self.run_on(
+            {
+                "bin/forge.exe": image("KERNEL32.dll", machine=0xAA64),
+                "bin/vc_redist.arm64.exe": image("KERNEL32.dll", wide=False, machine=0x14C),
+            }
+        )
+        self.assertEqual(status, 0, output)
+        self.assertIn("(arm64)", output)
 
     def test_an_archive_without_a_program_proves_nothing(self) -> None:
         status, output = self.run_on({"bin/iclforge_ac3.dll": image("MSVCP140.dll")})
