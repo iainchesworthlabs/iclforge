@@ -195,6 +195,22 @@ constexpr iclforge_ts_service_t kServiceDefaults = [] {
     return service;
 }();
 
+// The defaults of each container's own options, and those of an .m2ts file, whose two PIDs are
+// those of iclforge::containers::mpegts::m2ts_options(). Constants for the same reason.
+constexpr iclforge_mux_options_t mux_defaults(bool m2ts) {
+    iclforge_mux_options_t options{};
+    options.cluster_ms = 1000;
+    options.frames_per_fragment = 48;
+    options.ts_profile = m2ts ? ICLFORGE_TS_PROFILE_BLURAY : ICLFORGE_TS_PROFILE_DVB;
+    options.ts_program_number = 1;
+    options.ts_transport_stream_id = 1;
+    options.ts_pmt_pid = m2ts ? 0x0100 : 0x1000;
+    options.ts_audio_pid = m2ts ? 0x1100 : 0x0100;
+    return options;
+}
+constexpr iclforge_mux_options_t kMuxDefaults = mux_defaults(false);
+constexpr iclforge_mux_options_t kM2tsMuxDefaults = mux_defaults(true);
+
 }  // namespace
 
 struct iclforge_muxer {
@@ -292,21 +308,11 @@ iclforge_status_t iclforge_ts_service_from_scan(const iclforge_scanned_stream_t*
     return ICLFORGE_OK;
 }
 
-// The defaults of each container's own options. The two PIDs of an .m2ts file are those of
-// iclforge::containers::mpegts::m2ts_options().
 void iclforge_mux_options_init(iclforge_mux_options_t* options, iclforge_container_t container) {
     if (options == nullptr) {
         return;
     }
-    const bool m2ts = stored_value(container) == ICLFORGE_CONTAINER_M2TS;
-    *options = iclforge_mux_options_t{};
-    options->cluster_ms = 1000;
-    options->frames_per_fragment = 48;
-    options->ts_profile = m2ts ? ICLFORGE_TS_PROFILE_BLURAY : ICLFORGE_TS_PROFILE_DVB;
-    options->ts_program_number = 1;
-    options->ts_transport_stream_id = 1;
-    options->ts_pmt_pid = m2ts ? 0x0100 : 0x1000;
-    options->ts_audio_pid = m2ts ? 0x1100 : 0x0100;
+    *options = stored_value(container) == ICLFORGE_CONTAINER_M2TS ? kM2tsMuxDefaults : kMuxDefaults;
 }
 
 iclforge_status_t iclforge_mux(iclforge_container_t container,
