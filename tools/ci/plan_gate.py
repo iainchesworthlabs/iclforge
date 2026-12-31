@@ -115,7 +115,9 @@ ABI_PREFIXES = (
     "CMakeLists.txt",
     "CMakePresets.json",
     "cmake/",
-    "tools/ci/abi",
+    "tools/ci/abi-allowlist/",
+    "tools/ci/abi-suppressions.ini",
+    "tools/ci/abi_base.py",
     "tools/ci/check_abi_symbols.py",
 )
 
