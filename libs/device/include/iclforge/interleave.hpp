@@ -84,13 +84,30 @@ inline std::size_t interleave_24in32(std::span<const std::span<const float>> cha
                                      std::size_t slots, std::size_t frames,
                                      std::span<std::int32_t> out) {
     const std::size_t used = channels.size() < slots ? channels.size() : slots;
-    for (std::size_t frame = 0; frame < frames; ++frame) {
-        const std::size_t base = frame * slots;
-        for (std::size_t slot = 0; slot < used; ++slot) {
-            out[base + slot] = Conversion::slot_24in32(channels[slot][frame]);
+    // A slot at a time, so that the inner loop holds one pointer to read and one to write.
+    for (std::size_t slot = 0; slot < slots; ++slot) {
+        std::int32_t* const to = out.data() + slot;
+        if (slot >= used) {
+            for (std::size_t frame = 0; frame < frames; ++frame) {
+                to[frame * slots] = 0;
+            }
+            continue;
         }
-        for (std::size_t slot = used; slot < slots; ++slot) {
-            out[base + slot] = 0;
+        const float* const from = channels[slot].data();
+        std::size_t frame = 0;
+        for (; frame + 4 <= frames; frame += 4) {
+            // Four at once: a pipelined unit works on one while it finishes another.
+            const auto a = Conversion::slot_24in32(from[frame]);
+            const auto b = Conversion::slot_24in32(from[frame + 1]);
+            const auto c = Conversion::slot_24in32(from[frame + 2]);
+            const auto d = Conversion::slot_24in32(from[frame + 3]);
+            to[frame * slots] = a;
+            to[(frame + 1) * slots] = b;
+            to[(frame + 2) * slots] = c;
+            to[(frame + 3) * slots] = d;
+        }
+        for (; frame < frames; ++frame) {
+            to[frame * slots] = Conversion::slot_24in32(from[frame]);
         }
     }
     return slots - used;
@@ -105,6 +122,11 @@ inline std::size_t interleave_24in32(std::span<const std::span<const float>> cha
 [[nodiscard]] inline std::int16_t to_pcm16(float sample) {
     constexpr float kScale = 32767.0F;
     const float scaled = sample * kScale;
+#if defined(__riscv_flen)
+    // The same clip in two instructions and no branch (an ESP32-P4).
+    return static_cast<std::int16_t>(
+        static_cast<std::int32_t>(__builtin_fminf(__builtin_fmaxf(scaled, -kScale), kScale)));
+#else
     if (scaled >= kScale) {
         return 32767;
     }
@@ -112,6 +134,7 @@ inline std::size_t interleave_24in32(std::span<const std::span<const float>> cha
         return -32767;
     }
     return static_cast<std::int16_t>(scaled);
+#endif
 }
 
 // Writes `frames` stereo pairs into `out`, which must hold frames * 2 entries.
@@ -147,13 +170,30 @@ inline std::size_t interleave_16in16(std::span<const std::span<const float>> cha
                                      std::size_t slots, std::size_t frames,
                                      std::span<std::int16_t> out) {
     const std::size_t used = channels.size() < slots ? channels.size() : slots;
-    for (std::size_t frame = 0; frame < frames; ++frame) {
-        const std::size_t base = frame * slots;
-        for (std::size_t slot = 0; slot < used; ++slot) {
-            out[base + slot] = Conversion::pcm16(channels[slot][frame]);
+    // A slot at a time, so that the inner loop holds one pointer to read and one to write.
+    for (std::size_t slot = 0; slot < slots; ++slot) {
+        std::int16_t* const to = out.data() + slot;
+        if (slot >= used) {
+            for (std::size_t frame = 0; frame < frames; ++frame) {
+                to[frame * slots] = 0;
+            }
+            continue;
         }
-        for (std::size_t slot = used; slot < slots; ++slot) {
-            out[base + slot] = 0;
+        const float* const from = channels[slot].data();
+        std::size_t frame = 0;
+        for (; frame + 4 <= frames; frame += 4) {
+            // Four at once: a pipelined unit works on one while it finishes another.
+            const auto a = Conversion::pcm16(from[frame]);
+            const auto b = Conversion::pcm16(from[frame + 1]);
+            const auto c = Conversion::pcm16(from[frame + 2]);
+            const auto d = Conversion::pcm16(from[frame + 3]);
+            to[frame * slots] = a;
+            to[(frame + 1) * slots] = b;
+            to[(frame + 2) * slots] = c;
+            to[(frame + 3) * slots] = d;
+        }
+        for (; frame < frames; ++frame) {
+            to[frame * slots] = Conversion::pcm16(from[frame]);
         }
     }
     return slots - used;

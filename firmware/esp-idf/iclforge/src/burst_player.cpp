@@ -40,6 +40,7 @@
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/render/identify.hpp"
 #include "iclforge/render/identify_sequence.hpp"
+#include "iclforge/render/output_stage.hpp"
 #include "iclforge/render/output_trim.hpp"
 #include "iclforge/render/render.hpp"
 #include "iclforge/render/routing.hpp"
@@ -335,6 +336,13 @@ struct BurstPlayer::Impl {
     std::array<Mark, kMaxMarks> marks{};
     std::size_t mark_head = 0;
     std::size_t mark_count = 0;
+
+    // The slots of the block being emitted that are read where the decoder left them
+    // (ac4_deliver()), by slot: empty for any other block, whose slots are all in `rendered`.
+    std::array<std::span<const float>, kMaxSlots> direct{};
+    // The lane the outputs of the block being emitted are divided over (process_outputs()). Set
+    // only while a block of AC-4 is delivered, when the decoder has nothing on it (ac4_block()).
+    iclforge::base::Executor* output_lane = nullptr;
 
     // The levels of the PCM block being emitted, measured in integers while it was unpacked
     // (play_pcm()), for the meter to use in place of measuring the floats again. Null for anything
@@ -1155,7 +1163,9 @@ struct BurstPlayer::Impl {
     void emit_range(std::size_t offset, std::size_t n, std::uint32_t reached, std::size_t unit) {
         const std::size_t slots = layout.slots();
         for (std::size_t s = 0; s < slots; ++s) {
-            rendered_views[s] = std::span<const float>(rendered[s].data() + offset, n);
+            rendered_views[s] = direct[s].empty() || ((reached >> s) & 1U) == 0
+                                    ? std::span<const float>(rendered[s].data() + offset, n)
+                                    : direct[s].subspan(offset, n);
         }
         std::array<std::span<float>, Playout::kMaxOutputs> view{};
         for (std::size_t o = 0; o < outputs_open; ++o) {
@@ -1165,6 +1175,27 @@ struct BurstPlayer::Impl {
         const std::span<const std::span<float>> out(view.data(), outputs_open);
         const std::uint32_t live = live_outputs(reached);
         silence_unfed_slots(live, reached, offset, n);
+        if (unit == 0 && !identifying && source_levels == nullptr) {
+            // Every output's patch, trim, volume and level in one go, divided over the two cores
+            // where there is a lane for it. What it writes is what the steps below would.
+            std::array<iclforge::render::OutputLevel, Playout::kMaxOutputs> levels{};
+            const float from = gain;
+            gain = wanted_gain();
+            iclforge::render::process_outputs(
+                output_lane,
+                {.slots = std::span<const std::span<const float>>(rendered_views.data(), slots),
+                 .outputs = out,
+                 .frames = n,
+                 .live = live,
+                 .gain_from = from,
+                 .gain_to = gain},
+                routing, trim, levels);
+            tap_block(out, n, live);
+            meter_levels(levels, live);
+            meter_commit(n);
+            schedule(n, live);
+            return;
+        }
         routing.apply(std::span<const std::span<const float>>(rendered_views.data(), slots), out, live);
         // Outputs past the patch's own, which only the identify tone opens.
         for (std::size_t o = routing.outputs(); o < outputs_open; ++o) {
@@ -1185,7 +1216,11 @@ struct BurstPlayer::Impl {
         if (scaled || !meter_from_source(n)) {
             meter(out, n, live, unit);
         }
+        schedule(n, live);
+    }
 
+    // The outputs' next `n` frames to the playout, at the time their place in the stream says.
+    void schedule(std::size_t n, std::uint32_t live) {
         const std::uint64_t first = decoded_frame;
         decoded_frame += n;
         accounted_frame = std::max(accounted_frame, decoded_frame);
@@ -1271,30 +1306,23 @@ struct BurstPlayer::Impl {
                 continue;
             }
             const std::span<float> samples = out[o].subspan(offset, n);
-            float peak = window_peak[o];
-            double sum = 0.0;
-            std::size_t k = 0;
-            // Squared in float sixteen at a time and summed in double, as
-            // the example's MeteredSink does: every double operation on
-            // this part is a software call.
-            for (; k + 16 <= n; k += 16) {
-                float partial = 0.0F;
-                for (std::size_t j = 0; j < 16; ++j) {
-                    const float x = samples[k + j];
-                    partial += x * x;
-                    peak = std::max(peak, std::fabs(x));
-                }
-                sum += static_cast<double>(partial);
-            }
-            for (; k < n; ++k) {
-                const float x = samples[k];
-                sum += static_cast<double>(x * x);
-                peak = std::max(peak, std::fabs(x));
-            }
-            window_peak[o] = peak;
-            window_sum[o] += sum;
-            stream_sum[o] += sum;
+            add_level(o, iclforge::render::measure(samples.data(), n));
         }
+    }
+
+    // A block's levels, for the outputs in `live`, into the window's peak and sums.
+    void meter_levels(std::span<const iclforge::render::OutputLevel> levels, std::uint32_t live) {
+        for (std::size_t o = 0; o < outputs_open; ++o) {
+            if (((live >> o) & 1U) != 0) {
+                add_level(o, levels[o]);
+            }
+        }
+    }
+
+    void add_level(std::size_t o, const iclforge::render::OutputLevel& level) {
+        window_peak[o] = std::max(window_peak[o], level.peak);
+        window_sum[o] += level.sum;
+        stream_sum[o] += level.sum;
     }
 
     // `n` frames more in the window and the stream, and the window published once it is full.
@@ -1473,7 +1501,12 @@ struct BurstPlayer::Impl {
     // One block of an AC-4 frame onto the layout and into the sink: the bed its channels are in, as
     // deliver() sets one for an AC-3 block, and then the same render and emit.
     static void ac4_block(void* self, const Ac4Stream::Block& block) {
-        static_cast<Impl*>(self)->ac4_deliver(block, 0, block.objects);
+        Impl& im = *static_cast<Impl*>(self);
+        // The decoder hands over its blocks when the frame is done and the next one's syntax is
+        // read, so the lane is free until this returns (Decoder::decode_by_block()).
+        im.output_lane = im.lane.has_value() ? &*im.lane : nullptr;
+        im.ac4_deliver(block, 0, block.objects);
+        im.output_lane = nullptr;
     }
 
     // A run of TrueHD units, which the stream hands over as one block (TruehdStream::decode()): the
@@ -1509,10 +1542,14 @@ struct BurstPlayer::Impl {
                                  });
         } else if (serving.fold) {
             renderer.render_folded(pcm, 1.0F, out);
+        } else if (const auto copied = renderer.direct_slots(pcm, block.samples, direct); copied) {
+            // The render would only copy the channels to their slots: they are read where they are.
+            reached = *copied;
         } else {
             reached = renderer.render_reached(pcm, false, 1.0F, out);
         }
         emit(block.samples, reached, unit);
+        direct.fill({});
     }
 
     // The AC-4 decoder made, when it is not: false, with the stream refused for good and its chunk
