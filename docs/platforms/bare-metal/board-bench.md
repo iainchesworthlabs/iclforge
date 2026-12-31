@@ -4,7 +4,7 @@ This page shows how the project tests the `hearth_sink` firmware (`firmware/hear
 
 A *profile* is one locked build of the firmware for one board ([ESP32 build profiles](build-profiles.md)). An image has the name of its profile, and a hash of 12 digits. `GET /hardware` reports the two.
 
-Four of the five profiles have a baseline from a board: `s3-n16r8` (S3a), `c6-16mb` (C6), `p4-rev1` (P4a) and `p4-rev3` (P4X). `c6-4mb` has none, because no test board has 4 MB of flash. A person runs the board tests. No CI job has a board.
+Four of the five profiles have a baseline from a board: `s3-n16r8` (S3a), `c6-16mb` (C6), `p4-rev1` (P4b) and `p4-rev3` (P4X). `c6-4mb` has none, because no test board has 4 MB of flash. A person runs the board tests. No CI job has a board.
 
 ## What is tested where
 
@@ -256,7 +256,7 @@ These figures come from the baseline files. Each is the median of five plays, as
 | Profile | Chip | Board | Recorded (UTC) | Image |
 |---|---|---|---|---|
 | `s3-n16r8` | ESP32-S3 | S3a | 2026-10-28 | `v0.10.0-beta.1-5587-g2a14b2b96` |
-| `p4-rev1` | ESP32-P4 | P4a | 2026-10-12 | `v0.10.0-beta.1-4723-ge3da66cb3-`, from a checkout with local changes |
+| `p4-rev1` | ESP32-P4 | P4b | 2026-12-31 | `v0.15.0-beta.1-15-ge363bb697` |
 | `p4-rev3` | ESP32-P4 | P4X | 2026-10-28 | `v0.10.0-beta.1-5587-g2a14b2b96` |
 | `c6-16mb` | ESP32-C6 | C6 | 2026-10-12 | `v0.10.0-beta.1-4738-g357812dae` |
 
@@ -264,30 +264,30 @@ These figures come from the baseline files. Each is the median of five plays, as
 
 | Stream | `s3-n16r8` | `p4-rev1` | `p4-rev3` |
 |---|---|---|---|
-| AC-3 2.0, 192 kbit/s | 121 (120–122) | 61 (61–62) | 56 (56–56) |
-| E-AC-3 2.0, 96 kbit/s | 82 (82–85) | 40 (40–40) | 42 (42–42) |
+| AC-3 2.0, 192 kbit/s | 121 (120–122) | 61 (61–61) | 56 (56–56) |
+| E-AC-3 2.0, 96 kbit/s | 82 (82–85) | 41 (40–41) | 42 (42–42) |
 | AC-3 5.1 onto 9.1.6, sixteen 32-bit slots | | | 143 (142–144) |
-| AC-4 2.0, A-SPX, 192 kbit/s | 511 (501–513) | 240 (234–246) | 261 (250–272) |
-| AC-4 2.0, A-CPL | 640 (637–641) | 287 (277–292) | 317 (308–321) |
-| AC-4 2.0, A-SPX with companding, 48 kbit/s | 605 (596–621) | 281 (268–304) | 320 (319–324) |
-| AC-4 5.1, 192 kbit/s, folded to 2.0 (`p4-rev3`: onto 9.1.6) | | 619 (587–629) | 676 (673–694) |
+| AC-4 2.0, A-SPX, 192 kbit/s | 511 (501–513) | 223 (216–234) | 261 (250–272) |
+| AC-4 2.0, A-CPL | 640 (637–641) | 238 (237–259) | 317 (308–321) |
+| AC-4 2.0, A-SPX with companding, 48 kbit/s | 605 (596–621) | 254 (248–258) | 320 (319–324) |
+| AC-4 5.1, 192 kbit/s, folded to 2.0 (`p4-rev3`: onto 9.1.6) | | 513 (507–557) | 676 (673–694) |
 
 **With Sendspin**, and the number of the five plays that had a glitch:
 
 | Stream | `s3-n16r8` | `p4-rev1` | `c6-16mb` |
 |---|---|---|---|
-| AC-3 2.0 | 202 (202–203), 1 | 85 (85–86), 0 | 660 (653–667), 0 |
-| E-AC-3 2.0 | 164 (164–165), 2 | 67 (67–67), 1 | 756 (748–760), 0 |
-| AC-4 2.0, A-SPX | 515 (514–517), 0 | 189 (188–190), 1 | |
+| AC-3 2.0 | 202 (202–203), 1 | 76 (76–77), 0 | 660 (653–667), 0 |
+| E-AC-3 2.0 | 164 (164–165), 2 | 57 (57–58), 0 | 756 (748–760), 0 |
+| AC-4 2.0, A-SPX | 515 (514–517), 0 | 171 (169–175), 0 | |
 | AC-4 2.0, A-CPL | 693 (691–696), 4 | | |
-| AC-4 5.1, folded to 2.0 | | 590 (588–593), 1 | |
+| AC-4 5.1, folded to 2.0 | | 458 (454–463), 0 | |
 
 **At boot**, the worst boot:
 
 | Profile | Internal RAM free | Largest block | Headroom | Verdict |
 |---|---|---|---|---|
 | `s3-n16r8` | 75,503 | 34,816 | 26,624 | `ok` |
-| `p4-rev1` | 295,707 | 208,896 | 167,936 | `ok` |
+| `p4-rev1` | 264,343 | 172,032 | 131,072 | `ok` |
 | `p4-rev3` | 86,967 | 56,320 | 48,128 | `ok` (of three boots) |
 | `c6-16mb` | 136,668 | 118,784 | 86,016 | `below-floor` (the floor is 160,796) |
 
