@@ -63,6 +63,11 @@ set(_iclforge_runtime_dlls "")
 foreach(_iclforge_root IN LISTS _iclforge_redist_roots)
     file(GLOB _iclforge_runtime_dlls
         "${_iclforge_root}/${_iclforge_redist_arch}/Microsoft.VC*.CRT/*.dll")
+    # Microsoft's arm64 directory has a vcruntime140_1.dll for x64 code. An arm64
+    # program cannot load it. If a program links it, the check of the packages fails.
+    if(_iclforge_redist_arch STREQUAL "arm64")
+        list(FILTER _iclforge_runtime_dlls EXCLUDE REGEX "/vcruntime140_1\\.dll$")
+    endif()
     if(_iclforge_runtime_dlls)
         break()
     endif()
