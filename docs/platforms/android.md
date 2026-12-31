@@ -189,7 +189,7 @@ It is difficult to be sure of height by ear. `Haptics` makes the controller vibr
 
 ## Settings, and a phone as a second controller
 
-**L2**, **Guide** or **Settings** opens a panel for the D-pad. It has the scene, the ambient tones, the object layer, the phone remote and the guided tour. The bitrate, the number of objects and the JOC domain are not in the panel, because a change needs a new encoder.
+**L2**, **Guide** or **Settings** opens a panel for the D-pad. It has the scene, the ambient tones, the object layer, the [object control](#direct-control-objects-that-stay-where-you-put-them), the phone remote and the guided tour. The bitrate, the number of objects and the JOC domain are not in the panel, because a change needs a new encoder.
 
 **The phone remote** (`WebRemote`) supplies one web page with a touch area, a height slider and scene buttons. A person in the room can move the object with a phone.
 
@@ -249,6 +249,32 @@ The encode thread has the audio priority, and the trace thread has the backgroun
 - **Height axis of the right stick.** The application asks the device for `AXIS_RZ`, then `AXIS_RY`, then `AXIS_Z`, and writes the result to the log.
 - **A lost device.** If a controller disconnects while a key is down, the application releases the key. It does the same when the window loses the focus.
 - **Rate.** There is a maximum of one JNI call for each screen frame.
+
+## Direct control: objects that stay where you put them
+
+**Object control** in the settings panel lets a MIDI device or a game controller place the objects. An object then stays in its position until you give it back. All three objects of the scene can move, and not only the lead object. The other setting, **push off course**, is the [usual input](#input-shield-controller-and-basic-remote-both).
+
+| Device | Control | Function |
+|---|---|---|
+| MIDI, channel 1 to 3 | Controllers 16, 17 and 18 | Position from left to right, from front to back, and height. Channel 1 is the lead object |
+| | Controller 7 | Gain |
+| | Controller 121 | Give the object back to its path |
+| Game controller | Left stick | Move the object across the room |
+| | Right stick, up and down | Change the height |
+| | `L1`, `R1` | Choose a different object |
+| | `B` | Give the object back to its path |
+
+The controls are the same as those of [`forge live positions=`](../forge/cli/commands.md), because the two use `iclforge::audio::LivePositionSource`. The other keys of the controller do not change. If the device disconnects, the objects stay where they are, and the application uses the device again when it comes back.
+
+**How it operates.** An Android application cannot read the device nodes. Thus the library gets the devices from the application, through `iclforge/audio/android_controls.hpp`:
+
+1. `ControlInputs.kt` finds the MIDI devices (`MidiManager`) and the controllers (`InputManager`). It tells the library when a device connects or disconnects.
+2. It passes on the MIDI bytes. `InputController.kt` passes on the sticks and the buttons.
+3. `direct_control.cpp` reads the source one time for each encoded frame, and replaces the positions of the scene.
+
+A different application can use the library functions in the same way. Give each device an ID that is the same when the device connects again, such as `InputDevice.getDescriptor()`.
+
+USB and virtual MIDI devices are in the list. A Bluetooth MIDI device is in the list only after a different application connects it.
 
 ## Visualization
 
@@ -380,7 +406,7 @@ These are the results of the first build on a 2017 Shield (Android 11) on 2026-1
     - An unsigned release build shows `object container: bed51 (omitted, unsigned build)` in the log.
 
 !!! note "Automated in CI"
-    `build-android` runs `NativeBridgeInstrumentedTest` and `PassthroughBridgeInstrumentedTest` on an x86_64 emulator (API 30). The emulator has no audio output. The tests check that the JNI and `AudioTrack` calls fail safely with no receiver. The desktop tests in `libs/audio/tests/backend/android/` check the burst size, the carrier rate and the device data.
+    `build-android` runs `NativeBridgeInstrumentedTest`, `PassthroughBridgeInstrumentedTest` and `DirectControlInstrumentedTest` on an x86_64 emulator (API 30). The emulator has no audio output. The tests check that the JNI and `AudioTrack` calls fail safely with no receiver. `DirectControlInstrumentedTest` sends MIDI messages through the MIDI service of Android, from a virtual device in the test package. The desktop tests in `libs/audio/tests/android_control/` check what those messages do to an object. The desktop tests in `libs/audio/tests/backend/android/` check the burst size, the carrier rate and the device data.
 
 !!! note "The app now asks for two permissions"
     Android gives the two permissions at installation, with no question. `VIBRATE` is for the controller. `INTERNET` is for the port of the phone remote. The application sends no requests to the internet.
@@ -395,6 +421,7 @@ These are the results of the first build on a 2017 Shield (Android 11) on 2026-1
     - **All scenes other than Orbit.**
     - **Rumble.** The log shows if the controller has a vibrator.
     - **The phone remote**, from a phone.
+    - **Direct control**, with a real MIDI device and with a real controller.
     - **The wire trace.** Its decode time on ARM is not known. A ring that drops frames for many minutes shows that the load is too high.
     - **The `frame` time.** The earlier value of 24.6 ms is for `encode` only.
     - **The thread priorities.** The log shows a refusal.

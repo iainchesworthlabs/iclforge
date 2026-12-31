@@ -1,7 +1,6 @@
 #include "../control_input.hpp"
 
-// No MIDI or game-controller layer. Android lands here: an app there has no access to device nodes,
-// and MIDI and controllers reach it through its Java activity.
+// No MIDI or game-controller layer: a system that src/control/ has no directory for.
 
 namespace iclforge::audio::control {
 

@@ -92,3 +92,27 @@ if(LINUX)
     # A FIFO stands in for a device node, so the whole path from read() to the cursor runs.
     target_sources(iclforge-audio-tests PRIVATE test_control_nodes_linux.cpp)
 endif()
+
+# ---------------------------------------------------------------------------
+# MIDI and game controllers on Android (src/control/android/). It makes no system call, so its tests
+# run on every host. It defines the same functions as the host's own src/control/ directory, which
+# iclforge_audio already has, so it needs a program of its own that compiles the position source and
+# what that uses, and does not link iclforge_audio.
+# ---------------------------------------------------------------------------
+set(audio_source_dir "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+iclforge_add_test_binary(iclforge-audio-android-control-tests PROJECT audio SOURCES
+    android_control/test_android_controls.cpp
+    "${audio_source_dir}/control/android/control_input.cpp"
+    "${audio_source_dir}/control/control_mapping.cpp"
+    "${audio_source_dir}/live_positions.cpp")
+target_include_directories(iclforge-audio-android-control-tests PRIVATE
+    "${audio_source_dir}/../include" "${audio_source_dir}" "${ICLFORGE_AUDIO_CONTROL_DIR}")
+target_link_libraries(iclforge-audio-android-control-tests PRIVATE iclforge::objects)
+if(WIN32)
+    target_sources(iclforge-audio-android-control-tests PRIVATE
+        "${audio_source_dir}/net/windows/udp_socket.cpp")
+    target_link_libraries(iclforge-audio-android-control-tests PRIVATE ws2_32)
+else()
+    target_sources(iclforge-audio-android-control-tests PRIVATE
+        "${audio_source_dir}/net/posix/udp_socket.cpp")
+endif()

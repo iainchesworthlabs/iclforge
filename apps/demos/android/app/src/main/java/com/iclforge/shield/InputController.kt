@@ -74,6 +74,23 @@ class InputController {
     @Volatile var axisMode: AxisMode = AxisMode.XY
         private set
 
+    /**
+     * The library's id for the controller that has direct control of the objects, or null. The
+     * sticks, the shoulder buttons and B of that controller then go to the library, which places
+     * the objects ([NativeBridge.nativeStartDirectControl]), and push nothing off its course here.
+     * Every other key, and every other device, does what it always does.
+     */
+    var directControllerId: String? = null
+        set(value) {
+            clearMovement()
+            field = value
+        }
+
+    /** Finds the library's id for an input device: [ControlInputs.controllerId]. */
+    var controllerId: (Int) -> String? = { null }
+
+    private fun hasDirectControl(deviceId: Int): Boolean =
+        directControllerId != null && controllerId(deviceId) == directControllerId
 
 
     /**
@@ -207,6 +224,7 @@ class InputController {
      */
     fun clearMovement() {
         haptics.reset()
+        directControllerId?.let { NativeBridge.nativeMoveSticks(it, 0f, 0f, 0f) }
         stickX = 0f
         stickY = 0f
         stickZ = 0f
@@ -245,6 +263,16 @@ class InputController {
         }
         haptics.noteDevice(event.deviceId)
         val device = event.device
+        val direct = directControllerId
+        if (direct != null && hasDirectControl(event.deviceId)) {
+            val x = event.getAxisValue(MotionEvent.AXIS_X)
+            val y = event.getAxisValue(MotionEvent.AXIS_Y)
+            val height = event.getAxisValue(heightAxisFor(device))
+            // The library has its own dead zone.
+            NativeBridge.nativeMoveSticks(direct, x, y, height)
+            if (maxOf(abs(x), abs(y), abs(height)) > DEADZONE) onInputActivity?.invoke()
+            return true
+        }
         val flat = deadzoneFor(device)
 
         // Radial, then rescaled - not a per-axis cut.
@@ -309,6 +337,17 @@ class InputController {
     }
 
     private fun onKeyDownInternal(keyCode: Int, event: KeyEvent): Boolean {
+        val direct = directControllerId
+        val button = when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_L1 -> NativeBridge.CONTROL_PREVIOUS
+            KeyEvent.KEYCODE_BUTTON_R1 -> NativeBridge.CONTROL_NEXT
+            KeyEvent.KEYCODE_BUTTON_B -> NativeBridge.CONTROL_RELEASE
+            else -> null
+        }
+        if (direct != null && button != null && hasDirectControl(event.deviceId)) {
+            if (event.repeatCount == 0) NativeBridge.nativePressButton(direct, button)
+            return true
+        }
         return when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 dpadX = -1f

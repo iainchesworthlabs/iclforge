@@ -68,6 +68,7 @@
 #include "iclforge/ac3/oba/atmos.hpp"
 #include "iclforge/containers/iec61937/iec61937.hpp"
 #include "iclforge/audio/passthrough.hpp"
+#include "direct_control.hpp"
 #include "shield_signing_hook.hpp"
 
 namespace {
@@ -737,24 +738,25 @@ public:
          defl.x *= kDeflectionDecayPerFrame;
          defl.y *= kDeflectionDecayPerFrame;
          defl.z *= kDeflectionDecayPerFrame;
-
-         // Record the FINAL placed position, deflection and clamps
-         // included - what gets replayed is where the object actually
-         // went, not where the trajectory alone would have put it.
-         if (i == 0 && record_state_ == RecordState::kRecording) {
-             if (recorded_.size() < static_cast<std::size_t>(kMaxRecordFrames)) {
-                 recorded_.push_back(placements_[0].position);
-             } else {
-                 // Out of room: keep what was captured and start playing it
-                 // rather than silently recording nothing further.
-                 playback_start_s_ = time_s;
-                 record_state_ = RecordState::kPlaying;
-             }
-         }
      }
      for (int i = kInteractiveObjects; i < kObjects; ++i) {
          placements_[static_cast<std::size_t>(i)] = {
              .position = blended_position(scene, from, blend, i, time_s), .gain = 1.0};
+     }
+     shield::direct_control().apply(placements_);
+
+     // Record the FINAL placed position, deflection and clamps
+     // included - what gets replayed is where the object actually
+     // went, not where the trajectory alone would have put it.
+     if (record_state_ == RecordState::kRecording) {
+         if (recorded_.size() < static_cast<std::size_t>(kMaxRecordFrames)) {
+             recorded_.push_back(placements_[0].position);
+         } else {
+             // Out of room: keep what was captured and start playing it
+             // rather than silently recording nothing further.
+             playback_start_s_ = time_s;
+             record_state_ = RecordState::kPlaying;
+         }
      }
      return placements_;
  }
@@ -1565,7 +1567,11 @@ Java_com_iclforge_shield_NativeBridge_nativeSnapSelectedToCourse(JNIEnv* /*env*/
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_com_iclforge_shield_NativeBridge_nativeGetObjectState(JNIEnv* env, jclass /*clazz*/) {
     const auto placement = live_cursor_state().snapshot();
-    const int selected = live_cursor_state().selected();
+    // A controller in direct control chooses among all the objects.
+    const auto direct = shield::direct_control().stats();
+    const int selected = direct && direct->selected_object
+                             ? static_cast<int>(*direct->selected_object)
+                             : live_cursor_state().selected();
 
     jfloatArray result = env->NewFloatArray(kObjects * 4);
     if (result == nullptr) {
@@ -1583,6 +1589,31 @@ Java_com_iclforge_shield_NativeBridge_nativeGetObjectState(JNIEnv* env, jclass /
     }
     env->SetFloatArrayRegion(result, 0, kObjects * 4, flat.data());
     return result;
+}
+
+// Direct control (direct_control.hpp), from where the objects are now. False when the device is not
+// there, or a source has it already.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_iclforge_shield_NativeBridge_nativeStartDirectControl(JNIEnv* env, jclass /*clazz*/,
+                                                               jboolean midi, jstring id) {
+    const char* const chars = env->GetStringUTFChars(id, nullptr);
+    if (chars == nullptr) {
+        return JNI_FALSE;
+    }
+    const std::string device(chars);
+    env->ReleaseStringUTFChars(id, chars);
+    std::array<iclforge::objects::oba::Position, kObjects> positions;
+    std::ranges::transform(live_cursor_state().snapshot(), positions.begin(),
+                           &iclforge::objects::oba::ObjectPlacement::position);
+    const auto started = shield::direct_control().start(
+        midi != JNI_FALSE ? shield::DirectControl::Kind::kMidi
+                          : shield::DirectControl::Kind::kGameController,
+        device, positions);
+    if (!started) {
+        __android_log_print(ANDROID_LOG_WARN, kLogTag, "direct control: %s",
+                            std::string(iclforge::audio::describe(started.error())).c_str());
+    }
+    return started ? JNI_TRUE : JNI_FALSE;
 }
 
 // Called from InputController.kt's play/pause key handling. See

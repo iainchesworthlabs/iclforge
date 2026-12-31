@@ -91,6 +91,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../.." iclforge_bui
 
 add_library(iclforge_jni SHARED
     jni_entry.cpp
+    direct_control.cpp
     live_cursor.cpp
     file_replay.cpp
     shield_signing_hook.cpp)
