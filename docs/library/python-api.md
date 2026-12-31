@@ -74,6 +74,31 @@ for frame_bytes in ac3.split_frames(stream):
 - `decoded.channel_labels` has the names of the channels, for example `["L", "C", "R", "Ls", "Rs", "LFE"]`. The C++ structures do not have this.
 - `ac3.split_frames` and `ac3.split_access_units` divide an elementary stream into syncframes or access units.
 
+### Output controls
+
+`DecoderConfig` has the fields of the C++ structure ([Decoding](decoding.md)), and they apply to `FrameDecoder` and `Eac3Decoder`:
+
+```python
+config = ac3.DecoderConfig(
+    output=ac3.OutputConfig(target=ac3.DownmixTarget.kLoRo, apply_dialnorm=True),
+    concealment=ac3.ConcealmentPolicy.kRepeatFade,
+)
+decoder = ac3.FrameDecoder(config)
+decoded = decoder.decode_frame(frame_bytes)
+print(decoded.channel_labels)            # ['L', 'R']
+if decoded.concealed is not None:
+    print(decoded.concealed.error, decoded.concealed.action)
+```
+
+- `output` selects the downmix (`kAsCoded`, `kLoRo`, `kLtRt` or `kMono`) and the operating mode (`kCustom`, `kLine` or `kRf`). `mix_override` replaces the mix levels of the stream. `ac3.automatic_stereo_target()` selects the downmix that the producer prefers.
+- After a downmix, `channels` and `channel_labels` are those of the downmix, and `acmod` stays the layout in the stream. `output_latency_samples` is the delay of an Lt/Rt downmix.
+- `concealment` replaces a frame that does not decode. Without it, the decoder raises `Ac3DecodeError`.
+- `programme` selects one programme of an E-AC-3 stream by its `substreamid`. `decode_access_unit()` returns `None` for the units of the others.
+- `drc_boost_scale`, `fast_imdct`, `fast_mdct`, `joc_domain`, `skip_reconstruction` and `skip_object_reconstruction` are as in C++.
+- The karaoke fields are a part of `output` in C++. If you set `output` later, it replaces them.
+
+The decoded frames also have the metadata of the stream: `info`, `alternate_bsi`, `cmixlev`, `surmixlev` and, for E-AC-3, `mixing`.
+
 ## Karaoke streams and lyrics
 
 An AC-3 stream with `bsmod` 7 and more than one channel is an Annex C karaoke stream. It has L and R, a guide melody M in the centre, and one or two vocals V1 and V2 in the surrounds ([Karaoke](../karaoke/index.md)). By default, `FrameDecoder` plays the channels as they are in the stream. The configuration can change this:
@@ -108,7 +133,7 @@ if decoded.karaoke_reproduced:
 - `decoded.acmod` is the layout in the stream.
 - **`decoded.output_acmod`**, `output_lfe` and `channel_labels` are the layout of `channels`.
 - `is_karaoke` and `bsmod` give the type of the stream, and `karaoke_reproduced` is true if the decoder changed the layout.
-- A frame that is not karaoke does not change. The output is 3/0. `Eac3Decoder` and AC-4 do not have this function.
+- A frame that is not karaoke does not change. The output is 3/0. `Eac3Decoder` does the same for a programme of one substream without objects, and it gives only `channel_labels`. AC-4 does not have this function.
 
 **Lyrics.** `ac3.lyrics` reads the words of a song and their times. It identifies the format from the contents of the file:
 
@@ -218,9 +243,25 @@ frame = encoder.encode_frame(channels)  # channels: encoder.channel_count arrays
 - the sample rate (also the three reduced rates of `fscod2`), the bit rate, `numblkscod`, `acmod` and `lfe`
 - the Annex E tools (`auto_tools`, and flags such as `coupling`, `spx` and `aht`)
 - the substream (`strmtyp`, `substreamid`, `chanmap`, `last_dependent`)
-- `drc`, `heavy`, `drc2` and `heavy2`.
+- `drc`, `heavy`, `drc2` and `heavy2`
+- the metadata groups `mixing` (`meta.MixMetadata`) and `info` (`meta.BsiInfo`)
+- `vbr` (`eac3.VbrConfig`), which replaces the constant bit rate
+- `search`, `fgaincod`, `delta_allocation`, `dither` and `ac3_frmsizecod`.
 
-It does not have the metadata groups `mixing` and `info`, `vbr` and ABR, `search`, `fgaincod` and `delta_allocation`. There is no design reason for this.
+```python
+config = ac3.eac3.FrameConfig(
+    acmod=ac3.Acmod.k3_2,
+    lfe=True,
+    vbr=ac3.eac3.VbrConfig(quality=0.6, max_kbps=640),
+    mixing=ac3.meta.MixMetadata(dmixmod=ac3.meta.DownmixMode.kLoRo, lfemixlevcod=10),
+    info=ac3.meta.BsiInfo(copyrightb=True),
+)
+```
+
+- For a mean bit rate, use `VbrConfig(abr=eac3.AbrConfig(target_kbps=384))`. The encoder then does not use `quality`.
+- `ac3.meta.valid_mix_metadata()` and `valid_bsi_info()` tell you if each value fits its field. The encoder refuses a value that does not fit.
+- For a short frame, set `numblkscod` to 0, 1 or 2. Each encoder has `samples_per_frame`, the number of samples that it takes for each channel.
+- `ac3.EncoderConfig` has `info`, and `alternate_bsi` for the alternate syntax of Annex D. [Metadata](metadata.md) describes the fields.
 
 ### Wide layouts: `ac3.eac3.AccessUnitEncoder`
 
@@ -235,7 +276,7 @@ stream += unit.bytes
 
 - `ac3.eac3.LayoutId` has eight layouts: `kMono`, `kStereo`, `kDualMono`, `k51`, `k71`, `k512`, `k514` and `k714`.
 - `dependent_bitrate_kbps` is the bit rate of each dependent. The default is half of `bitrate_kbps`.
-- For other layouts, make an `AccessUnitConfig` yourself. Its `independent` is a `FrameConfig`, and its `dependents` is a list of them.
+- For other layouts, make an `AccessUnitConfig` yourself. Its `independent` is a `FrameConfig`, and its `dependents` is a list of them. Its `additional` is a list of `eac3.ProgrammeConfig`, for more programmes (I1 to I7).
 - The result is an `ac3.eac3.AccessUnit`. `.bytes` is the full access unit. `.substream_bytes` has the length of each substream, with the independent one first.
 
 Full program: [`examples/python/encode_eac3.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/python/encode_eac3.py).
@@ -259,7 +300,25 @@ if decoded is not None and decoded.object_metadata is not None:
         print(obj.position.x, obj.position.y, obj.position.z, obj.gain_db, audio.shape)
 ```
 
-`decoded.object_metadata` is the decoded OAMD (`ac3.DecodedProgram`), with `.program` and a list `.objects` of `ac3.DynamicObject`. `decoded.object_audio` is the audio that JOC reconstructed. The two lists have the same sequence.
+`decoded.object_metadata` is the decoded OAMD (`ac3.DecodedProgram`), with `.program` and a list `.objects` of `ac3.DynamicObject`. `decoded.object_audio` is the audio that JOC reconstructed. The two lists have the same sequence. In a stream with bed channels, `decoded.object_indices` gives the position of each waveform in the full programme, with the bed channels first.
+
+## Metadata edits
+
+You can read and change the metadata of a complete AC-3 or E-AC-3 stream. The coded audio stays the same, and the library calculates the check words again.
+
+```python
+edited, summary = ac3.edit_stream_metadata(stream, ac3.MetadataEdit(dialnorm=24))
+print(summary.changed, "of", summary.syncframes)
+
+print(ac3.read_frame_metadata(ac3.split_frames(edited)[0]).dialnorm)
+
+result = ac3.insert_stream_metadata(stream, ac3.MetadataEdit(compr=0x20))
+print(len(result.bytes), result.grown, result.added_bytes)
+```
+
+- `edit_stream_metadata()` changes only the fields that each frame has. `insert_stream_metadata()` can also add one.
+- An AC-3 frame has a fixed size. With `Ac3InsertSize.kNextBitRate`, each frame goes one bit rate up if there is no space.
+- A failure raises `ac3.Ac3EditError`, with the reason in `.error` (`ac3.EditError`).
 
 ## Errors
 
@@ -270,8 +329,9 @@ In C++, a function returns a `std::expected`. In Python, an error raises an exce
 | `ac3.Ac3EncodeError` | The `encode_frame` of `FrameEncoder`, `AtmosEncoder` and `ac3.eac3.FrameEncoder`, and `ac3.eac3.AccessUnitEncoder.encode_access_unit` | `ac3.FrameError` |
 | `ac3.Ac3DecodeError` | The decode functions of `FrameDecoder` and `Eac3Decoder`, and `ac3.split_frames`, `split_access_units` and `stream_bsid` | `ac3.DecodeError` |
 | `ac3.Ac3ScanError` | `ac3.scan`, `ac3.read_frame_header` | `ac3.ScanError` |
+| `ac3.Ac3EditError` | `ac3.read_frame_metadata`, `edit_stream_metadata`, `insert_stream_metadata` | `ac3.EditError` |
 
-- All three are from `ac3.Ac3Error(RuntimeError)`. The message has a prefix, such as `iclforge encode failed:`, and the text of the C++ `describe()`. `ac3.describe` gives the same text without an exception.
+- All of them are from `ac3.Ac3Error(RuntimeError)`. The message has a prefix, such as `iclforge encode failed:`, and the text of the C++ `describe()`. `ac3.describe` gives the same text without an exception.
 - An array with an incorrect number of channels or samples raises `ValueError`, because this is an error in your program. The same applies to `out` in the `_into` functions. An incorrect type of data raises `TypeError`.
 
 ## Latency
@@ -292,6 +352,10 @@ The enums have the same names as in C++, for example `ac3.Acmod.k3_2`. The resul
 | `FrameError`, `DecodeError`, `ScanError` | The `.error` of an exception ([Errors](#errors)) |
 | `FrameHeader`, `ScannedStream`, `ScannedProgramme`, `SubstreamService`, `AccessUnitTiming` | The results of `ac3.read_frame_header`, `ac3.scan` and `ac3.access_unit_timing`. The last has the start and the duration in samples, in seconds, or in a timescale. |
 | `Program`, `DecodedProgram`, `DynamicObject`, `Position`, `ObjectPlacement` | [E-AC-3 and Atmos objects](#e-ac-3-and-atmos-objects). `AtmosEncoder.program` and `DecodedProgram.program` are a `Program`, with `dynamic_only`, `lfe`, `bed` and `dynamic_objects`. |
+| `DownmixTarget`, `OperatingMode`, `OutputConfig`, `MixLevelOverride`, `ConcealmentPolicy`, `ConcealmentAction`, `Concealment`, `JocDomain` | [Output controls](#output-controls) |
+| `FrameMetadata`, `WireMixMetadata`, `EditSummary`, `InsertedStream`, `Ac3InsertSize` | [Metadata edits](#metadata-edits) |
+| `SearchCriterion` | The `search` of the encoders: `kNone`, `kDistortion` or `kPerceptual` |
+| `meta.BsiInfo`, `MixMetadata`, `AlternateBsi`, and the types of their fields | The metadata of a stream, with the names of C++ ([Metadata](metadata.md)) |
 | `eac3.LayoutId`, `eac3.FrameMetadata` | [Encoding E-AC-3](#encoding-e-ac-3). `eac3.FrameEncoder.encode_frame(channels, metadata=None, aux=b"")` takes the values of §7.7 as `eac3.FrameMetadata` (`dynrng`, `compr`, `dynrng2`, `compr2`), and an EMDF payload as `aux`. |
 | `meta.QcPresetId`, `QcLoudnessLimit`, `QcPreset`, `QcVerdict` | `meta.qc_preset(id)` returns the limits: `target_lkfs`, `tolerance_lu`, `max_true_peak_dbtp`, `loudness_limit` and `source`. `meta.evaluate_qc_gate` returns the result for each limit, and `passed`. |
 | `signing.VerifySummary`, `KeyringSummary`, `GateSummary` | The number of frames for each result of `verify_atmos_stream`, `verify_atmos_stream_any` and `gate_atmos_stream` |
@@ -522,14 +586,7 @@ An error raises `TruehdEncodeError`, which is a `TruehdError`, with the type in 
 
 **Channel maps.** `DecodedAccessUnit` and `DecodedSubstream` do not have `chanmap`, `location_map()` and `layout`. Use `channel_labels`.
 
-**The decoder configuration.** `ac3.DecoderConfig` has `drc_scale`, `heavy_compression`, the karaoke fields and the two traces. It does not have these:
-
-- the output stage of §7.8 (`output`), with the dialnorm, the downmix and the operating modes
-- `concealment`, `programme`, `drc_boost_scale`, `fast_imdct`, `fast_mdct`, `joc_domain`, `syntax`, `skip_reconstruction`, `skip_object_reconstruction` and `diagnostics`.
-
-Thus you get the channels as they are in the stream. For a downmix, use numpy or C++.
-
-**E-AC-3 encoder.** [Encoding E-AC-3](#encoding-e-ac-3) lists the fields that `FrameConfig` does not have. `AccessUnitConfig` does not have `additional`, for more independent programmes (I1 to I7).
+**Hooks of the decoder.** `ac3.DecoderConfig` does not have `syntax`, `diagnostics` and `executor`. They are pointers to C++ objects.
 
 **`decode_substream_into`.** It does not exist, because C++ does not have it. Only `FrameDecoder.decode_frame_into` and `Eac3Decoder.decode_access_unit_into` write into your buffers.
 

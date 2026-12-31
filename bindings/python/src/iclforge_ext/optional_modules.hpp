@@ -23,11 +23,19 @@
 // libs/ac3/tests/core/avx2/{present,absent}/ and tools/checks/check_platform_macros.ps1
 // for the rule itself).
 //
+// `register_metadata` is the exception: it is not optional. It is here because it is also a
+// translation unit of its own.
+//
 // The absent variants are not empty files: each registers nothing and says so.
 // A caller reaching for ac3.signing in a build without it gets Python's own
 // AttributeError on the missing submodule, exactly as before.
 
 namespace iclforge::python {
+
+// Adds the bitstream metadata (bsi, mixing), the output stage's configuration, the concealment
+// types, the variable-rate configuration and the metadata edits. The configuration classes of `m`
+// refer to these types, so call this before them and after the enums and the exceptions.
+void register_metadata(pybind11::module_& m);
 
 // Adds the `signing` submodule to `m`, or does nothing in a build with no
 // iclforge::ac3::signing behind it.
