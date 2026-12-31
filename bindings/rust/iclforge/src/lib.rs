@@ -1,6 +1,6 @@
 //! Safe, idiomatic Rust bindings for [`iclforge_c`](https://docs.rs/iclforge-sys), iclforge's C
-//! API — AC-3, E-AC-3, AC-4 and TrueHD encode and decode, MLP decode, Annex C karaoke reproduction
-//! and timed lyrics.
+//! API — AC-3, E-AC-3, AC-4, TrueHD and MLP encode and decode, containers, stream metadata, Annex C
+//! karaoke reproduction and timed lyrics.
 //! See `bindings/rust/README.md` for build prerequisites, what
 //! this crate covers versus what's explicitly deferred, and the real header defects found while
 //! building it.
@@ -22,13 +22,19 @@
 //! assert!(!frame.is_empty());
 //! ```
 
+#[macro_use]
+mod macros;
+
 pub mod ac3;
 pub mod ac4;
 pub mod atmos;
 mod bytes;
+pub mod containers;
 pub mod eac3;
 mod error;
+pub mod iec61937;
 pub mod lyrics;
+pub mod metadata;
 pub mod meter;
 pub mod stream;
 pub mod truehd;
@@ -40,7 +46,6 @@ pub use error::Error;
 pub use version::{version, Version};
 
 /// One audio block is always 256 samples (A/52 §4.1); one syncframe is always six blocks —
-/// `ICLFORGE_SAMPLES_PER_FRAME`. Both codecs' single-substream encode/decode paths in this crate
-/// use this fixed frame size (this crate does not expose the C API's `numblkscod`, which gives
-/// short syncframes, yet).
+/// `ICLFORGE_SAMPLES_PER_FRAME`. An E-AC-3 stream can have shorter syncframes
+/// ([`eac3::Eac3FrameConfig::blocks`]).
 pub const SAMPLES_PER_FRAME: usize = iclforge_sys::ICLFORGE_SAMPLES_PER_FRAME as usize;

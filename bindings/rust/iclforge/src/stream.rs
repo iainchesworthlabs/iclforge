@@ -105,6 +105,10 @@ pub fn scan(stream: &[u8]) -> Result<ScannedStream<'_>, Error> {
 }
 
 impl ScannedStream<'_> {
+    pub(crate) fn as_raw(&self) -> *const sys::iclforge_scanned_stream_t {
+        self.raw.as_ptr()
+    }
+
     pub fn kind(&self) -> Option<StreamKind> {
         StreamKind::from_raw(unsafe { sys::iclforge_scanned_stream_kind(self.raw.as_ptr()) })
     }

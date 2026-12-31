@@ -23,7 +23,7 @@ fn main() {
         "libs/dsp",
         "libs/objects",
         "libs/render",
-        "libs/containers/src/iec61937",
+        "libs/containers",
         "CMakeLists.txt",
     ] {
         println!("cargo:rerun-if-changed={}", repo_root.join(rel).display());
@@ -53,9 +53,9 @@ fn main() {
         .define("ICLFORGE_BUILD_EXAMPLES", "OFF")
         .define("ICLFORGE_BUILD_FUZZERS", "OFF")
         .define("ICLFORGE_BUILD_ADM", "OFF")
-        .define("ICLFORGE_BUILD_MATROSKA", "OFF")
-        .define("ICLFORGE_BUILD_MP4", "OFF")
-        .define("ICLFORGE_BUILD_MPEGTS", "OFF")
+        .define("ICLFORGE_BUILD_MATROSKA", "ON")
+        .define("ICLFORGE_BUILD_MP4", "ON")
+        .define("ICLFORGE_BUILD_MPEGTS", "ON")
         // Defaults ON (root CMakeLists.txt), and this binding never asks for the "hearth" vcpkg
         // feature that supplies sendspin's cpp-httplib/mbedTLS/libFLAC/Opus/mdns - left unset,
         // configure fails resolving packages this build never installed.
