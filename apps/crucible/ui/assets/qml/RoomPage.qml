@@ -21,6 +21,13 @@ Item {
     // The Output card's button: the window switches pages.
     signal openOutput()
 
+    // Whether a point of `item` is on the part of the bed tray that shows:
+    // the column scrolls, and the tray can be under what is below it.
+    function onBedTray(item, x, y) {
+        const inTray = item.mapToItem(bedTray, x, y);
+        const inColumn = item.mapToItem(centre, x, y);
+        return bedTray.contains(Qt.point(inTray.x, inTray.y)) && centre.contains(Qt.point(inColumn.x, inColumn.y));
+    }
     function appById(id) {
         const apps = CrucibleController.apps;
         for (let i = 0; i < apps.length; ++i) if (apps[i].app === id) return apps[i];
@@ -298,6 +305,8 @@ Item {
                             item.selectedApp = Qt.binding(function() { return page.selectedApp; });
                             item.select.connect(function(app) { page.selectedApp = app; roomKeys.forceActiveFocus(); });
                             item.moved.connect(function(app, x, y, z) { CrucibleController.position(app, x, y, z); });
+                            item.returned.connect(function(app) { CrucibleController.unposition(app); });
+                            item.bedHit = page.onBedTray;
                         }
                     }
                     GridLayout {
@@ -321,6 +330,7 @@ Item {
                             onMoved: function(app, x, y, z) { CrucibleController.position(app, x, y, z); }
                             onMovedSide: function(app, side, x, y, z) { CrucibleController.positionSide(app, side, x, y, z); }
                             onReturned: function(app) { CrucibleController.unposition(app); }
+                            bedHit: page.onBedTray
                             onDropped: function(app, x, y) { CrucibleController.position(app, x, y, 0); page.selectedApp = app; }
                         }
                         ColumnLayout {
@@ -328,6 +338,7 @@ Item {
                             Layout.alignment: Qt.AlignTop
                             spacing: Theme.space2
                             RoomView {
+                                id: elevationView
                                 elevation: true
                                 Layout.preferredWidth: centre.viewSide
                                 Layout.preferredHeight: Math.round(centre.viewSide * 0.425) + 22
@@ -341,6 +352,7 @@ Item {
                                 onMoved: function(app, x, y, z) { CrucibleController.position(app, x, y, z); }
                                 onMovedSide: function(app, side, x, y, z) { CrucibleController.positionSide(app, side, x, y, z); }
                                 onReturned: function(app) { CrucibleController.unposition(app); }
+                                bedHit: page.onBedTray
                                 onDropped: function(app, x, y) { CrucibleController.position(app, 0.5, x, 1 - 2 * y); page.selectedApp = app; }
                             }
                             Text {
@@ -543,10 +555,14 @@ Item {
                     Text { text: qsTr("unplaced applications, mixed to the 5.1 bed"); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono }
                 }
                 Rectangle {
+                    id: bedTray
+                    objectName: "bedTray"
+                    // A marker held over it, from whichever view is in use.
+                    readonly property bool target: plan.overBed || elevationView.overBed || (room3d.item !== null && room3d.item.overBed)
                     Layout.fillWidth: true
                     implicitHeight: bedFlow.implicitHeight + Theme.space2 * 2
                     color: "transparent"
-                    border.color: Theme.divider
+                    border.color: target ? Theme.accent : Theme.divider
                     border.width: 1
                     Flow {
                         id: bedFlow
@@ -581,10 +597,6 @@ Item {
                             font.pixelSize: Theme.fontSmall
                             elide: Text.ElideRight
                         }
-                    }
-                    DropArea {
-                        anchors.fill: parent
-                        keys: ["marker"]
                     }
                 }
             }
