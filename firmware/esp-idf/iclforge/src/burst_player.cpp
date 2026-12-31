@@ -375,6 +375,27 @@ struct BurstPlayer::Impl {
     std::uint64_t sink_us_total = 0;
     std::uint64_t timed_bursts = 0;
     std::uint32_t worst_burst_us = 0;
+    // The longest this task was held up between two chunks of the stream, the wait for one to
+    // arrive left out; and when the chunk before ended, 0 for none.
+    std::uint32_t worst_between_us = 0;
+    std::int64_t burst_ended_us = 0;
+    std::int64_t waited_us = 0;
+
+    // A progress line for print_progress(), which another task calls.
+    struct Progress {
+        std::uint64_t chunks = 0;
+        std::uint64_t late = 0;
+        std::uint64_t underruns = 0;
+        std::uint32_t resyncs = 0;
+        std::uint32_t burst_us = 0;
+        std::uint32_t worst_burst_us = 0;
+        std::uint32_t sink_us = 0;
+        std::uint32_t ring_high = 0;
+        std::uint32_t worst_between_us = 0;
+    };
+    std::mutex progress_mutex;
+    std::optional<Progress> progress;
+    std::atomic<std::uint32_t> worst_print_us{0};
     // The most the ring has held since the stream began, in bytes: how far
     // behind the network the decode fell at worst. Measured against what an
     // empty ring has free, which the buffer's own bookkeeping takes from.
@@ -861,6 +882,9 @@ struct BurstPlayer::Impl {
         sink_us_total = 0;
         timed_bursts = 0;
         worst_burst_us = 0;
+        worst_between_us = 0;
+        burst_ended_us = 0;
+        waited_us = 0;
         ring_high = 0;
         window_peak.fill(0.0F);
         window_sum.fill(0.0);
@@ -939,6 +963,7 @@ struct BurstPlayer::Impl {
         if (stream == Stream::kIdle) {
             return;
         }
+        (void)print_progress();
         const std::size_t least_heap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         (void)heap_caps_monitor_local_minimum_free_size_stop();
         const Playout::Stats& p = playout->stats();
@@ -948,7 +973,7 @@ struct BurstPlayer::Impl {
             "resyncs=%u silence_frames=%llu skipped_frames=%llu dropped_frames=%llu "
             "repeated_frames=%llu "
             "worst_error_us=%lld burst_us=%llu sink_us=%llu ring_high=%lu heap_free=%lu "
-            "read_ahead=%llu\n",
+            "read_ahead=%llu worst_between_us=%lu\n",
             stream == Stream::kBursts ? "bursts" : "pcm",
             static_cast<unsigned long long>(bursts_played),
             static_cast<unsigned long long>(late_chunks),
@@ -965,7 +990,8 @@ struct BurstPlayer::Impl {
             static_cast<unsigned long long>(timed_bursts > 0 ? decode_us_total / timed_bursts : 0),
             static_cast<unsigned long long>(timed_bursts > 0 ? sink_us_total / timed_bursts : 0),
             static_cast<unsigned long>(ring_high), static_cast<unsigned long>(least_heap),
-            static_cast<unsigned long long>(ahead_chunks));
+            static_cast<unsigned long long>(ahead_chunks),
+            static_cast<unsigned long>(worst_between_us));
         for (std::size_t o = 0; o < outputs_open; ++o) {
             std::printf("sendspin.rms[%u]=%lu\n", static_cast<unsigned>(o),
                         static_cast<unsigned long>(stream_rms(o)));
@@ -1869,9 +1895,17 @@ struct BurstPlayer::Impl {
     }
 
     // A chunk's time, from `started` to now: the sink's part and the rest.
-    // A progress line follows every config.report_every_chunks chunks.
+    // A progress line is noted every config.report_every_chunks chunks.
     void count_time(std::int64_t started) {
-        const std::uint64_t spent = static_cast<std::uint64_t>(esp_timer_get_time() - started);
+        const std::int64_t ended = esp_timer_get_time();
+        if (burst_ended_us != 0) {
+            const std::int64_t between = started - burst_ended_us - waited_us;
+            worst_between_us = std::max(
+                worst_between_us, static_cast<std::uint32_t>(std::max<std::int64_t>(between, 0)));
+        }
+        burst_ended_us = ended;
+        waited_us = 0;
+        const std::uint64_t spent = static_cast<std::uint64_t>(ended - started);
         const std::uint64_t in_sink = timed.take_spent();
         const std::uint64_t own = spent > in_sink ? spent - in_sink : 0;
         decode_us_total += own;
@@ -1882,26 +1916,65 @@ struct BurstPlayer::Impl {
         }
         worst_burst_us = std::max(worst_burst_us, static_cast<std::uint32_t>(own));
         if (config.report_every_chunks > 0 && timed_bursts % config.report_every_chunks == 0) {
-            report_progress();
+            note_progress();
         }
     }
 
-    // What the closing line will say, so far, with the internal heap free
-    // now, its largest block and the least since the stream began: the
-    // network's receive buffers come from there, and a stream that runs it
-    // out loses packets.
-    void report_progress() const {
+    // What the closing line will say, so far, for print_progress() to put on the console. This task
+    // does not print it: the USB console of ESP-IDF waits up to 50 ms for a host that has stopped
+    // reading, which is all the sound the sink holds.
+    void note_progress() {
         const Playout::Stats& p = playout->stats();
-        std::printf("sendspin.progress chunks=%llu late=%llu underruns=%llu resyncs=%u burst_us=%llu "
-                    "worst_burst_us=%lu sink_us=%llu ring_high=%lu heap_free=%lu heap_largest=%lu heap_least=%lu\n",
-                    static_cast<unsigned long long>(bursts_played), static_cast<unsigned long long>(late_chunks),
-                    static_cast<unsigned long long>(p.underruns), static_cast<unsigned>(p.resyncs),
-                    static_cast<unsigned long long>(decode_us_total / timed_bursts),
-                    static_cast<unsigned long>(worst_burst_us),
-                    static_cast<unsigned long long>(sink_us_total / timed_bursts), static_cast<unsigned long>(ring_high),
-                    static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                    static_cast<unsigned long>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                    static_cast<unsigned long>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+        const std::lock_guard lock(progress_mutex);
+        progress = Progress{.chunks = bursts_played,
+                            .late = late_chunks,
+                            .underruns = p.underruns,
+                            .resyncs = p.resyncs,
+                            .burst_us = static_cast<std::uint32_t>(decode_us_total / timed_bursts),
+                            .worst_burst_us = worst_burst_us,
+                            .sink_us = static_cast<std::uint32_t>(sink_us_total / timed_bursts),
+                            .ring_high = static_cast<std::uint32_t>(ring_high),
+                            .worst_between_us = worst_between_us};
+    }
+
+    // The progress line noted last, if it is not printed yet, with the internal heap free now, its
+    // largest block and the least since the stream began: the network's receive buffers come from
+    // there, and a stream that runs it out loses packets. The last figure is the longest that one
+    // of these lines has taken to write.
+    bool print_progress() {
+        std::optional<Progress> line;
+        {
+            const std::lock_guard lock(progress_mutex);
+            line = std::exchange(progress, std::nullopt);
+        }
+        if (!line) {
+            return false;
+        }
+        const std::int64_t started = esp_timer_get_time();
+        std::printf(
+            "sendspin.progress chunks=%llu late=%llu underruns=%llu resyncs=%lu burst_us=%lu "
+            "worst_burst_us=%lu sink_us=%lu ring_high=%lu heap_free=%lu heap_largest=%lu "
+            "heap_least=%lu "
+            "worst_between_us=%lu worst_print_us=%lu\n",
+            static_cast<unsigned long long>(line->chunks),
+            static_cast<unsigned long long>(line->late),
+            static_cast<unsigned long long>(line->underruns),
+            static_cast<unsigned long>(line->resyncs), static_cast<unsigned long>(line->burst_us),
+            static_cast<unsigned long>(line->worst_burst_us),
+            static_cast<unsigned long>(line->sink_us), static_cast<unsigned long>(line->ring_high),
+            static_cast<unsigned long>(
+                heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+            static_cast<unsigned long>(
+                heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+            static_cast<unsigned long>(
+                heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+            static_cast<unsigned long>(line->worst_between_us),
+            static_cast<unsigned long>(worst_print_us.load()));
+        const auto took = static_cast<std::uint32_t>(esp_timer_get_time() - started);
+        if (took > worst_print_us.load()) {
+            worst_print_us.store(took);
+        }
+        return true;
     }
 
     void play_pcm(const Header& header, std::span<const std::uint8_t> payload) {
@@ -2160,7 +2233,12 @@ struct BurstPlayer::Impl {
                 std::swap(receive_buffer, ahead_buffer);
                 got = std::exchange(ahead_bytes, 0);
             } else {
+                const std::int64_t asked = esp_timer_get_time();
                 got = xMessageBufferReceive(ring, receive_buffer, entry_bytes, wait);
+                // With a chunk there already the call does not wait, and its time is this task's.
+                if (held == 0) {
+                    waited_us += esp_timer_get_time() - asked;
+                }
             }
             if (stream != Stream::kIdle) {
                 ring_high = std::max(ring_high, held);
@@ -2563,6 +2641,10 @@ bool BurstPlayer::hold(bool held) {
 BurstPlayerStatus BurstPlayer::status() const {
     const std::lock_guard lock(impl_->status_mutex);
     return impl_->status;
+}
+
+bool BurstPlayer::print_progress() {
+    return impl_->print_progress();
 }
 
 BurstPlayerLevels BurstPlayer::levels() const {

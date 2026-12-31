@@ -70,6 +70,10 @@ struct Ac4Play {
     // The volume's percentages, one a group of `together` chunks, from the first again after the
     // last; the player is idle when each is set.
     std::vector<int> volume{};
+    // BurstPlayerConfig::report_every_chunks: the lines are printed between two groups.
+    std::uint32_t report_every = 0;
+    // Counts them, if it is there.
+    std::size_t* reports = nullptr;
     iclforge::render::speaker_trim::SpeakerTrimTable trim{};
 };
 
@@ -84,6 +88,7 @@ struct Ac4Play {
     config.max_ac4_objects = how.max_objects;
     config.objects = how.objects;
     config.speaker_trim = how.trim;
+    config.report_every_chunks = how.report_every;
     use_virtual_clock(kAc4Origin - kAc4Lead);
     CaptureSink sink(kAc4Rate, true);
     sink.set_origin(kAc4Origin - 30'000);
@@ -120,6 +125,9 @@ struct Ac4Play {
                 send(i);
             }
             wait_idle();
+            if (player.print_progress() && how.reports != nullptr) {
+                ++*how.reports;
+            }
         }
         // The status is published when the clock has moved 100 ms, at the top of the task's loop.
         set_virtual_now(kAc4Origin + (at * 1'000'000 / kAc4Rate));

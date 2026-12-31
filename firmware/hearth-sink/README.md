@@ -500,13 +500,15 @@ sendspin.rms[0]=7891
 sendspin.rms[1]=7414
 ```
 
-`heap_free` is the least free internal heap during the stream. `ring_high` is the largest quantity in the ring. `read_ahead`, at the end of the line, is the number of AC-4 chunks that the second core read before their turn. `burst_us` is the average time to decode and render a chunk, and `sink_us` is the time in the sink.
+`heap_free` is the least free internal heap during the stream. `ring_high` is the largest quantity in the ring. `read_ahead`, at the end of the line, is the number of AC-4 chunks that the second core read before their turn. `burst_us` is the average time to decode and render a chunk, and `sink_us` is the time in the sink. `worst_between_us` is the longest delay of the player between two chunks. It does not include the wait for a chunk to arrive.
 
 During a stream, a `sendspin.progress` line comes after each `CONFIG_ICLFORGE_EXAMPLE_REPORT_EVERY_FRAMES` chunks (125, about four seconds):
 
 ```
-sendspin.progress chunks=18750 late=0 underruns=0 resyncs=0 burst_us=20074 worst_burst_us=41083 sink_us=11410 ring_high=117504 heap_free=723 heap_largest=108 heap_least=43
+sendspin.progress chunks=18750 late=0 underruns=0 resyncs=0 burst_us=20074 worst_burst_us=41083 sink_us=11410 ring_high=117504 heap_free=723 heap_largest=108 heap_least=43 worst_between_us=212 worst_print_us=4310
 ```
+
+`worst_print_us` is the longest time to write one of these lines to the console. If a computer is connected to the USB console but does not read it, a write can take 50 ms. For this reason, the main task writes the line, and not the player.
 
 The options for the buffers, the stacks and the ring are under *Sendspin player* in `idf.py menuconfig`.
 

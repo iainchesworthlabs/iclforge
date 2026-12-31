@@ -73,3 +73,15 @@ TEST_CASE("5.1.4 AC-4 folded to a smaller room plays the same from one core and 
     same_on_one_core_and_two(tones("256", 12), {.together = 4, .layout = "5.1", .volume = {60}}, 6);
     same_on_one_core_and_two(tones("256", 12), {.together = 4, .layout = "2.0", .volume = {60}}, 2);
 }
+
+// A console that nobody reads can hold its writer for 50 ms, as long as the sink's queue lasts, so
+// the decode task only notes the line.
+TEST_CASE("the progress lines of a stream are left for another task to print",
+          "[burst-player][ac4]") {
+    std::size_t reports = 0;
+    const fwhost::Outcome out = fwhost::play_ac4(
+        tones("256", 20),
+        {.together = 4, .layout = "5.1.4", .report_every = 8, .reports = &reports});
+    CHECK(out.status.counters.bursts_played == 20);
+    CHECK(reports == 2);
+}

@@ -162,8 +162,9 @@ struct BurstPlayerConfig {
     // CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM, and falls back to internal RAM without PSRAM. The
     // task parks at its end and stop() deletes it with vTaskDeleteWithCaps().
     bool stack_in_psram = false;
-    // A sendspin.progress line on the console every this many chunks while a
-    // stream plays, as well as the closing line; 0 for the closing line only.
+    // A sendspin.progress line every this many chunks while a stream plays, for
+    // print_progress() to put on the console, as well as the closing line; 0
+    // for the closing line only.
     std::uint32_t report_every_chunks = 0;
     // The local time a server time plays at by the playing connection's clock
     // as it stands, or nothing; called from any task. A chunk comes with its
@@ -366,6 +367,12 @@ class BurstPlayer {
 
     // Safe from any task.
     [[nodiscard]] BurstPlayerStatus status() const;
+
+    // Puts the newest sendspin.progress line (config.report_every_chunks) on the console, if there
+    // is one that is not printed yet, and says whether there was. Call it a few times a second from
+    // a task that may wait: the console can hold its caller for 50 ms, so the decode task leaves
+    // the line to this.
+    bool print_progress();
     // The levels alone, under the same lock: a lock and two short arrays, where status() copies the whole of it.
     [[nodiscard]] BurstPlayerLevels levels() const;
     [[nodiscard]] BurstPlayerTrim trim_status() const;
