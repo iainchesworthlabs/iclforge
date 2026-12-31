@@ -17,6 +17,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <span>
 #include <string>
 #include <string_view>
@@ -591,9 +592,14 @@ TEST_CASE("iclforge_truehd_encoder_config_init gives the C++ defaults", "[capi][
     iclforge_truehd_encoder_config_t config;
     std::memset(&config, 0xAB, sizeof config);
     iclforge_truehd_encoder_config_init(&config);
+    CHECK(config.kind == ICLFORGE_TRUEHD_STREAM_TRUEHD);
     CHECK(config.sample_rate == 48000);
     CHECK(config.channels == 2);
     CHECK(config.bits == 24);
+    CHECK(config.major_sync_interval_units == 0);
+    CHECK(config.target_bitrate_bps == 0);
+    CHECK(config.channel_meaning.sixch_dialogue_norm == 0);
+    CHECK(config.atmos == nullptr);
     CHECK(config.channel_assignment == 0);
     CHECK(config.restart_interval_units == 128);
     CHECK(config.peak_data_rate_bps == 18'000'000);
@@ -668,6 +674,7 @@ TEST_CASE("every TrueHD fixture decoded, encoded and decoded again through the C
             CHECK(stats.input_samples == source.frames);
             CHECK(stats.verified_units == stats.access_units);
             CHECK(stats.rate_violations == 0);
+            CHECK(stats.min_headroom_us > 0);
 
             // Decoded again, the stream is the PCM that went in, and the PCM FFmpeg's strict decode
             // gives the fixture.
@@ -989,4 +996,481 @@ TEST_CASE("a scanned stream refuses what is not a stream and answers a NULL hand
     CHECK(iclforge_truehd_scanned_stream_restart_for_sample(nullptr, 0, &unit, &offset) ==
           ICLFORGE_ERROR_INVALID_ARGUMENT);
     iclforge_truehd_scanned_stream_destroy(nullptr);  // a no-op
+}
+
+// --- MLP, TrueHD Atmos, the channel meaning and its edits
+// -----------------------------------------
+
+namespace {
+
+// Deterministic 24 bit PCM that prediction can work on: a slow triangle with a little noise.
+std::vector<std::int32_t> test_pcm(std::size_t frames, std::size_t channels) {
+    std::vector<std::int32_t> pcm;
+    pcm.reserve(frames * channels);
+    std::uint32_t state = 7;
+    for (std::size_t i = 0; i < frames; ++i) {
+        for (std::size_t ch = 0; ch < channels; ++ch) {
+            state = state * 1664525U + 1013904223U;
+            const auto phase = static_cast<std::int32_t>((i * (ch + 3)) % 400);
+            pcm.push_back((phase < 200 ? phase : 400 - phase) * 2000 +
+                          static_cast<std::int32_t>(state >> 26U));
+        }
+    }
+    return pcm;
+}
+
+// The whole of `pcm` in one encode() and a flush().
+std::vector<std::uint8_t> encode_all(const Encoder& encoder, const std::vector<std::int32_t>& pcm) {
+    const auto width =
+        static_cast<std::size_t>(iclforge_truehd_encoder_input_channels(encoder.handle));
+    REQUIRE(width != 0);
+    std::vector<std::uint8_t> stream;
+    Encoded some;
+    REQUIRE(iclforge_truehd_encoder_encode(encoder.handle, pcm.data(), pcm.size() / width,
+                                           &some.handle) == ICLFORGE_OK);
+    take(some, stream);
+    Encoded last;
+    REQUIRE(iclforge_truehd_encoder_flush(encoder.handle, &last.handle) == ICLFORGE_OK);
+    take(last, stream);
+    return stream;
+}
+
+// One update of one object, at a sample of the stream.
+struct Seen {
+    std::uint64_t sample = 0;
+    int ramp = 0;
+    std::vector<iclforge_truehd_object_state_t> objects;
+};
+
+struct DecodedObjects {
+    std::vector<std::int32_t> pcm;
+    int channels = 0;
+    std::vector<Seen> updates;
+};
+
+DecodedObjects decode_objects(const std::vector<std::uint8_t>& stream,
+                              iclforge_truehd_presentation_t presentation) {
+    DecodedObjects out;
+    Units units;
+    REQUIRE(iclforge_truehd_scan(stream.data(), stream.size(), &units.handle) == ICLFORGE_OK);
+    Decoder decoder(config_for(presentation));
+    std::uint64_t position = 0;
+    for (std::size_t i = 0; i < iclforge_truehd_units_count(units.handle); ++i) {
+        Decoded decoded;
+        REQUIRE(iclforge_truehd_decoder_decode(
+                    decoder.handle, stream.data() + iclforge_truehd_units_offset(units.handle, i),
+                    iclforge_truehd_units_size(units.handle, i), &decoded.handle) == ICLFORGE_OK);
+        REQUIRE(decoded.handle != nullptr);
+        out.channels = iclforge_truehd_decoded_channels(decoded.handle);
+        const auto samples =
+            static_cast<std::size_t>(iclforge_truehd_decoded_samples(decoded.handle));
+        const std::int32_t* pcm = iclforge_truehd_decoded_pcm(decoded.handle);
+        out.pcm.insert(out.pcm.end(), pcm, pcm + samples * static_cast<std::size_t>(out.channels));
+        if (iclforge_truehd_decoded_has_object_metadata(decoded.handle) != 0) {
+            const std::size_t count = iclforge_truehd_decoded_object_update_count(decoded.handle);
+            for (std::size_t u = 0; u < count; ++u) {
+                Seen seen;
+                seen.sample =
+                    position + iclforge_truehd_decoded_object_update_sample(decoded.handle, u);
+                seen.ramp = iclforge_truehd_decoded_object_update_ramp(decoded.handle, u);
+                const auto objects = static_cast<std::size_t>(
+                    iclforge_truehd_decoded_dynamic_object_count(decoded.handle));
+                for (std::size_t o = 0; o < objects; ++o) {
+                    seen.objects.push_back(
+                        iclforge_truehd_decoded_object_state(decoded.handle, u, o));
+                }
+                out.updates.push_back(std::move(seen));
+            }
+        }
+        position += samples;
+    }
+    return out;
+}
+
+iclforge_truehd_encoder_config_t atmos_config(const iclforge_truehd_atmos_config_t& objects) {
+    iclforge_truehd_encoder_config_t config;
+    iclforge_truehd_encoder_config_init(&config);
+    config.channels = 8;
+    config.restart_interval_units = 16;
+    config.atmos = &objects;
+    config.verify = 1;
+    return config;
+}
+
+}  // namespace
+
+TEST_CASE("an MLP stream decodes to the PCM that went in, with zeros to the end of its last unit",
+          "[capi][truehd]") {
+    for (const int channels : {1, 2, 6}) {
+        DYNAMIC_SECTION(channels << " channels") {
+            iclforge_truehd_encoder_config_t config;
+            iclforge_truehd_encoder_config_init(&config);
+            config.kind = ICLFORGE_TRUEHD_STREAM_MLP;
+            config.channels = channels;
+            config.peak_data_rate_bps = 9'600'000;
+            config.verify = 1;
+            Encoder encoder(config);
+            CHECK(iclforge_truehd_encoder_substreams(encoder.handle) == 1);
+            const std::vector<std::int32_t> pcm =
+                test_pcm(5005, static_cast<std::size_t>(channels));
+            const std::vector<std::uint8_t> stream = encode_all(encoder, pcm);
+
+            iclforge_truehd_stream_info_t info;
+            REQUIRE(iclforge_truehd_probe(stream.data(), stream.size(), &info) == ICLFORGE_OK);
+            CHECK(info.is_mlp == 1);
+            CHECK(info.channels[0] == channels);
+
+            const DecodedStream decoded = decode_all(stream);
+            CHECK(decoded.frames == 5040);
+            std::vector<std::int32_t> expected = pcm;
+            expected.resize(std::size_t{5040} * static_cast<std::size_t>(channels), 0);
+            CHECK(decoded.pcm == expected);
+
+            // Its header has no channel meaning to edit.
+            std::vector<std::uint8_t> copy = stream;
+            const iclforge_truehd_channel_meaning_t none{};
+            CHECK(
+                iclforge_truehd_edit_channel_meaning(copy.data(), copy.size(), 0, &none, nullptr) ==
+                ICLFORGE_ERROR_TRUEHD_UNSUPPORTED);
+            CHECK(copy == stream);
+        }
+    }
+
+    iclforge_truehd_encoder_config_t config;
+    iclforge_truehd_encoder_config_init(&config);
+    config.kind = ICLFORGE_TRUEHD_STREAM_MLP;
+    config.channels = 8;
+    CHECK_FALSE(std::string_view(iclforge_truehd_encoder_refusal_reason(&config)).empty());
+}
+
+TEST_CASE("objects and their placements go into a TrueHD Atmos stream and come out of it",
+          "[capi][truehd]") {
+    iclforge_truehd_atmos_config_t objects;
+    iclforge_truehd_atmos_config_init(&objects);
+    CHECK(objects.channels == 12);
+    CHECK(objects.lfe == 1);
+    CHECK(objects.emit_object_metadata == 1);
+    objects.channels = 4;
+    objects.dialogue_norm = 5;
+    Encoder encoder(atmos_config(objects));
+    CHECK(iclforge_truehd_encoder_substreams(encoder.handle) == 4);
+    REQUIRE(iclforge_truehd_encoder_input_channels(encoder.handle) == 12);
+
+    std::array<iclforge_object_placement_t, 3> placements;
+    for (iclforge_object_placement_t& placement : placements) {
+        iclforge_object_placement_init(&placement);
+    }
+    placements[0].x = 0.0;
+    placements[1].x = 1.0;
+    placements[1].z = 1.0;
+    placements[2].gain = 0.0;
+    REQUIRE(iclforge_truehd_encoder_place_objects(encoder.handle, placements.data(), 3) ==
+            ICLFORGE_OK);
+
+    // Four metadata frames; the first object crosses the room before the third.
+    constexpr std::size_t kFrame = 1536;
+    const std::vector<std::int32_t> pcm = test_pcm(kFrame * 4, 12);
+    std::vector<std::uint8_t> stream;
+    Encoded first;
+    REQUIRE(iclforge_truehd_encoder_encode(encoder.handle, pcm.data(), kFrame * 2, &first.handle) ==
+            ICLFORGE_OK);
+    take(first, stream);
+    placements[0].x = 1.0;
+    REQUIRE(iclforge_truehd_encoder_place_objects(encoder.handle, placements.data(), 3) ==
+            ICLFORGE_OK);
+    Encoded second;
+    REQUIRE(iclforge_truehd_encoder_encode(encoder.handle, pcm.data() + kFrame * 2 * 12, kFrame * 2,
+                                           &second.handle) == ICLFORGE_OK);
+    take(second, stream);
+    Encoded last;
+    REQUIRE(iclforge_truehd_encoder_flush(encoder.handle, &last.handle) == ICLFORGE_OK);
+    take(last, stream);
+
+    const DecodedObjects all = decode_objects(stream, ICLFORGE_TRUEHD_PRESENTATION_ALL);
+    REQUIRE(all.channels == 4);
+    const DecodedObjects bed = decode_objects(stream, ICLFORGE_TRUEHD_PRESENTATION_BEST);
+    REQUIRE(bed.channels == 8);
+    std::vector<std::int32_t> joined;
+    REQUIRE(all.pcm.size() == kFrame * 4 * 4);
+    for (std::size_t i = 0; i < kFrame * 4; ++i) {
+        joined.insert(joined.end(), bed.pcm.begin() + static_cast<std::ptrdiff_t>(i * 8),
+                      bed.pcm.begin() + static_cast<std::ptrdiff_t>(i * 8 + 8));
+        joined.insert(joined.end(), all.pcm.begin() + static_cast<std::ptrdiff_t>(i * 4),
+                      all.pcm.begin() + static_cast<std::ptrdiff_t>(i * 4 + 4));
+    }
+    CHECK(joined == pcm);
+
+    // The metadata is the same whichever presentation is decoded. The fifth frame starts in the
+    // zeros the last unit was filled up with.
+    REQUIRE(all.updates.size() == 5);
+    CHECK(bed.updates.size() == 5);
+    for (std::size_t k = 0; k < 4; ++k) {
+        INFO("metadata frame " << k);
+        const Seen& seen = all.updates[k];
+        CHECK(seen.sample == k * kFrame);
+        CHECK(seen.ramp == 1536);
+        REQUIRE(seen.objects.size() == 3);
+        CHECK(seen.objects[0].x == Catch::Approx(k < 2 ? 0.0 : 1.0).margin(0.02));
+        CHECK(seen.objects[1].x == Catch::Approx(1.0).margin(0.02));
+        CHECK(seen.objects[1].z == Catch::Approx(1.0).margin(0.07));
+        CHECK(seen.objects[1].active == 1);
+        CHECK(seen.objects[1].gain_db == Catch::Approx(0.0).margin(0.01));
+        CHECK(seen.objects[2].active == 0);
+    }
+
+    iclforge_truehd_stream_info_t info;
+    REQUIRE(iclforge_truehd_probe(stream.data(), stream.size(), &info) == ICLFORGE_OK);
+    CHECK(info.has_object_substream == 1);
+
+    Units units;
+    REQUIRE(iclforge_truehd_scan(stream.data(), stream.size(), &units.handle) == ICLFORGE_OK);
+    Decoder decoder;
+    Decoded unit;
+    REQUIRE(iclforge_truehd_decoder_decode(decoder.handle, stream.data(),
+                                           iclforge_truehd_units_size(units.handle, 0),
+                                           &unit.handle) == ICLFORGE_OK);
+    CHECK(iclforge_truehd_decoded_object_bed_channels(unit.handle) == 1);
+    CHECK(std::string_view(iclforge_truehd_decoded_object_bed_name(unit.handle, 0)) == "LFE");
+    CHECK(std::string_view(iclforge_truehd_decoded_object_bed_name(unit.handle, 1)).empty());
+    CHECK(iclforge_truehd_decoded_object_state(unit.handle, 1, 0).active == 0);
+    CHECK(iclforge_truehd_decoded_object_state(unit.handle, 0, 3).active == 0);
+    CHECK(iclforge_truehd_decoded_object_update_sample(unit.handle, 1) == 0);
+}
+
+TEST_CASE("placements that arrive in small steps are the ones a whole encode would give",
+          "[capi][truehd]") {
+    iclforge_truehd_atmos_config_t objects;
+    iclforge_truehd_atmos_config_init(&objects);
+    objects.channels = 2;
+    objects.lfe = 0;
+    Encoder encoder(atmos_config(objects));
+    const std::vector<std::int32_t> pcm = test_pcm(1536 * 6, 10);
+    // Two streams from one encoder: the second starts its samples at 0 again.
+    for (int pass = 0; pass < 2; ++pass) {
+        std::vector<std::uint8_t> stream;
+        for (std::size_t block = 0; block < 6 * 6; ++block) {
+            std::array<iclforge_object_placement_t, 2> placements;
+            iclforge_object_placement_init(&placements[0]);
+            iclforge_object_placement_init(&placements[1]);
+            placements[0].x = static_cast<double>(block) / 36.0;
+            REQUIRE(iclforge_truehd_encoder_place_objects(encoder.handle, placements.data(), 2) ==
+                    ICLFORGE_OK);
+            Encoded some;
+            REQUIRE(iclforge_truehd_encoder_encode(encoder.handle, pcm.data() + block * 256 * 10,
+                                                   256, &some.handle) == ICLFORGE_OK);
+            take(some, stream);
+        }
+        Encoded last;
+        REQUIRE(iclforge_truehd_encoder_flush(encoder.handle, &last.handle) == ICLFORGE_OK);
+        take(last, stream);
+        const DecodedObjects seen = decode_objects(stream, ICLFORGE_TRUEHD_PRESENTATION_ALL);
+        REQUIRE(seen.updates.size() == 7);  // the last in the padding
+        for (std::size_t k = 0; k < 6; ++k) {
+            INFO("pass " << pass << ", metadata frame " << k);
+            CHECK(seen.updates[k].sample == k * 1536);
+            CHECK(seen.updates[k].objects.at(0).x ==
+                  Catch::Approx(static_cast<double>(k * 6) / 36.0).margin(0.02));
+        }
+    }
+}
+
+TEST_CASE("the encoder makes the bed from the objects when it is asked to", "[capi][truehd]") {
+    iclforge_truehd_atmos_config_t objects;
+    iclforge_truehd_atmos_config_init(&objects);
+    objects.layout = ICLFORGE_TRUEHD_OBJECTS_BED_MATRICES;
+    Encoder encoder(atmos_config(objects));
+    REQUIRE(iclforge_truehd_encoder_input_channels(encoder.handle) == 12);
+    const std::vector<std::int32_t> pcm = test_pcm(4000, 12);
+    const DecodedObjects decoded =
+        decode_objects(encode_all(encoder, pcm), ICLFORGE_TRUEHD_PRESENTATION_ALL);
+    CHECK(decoded.channels == 12);
+    CHECK(decoded.pcm == pcm);
+}
+
+TEST_CASE("objects give up low bits to fit a rate when they are allowed to", "[capi][truehd]") {
+    iclforge_truehd_atmos_config_t objects;
+    iclforge_truehd_atmos_config_init(&objects);
+    objects.channels = 4;
+    objects.max_shape_bits = 16;
+    iclforge_truehd_encoder_config_t config = atmos_config(objects);
+    config.target_bitrate_bps = 5'000'000;
+    config.verify = 0;
+    const std::vector<std::int32_t> pcm = test_pcm(9600, 12);
+    Encoder encoder(config);
+    const std::vector<std::uint8_t> stream = encode_all(encoder, pcm);
+    iclforge_truehd_atmos_stats_t stats;
+    iclforge_truehd_encoder_atmos_stats(encoder.handle, &stats);
+    CHECK(stats.shaped_intervals > 0);
+    CHECK(stats.shaped_bits > 0);
+    // The bed is still the input's.
+    const DecodedObjects bed = decode_objects(stream, ICLFORGE_TRUEHD_PRESENTATION_BEST);
+    REQUIRE(bed.pcm.size() == std::size_t{9600} * 8);
+    bool same = true;
+    for (std::size_t i = 0; i < 9600; ++i) {
+        same = same && std::equal(pcm.begin() + static_cast<std::ptrdiff_t>(i * 12),
+                                  pcm.begin() + static_cast<std::ptrdiff_t>(i * 12 + 8),
+                                  bed.pcm.begin() + static_cast<std::ptrdiff_t>(i * 8));
+    }
+    CHECK(same);
+}
+
+TEST_CASE("the encoder refuses objects and settings it does not write", "[capi][truehd]") {
+    iclforge_truehd_atmos_config_t objects;
+    iclforge_truehd_atmos_config_init(&objects);
+    iclforge_truehd_encoder_config_t config = atmos_config(objects);
+    CHECK(std::string_view(iclforge_truehd_encoder_refusal_reason(&config)).empty());
+    iclforge_truehd_encoder_t* encoder = nullptr;
+    const auto refused = [&] {
+        CHECK_FALSE(std::string_view(iclforge_truehd_encoder_refusal_reason(&config)).empty());
+        CHECK(iclforge_truehd_encoder_create(&config, &encoder) ==
+              ICLFORGE_ERROR_TRUEHD_ENCODE_INVALID_CONFIG);
+        CHECK(encoder == nullptr);
+    };
+    SECTION("a bed that is not 7.1") {
+        config.channels = 6;
+        refused();
+    }
+    SECTION("a rate with no object substream") {
+        config.sample_rate = 44100;
+        refused();
+    }
+    SECTION("an LFE and nothing else") {
+        objects.channels = 1;
+        refused();
+    }
+    SECTION("more than 16 channels") {
+        objects.channels = 17;
+        refused();
+    }
+    SECTION("a dialogue norm and a mix level past their fields") {
+        objects.dialogue_norm = 32;
+        refused();
+        objects.dialogue_norm = 0;
+        objects.mix_level = -1;
+        refused();
+    }
+    SECTION("a channel meaning past its field, wider than the C++ type included") {
+        config.channel_meaning.sixch_dialogue_norm = 32;
+        refused();
+        config.channel_meaning.sixch_dialogue_norm = 256;
+        refused();
+    }
+    SECTION("more shaping than 16 bits") {
+        objects.max_shape_bits = 17;
+        refused();
+        objects.max_shape_bits = -1;
+        refused();
+    }
+    SECTION("an enumerator nobody named is an invalid argument") {
+        const int odd = 2;
+        const auto invalid = [&] {
+            CHECK(iclforge_truehd_encoder_create(&config, &encoder) ==
+                  ICLFORGE_ERROR_INVALID_ARGUMENT);
+            CHECK_FALSE(std::string_view(iclforge_truehd_encoder_refusal_reason(&config)).empty());
+        };
+        std::memcpy(&config.kind, &odd, sizeof odd);
+        invalid();
+        config.kind = ICLFORGE_TRUEHD_STREAM_TRUEHD;
+        std::memcpy(&objects.layout, &odd, sizeof odd);
+        invalid();
+    }
+    SECTION("placements") {
+        Encoder live(config);
+        std::vector<iclforge_object_placement_t> placements(11);
+        for (iclforge_object_placement_t& placement : placements) {
+            iclforge_object_placement_init(&placement);
+        }
+        const auto place = [&](const Encoder& to) {
+            return iclforge_truehd_encoder_place_objects(to.handle, placements.data(),
+                                                         placements.size());
+        };
+        CHECK(place(live) == ICLFORGE_OK);
+        placements[3].lfe_send = 0.5;
+        CHECK(place(live) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+        placements[3].lfe_send = 0.0;
+        placements[3].gain = -1.0;
+        CHECK(place(live) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+        placements[3].gain = 1.0;
+        placements[3].y = std::numeric_limits<double>::quiet_NaN();
+        CHECK(place(live) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+        placements[3].y = 0.0;
+        CHECK(iclforge_truehd_encoder_place_objects(live.handle, nullptr, 11) ==
+              ICLFORGE_ERROR_INVALID_ARGUMENT);
+        CHECK(iclforge_truehd_encoder_place_objects(nullptr, placements.data(), 11) ==
+              ICLFORGE_ERROR_INVALID_ARGUMENT);
+        objects.emit_object_metadata = 0;
+        Encoder silent(config);
+        CHECK(place(silent) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+        placements.pop_back();
+        CHECK(place(live) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    }
+}
+
+TEST_CASE("the channel meaning is written, read back and edited without a change to the samples",
+          "[capi][truehd]") {
+    iclforge_truehd_encoder_config_t config;
+    iclforge_truehd_encoder_config_init(&config);
+    config.channels = 6;
+    config.restart_interval_units = 8;
+    config.channel_meaning.sixch_dialogue_norm = 27;
+    config.channel_meaning.drc_start_up_gain = -12;
+    config.channel_meaning.twoch_control_enabled = 1;
+    Encoder encoder(config);
+    const std::vector<std::int32_t> pcm = test_pcm(4000, 6);
+    const std::vector<std::uint8_t> stream = encode_all(encoder, pcm);
+
+    iclforge_truehd_stream_info_t info;
+    REQUIRE(iclforge_truehd_probe(stream.data(), stream.size(), &info) == ICLFORGE_OK);
+    CHECK(info.channel_meaning.sixch_dialogue_norm == 27);
+    CHECK(info.channel_meaning.drc_start_up_gain == -12);
+    CHECK(info.channel_meaning.twoch_control_enabled == 1);
+
+    std::vector<std::uint8_t> edited = stream;
+    iclforge_truehd_channel_meaning_t values{};
+    values.sixch_dialogue_norm = 24;
+    values.eightch_mix_level = 40;
+    const std::uint32_t fields = ICLFORGE_TRUEHD_MEANING_SIXCH_DIALOGUE_NORM;
+    iclforge_truehd_edit_summary_t summary;
+    REQUIRE(iclforge_truehd_edit_channel_meaning(edited.data(), edited.size(), fields, &values,
+                                                 &summary) == ICLFORGE_OK);
+    CHECK(summary.units == 100);
+    CHECK(summary.major_syncs > 1);
+    CHECK(summary.changed == summary.major_syncs);
+    CHECK(summary.distinct_before == 1);
+    CHECK(summary.before.sixch_dialogue_norm == 27);
+    CHECK(summary.after.sixch_dialogue_norm == 24);
+    CHECK(summary.after.drc_start_up_gain == -12);  // not named, so left
+    CHECK(summary.after.eightch_mix_level == 0);
+    CHECK(edited != stream);
+    CHECK(decode_all(edited).pcm == pcm);
+
+    const std::vector<std::uint8_t> before = edited;
+    values.sixch_dialogue_norm = 32;
+    CHECK(iclforge_truehd_edit_channel_meaning(edited.data(), edited.size(), fields, &values,
+                                               nullptr) == ICLFORGE_ERROR_TRUEHD_BAD_PARAMETER);
+    CHECK_FALSE(std::string_view(iclforge_truehd_channel_meaning_problem(fields, &values)).empty());
+    CHECK(std::string_view(iclforge_truehd_channel_meaning_problem(0, &values)).empty());
+    CHECK(iclforge_truehd_edit_channel_meaning(edited.data(), edited.size(), 1U << 13U, &values,
+                                               nullptr) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    CHECK(iclforge_truehd_edit_channel_meaning(nullptr, 0, 0, &values, nullptr) ==
+          ICLFORGE_ERROR_INVALID_ARGUMENT);
+    CHECK(edited == before);
+    std::array<std::uint8_t, 64> nothing{};
+    CHECK(iclforge_truehd_edit_channel_meaning(nothing.data(), nothing.size(), 0, &values,
+                                               nullptr) == ICLFORGE_ERROR_TRUEHD_BAD_SYNC);
+}
+
+TEST_CASE("the object and edit entry points answer a NULL", "[capi][truehd]") {
+    iclforge_truehd_atmos_config_init(nullptr);  // documented no-op
+    CHECK(iclforge_truehd_encoder_input_channels(nullptr) == 0);
+    iclforge_truehd_encoder_atmos_stats(nullptr, nullptr);
+    CHECK(iclforge_truehd_decoded_has_object_metadata(nullptr) == 0);
+    CHECK(iclforge_truehd_decoded_object_bed_channels(nullptr) == 0);
+    CHECK(iclforge_truehd_decoded_dynamic_object_count(nullptr) == 0);
+    CHECK(std::string_view(iclforge_truehd_decoded_object_bed_name(nullptr, 0)).empty());
+    CHECK(iclforge_truehd_decoded_object_update_count(nullptr) == 0);
+    CHECK(iclforge_truehd_decoded_object_update_sample(nullptr, 0) == 0);
+    CHECK(iclforge_truehd_decoded_object_update_ramp(nullptr, 0) == 0);
+    CHECK(iclforge_truehd_decoded_object_state(nullptr, 0, 0).active == 0);
+    CHECK(std::string_view(iclforge_truehd_channel_meaning_problem(0, nullptr)).empty());
 }

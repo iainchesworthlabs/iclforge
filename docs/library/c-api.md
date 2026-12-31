@@ -608,7 +608,7 @@ for (size_t i = 0; i < iclforge_truehd_units_count(units); ++i) {
 }
 ```
 
-**The result** is an `iclforge_truehd_decoded_t*`. It is `NULL` with `ICLFORGE_OK` if the unit gives no samples yet. It has its own copy of the samples, and stays valid after the next decode. It also gives `_sample_rate`, `_substream`, `_restarted`, `_padding_samples` and `_extra_data`. The last has the object metadata of an Atmos stream, which the library does not interpret.
+**The result** is an `iclforge_truehd_decoded_t*`. It is `NULL` with `ICLFORGE_OK` if the unit gives no samples yet. It has its own copy of the samples, and stays valid after the next decode. It also gives `_sample_rate`, `_substream`, `_restarted`, `_padding_samples` and `_extra_data`. For an Atmos stream, see [TrueHD Atmos](#truehd-atmos).
 
 **After an error,** you can continue to use the decoder. The substream with the error waits for its next restart header, and gives no samples until then. If you lost data, call `iclforge_truehd_decoder_lost_data()`, because the decoder cannot know this.
 
@@ -650,15 +650,57 @@ These are the fields of `iclforge_truehd_encoder_config_t`:
 
 | Field | Meaning |
 |---|---|
+| `kind` | `ICLFORGE_TRUEHD_STREAM_TRUEHD`, or `_MLP` for the format of DVD-Audio: 1 to 6 channels, with no downmix, stereo mode, channel meaning or objects. An MLP stream has no end marker. Thus the zeros that fill its last unit stay in the decoded samples. |
 | `channel_assignment` | 0 is the default layout for the number of channels (`iclforge_truehd_default_channel_assignment()`) |
 | `restart_interval_units` | The length of a restart interval |
+| `major_sync_interval_units` | 0 is a major sync at each restart header |
 | `peak_data_rate_bps`, `allow_rate_violations` | The peak rate. If a stream does not fit, the error is `ICLFORGE_ERROR_TRUEHD_ENCODE_RATE_EXCEEDED`. If you accept violations, `iclforge_truehd_encoder_stats()` counts them. |
+| `target_bitrate_bps` | A limit below the peak rate, for each 75 ms. 0 is the peak rate. |
+| `channel_meaning` | The dialogue norms, the mix levels, the source formats, the control bits and the DRC gains of the presentations |
+| `atmos` | The object channels ([TrueHD Atmos](#truehd-atmos)), or `NULL` |
 | `downmix` | `ICLFORGE_TRUEHD_DOWNMIX_NONE` or `_STANDARD`, with four gains |
 | `stereo_mode`, `max_fir_order`, `matrix_search` | The search of the encoder |
 
 If a sample is out of the range of `bits`, the error is `ICLFORGE_ERROR_TRUEHD_ENCODE_BAD_INPUT`, and you can continue. After a different error, destroy the encoder.
 
 [`examples/capi_encode_truehd.c`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/capi_encode_truehd.c) encodes a tone, decodes it and compares the two. The tests encode the PCM of each TrueHD fixture and decode it again.
+
+### TrueHD Atmos
+
+An Atmos stream has a 7.1 bed and 1 to 16 object channels. This part is experimental: we have no record of a different decoder that reads the objects of a stream from this encoder.
+
+```c
+iclforge_truehd_atmos_config_t atmos;
+iclforge_truehd_atmos_config_init(&atmos);     /* 12 channels, the LFE first */
+config.channels = 8;                           /* the bed: L R C LFE Ls Rs Lrs Rrs */
+config.atmos = &atmos;
+status = iclforge_truehd_encoder_create(&config, &encoder);
+
+iclforge_object_placement_t placements[11];    /* the object channels less the LFE */
+/* iclforge_object_placement_init(), then x, y, z and gain */
+status = iclforge_truehd_encoder_place_objects(encoder, placements, 11);
+status = iclforge_truehd_encoder_encode(encoder, pcm, frames, &encoded);  /* 8 + 12 values a frame */
+```
+
+- `iclforge_truehd_encoder_place_objects()` sets the positions from the next sample. The stream has a position every 1536 samples, and the objects move to it in that time.
+- With `ICLFORGE_TRUEHD_OBJECTS_BED_MATRICES`, you give only 9 to 16 object channels, and the encoder makes the bed. `iclforge_truehd_encoder_input_channels()` gives the number of values in a frame.
+- With `max_shape_bits`, the objects can lose low bits to agree with the rate. `iclforge_truehd_encoder_atmos_stats()` tells you where. The bed stays lossless.
+
+To read the objects, decode with `ICLFORGE_TRUEHD_PRESENTATION_ALL`. The channels are first the bed channels of the metadata, then the dynamic objects. If `iclforge_truehd_decoded_has_object_metadata()` is not 0, `iclforge_truehd_decoded_object_state()` gives the position, gain and dimensions of each object, for each update in the unit.
+
+### TrueHD metadata edits
+
+`iclforge_truehd_edit_channel_meaning()` changes the channel meaning of a complete TrueHD stream in place. It does not change the samples. `fields` selects the values to change:
+
+```c
+iclforge_truehd_channel_meaning_t values = {0};
+values.sixch_dialogue_norm = 24;
+iclforge_truehd_edit_summary_t summary;
+status = iclforge_truehd_edit_channel_meaning(stream, size, ICLFORGE_TRUEHD_MEANING_SIXCH_DIALOGUE_NORM,
+                                              &values, &summary);
+```
+
+If a value is too large for its field, the stream does not change. `iclforge_truehd_channel_meaning_problem()` gives the reason.
 
 ## What is deliberately out of scope
 
@@ -685,10 +727,10 @@ These functions are only in C++:
 - in the decoder: the syntax trace, `Decoder::parse()`, `decode_by_block()`, `select_presentation()`, and the metadata other than loudness
 - the functions that examine a stream (`iclforge::ac4::scan`, `SyncFrameSplitter`, `parse_raw_frame`, `rfc6381_codec_string`, `cmaf_refusal` and the manifest functions).
 
-**TrueHD.** The C API has the decoder and the lossless encoder. These are not in it:
+**TrueHD.** These are not in the C API:
 
-- the experimental tools of the encoder, its source of extra data, the Atmos functions, and the channel meaning fields
-- the details of a stream other than `iclforge_truehd_probe()`, and the object metadata in the extra data.
+- your own source of extra data, the signatures of evolution frames, and the research settings of the object matrices (paths, slopes and a general downmix)
+- the details of a stream other than `iclforge_truehd_probe()`, and the cut of a stream to its lower presentations.
 
 **Containers.** MP4, Matroska and MPEG-TS are not in this header.
 

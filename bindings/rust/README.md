@@ -46,7 +46,7 @@ This is only for development. If you distribute an application, you must include
 | `iclforge::ac3::eac3` | `Eac3Encoder`, `Eac3FrameConfig`, `Eac3Decoder`, `DecodedSubstream`, and `AccessUnitEncoder` and `AccessUnit` for the wide layouts |
 | `atmos` | `AtmosEncoder`, `AtmosConfig`, `ObjectPlacement` |
 | `iclforge::ac4` | `Encoder`, `EncoderConfig`, `Decoder`, `DecodedFrame`, with objects, substreams and presentations |
-| `truehd` | `probe`, `scan`, `ScannedStream`, `Decoder`, `Decoded`, `Encoder`, `EncoderConfig` |
+| `truehd` | `probe`, `scan`, `ScannedStream`, `Decoder`, `Decoded`, `Encoder`, `EncoderConfig`, `AtmosConfig`, `edit_channel_meaning` |
 | `iclforge::lyrics` | Lyrics with times |
 | `stream` | `split_frames`, `split_access_units`, `stream_bsid`, `scan`, `ScannedStream` |
 | `meter` | `LoudnessMeter`, `dialnorm_from_lkfs` |

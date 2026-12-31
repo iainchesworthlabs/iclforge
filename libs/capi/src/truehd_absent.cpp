@@ -158,27 +158,81 @@ const char* iclforge_truehd_decoded_channel_name(const iclforge_truehd_decoded_t
     return "";
 }
 
+int iclforge_truehd_decoded_has_object_metadata(const iclforge_truehd_decoded_t*) {
+    return 0;
+}
+int iclforge_truehd_decoded_object_bed_channels(const iclforge_truehd_decoded_t*) {
+    return 0;
+}
+int iclforge_truehd_decoded_dynamic_object_count(const iclforge_truehd_decoded_t*) {
+    return 0;
+}
+const char* iclforge_truehd_decoded_object_bed_name(const iclforge_truehd_decoded_t*, size_t) {
+    return "";
+}
+size_t iclforge_truehd_decoded_object_update_count(const iclforge_truehd_decoded_t*) {
+    return 0;
+}
+uint64_t iclforge_truehd_decoded_object_update_sample(const iclforge_truehd_decoded_t*, size_t) {
+    return 0;
+}
+int iclforge_truehd_decoded_object_update_ramp(const iclforge_truehd_decoded_t*, size_t) {
+    return 0;
+}
+iclforge_truehd_object_state_t iclforge_truehd_decoded_object_state(
+    const iclforge_truehd_decoded_t*, size_t, size_t) {
+    return iclforge_truehd_object_state_t{};
+}
+
+iclforge_status_t iclforge_truehd_edit_channel_meaning(uint8_t*, size_t, uint32_t,
+                                                       const iclforge_truehd_channel_meaning_t*,
+                                                       iclforge_truehd_edit_summary_t*) {
+    return ICLFORGE_ERROR_UNSUPPORTED;
+}
+const char* iclforge_truehd_channel_meaning_problem(uint32_t,
+                                                    const iclforge_truehd_channel_meaning_t*) {
+    return "";
+}
+
 // iclforge::truehd::EncoderConfig{}'s defaults as C literals, for the same reason as the decoder's.
 void iclforge_truehd_encoder_config_init(iclforge_truehd_encoder_config_t* config) {
     if (config == nullptr) {
         return;
     }
-    *config = iclforge_truehd_encoder_config_t{.sample_rate = 48000,
+    *config = iclforge_truehd_encoder_config_t{.kind = ICLFORGE_TRUEHD_STREAM_TRUEHD,
+                                               .sample_rate = 48000,
                                                .channels = 2,
                                                .bits = 24,
                                                .channel_assignment = 0,
                                                .restart_interval_units = 128,
+                                               .major_sync_interval_units = 0,
                                                .peak_data_rate_bps = 18'000'000,
                                                .allow_rate_violations = 0,
+                                               .target_bitrate_bps = 0,
                                                .downmix = ICLFORGE_TRUEHD_DOWNMIX_NONE,
                                                .downmix_centre = 0.7071067811865476,
                                                .downmix_surround = 0.7071067811865476,
                                                .downmix_lfe = 0.0,
                                                .downmix_rear_to_surround = 0.7071067811865476,
                                                .stereo_mode = 0,
+                                               .channel_meaning = {},
+                                               .atmos = nullptr,
                                                .max_fir_order = 8,
                                                .matrix_search = 1,
                                                .verify = 0};
+}
+
+void iclforge_truehd_atmos_config_init(iclforge_truehd_atmos_config_t* config) {
+    if (config == nullptr) {
+        return;
+    }
+    *config = iclforge_truehd_atmos_config_t{.channels = 12,
+                                             .lfe = 1,
+                                             .layout = ICLFORGE_TRUEHD_OBJECTS_INDEPENDENT,
+                                             .dialogue_norm = 0,
+                                             .mix_level = 0,
+                                             .emit_object_metadata = 1,
+                                             .max_shape_bits = 0};
 }
 
 uint32_t iclforge_truehd_default_channel_assignment(int) {
@@ -198,6 +252,16 @@ iclforge_status_t iclforge_truehd_encoder_create(const iclforge_truehd_encoder_c
 }
 
 void iclforge_truehd_encoder_destroy(iclforge_truehd_encoder_t*) {}
+
+iclforge_status_t iclforge_truehd_encoder_place_objects(iclforge_truehd_encoder_t*,
+                                                        const iclforge_object_placement_t*,
+                                                        size_t) {
+    return ICLFORGE_ERROR_UNSUPPORTED;
+}
+
+int iclforge_truehd_encoder_input_channels(const iclforge_truehd_encoder_t*) {
+    return 0;
+}
 
 iclforge_status_t iclforge_truehd_encoder_encode(iclforge_truehd_encoder_t*, const int32_t*, size_t,
                                                  iclforge_truehd_encoded_t**) {
@@ -224,6 +288,13 @@ void iclforge_truehd_encoder_stats(const iclforge_truehd_encoder_t*,
                                    iclforge_truehd_encoder_stats_t* out) {
     if (out != nullptr) {
         *out = iclforge_truehd_encoder_stats_t{};
+    }
+}
+
+void iclforge_truehd_encoder_atmos_stats(const iclforge_truehd_encoder_t*,
+                                         iclforge_truehd_atmos_stats_t* out) {
+    if (out != nullptr) {
+        *out = iclforge_truehd_atmos_stats_t{};
     }
 }
 
