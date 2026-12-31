@@ -33,14 +33,14 @@
 # alone. No `depends_on arch:` line any more for exactly that reason - the
 # same .dmg installs on both architectures.
 cask "iclforge" do
-  version "0.15.0-beta.1"
+  version "1.0.0-rc.1"
   # Pinned from the release's actual .dmg asset (GitHub's own reported digest
   # for iclforge-<MAJOR.MINOR.PATCH>-Darwin.dmg - the same CPACK_PACKAGE_CHECKSUM
   # SHA512 cmake/Packaging.cmake also computes and publishes alongside it,
   # just a different digest algorithm; Homebrew Casks pin sha256). If
   # `brew install` reports a mismatch, trust brew's reported hash over this
   # one and update it here.
-  sha256 "9252c2847a6fc626ce5651d230ed1b1e17243324568c0009f58fe22f6cd3a49f"
+  sha256 "061fb39440b31751fdc69608b69e9f2c497210e7f5e32adf2dcf99934df49b46"
 
   # CPack's dmg filename carries only MAJOR.MINOR.PATCH
   # (cmake/Packaging.cmake's CPACK_PACKAGE_FILE_NAME), dropping any
