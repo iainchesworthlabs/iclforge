@@ -21,10 +21,11 @@
 // The PcmSink that plays (docs/hearth/player.md): decoded frames, each burst with the time on the
 // sink's steady clock it is due, to a FrameDevice, so that every frame is heard when the server
 // said. Nothing is handed to the device more than `horizon_us` before it is due, which keeps
-// stream/clear quick. When a burst is due, the device's own queue says when it would be heard; the
-// difference is the sync error, and an error beyond `tolerance_us` is corrected by dropping frames
-// (it is late) or playing silence first (it is early). The device is opened at the first frame of
-// a stream, so what it counts as an underrun is a gap in a stream and not the wait for one.
+// stream/clear quick, unless the device's own delay needs it sooner (Options::min_queue_us). When a
+// burst is due, the device's own queue says when it would be heard; the difference is the sync
+// error, and an error beyond `tolerance_us` is corrected by dropping frames (it is late) or playing
+// silence first (it is early). The device is opened at the first frame of a stream, so what it
+// counts as an underrun is a gap in a stream and not the wait for one.
 //
 // The volume a server sets is applied here, where the samples leave for the device, so it is heard
 // within the horizon, and each change is a ramp and not a step. A device that goes away under a
@@ -60,6 +61,12 @@ class ScheduledPcmSink final : public PcmSink {
    public:
     struct Options {
         std::int64_t horizon_us = 150'000;
+        // The least the device's queue is kept ahead of the delay it has after it. A television's
+        // output or a Bluetooth one can have more delay than the horizon: a frame handed over at
+        // the horizon would be late each time. So the horizon is the delay and this, where that is
+        // more, and max_horizon_us at most. A delay of 50 ms or less changes nothing.
+        std::int64_t min_queue_us = 100'000;
+        std::int64_t max_horizon_us = 1'000'000;
         // The platform's own position is only as fine as its period (10 ms in WASAPI's shared mode),
         // so less than a period and a half is not a fault.
         std::int64_t tolerance_us = 25'000;
@@ -124,6 +131,8 @@ class ScheduledPcmSink final : public PcmSink {
 
     bool pump_locked();
     [[nodiscard]] std::uint64_t counted_underruns() const;
+    // How long before it is due a frame is handed over: Options::horizon_us, or more for the delay.
+    [[nodiscard]] std::int64_t horizon_locked();
     // Opens the device if it is not, no more often than Options::reopen_period_us.
     bool open_device_locked();
     void close_device_locked();
@@ -159,6 +168,9 @@ class ScheduledPcmSink final : public PcmSink {
     std::uint64_t cut_frames_ = 0;
     std::deque<Anchor> anchors_;
     bool device_open_ = false;
+    // The delay the device last stated after its queue. Kept when it is closed, so that the next
+    // stream opens it in time.
+    std::int64_t device_delay_us_ = 0;
     // The stream has had its first burst, which sets its alignment.
     bool aligned_ = false;
     std::uint64_t stream_bursts_ = 0;

@@ -71,6 +71,8 @@ class PlayingOutputs final : public Outputs {
         // The Outputs::hold() of the outputs the sink was given, for a program whose own Outputs
         // hands these on. Null where the sink was given these.
         const sendspin::pairing_flow::OutputHold* hold = nullptr;
+        // Told how each output played when it goes, from the thread that lets it go: for a log.
+        std::function<void(const PlayStats&)> ended = {};
     };
 
     explicit PlayingOutputs(Settings settings);

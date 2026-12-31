@@ -1,0 +1,1 @@
+**Decoded sound in Hearth for Android stays in time.** The app read the play position of Android without the time that belongs to it. The position was thus tens of milliseconds old, and the app corrected the time of most bursts. The position now includes the time that passed. This is tested in an emulator only, and not on a TV box.
