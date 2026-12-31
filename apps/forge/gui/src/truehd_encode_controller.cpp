@@ -138,6 +138,10 @@ Result run(const Job& job, const std::atomic<bool>& stop,
         return result;
     }
     th::EncoderConfig config;
+    const bool mlp = core::is_mlp_name(job.output.toStdString());
+    if (mlp) {
+        core::make_mlp(config);  // a peak rate among the settings replaces its own
+    }
     if (const auto applied = core::apply(job.settings, config); !applied) {
         result.error = to_qstring(applied.error());
         return result;
@@ -207,7 +211,9 @@ Result run(const Job& job, const std::atomic<bool>& stop,
             .arg(outcome->stats.restart_intervals)
             .arg(bytes.size())
             .arg(100.0 * static_cast<double>(outcome->stream.size()) / pcm_bytes, 0, 'f', 1)
-            .arg(container_name.isEmpty() ? QString() : QStringLiteral(" · in %1").arg(container_name))
+            .arg(mlp                        ? QStringLiteral(" · an MLP stream")
+                 : container_name.isEmpty() ? QString()
+                                            : QStringLiteral(" · in %1").arg(container_name))
             .arg(placed.isEmpty() ? QString() : QStringLiteral(" · placed: %1").arg(placed))
             .arg(job.settings.verify
                      ? QStringLiteral(" · verified: every access unit decodes to the input")
@@ -363,9 +369,9 @@ void TruehdEncodeController::chooseOutput(const QUrl& url) {
     if (path.isEmpty()) {
         return;
     }
-    if (!wrap::container_of(path.toStdString()) &&
+    if (!wrap::container_of(path.toStdString()) && !core::is_mlp_name(path.toStdString()) &&
         QFileInfo{path}.suffix().compare(QStringLiteral("thd"), Qt::CaseInsensitive) != 0) {
-        path += QStringLiteral(".thd");  // anything but a container's name is the bare stream
+        path += QStringLiteral(".thd");  // any other name is the bare TrueHD stream
     }
     output_ = path;
     emit outputChanged();

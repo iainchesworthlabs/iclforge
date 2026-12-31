@@ -5615,6 +5615,11 @@
         <translation>Flux de transport Blu-ray (*.m2ts *.ts)</translation>
     </message>
     <message>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="52"/>
+        <source>MLP stream (*.mlp)</source>
+        <translation>Flux MLP (*.mlp)</translation>
+    </message>
+    <message>
         <location filename="../qml/TruehdEncodeDialog.qml" line="110"/>
         <location filename="../qml/TruehdEncodeDialog.qml" line="159"/>
         <source>default</source>
@@ -5636,237 +5641,242 @@
         <translation>Code un fichier WAV sans perte en TrueHD : le flux se décode exactement en les échantillons d’origine. Le masque de canaux du WAV nomme les enceintes ; un fichier sans masque est pris dans l’ordre L R C LFE Ls Rs Lrs Rrs. La sortie est un flux .thd brut, ou du Matroska (.mkv), du MP4 (.mp4) ou un flux de transport Blu-ray (.m2ts, .ts), selon ce que demande son nom.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="202"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="194"/>
+        <source>The name .mlp makes an MLP stream, the format of DVD-Audio, of 1 to 6 channels.</source>
+        <translation>Le nom .mlp produit un flux MLP, le format du DVD-Audio, de 1 à 6 canaux.</translation>
+    </message>
+    <message>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="203"/>
         <source>Choose WAV…</source>
         <translation>Choisir un WAV…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="211"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="212"/>
         <source>No file chosen</source>
         <translation>Aucun fichier choisi</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="221"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="222"/>
         <source>Save as…</source>
         <translation>Enregistrer sous…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="230"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="231"/>
         <source>Not chosen yet</source>
         <translation>Pas encore choisi</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="238"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="239"/>
         <source>Verify: decode every access unit and compare it with the input</source>
         <translation>Vérifier : décoder chaque unité d’accès et la comparer à l’entrée</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="246"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="247"/>
         <source>Write the 2 and 6 channel presentations as folded-down mixes (truehd-downmix=standard)</source>
         <translation>Écrire les présentations 2 et 6 canaux comme mixages réduits (truehd-downmix=standard)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="254"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="255"/>
         <source>Hide the sources</source>
         <translation>Masquer les sources</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="254"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="255"/>
         <source>Several sources…</source>
         <translation>Plusieurs sources…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="268"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="269"/>
         <source>Each WAV is a source; the one chosen above is source 0. The map says where each channel of each source goes, as source.channel:place with the places named as TrueHD names them, separated by commas. A source can start some seconds in; a shorter one is padded with silence.</source>
         <translation>Chaque fichier WAV est une source ; celui choisi plus haut est la source 0. La carte dit où va chaque canal de chaque source, sous la forme source.canal:place avec les places nommées comme TrueHD les nomme, séparées par des virgules. Une source peut commencer quelques secondes plus tard ; une source plus courte est complétée par du silence.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="283"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="284"/>
         <source>Source %1</source>
         <translation>Source %1</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="297"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="298"/>
         <source>Starts at (s)</source>
         <translation>Commence à (s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="313"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="314"/>
         <source>Remove</source>
         <translation>Supprimer</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="331"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="332"/>
         <source>Add a WAV…</source>
         <translation>Ajouter un WAV…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="339"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="340"/>
         <source>Where each channel goes</source>
         <translation>Où va chaque canal</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="366"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="367"/>
         <source>Fewer options</source>
         <translation>Moins d’options</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="366"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="367"/>
         <source>More options…</source>
         <translation>Plus d’options…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="380"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="381"/>
         <source>These are the truehd- options of forge truehd-encode. Leave one empty for the encoder&apos;s own choice.</source>
         <translation>Voici les options truehd- de forge truehd-encode. Laissez-en une vide pour que l’encodeur choisisse.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="386"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="387"/>
         <source>Access units between restarts</source>
         <translation>Unités d’accès entre redémarrages</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="387"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="388"/>
         <source>1 or 8 to 4096</source>
         <translation>1 ou 8 à 4096</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="391"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="392"/>
         <source>Access units between major syncs</source>
         <translation>Unités d’accès entre synchronisations majeures</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="392"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="393"/>
         <source>0 or a multiple of the restart, up to 65536</source>
         <translation>0 ou un multiple du redémarrage, jusqu’à 65536</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="396"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="397"/>
         <source>Peak data rate (kbit/s)</source>
         <translation>Débit de crête (kbit/s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="397"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="398"/>
         <source>1 to 100000</source>
         <translation>1 à 100000</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="401"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="402"/>
         <source>Hold the rate to (kbit/s)</source>
         <translation>Tenir le débit à (kbit/s)</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="402"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="403"/>
         <source>1000 to 100000</source>
         <translation>1000 à 100000</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="406"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="407"/>
         <source>Highest prediction filter order</source>
         <translation>Ordre maximal du filtre de prédiction</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="407"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="408"/>
         <source>0 to 8</source>
         <translation>0 à 8</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="411"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="412"/>
         <source>Downmix gains in dB</source>
         <translation>Gains du mixage réducteur en dB</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="412"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="413"/>
         <source>C, Ls and Rs, LFE, Lrs and Rrs: -3,-3,off,-3</source>
         <translation>C, Ls et Rs, LFE, Lrs et Rrs : -3,-3,off,-3</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="416"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="417"/>
         <source>Peak rate check</source>
         <translation>Vérification du débit de crête</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="421"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="422"/>
         <source>Matrix search</source>
         <translation>Recherche de matrice</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="426"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="427"/>
         <source>Stereo presentation</source>
         <translation>Présentation stéréo</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="431"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="432"/>
         <source>Back to the defaults</source>
         <translation>Revenir aux valeurs par défaut</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="439"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="440"/>
         <source>Hide channel meaning</source>
         <translation>Masquer la signification des canaux</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="439"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="440"/>
         <source>Channel meaning…</source>
         <translation>Signification des canaux…</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="453"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="454"/>
         <source>The channel meaning of each presentation (TH spec §14.1), written into every major sync of the stream. Provisional: no decoder here applies it and what the values mean is not settled, so there is no oracle until the DEE set. A field left empty is written as zero.</source>
         <translation>La signification des canaux de chaque présentation (spécification TH §14.1), écrite dans chaque synchronisation majeure du flux. Provisoire : aucun décodeur d’ici ne l’applique et le sens des valeurs n’est pas établi, il n’y a donc pas d’oracle avant l’ensemble DEE. Un champ laissé vide est écrit à zéro.</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="465"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="466"/>
         <source>Dialogue norm</source>
         <translation>Norme de dialogue</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="466"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="467"/>
         <source>Mix level</source>
         <translation>Niveau de mixage</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="467"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="468"/>
         <source>Source format</source>
         <translation>Format source</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="468"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="469"/>
         <source>Control</source>
         <translation>Contrôle</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="470"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="471"/>
         <source>2 channel</source>
         <translation>2 canaux</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="476"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="477"/>
         <source>6 channel</source>
         <translation>6 canaux</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="482"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="483"/>
         <source>8 channel</source>
         <translation>8 canaux</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="495"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="496"/>
         <source>Heavy DRC start-up gain</source>
         <translation>Gain initial DRC fort</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="497"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="498"/>
         <source>DRC start-up gain</source>
         <translation>Gain initial DRC</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="506"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="507"/>
         <source>Encode</source>
         <translation>Encoder</translation>
     </message>
     <message>
-        <location filename="../qml/TruehdEncodeDialog.qml" line="512"/>
+        <location filename="../qml/TruehdEncodeDialog.qml" line="513"/>
         <source>Stop</source>
         <translation>Arrêter</translation>
     </message>

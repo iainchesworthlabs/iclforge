@@ -45,10 +45,6 @@ namespace wrap = iclforge::apps::truehd_wrap;
 
 namespace {
 
-// The peak rate an MLP stream declares unless the line says otherwise: what the MLP streams of
-// FFmpeg declare at every sample rate (libs/truehd/ERRATA.md, entry 103).
-constexpr std::uint32_t kMlpPeakRateBps = 9'600'000;
-
 constexpr double kFullScale = 8388608.0;  // 2^23: a 24 bit sample against the WAV reader's [-1, 1)
 
 }  // namespace
@@ -186,9 +182,8 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
         return refused;
     }
     const Options::TruehdEncode& opts = meta.thdenc;
-    // MLP has a name of its own and no container that forge writes, so the name is what asks for
-    // it.
-    const bool mlp = !is_stdio_path(out_path) && lower_extension(out_path) == ".mlp";
+    const bool mlp =
+        !is_stdio_path(out_path) && iclforge::apps::truehd_encode::is_mlp_name(out_path);
     const EncodeOutput kind = mlp ? EncodeOutput::kRaw : output_kind(out_path);
     if (kind == EncodeOutput::kUnknown) {
         fmt::println(
@@ -290,8 +285,7 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
     config.channels = static_cast<int>(wav->channels.size());
     config.bits = 24;
     if (mlp) {
-        config.kind = th::StreamKind::kMlp;
-        config.peak_data_rate_bps = kMlpPeakRateBps;  // truehd-peak-rate= replaces it below
+        iclforge::apps::truehd_encode::make_mlp(config);  // truehd-peak-rate= replaces its rate below
     }
     // The settings the window's Encode TrueHD options share (truehd_encode_core.hpp), the channel
     // meaning (TH spec §14.1) among them: the fields the line names, the rest zero as FFmpeg's
