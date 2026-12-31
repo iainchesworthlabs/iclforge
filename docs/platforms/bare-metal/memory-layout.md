@@ -24,10 +24,10 @@ These are the baselines, with UTC dates:
 
 | Baseline | Board | Image | Date |
 |---|---|---|---|
-| `s3-n16r8` | S3a | `v0.10.0-beta.1-5587-g2a14b2b96` | 2026-10-28 |
-| `c6-16mb` | C6 | `v0.10.0-beta.1-4738-g357812dae` | 2026-10-12 |
+| `s3-n16r8` | S3a | `v0.14.0-beta.1` | 2026-12-26 |
+| `c6-16mb` | C6 | `v0.15.0-beta.1-5-gdc240c966-di` | 2026-12-31 |
 | `p4-rev1` | P4b | `v0.15.0-beta.1-15-ge363bb697` | 2026-12-31 |
-| `p4-rev3` | P4X, with its panel | `v0.10.0-beta.1-5587-g2a14b2b96` | 2026-10-28 |
+| `p4-rev3` | P4X, with its panel | `v0.14.0-beta.1-47-g2c7f7e642-d` | 2026-12-29 |
 
 `c6-4mb` has no test board and no baseline. The S3 profile now uses internal RAM first only for allocations below 4 KB (`sdkconfig.psram-4k`). S3 measurements from before 2026-10-28 on this page used 16 KB.
 
@@ -46,14 +46,14 @@ These are the baselines, with UTC dates:
 | Caches | Instruction 32 KB; data 64 KB in 64-byte lines | 16 KB for code and data, in 32-byte lines | 16 KB instruction cache, and a 128 KB L2 cache in 64-byte lines |
 | Wi-Fi | Its code in RAM; its buffers go to PSRAM first | Its code in flash | On the ESP32-C6 of the board; the buffers of the SDIO link in PSRAM |
 | Static internal RAM, and its budget | 176,854; 185,000 | 111,823; 117,000 | 166,948 for `p4-rev3`; 175,000. No figure for v1.x |
-| Internal heap free at boot, with Wi-Fi and the Sendspin player | 75,503 to 75,743 | 136,668 to 140,304 | 264,343 to 264,375 for `p4-rev1`; 86,967 to 86,979 for `p4-rev3` |
-| Largest free block then | 34,816 on each boot | 118,784 to 124,928 | 172,032 for `p4-rev1`; 56,320 for `p4-rev3` |
+| Internal heap free at boot, with Wi-Fi and the Sendspin player | 86,507 to 103,299 | 142,996 to 146,768 | 264,343 to 264,375 for `p4-rev1`; 103,827 to 103,911 for `p4-rev3` |
+| Largest free block then | 45,056 on each boot | 126,976 to 131,072 | 172,032 for `p4-rev1`; 73,728 for `p4-rev3` |
 | `malloc` uses internal RAM first below | 4,096 bytes; 512 bytes during an AC-4 play | All sizes | 16,384 bytes |
 | Stack of the decode task | 40,960 bytes for an HTTP play and 73,728 for a Sendspin stream, in PSRAM | 32,768 internal for an HTTP play; 24,576 internal for a Sendspin stream | The sizes of the S3, internal. In `p4-rev3`, both are in PSRAM |
 | Sendspin ring | 1,048,576 bytes in PSRAM | 65,536 bytes, internal | 1,048,576 bytes in PSRAM |
 | Memory limit for a play | AC-4: 286,365 bytes of heap. No limit for AC-3 and E-AC-3 | HTTP play: 160,796 bytes of internal RAM. Sendspin: 2 coded channels. AC-4: 286,365 bytes of heap | AC-4: 286,365 bytes of heap. No limit for AC-3 and E-AC-3 |
-| Lowest internal heap free, AC-3 2.0 on Sendspin | 64,335 | 56,104 | 228,559 |
-| Lowest internal heap free, E-AC-3 2.0 on Sendspin | 44,135 | 25,836 | 207,447 |
+| Lowest internal heap free, AC-3 2.0 on Sendspin | 77,599 | 105,604 | 228,559 |
+| Lowest internal heap free, E-AC-3 2.0 on Sendspin | 57,347 | 79,948 | 207,447 |
 
 The heap rows come from the baselines. The two last rows for the P4 are for `p4-rev1`. The static RAM row is `idf.py size` on builds of 2026-10-12 and 2026-10-13.
 
@@ -129,8 +129,8 @@ The ESP32-S3-DevKitC-1-N16R8 has 16 MB of flash and 8 MB of octal PSRAM. Interna
 | Code and constants | In PSRAM (`CONFIG_SPIRAM_FETCH_INSTRUCTIONS`, `CONFIG_SPIRAM_RODATA`): 2.3 MB of the 8 MB. The three settings use about 1 KB of internal RAM | `sdkconfig.s3-fast` |
 | Static internal RAM | 176,854 bytes, budget 185,000. The default configuration with no network has 88,563, with 46,232 of `.bss` | `idf.py size`, 2026-10-12; [the cost table in the README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#what-it-costs) |
 | Heap with no network | 304,680 bytes free, largest block 241,664, in the footprint probe (16 KB instruction cache, 32 KB data cache). A board had 316,196 free on 2026-09-11 | QEMU, 2026-09-29 ([Memory](esp32-s3.md#memory), [Contiguity](esp32-s3.md#contiguity)) |
-| Heap at boot, with Wi-Fi and the Sendspin player | 75,503 to 75,743 bytes free | Baseline `s3-n16r8` |
-| Largest free block, with Wi-Fi | 34,816 bytes, or 31,744 in the images of 2026-10-12. Thus a decode stack of 40,960 bytes cannot be in internal RAM. `POST /play` then fails with `could not allocate ... bytes` | Baseline; the failure on two boards, 2026-10-12 |
+| Heap at boot, with Wi-Fi and the Sendspin player | 86,507 to 103,299 bytes free | Baseline `s3-n16r8` |
+| Largest free block, with Wi-Fi | 45,056 bytes. In the images of 2026-10-12 it was 31,744, and a decode stack of 40,960 bytes in internal RAM then made `POST /play` fail with `could not allocate ... bytes`. For this reason, the stack is in PSRAM | Baseline; the failure on two boards, 2026-10-12 |
 | In PSRAM | The items in [the list below](#what-the-s3-keeps-in-psram) | `profiles.json` |
 | The 512-byte rule | During an AC-4 play, `malloc` uses internal RAM first only below `CONFIG_ICLFORGE_AC4_INTERNAL_BELOW`, 512 bytes on this part. The player sets 4,096 again after the play. The decoder then keeps 3 to 14 KB in internal RAM, and 0.42 to 1.83 MB in PSRAM. A limit of 4,096 saved 1 % to 2 % of a frame, but used 23 to 42 KB more internal RAM. A limit of 8,192 or more left only 0.4 to 5 KB | [Where its memory goes](esp32-s3.md#where-its-memory-goes); `hearth-eb2c64`, 2026-10-10 ([The 512-byte limit stays](esp32-s3.md#the-512-byte-limit-stays)) |
 | In internal RAM | The I2S queue: 12 descriptors of 256 frames, 24 KB for 2.0 in 32-bit slots. Allocations below the limit. Interrupt handlers, and code that runs with the flash cache off | [What stays in internal RAM, and why](esp32-s3.md#what-stays-in-internal-ram-and-why) |
@@ -149,7 +149,7 @@ This is the memory for each codec. The Sendspin figures for AC-3 and E-AC-3 come
 | AC-4 5.1.4 | 1,494,319 bytes | HTTP to 5.1.4: 1.71 to 1.82 MB of PSRAM, and 62 to 75 KB free. It fits, but the decode takes more than two times real time | The same; [Playback speed](esp32-s3.md#playback-speed) |
 | TrueHD 5.1 | 188,740 bytes of internal heap | Probe only: 88,064 bytes free with its own settings, and 32,952 with the memory settings of the sink. This probe had no Wi-Fi, no I2S and no player | `firmware/truehd-probe` on a board ([TrueHD](esp32-s3.md#truehd)) |
 
-With the 16 KB limit, the AC-3 and E-AC-3 decoders and the network filled the internal RAM. An E-AC-3 stream left only 247 to 543 bytes free, and an allocation that fails starts the board again. For this reason, the limit is now 4 KB. In the baseline, an E-AC-3 2.0 stream leaves 44,135 bytes free. The decode of an E-AC-3 stream takes about 14 % longer (`sdkconfig.psram-4k`).
+With the 16 KB limit, the AC-3 and E-AC-3 decoders and the network filled the internal RAM. An E-AC-3 stream left only 247 to 543 bytes free, and an allocation that fails starts the board again. For this reason, the limit is now 4 KB. In the baseline, an E-AC-3 2.0 stream leaves 57,347 bytes free. The decode of an E-AC-3 stream takes about 14 % longer (`sdkconfig.psram-4k`).
 
 A new internal allocation in the player is thus a risk. [The sink guide](../../hearth/sink-esp32-s3.md#memory) shows the console messages.
 
@@ -176,7 +176,7 @@ This part has one core, no FPU and no PSRAM. The code runs from flash. The buffe
 | Wi-Fi code | In flash. `CONFIG_ESP_WIFI_IRAM_OPT`, `_EXTRA_IRAM_OPT`, `_RX_IRAM_OPT`, `_SLP_IRAM_OPT` and `CONFIG_ESP_PHY_IRAM_OPT` are off (`sdkconfig.sendspin-c6`) | The probe, 2026-09-15 ([WiFi's code kept in flash](esp32-c6.md#wifis-code-kept-in-flash)) |
 | Static internal RAM | 111,823 bytes for the two images, budget 117,000: `.bss` 43,664, `.data` 21,655, and code in RAM | `idf.py size`, 2026-10-12 and 2026-10-13 ([#1474](https://github.com/iainchesworthlabs/iclforge/pull/1474), [#1511](https://github.com/iainchesworthlabs/iclforge/pull/1511)) |
 | Heap with no network | 383,416 bytes free, largest block 352,256, in the footprint probe | A board, 2026-09-15 ([Memory](esp32-c6.md#memory)) |
-| Heap at boot, with Wi-Fi and the Sendspin player | 136,668 to 140,304 bytes free, largest block 118,784 to 124,928 | Baseline `c6-16mb` |
+| Heap at boot, with Wi-Fi and the Sendspin player | 142,996 to 146,768 bytes free, largest block 126,976 to 131,072 | Baseline `c6-16mb` |
 | Memory for a Sendspin stream | A ring of 65,536 bytes, a decode stack of 24,576, and chunks of 4,096 bytes maximum. No delay lines and no lyric document. With a 64 KB ring, the largest block was 1,824 bytes, and a Wi-Fi receive buffer needs 1,848 | `sdkconfig.sendspin-c6`, 2026-09-17 to 2026-09-20 |
 | Memory for an HTTP play | 134,008 bytes: the ring (32,768), the decode stack (32,768), the fetch stack (8,192), the I2S queue (12,672) and the smallest decoder (47,608, AC-3 1/0) | `sdkconfig.sendspin-c6` |
 | I2S queue | 12 descriptors of 256 frames in 16-bit slots: 12,288 bytes for 2.0, with 384 of descriptors. Eight TDM slots need 49 KB | `sdkconfig.sendspin-c6` |
@@ -188,8 +188,8 @@ This is the memory for each codec, in the fixed-point tier:
 
 | Stream | Decoder peak | In the sink | Source |
 |---|---|---|---|
-| AC-3 2.0 | 49,328 bytes | 56,104 bytes free at the lowest on Sendspin | Probe, 2026-09-15; baseline `c6-16mb` |
-| E-AC-3 2.0 | 108,094 bytes. A 2.0 stream with coupling now uses 24,576 less ([#1494](https://github.com/iainchesworthlabs/iclforge/pull/1494)) | 25,836 bytes free on Sendspin | The same |
+| AC-3 2.0 | 49,328 bytes | 105,604 bytes free at the lowest on Sendspin | Probe, 2026-09-15; baseline `c6-16mb` |
+| E-AC-3 2.0 | 108,094 bytes. A 2.0 stream with coupling now uses 24,576 less ([#1494](https://github.com/iainchesworthlabs/iclforge/pull/1494)) | 79,948 bytes free on Sendspin | The same |
 | AC-3 5.1 and E-AC-3 5.1 | 56,685 and 164,066 bytes. E-AC-3 now uses 109,806 | Refused. The two streams fit in the probe with Wi-Fi. In the sink, each stopped in about 12 seconds, because an allocation failed. There is no recorded new run with the smaller decoder | Probe, 2026-09-15 ([Memory](esp32-c6.md#memory)). Sink, 2026-09-22 ([An ESP32-C6 sink](../../hearth/sink-esp32-c6.md)) |
 | E-AC-3 7.1.4 | 227,662 bytes. The CI probe now has 174,850 | Refused | 2026-09-15 ([ESP32-C6](esp32-c6.md)) |
 | AC-4 | 286,365 to 426,918 bytes for 2.0, 704,311 to 868,424 for 5.1, 1,502,903 for 5.1.4 | Refused: a play starts with 117,328 bytes free. Hearth sends PCM | Cortex-M3 leg, 2026-10-03. `hearth-db4c40`, 2026-10-10 ([AC-4](esp32-c6.md#ac-4)) |
@@ -209,7 +209,7 @@ The P4 has the most internal RAM and 32 MB of PSRAM, but no radio. Wi-Fi comes f
 | Low-power SRAM | 32 KB at 0x50108000, with no cache: 174 to 195 cycles for each access, against 6 to 7 for the main RAM. `CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP=n` keeps it out of the heap. With it in the heap, the 29.97 fps converter took 93.8 ms for a frame, not 12.0. The 8 KB of tightly coupled memory at 0x30100000 is in the heap, and has no measurement | 2026-10-01 and 2026-10-02 ([The low-power SRAM](esp32-p4.md#the-low-power-sram)) |
 | Caches | A 16 KB instruction cache, and a 128 KB L2 cache in 64-byte lines. The firmware runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`): 1.4 MB of code and 0.8 MB of constants with AC-4. This saves 14 % to 36 % of the time of a frame on one core, and uses no internal RAM | 2026-10-11 ([The firmware in PSRAM and the second core](esp32-p4.md#the-firmware-in-psram-and-the-second-core)) |
 | Static internal RAM | 166,948 bytes for `p4-rev3`, budget 175,000. The v1.x profile has no budget and no recorded figure | `idf.py size`, 2026-10-12 |
-| Heap at boot, with Wi-Fi and the Sendspin player | `p4-rev1`: 264,343 to 264,375 free, largest 172,032. `p4-rev3`: 86,967 to 86,979 free, largest 56,320 | Baselines `p4-rev1` and `p4-rev3` |
+| Heap at boot, with Wi-Fi and the Sendspin player | `p4-rev1`: 264,343 to 264,375 free, largest 172,032. `p4-rev3`: 103,827 to 103,911 free, largest 73,728 | Baselines `p4-rev1` and `p4-rev3` |
 | In PSRAM | The firmware, and allocations of 16 KB or more. The two rings (32,768 and 1,048,576 bytes), the stack of the decode lane (16,384), and the last 16 KiB of the console. The buffers of the SDIO link, about 31 blocks of 1,536 bytes (`CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM`). A lyric document with a maximum of 16,384 bytes of text | `profiles.json`, `sdkconfig.p4` |
 | In internal RAM | The stack of the decode task: 40,960 bytes for an HTTP play, and 73,728 for a Sendspin stream. The AC-4 decoder uses 19 to 30 KB. In `p4-rev3`, both stacks are in PSRAM. With AC-4, the stack of the worker on the second core for an HTTP play: 24,576 bytes. A core dump uses 3,652 bytes of static RAM | 2026-10-02 ([What the decoder holds](esp32-p4.md#what-the-decoder-holds)); `firmware/esp-idf/iclforge/src/player.cpp` |
 | I2S queue | In internal RAM: 12 descriptors of 256 frames, 24 KB for 2.0, or 196 KB for a TDM frame of sixteen slots | `profiles.json` |

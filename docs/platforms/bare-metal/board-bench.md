@@ -255,48 +255,48 @@ These figures come from the baseline files. Each is the median of five plays, as
 
 | Profile | Chip | Board | Recorded (UTC) | Image |
 |---|---|---|---|---|
-| `s3-n16r8` | ESP32-S3 | S3a | 2026-10-28 | `v0.10.0-beta.1-5587-g2a14b2b96` |
+| `s3-n16r8` | ESP32-S3 | S3a | 2026-12-26 | `v0.14.0-beta.1` |
 | `p4-rev1` | ESP32-P4 | P4b | 2026-12-31 | `v0.15.0-beta.1-15-ge363bb697` |
-| `p4-rev3` | ESP32-P4 | P4X | 2026-10-28 | `v0.10.0-beta.1-5587-g2a14b2b96` |
-| `c6-16mb` | ESP32-C6 | C6 | 2026-10-12 | `v0.10.0-beta.1-4738-g357812dae` |
+| `p4-rev3` | ESP32-P4 | P4X | 2026-12-29 | `v0.14.0-beta.1-47-g2c7f7e642-d` |
+| `c6-16mb` | ESP32-C6 | C6 | 2026-12-31 | `v0.15.0-beta.1-5-gdc240c966-di`, from a checkout with a local change in the probes |
 
 **With `POST /play`** (the C6 refuses these plays):
 
 | Stream | `s3-n16r8` | `p4-rev1` | `p4-rev3` |
 |---|---|---|---|
-| AC-3 2.0, 192 kbit/s | 121 (120–122) | 61 (61–61) | 56 (56–56) |
-| E-AC-3 2.0, 96 kbit/s | 82 (82–85) | 41 (40–41) | 42 (42–42) |
-| AC-3 5.1 onto 9.1.6, sixteen 32-bit slots | | | 143 (142–144) |
-| AC-4 2.0, A-SPX, 192 kbit/s | 511 (501–513) | 223 (216–234) | 261 (250–272) |
-| AC-4 2.0, A-CPL | 640 (637–641) | 238 (237–259) | 317 (308–321) |
-| AC-4 2.0, A-SPX with companding, 48 kbit/s | 605 (596–621) | 254 (248–258) | 320 (319–324) |
-| AC-4 5.1, 192 kbit/s, folded to 2.0 (`p4-rev3`: onto 9.1.6) | | 513 (507–557) | 676 (673–694) |
+| AC-3 2.0, 192 kbit/s | 121 (120–122) | 61 (61–61) | 54 (54–54) |
+| E-AC-3 2.0, 96 kbit/s | 83 (83–83) | 41 (40–41) | 38 (37–38) |
+| AC-3 5.1 onto 9.1.6, sixteen 32-bit slots | | | 134 (134–135) |
+| AC-4 2.0, A-SPX, 192 kbit/s | 517 (503–524) | 223 (216–234) | 239 (236–242) |
+| AC-4 2.0, A-CPL | 602 (594–608) | 238 (237–259) | 265 (254–273) |
+| AC-4 2.0, A-SPX with companding, 48 kbit/s | 611 (606–621) | 254 (248–258) | 281 (258–304) |
+| AC-4 5.1, 192 kbit/s, folded to 2.0 (`p4-rev3`: onto 9.1.6) | | 513 (507–557) | 582 (564–587) |
 
 **With Sendspin**, and the number of the five plays that had a glitch:
 
 | Stream | `s3-n16r8` | `p4-rev1` | `c6-16mb` |
 |---|---|---|---|
-| AC-3 2.0 | 202 (202–203), 1 | 76 (76–77), 0 | 660 (653–667), 0 |
-| E-AC-3 2.0 | 164 (164–165), 2 | 57 (57–58), 0 | 756 (748–760), 0 |
-| AC-4 2.0, A-SPX | 515 (514–517), 0 | 171 (169–175), 0 | |
-| AC-4 2.0, A-CPL | 693 (691–696), 4 | | |
+| AC-3 2.0 | 202 (202–203), 0 | 76 (76–77), 0 | 587 (584–607), 0 |
+| E-AC-3 2.0 | 164 (163–164), 0 | 57 (57–58), 0 | 692 (688–697), 0 |
+| AC-4 2.0, A-SPX | 506 (504–511), 0 | 171 (169–175), 0 | |
+| AC-4 2.0, A-CPL | 635 (634–638), 0 | | |
 | AC-4 5.1, folded to 2.0 | | 458 (454–463), 0 | |
 
 **At boot**, the worst boot:
 
 | Profile | Internal RAM free | Largest block | Headroom | Verdict |
 |---|---|---|---|---|
-| `s3-n16r8` | 75,503 | 34,816 | 26,624 | `ok` |
+| `s3-n16r8` | 86,507 | 45,056 | 36,864 | `ok` |
 | `p4-rev1` | 264,343 | 172,032 | 131,072 | `ok` |
-| `p4-rev3` | 86,967 | 56,320 | 48,128 | `ok` (of three boots) |
-| `c6-16mb` | 136,668 | 118,784 | 86,016 | `below-floor` (the floor is 160,796) |
+| `p4-rev3` | 103,827 | 73,728 | 65,536 | `ok` |
+| `c6-16mb` | 142,996 | 126,976 | 94,208 | `below-floor` (the floor is 160,796) |
 
 These are the results, and their limits:
 
-- Each row decodes in real time on its board. The S3 uses 50 % to 69 % of real time for AC-4 2.0, and the C6 uses 66 % to 76 % for AC-3 and E-AC-3 2.0.
+- Each row decodes in real time on its board. The S3 uses 51 % to 64 % of real time for AC-4 2.0, and the C6 uses 59 % to 69 % for AC-3 and E-AC-3 2.0.
 - The AC-4 `/play` rows have only three or four frames. They show that the PCM is correct, but the time varies by about 6 %. The Sendspin AC-4 rows play for 20 s, and vary less.
-- On the S3, two of five E-AC-3 plays on Sendspin had a glitch, with late chunks at the start of the stream. The cause is not known.
-- The lowest free internal heap of the S3 during an E-AC-3 stream on Sendspin was 44,135 bytes.
+- No Sendspin play in these recordings had a glitch. In the recording of 2026-10-28, some plays on the S3 had one, with late chunks at the start of the stream.
+- The lowest free internal heap of the S3 during an E-AC-3 stream on Sendspin was 57,347 bytes.
 - The figures come from one board of each chip.
 - Most plays with 5.1 or more channels are not in these tests. The page for each chip has them: [ESP32-S3](esp32-s3.md), [ESP32-C6](esp32-c6.md) and [ESP32-P4](esp32-p4.md).
 

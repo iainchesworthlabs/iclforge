@@ -20,7 +20,7 @@ Unless a section says different, the board has chip revision v1.3 at 360 MHz. In
 | AC-4 real time | 2.0 takes 0.15 to 0.38, and 5.1 takes 0.39 to 0.62. 5.1.4 takes 0.71 to 0.87 with two cores. It plays from a file, a URL and [a server](#514-from-a-server) ([What it decodes in real time](#what-it-decodes-in-real-time)) |
 | AC-4 memory | The peak heap is 0.58 MB for 2.0 and 2.2 MB for 5.1.4. The decoder fills the internal RAM: 1 to 8 KB stay free at the lowest |
 | TrueHD | `firmware/truehd-probe` measured 0.13 for 2.0 and 0.32 for 5.1 at 24 bits and 48 kHz, on one core with no network. No published image has the decoder. There is no recorded play through the sink on this part |
-| Encode | Not measured. The two encoders use floating point |
+| Encode | AC-3 2/0 (0.15) and 5.1 (0.50), and E-AC-3 2/0 (0.29) and 5.1 (0.69), are in real time on one core. E-AC-3 2/0 with coupling, spectral extension and AHT is not (1.11) ([Encode time](#encode-time)) |
 | QEMU | Does not emulate this part ([QEMU](#qemu)) |
 | CI | Builds this probe, the component with AC-4 (`pack_esp_component.py --with-ac4 --verify --verify-targets esp32p4`) and `hearth_sink` for the two chip revisions. It runs none of them. The jobs are in the `esp` lane of `ci.yml`. They run each night, and after a merge that changes the ESP32 code ([lane table](../../ci-lanes.md#lane-table), [CI for many agents](../../ci-agentic.md#the-tiers)) |
 
@@ -150,6 +150,21 @@ A frame has 32,000 microseconds of audio.
 | `eac3_atmos_render` onto 7.1.4 (1,638 of it to put the objects onto the speakers) | 13,360 | 0.417 |
 | `eac3_714` 7.1.4 | 13,741 | 0.429 |
 | `eac3_714_fold` 7.1.4 to Lo/Ro | 14,337 | 0.448 |
+
+### Encode time
+
+The encoder probe has six rows ([ESP32-S3](esp32-s3.md#encoding)). These are the results of 2026-12-31 on a v1.3 board at 360 MHz, on one core and with no network. Three runs agreed to 0.1 %, and each output has the same bytes and hash as on the host:
+
+| Row | ms for each frame | x real time | Largest heap |
+|---|---:|---:|---:|
+| `ac3_stereo` 2/0 | 4.7 | 0.15 | 52,831 |
+| `eac3_stereo` 2/0 | 9.4 | 0.29 | 80,210 |
+| `ac3` 5.1 | 16.0 | 0.50 | 111,042 |
+| `eac3` 5.1 | 22.0 | 0.69 | 158,935 |
+| `eac3_ecpl` 2/0, enhanced coupling | 23.0 | 0.72 | 131,215 |
+| `eac3_tools` 2/0, coupling, spectral extension and AHT | 35.5 | 1.11 | 143,321 |
+
+To measure this again, build `firmware/baremetal/platform/esp32p4` with `-DICLFORGE_ESP_PROFILE=encoder`.
 
 ### Memory
 
