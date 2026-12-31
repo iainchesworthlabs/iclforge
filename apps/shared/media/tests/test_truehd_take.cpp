@@ -87,7 +87,7 @@ TEST_CASE("a TrueHD take is the stream of the whole programme, and plays back as
     iclforge::ac3::io::WavData wav;
     wav.sample_rate = kRate;
     wav.channel_mask = channels == 8 ? 0x63FU : 0U;
-    wav.channels.assign(channels, std::vector<float>(frames));
+    wav.channels = std::vector<std::vector<float>>(channels, std::vector<float>(frames));
     for (std::size_t i = 0; i < capture.size(); ++i) {
         wav.channels[i % channels][i / channels] = capture[i];
     }
