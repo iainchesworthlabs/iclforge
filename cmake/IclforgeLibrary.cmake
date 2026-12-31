@@ -235,14 +235,15 @@ endfunction()
 
 # The installed headers of `target`: a HEADERS file set of every .hpp and .h under `include_dir`,
 # less any detail/ directory (a library's own plumbing, which no installed header includes) and the
-# directories named after it (a part this build left out, or plumbing kept in-tree). The export set
+# directories or files named after it (a part this build left out, or plumbing kept in-tree:
+# tools/checks/test_header_tiers.py holds the rest to both rules). The export set
 # then names each header, and a consumer's include path comes with it.
 function(iclforge_header_set target include_dir)
     file(GLOB_RECURSE headers CONFIGURE_DEPENDS RELATIVE "${include_dir}"
         "${include_dir}/*.hpp" "${include_dir}/*.h")
     list(FILTER headers EXCLUDE REGEX "(^|/)detail/")
-    foreach(dir IN LISTS ARGN)
-        list(FILTER headers EXCLUDE REGEX "(^|/)${dir}/")
+    foreach(entry IN LISTS ARGN)
+        list(FILTER headers EXCLUDE REGEX "(^|/)${entry}(/|$)")
     endforeach()
     list(TRANSFORM headers PREPEND "${include_dir}/")
     target_sources(${target} PUBLIC FILE_SET HEADERS BASE_DIRS "${include_dir}" FILES ${headers})
@@ -260,7 +261,7 @@ endfunction()
 #                                      # DEPENDS)
 #       [STATIC_REQUIRES <pc>...]      # its Requires.private, for what a static archive calls into
 #       [GENERATED_HEADERS <path>...]  # more generated headers to install, below generated/
-#       [EXCLUDE <dir>...])            # directories of include/ that are not installed
+#       [EXCLUDE <path>...])           # directories and files of include/ that are not installed
 #
 # `ICLFORGE_INSTALL_BOTH_LINKAGES` and BUILD_SHARED_LIBS choose which variants are installed, as
 # cmake/InstallLibrary.cmake always did. The export set is under the iclforge:: namespace, in the

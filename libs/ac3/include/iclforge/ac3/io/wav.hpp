@@ -9,7 +9,7 @@
 #include "iclforge/base/wav.hpp"
 
 // WAV reading and writing are iclforge::base's (iclforge/base/wav.hpp), and
-// their names are kept here for a release.
+// their names are aliases here.
 // What is AC-3's is how a WAV's channels map onto A/52's coded order.
 
 namespace iclforge::ac3::io {

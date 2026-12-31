@@ -658,9 +658,9 @@ These other checks use the build:
 | Coverage | Each night | The limit of each component (`tools/checks/coverage_report.sh`) |
 | clang-tidy (`static-analysis.yml`) | Each night | A finding opens a `nightly-analysis` issue. |
 | `compare`, `performance-gate`, `memory-gate` | In the merge queue, when library code changes | A build that is twice as slow, or allocates twice as much, stops the merge. A label can approve it. |
-| `abi-gate` | Each night | It compares the shared libraries with the last release (`abidiff`) and with the list of exported symbols. |
+| `ABI gate` | In the merge queue, when library code or CMake changes, and each night | It compares the shared libraries with the last release (`abidiff`) and with the list of exported symbols. |
 
-The ABI check only reports its result, because `ABI_ENFORCE` is `'false'`. The [interface freeze](library/api-stability.md) will turn it on. After that, only an incompatible change will fail.
+The ABI check only reports its result, because `ABI_ENFORCE` is `'false'`. The [interface freeze](library/api-stability.md) will turn it on. After that, a change to the exported symbols without a change to the list will fail. From `v1.0.0`, an incompatible change will also fail.
 
 Before a push, `python tools/ci/precheck.py` runs the static checks that do not need a build.
 
