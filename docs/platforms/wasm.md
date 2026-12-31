@@ -67,7 +67,9 @@ cmake --build build/config-wasm-emscripten --target iclforge_wasm_bench
 node build/config-wasm-emscripten/bin/wasm_bench/iclforge_bench.js
 ```
 
-**No WASM SIMD.** The modules do not use it. In a test, SIMD made the Atmos decode 38% faster and the AC-4 5.1 decode 24% faster. The AC-3 and E-AC-3 encoders became 5% to 24% faster. But SIMD made the TrueHD decode 20% to 38% slower. A browser without SIMD (for example, Safari before 16.4) cannot load such a module at all. All the formats are faster than real time without it.
+**No WASM SIMD.** The modules do not use it. In a test, SIMD made the Atmos decode 38% faster and the AC-4 5.1 decode 24% faster. The AC-3 and E-AC-3 encoders became 5% to 24% faster.
+
+But SIMD made the TrueHD decode 20% to 38% slower. A browser without SIMD (for example, Safari before 16.4) cannot load such a module at all. All the formats are faster than real time without it.
 
 ## Encode module
 
