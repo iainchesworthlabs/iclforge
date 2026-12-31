@@ -491,6 +491,9 @@ private:
     OpenFailure open_chosen(std::size_t item, PumpReport* report);
     bool start_session(std::size_t item);
     void apply_seek_on_start(std::size_t item);
+    // Moves the session to `to`, or to the TrueHD restart before it for an output that is sent the
+    // units themselves.
+    void seek_session(std::chrono::milliseconds to);
     void close_output();
 
     // Pauses, resumes or flushes whichever of bitstream_/group_/sink_ is the

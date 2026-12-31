@@ -7,7 +7,7 @@ The model for object audio: the position and the path of an object, and its plac
 A library.
 
 - **Uses:** `base`, `dsp`
-- **Used by:** `ac3`, `ac4`, `adm`, `app-media`, `audio`, `baremetal`, `crucible`, `demo-wasm`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `python`, `render`, `sink`
+- **Used by:** `ac3`, `ac4`, `adm`, `app-media`, `audio`, `baremetal`, `capi`, `crucible`, `demo-wasm`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `python`, `render`, `sink`
 - **CI lanes:** core
 - **CMake target:** `iclforge::objects`
 

@@ -102,7 +102,7 @@ impl Default for ObjectPlacement {
 }
 
 impl ObjectPlacement {
-    fn to_raw(self) -> sys::iclforge_object_placement_t {
+    pub(crate) fn to_raw(self) -> sys::iclforge_object_placement_t {
         sys::iclforge_object_placement_t {
             x: self.x,
             y: self.y,

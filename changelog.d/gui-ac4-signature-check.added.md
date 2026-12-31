@@ -1,0 +1,1 @@
+**The QC dialog of the Forge window examines the content signature of an AC-4 file.** It shows if the stream changed after it was signed, who signed it and when. Select a certificate or a public key to say whom you trust. Before, only `forge ac4-verify` did this check.

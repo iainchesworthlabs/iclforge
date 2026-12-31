@@ -1,5 +1,6 @@
 // The player page: a Sendspin player (sendspin.js) that connects to the Hearth that served it. The
 // page is plain http, so it can use only what a browser gives a page outside a secure context.
+import { choose, chosen, language, languages, text, translate } from "./languages.js";
 import { SendspinPlayer } from "./sendspin.js";
 
 const NAME_KEY = "hearth-player-name";
@@ -15,15 +16,19 @@ let paired = false;
 let watch = 0;
 let connecting = false;
 let retryAt = 0;
+let stopped = "";
+let nameGiven = "";
 
 // One browser is one player: its tabs share an identity, and Hearth keeps one connection for each
 // identity. So the tab that starts last plays, and the others stop.
 const tabs = new BroadcastChannel("hearth-player");
 tabs.onmessage = () => stop("This player continues in another tab.");
 
-function show(text) {
-  if (element("status").textContent !== text) {
-    element("status").textContent = text;
+// Says a sentence, given in English, and only where it is new: a screen reader reads each change.
+function show(english, id = "status") {
+  const sentence = english && text(english);
+  if (element(id).textContent !== sentence) {
+    element(id).textContent = sentence;
   }
 }
 
@@ -76,7 +81,11 @@ function showConnection() {
 
 function start() {
   const name = element("name").value.trim() || defaultName();
-  localStorage.setItem(NAME_KEY, name);
+  if (name === nameGiven) {
+    localStorage.removeItem(NAME_KEY);
+  } else {
+    localStorage.setItem(NAME_KEY, name);
+  }
   const delay = Number(localStorage.getItem(DELAY_KEY)) || 0;
   element("delay").value = String(delay);
 
@@ -135,7 +144,8 @@ function stop(reason = "") {
   element("track").hidden = true;
   playing.hidden = true;
   setup.hidden = false;
-  element("stopped").textContent = reason;
+  stopped = reason;
+  show(stopped, "stopped");
   element("stopped").hidden = !reason;
 }
 
@@ -146,10 +156,35 @@ function keepDelay(delay) {
 
 function defaultName() {
   const device = /iPhone|iPad|Android|Windows|Macintosh|CrOS|Linux/.exec(navigator.userAgent)?.[0];
-  return `Web player (${{ Macintosh: "Mac", CrOS: "Chromebook" }[device] ?? device ?? "browser"})`;
+  return text("Web player (%1)", { Macintosh: "Mac", CrOS: "Chromebook" }[device] ?? device ?? text("browser"));
 }
 
-element("name").value = localStorage.getItem(NAME_KEY) ?? defaultName();
+function speak() {
+  translate();
+  element("machine").hidden = language() === "en";
+  show(stopped, "stopped");
+  if (player) {
+    showConnection();
+  }
+  // A name that the person typed stays.
+  const field = element("name");
+  if (field.value === nameGiven) {
+    field.value = nameGiven = defaultName();
+  }
+}
+
+for (const [code, name] of Object.entries(languages)) {
+  const option = new Option(name, code);
+  option.lang = code;
+  element("language").add(option);
+}
+element("language").value = chosen();
+element("language").addEventListener("change", (event) => {
+  choose(event.target.value);
+  speak();
+});
+speak();
+element("name").value = localStorage.getItem(NAME_KEY) ?? nameGiven;
 setup.addEventListener("submit", (event) => {
   event.preventDefault();
   element("stopped").hidden = true;

@@ -14,6 +14,7 @@ std::vector<sendspin::transport::websocket::Page> web_player_pages() {
     return {
         page("/", "text/html; charset=utf-8", web::kIndexHtml),
         page("/player.css", "text/css; charset=utf-8", web::kPlayerCss),
+        page("/languages.js", "text/javascript; charset=utf-8", web::kLanguagesJs),
         page("/player.js", "text/javascript; charset=utf-8", web::kPlayerJs),
         page("/sendspin.js", "text/javascript; charset=utf-8", web::kSendspinJs),
     };

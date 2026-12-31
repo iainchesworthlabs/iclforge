@@ -1,0 +1,1 @@
+**`forge truehd-atmos` reads an IAB master.** The input can be a bare `.iab` file or an MXF Track File, as for `atmos-iab`. The LFE of the master goes first, and then its bed channels and objects with their movements. Before, the master had to be ADM. This needs a build with `-DICLFORGE_BUILD_ADM=ON`.

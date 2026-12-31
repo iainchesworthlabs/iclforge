@@ -2369,8 +2369,8 @@
       [
         "TrueHD encode",
         "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. C++: also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
-        "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata (provisional).",
-        "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS",
+        "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata, from a WAV file or an ADM or IAB master (provisional).",
+        "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS; also MLP with 1 to 6 channels",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",
         "No"
       ],
@@ -2410,7 +2410,7 @@
         "AC-4 content signing",
         "Public API (C++): `iclforge::ac4` content signature, with the operator's own key and certificate chain",
         "`ac4-sign` and `ac4-verify`; `sign-content` on `ac4-encode` and `atmos-encode`, `verify-content` and `check-content` on `decode`",
-        "Signs a raw AC-4 stream as it encodes it; does not verify one",
+        "Signs an AC-4 encode; the QC dialog examines the signature of a raw stream",
         "No",
         "No"
       ],

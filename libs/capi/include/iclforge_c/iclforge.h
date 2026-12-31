@@ -3278,7 +3278,7 @@ ICLFORGE_C_EXPORT iclforge_lyrics_word_state_t iclforge_lyrics_word_state(
  * TrueHD and MLP: iclforge::truehd
  *
  * A lossless decoder for Dolby TrueHD (0xF8726FBA) and MLP (0xF8726FBB) streams, and an
- * encoder for TrueHD further down: the samples that come out are the samples that went in,
+ * encoder for both further down: the samples that come out are the samples that went in,
  * 24 bits wide, bit for bit. Declared
  * either way, like the AC-4 section above: a library built with ICLFORGE_BUILD_TRUEHD off
  * answers every function with ICLFORGE_ERROR_UNSUPPORTED (a NULL, 0 or "" where the type
@@ -3294,8 +3294,9 @@ ICLFORGE_C_EXPORT iclforge_lyrics_word_state_t iclforge_lyrics_word_state(
  * What the C++ library does and does not read is in docs/library/truehd.md and
  * libs/truehd/ERRATA.md. In short: substreams 0 to 2 (up to eight channels) and the
  * sixteen-channel substream 3 decode; a restart header that selects noise generator 1 is
- * refused with ICLFORGE_ERROR_TRUEHD_UNSUPPORTED, and the extra data after the last
- * substream (the object audio metadata is in it) is handed back as bytes and not read.
+ * refused with ICLFORGE_ERROR_TRUEHD_UNSUPPORTED. The extra data after the last substream is
+ * handed back as bytes, and the object audio metadata in it is read
+ * (iclforge_truehd_decoded_has_object_metadata).
  *
  * Threads: a decoder, an encoder, a list of units and the handles a call returns (a decoded
  * unit, an encode's access units) are each used by one thread at a time; the library takes no
@@ -3330,6 +3331,25 @@ typedef struct iclforge_truehd_decoder_config {
 
 ICLFORGE_C_EXPORT void iclforge_truehd_decoder_config_init(iclforge_truehd_decoder_config_t* config);
 
+/* The channel meaning of a TrueHD major sync (TH spec section 14.1): what a stream tells a receiver
+ * about each of its presentations. The library carries the values and does not apply them. Mirrors
+ * iclforge::truehd::ChannelMeaning; all zero is what a stream that does not set them has. */
+typedef struct iclforge_truehd_channel_meaning {
+    int heavy_drc_start_up_gain; /* -32 to 31 */
+    int drc_start_up_gain;       /* -64 to 63 */
+    int twoch_control_enabled;   /* 0 or 1, as the next two */
+    int sixch_control_enabled;
+    int eightch_control_enabled;
+    int twoch_dialogue_norm;   /* 0 to 63 */
+    int twoch_mix_level;       /* 0 to 63 */
+    int sixch_dialogue_norm;   /* 0 to 31 */
+    int sixch_mix_level;       /* 0 to 63 */
+    int sixch_source_format;   /* 0 to 31 */
+    int eightch_dialogue_norm; /* 0 to 31 */
+    int eightch_mix_level;     /* 0 to 63 */
+    int eightch_source_format; /* 0 to 63 */
+} iclforge_truehd_channel_meaning_t;
+
 /* What the first major sync and the restart headers after it say of a stream. */
 typedef struct iclforge_truehd_stream_info {
     int is_mlp; /* 0 for TrueHD, 1 for MLP (DVD-Audio) */
@@ -3344,6 +3364,7 @@ typedef struct iclforge_truehd_stream_info {
     int peak_data_rate_field; /* the 15-bit field of the major sync, as written */
     int has_object_substream; /* a fourth substream, or the major sync's Atmos bit */
     size_t first_unit_offset; /* where the first access unit's header starts in the data given */
+    iclforge_truehd_channel_meaning_t channel_meaning; /* all zero for MLP */
 } iclforge_truehd_stream_info_t;
 
 /* Reads the first major sync in `data` (it may start anywhere before it) and the restart headers
@@ -3490,18 +3511,66 @@ ICLFORGE_C_EXPORT const uint8_t* iclforge_truehd_decoded_extra_data(
 ICLFORGE_C_EXPORT const char* iclforge_truehd_decoded_channel_name(
     const iclforge_truehd_decoded_t* decoded, size_t index);
 
+/* --- object audio metadata of a TrueHD Atmos stream --- *
+ *
+ * ICLFORGE_TRUEHD_PRESENTATION_ALL decodes the channels of substream 3, one an object: first the
+ * programme's bed channels (or only the LFE), then the dynamic objects. Where each dynamic object
+ * is comes from the object audio metadata (ETSI TS 103 420 clause 5.5) in the extra data of some
+ * of the access units, about one unit in 38. The functions below read it, whichever presentation
+ * is decoded. Positions hold, or move, until the next unit that carries metadata.
+ *
+ * Provisional: libs/truehd/ERRATA.md, questions 22 to 24 and 61 to 64. */
+
+/* One dynamic object at one update. The position is the room-anchored one of
+ * iclforge_object_placement_t: x left to right, y front to back, z floor to ceiling. */
+typedef struct iclforge_truehd_object_state {
+    int active; /* 0: the object is silent, and the other fields can be ignored */
+    double x, y, z;
+    double gain_db;
+    double width, depth, height; /* 0 to 1; all 0 is a point */
+    int snap;                    /* nonzero: play it from the nearest loudspeaker */
+} iclforge_truehd_object_state_t;
+
+/* Nonzero when this unit carries object audio metadata that reads. The functions after it give 0,
+ * "" and an inactive object when it does not. */
+ICLFORGE_C_EXPORT int iclforge_truehd_decoded_has_object_metadata(
+    const iclforge_truehd_decoded_t* decoded);
+/* The channels of substream 3 before the first dynamic object, and the dynamic objects after them:
+ * dynamic object i is channel object_bed_channels() + i. */
+ICLFORGE_C_EXPORT int iclforge_truehd_decoded_object_bed_channels(
+    const iclforge_truehd_decoded_t* decoded);
+ICLFORGE_C_EXPORT int iclforge_truehd_decoded_dynamic_object_count(
+    const iclforge_truehd_decoded_t* decoded);
+/* The speaker of bed channel i ("L", "LFE", "Tfl", ...), or "" for one the metadata does not name
+ * and for an index out of range. A static string. */
+ICLFORGE_C_EXPORT const char* iclforge_truehd_decoded_object_bed_name(
+    const iclforge_truehd_decoded_t* decoded, size_t index);
+/* The updates in this unit's metadata. Update i starts at sample update_sample() counted from the
+ * first sample of this unit (it can be past the unit's end), and moves the objects to their new
+ * states over update_ramp() samples. */
+ICLFORGE_C_EXPORT size_t iclforge_truehd_decoded_object_update_count(
+    const iclforge_truehd_decoded_t* decoded);
+ICLFORGE_C_EXPORT uint64_t iclforge_truehd_decoded_object_update_sample(
+    const iclforge_truehd_decoded_t* decoded, size_t update);
+ICLFORGE_C_EXPORT int iclforge_truehd_decoded_object_update_ramp(
+    const iclforge_truehd_decoded_t* decoded, size_t update);
+ICLFORGE_C_EXPORT iclforge_truehd_object_state_t iclforge_truehd_decoded_object_state(
+    const iclforge_truehd_decoded_t* decoded, size_t update, size_t object);
+
 
 /* --- TrueHD encoder (iclforge::truehd::Encoder) --- */
 
-/* A lossless TrueHD (0xF8726FBA) encoder: 1 to 8 channels of 16, 20 or 24 bit PCM at 44.1, 48, 88.2,
- * 96, 176.4 or 192 kHz. What goes in comes out of any TrueHD decoder bit for bit. Declared either
- * way, like the decoder above: a library built with ICLFORGE_BUILD_TRUEHD off answers every function
+/* A lossless encoder: 1 to 8 channels of 16, 20 or 24 bit PCM at 44.1, 48, 88.2, 96, 176.4 or 192
+ * kHz as a TrueHD (0xF8726FBA) stream, a 7.1 bed with up to 16 object channels as a TrueHD Atmos
+ * stream, or 1 to 6 channels as an MLP (0xF8726FBB) stream. What goes in comes out of a decoder bit
+ * for bit. Declared either way, like the decoder above: a library built with ICLFORGE_BUILD_TRUEHD off answers every function
  * with ICLFORGE_ERROR_UNSUPPORTED (a NULL, 0 or "" where the type allows).
  *
  * The encoder codes a restart interval at a time (128 access units, 107 ms at 48 kHz, by default), so
  * most calls to iclforge_truehd_encoder_encode() give no access unit; the ones that complete an
  * interval give all of it. iclforge_truehd_encoder_flush() codes what is held, padding the last unit
- * with zero samples that the unit's end-of-stream marker counts, and the stream is then complete.
+ * with zero samples that the unit's end-of-stream marker counts, and the stream is then complete. An
+ * MLP stream has no such marker, so a decoder gives those zero samples back.
  *
  * The access units come back whole, one `data` run each, in stream order: a bare .thd file is the
  * runs one after another, and a container takes each as one sample. What the encoder writes, and
@@ -3520,9 +3589,51 @@ typedef enum iclforge_truehd_downmix {
     ICLFORGE_TRUEHD_DOWNMIX_STANDARD = 1
 } iclforge_truehd_downmix_t;
 
+/* The stream to write: iclforge::truehd::StreamKind, same ordinals. */
+typedef enum iclforge_truehd_stream_kind {
+    ICLFORGE_TRUEHD_STREAM_TRUEHD = 0,
+    /* MLP, the format of DVD-Audio: 1 to 6 channels in one substream. A configuration that asks for
+     * a downmix, a stereo mode, a channel meaning or objects with it is refused. FFmpeg's MLP
+     * streams declare a peak rate of 9 600 000. */
+    ICLFORGE_TRUEHD_STREAM_MLP = 1
+} iclforge_truehd_stream_kind_t;
+
+/* How the object channels relate to the 7.1 bed: iclforge::truehd::ObjectLayout, same ordinals. */
+typedef enum iclforge_truehd_object_layout {
+    /* The caller gives the bed and the objects: 8 + object channels values a frame. */
+    ICLFORGE_TRUEHD_OBJECTS_INDEPENDENT = 0,
+    /* The caller gives the objects alone, 9 to 16 of them, and the encoder makes the bed: the first
+     * eight objects with the others mixed in by a fixed render. No downmix with it. */
+    ICLFORGE_TRUEHD_OBJECTS_BED_MATRICES = 1
+} iclforge_truehd_object_layout_t;
+
+/* The object channels of a TrueHD Atmos stream: a programme of dynamic objects, with or without an
+ * LFE channel. Provisional (libs/truehd/ERRATA.md, entries 61 to 64): no decoder outside this
+ * project has been recorded to read the objects of a stream written here. The research settings of
+ * the C++ encoder's object matrices are in C++ only. */
+typedef struct iclforge_truehd_atmos_config {
+    int channels; /* 1 to 16, the LFE included */
+    /* Nonzero (the default): the first object channel is the LFE, which has no position. */
+    int lfe;
+    iclforge_truehd_object_layout_t layout;
+    int dialogue_norm; /* 0 to 31, of the object presentation */
+    int mix_level;     /* 0 to 63 */
+    /* Nonzero (the default): write the placements given to iclforge_truehd_encoder_place_objects()
+     * into the stream as object audio metadata, every 1536 samples. */
+    int emit_object_metadata;
+    /* 0 (the default): the objects are lossless, and a stream that does not fit its rate is an error
+     * as for any other. 1 to 16: the object channels give up low bits, one at a time and at most
+     * this many, where the stream does not fit. The bed stays lossless, the objects do not. */
+    int max_shape_bits;
+} iclforge_truehd_atmos_config_t;
+
+/* 12 channels with the LFE first, independent of the bed, with metadata. */
+ICLFORGE_C_EXPORT void iclforge_truehd_atmos_config_init(iclforge_truehd_atmos_config_t* config);
+
 typedef struct iclforge_truehd_encoder_config {
+    iclforge_truehd_stream_kind_t kind;
     uint32_t sample_rate; /* 44100, 48000, 88200, 96000, 176400 or 192000 */
-    int channels;         /* 1 to 8 */
+    int channels;         /* 1 to 8 (1 to 6 for MLP), without the object channels */
     /* The width of the PCM given to encode(): 16, 20 or 24. A sample is a signed integer of this
      * many bits, not left-justified. */
     int bits;
@@ -3531,12 +3642,17 @@ typedef struct iclforge_truehd_encoder_config {
     uint32_t channel_assignment;
     /* Access units between restart headers: 1, or at least 8. */
     int restart_interval_units;
+    /* Access units between major syncs: 0 (the default) puts one at every restart header, or a
+     * multiple of restart_interval_units. */
+    int major_sync_interval_units;
     /* The rate the stream is declared not to exceed, bits per second (18 000 000 is Blu-ray's). */
     uint32_t peak_data_rate_bps;
     /* 0: a stream that cannot be sent within the peak rate and the 75 ms of TH spec section 18 is
      * ICLFORGE_ERROR_TRUEHD_ENCODE_RATE_EXCEEDED. Nonzero: it is written, and counted in the
      * stats' rate_violations. */
     int allow_rate_violations;
+    /* The bitrate the stream is held to over any 75 ms, bits per second; 0 is the peak rate. */
+    uint32_t target_bitrate_bps;
     iclforge_truehd_downmix_t downmix;
     /* The gains the standard downmix folds in, linear (0.7071 is -3 dB): C into L and R, Ls into L
      * and Rs into R, LFE into L and R, and Lrs into Ls and Rrs into Rs. */
@@ -3546,6 +3662,12 @@ typedef struct iclforge_truehd_encoder_config {
     double downmix_rear_to_surround;
     /* The 2 channel mode the stream declares: 0 stereo, 1 Lt/Rt matrix encoded, 2 headphone. */
     unsigned stereo_mode;
+    /* Written into every major sync of a TrueHD stream. */
+    iclforge_truehd_channel_meaning_t channel_meaning;
+    /* The object channels of a TrueHD Atmos stream, or NULL (the default) for none. With them,
+     * `channels` is 8 (L R C LFE Ls Rs Lrs Rrs) and the rate is 48, 96 or 192 kHz. Read by
+     * _create() and _refusal_reason() only; it does not have to outlive the call. */
+    const iclforge_truehd_atmos_config_t* atmos;
     /* The largest FIR prediction order tried, 0 (prediction off) to 8. */
     int max_fir_order;
     /* Nonzero: decorrelate channel pairs with a primitive matrix where that makes the stream smaller. */
@@ -3557,8 +3679,8 @@ typedef struct iclforge_truehd_encoder_config {
 } iclforge_truehd_encoder_config_t;
 
 /* The defaults of iclforge::truehd::EncoderConfig{}: 48 kHz stereo, 24 bit, the default assignment,
- * 128-unit restart intervals, 18 Mbit/s, no downmix, -3 dB gains (LFE off), FIR order 8, the matrix
- * search on, no verification. */
+ * 128-unit restart intervals with a major sync in each, 18 Mbit/s, no downmix, -3 dB gains (LFE
+ * off), no channel meaning, no Atmos, FIR order 8, the matrix search on, no verification. */
 ICLFORGE_C_EXPORT void iclforge_truehd_encoder_config_init(iclforge_truehd_encoder_config_t* config);
 
 /* The default channel assignment for a channel count (mono C, stereo L R, 3.0, 4.0, 5.0, 5.1, 6.0
@@ -3576,7 +3698,24 @@ ICLFORGE_C_EXPORT iclforge_status_t iclforge_truehd_encoder_create(
     const iclforge_truehd_encoder_config_t* config, iclforge_truehd_encoder_t** out_encoder);
 ICLFORGE_C_EXPORT void iclforge_truehd_encoder_destroy(iclforge_truehd_encoder_t* encoder);
 
-/* Takes interleaved PCM, `frames` x config.channels values, and writes the access units that are
+/* Where the dynamic objects are from the next sample given to encode() on. `count` is the object
+ * channels less the LFE, and placements[i] belongs to object channel i, or i + 1 with an LFE. The
+ * metadata has a step every 1536 samples, and each step takes the last placements given at or before
+ * its first sample; the objects move to them over those 1536 samples. Before the first call every
+ * object is where iclforge_object_placement_init() puts it. A gain of 0 is a silent object.
+ *
+ * ICLFORGE_ERROR_INVALID_ARGUMENT for an encoder with no objects or that writes no metadata,
+ * another count, a value that is not finite, a negative gain, or a non-zero lfe_send (the LFE of a
+ * TrueHD stream is a channel of its own). */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_truehd_encoder_place_objects(
+    iclforge_truehd_encoder_t* encoder, const iclforge_object_placement_t* placements, size_t count);
+
+/* The values in one frame of the PCM encode() takes: config.channels, and with objects the object
+ * channels after them, or the object channels alone with ICLFORGE_TRUEHD_OBJECTS_BED_MATRICES. */
+ICLFORGE_C_EXPORT int iclforge_truehd_encoder_input_channels(
+    const iclforge_truehd_encoder_t* encoder);
+
+/* Takes interleaved PCM, `frames` x iclforge_truehd_encoder_input_channels() values, and writes the access units that are
  * complete to `*out_encoded`: a new handle, or NULL when none is yet (the usual answer). On an error
  * `*out_encoded` is left untouched. ICLFORGE_ERROR_TRUEHD_ENCODE_BAD_INPUT (a sample outside the
  * range of `bits`) is found before anything is kept and leaves the encoder as it was; after any
@@ -3614,10 +3753,24 @@ typedef struct iclforge_truehd_encoder_stats_info {
     uint64_t matrices_used;
     uint64_t downmix_reduced_intervals; /* intervals whose downmix gains were lowered to fit 24 bits */
     uint64_t verified_units;
+    /* The least time to spare of any unit at the declared peak rate, in microseconds. */
+    int64_t min_headroom_us;
 } iclforge_truehd_encoder_stats_t;
 
 ICLFORGE_C_EXPORT void iclforge_truehd_encoder_stats(const iclforge_truehd_encoder_t* encoder,
                                                      iclforge_truehd_encoder_stats_t* out);
+
+/* What the encoder did to the objects of a TrueHD Atmos stream; all zero without them. */
+typedef struct iclforge_truehd_atmos_stats {
+    /* ICLFORGE_TRUEHD_OBJECTS_BED_MATRICES: intervals whose mix into the bed was lowered to fit. */
+    uint64_t mix_reduced_intervals;
+    /* Intervals whose objects gave up bits (max_shape_bits), and the most bits any gave up. */
+    uint64_t shaped_intervals;
+    int shaped_bits;
+} iclforge_truehd_atmos_stats_t;
+
+ICLFORGE_C_EXPORT void iclforge_truehd_encoder_atmos_stats(const iclforge_truehd_encoder_t* encoder,
+                                                           iclforge_truehd_atmos_stats_t* out);
 
 /* The access units one encode() or flush() completed. The handle owns their bytes, so they stay
  * valid until it is destroyed; an index out of range gives 0 or NULL. */
@@ -3631,7 +3784,7 @@ ICLFORGE_C_EXPORT size_t iclforge_truehd_encoded_size(const iclforge_truehd_enco
 /* The samples per channel the unit holds, padding included. */
 ICLFORGE_C_EXPORT int iclforge_truehd_encoded_samples(const iclforge_truehd_encoded_t* encoded,
                                                       size_t index);
-/* The zero samples the last unit was filled up with (its end-of-stream marker counts them); 0 for
+/* The zero samples the last unit was filled up with (a TrueHD unit's marker counts them); 0 for
  * every other. */
 ICLFORGE_C_EXPORT int iclforge_truehd_encoded_padding_samples(
     const iclforge_truehd_encoded_t* encoded, size_t index);
@@ -3639,6 +3792,52 @@ ICLFORGE_C_EXPORT int iclforge_truehd_encoded_padding_samples(
  * container marks as sync samples. */
 ICLFORGE_C_EXPORT int iclforge_truehd_encoded_has_major_sync(
     const iclforge_truehd_encoded_t* encoded, size_t index);
+
+/* --- TrueHD metadata edits (iclforge::truehd::edit_channel_meaning) --- */
+
+/* The fields of iclforge_truehd_channel_meaning_t an edit sets, as bits to combine. */
+typedef enum iclforge_truehd_meaning_field {
+    ICLFORGE_TRUEHD_MEANING_HEAVY_DRC_START_UP_GAIN = 1 << 0,
+    ICLFORGE_TRUEHD_MEANING_DRC_START_UP_GAIN = 1 << 1,
+    ICLFORGE_TRUEHD_MEANING_TWOCH_CONTROL_ENABLED = 1 << 2,
+    ICLFORGE_TRUEHD_MEANING_SIXCH_CONTROL_ENABLED = 1 << 3,
+    ICLFORGE_TRUEHD_MEANING_EIGHTCH_CONTROL_ENABLED = 1 << 4,
+    ICLFORGE_TRUEHD_MEANING_TWOCH_DIALOGUE_NORM = 1 << 5,
+    ICLFORGE_TRUEHD_MEANING_TWOCH_MIX_LEVEL = 1 << 6,
+    ICLFORGE_TRUEHD_MEANING_SIXCH_DIALOGUE_NORM = 1 << 7,
+    ICLFORGE_TRUEHD_MEANING_SIXCH_MIX_LEVEL = 1 << 8,
+    ICLFORGE_TRUEHD_MEANING_SIXCH_SOURCE_FORMAT = 1 << 9,
+    ICLFORGE_TRUEHD_MEANING_EIGHTCH_DIALOGUE_NORM = 1 << 10,
+    ICLFORGE_TRUEHD_MEANING_EIGHTCH_MIX_LEVEL = 1 << 11,
+    ICLFORGE_TRUEHD_MEANING_EIGHTCH_SOURCE_FORMAT = 1 << 12
+} iclforge_truehd_meaning_field_t;
+
+typedef struct iclforge_truehd_edit_summary {
+    size_t units;           /* access units read */
+    size_t major_syncs;     /* ... that carry a major sync, each rewritten */
+    size_t changed;         /* major syncs whose bytes the edit changed */
+    size_t distinct_before; /* the different channel meanings the stream had */
+    size_t skipped_bytes;   /* bytes that did not read as an access unit, left as they are */
+    iclforge_truehd_channel_meaning_t before; /* of the first major sync */
+    iclforge_truehd_channel_meaning_t after;
+} iclforge_truehd_edit_summary_t;
+
+/* Changes the channel meaning of a finished TrueHD stream in place: the fields of `values` that
+ * `fields` names, in every major sync, with each one's CRC made again. No other byte changes, so a
+ * decoder gives the same samples. `summary` may be NULL. `fields` 0 changes nothing and reports.
+ *
+ * Nothing is changed on an error: ICLFORGE_ERROR_TRUEHD_BAD_PARAMETER for a value its field cannot
+ * hold (iclforge_truehd_channel_meaning_problem() names it), ICLFORGE_ERROR_TRUEHD_BAD_SYNC for data
+ * with no TrueHD stream, and ICLFORGE_ERROR_TRUEHD_UNSUPPORTED for MLP, which has no such fields.
+ * ICLFORGE_ERROR_INVALID_ARGUMENT for a bit in `fields` that names no field. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_truehd_edit_channel_meaning(
+    uint8_t* stream, size_t size, uint32_t fields, const iclforge_truehd_channel_meaning_t* values,
+    iclforge_truehd_edit_summary_t* summary);
+
+/* A sentence that names the first of the fields named in `fields` whose value it cannot hold, with
+ * its range, or "" when all of them fit. A static string. */
+ICLFORGE_C_EXPORT const char* iclforge_truehd_channel_meaning_problem(
+    uint32_t fields, const iclforge_truehd_channel_meaning_t* values);
 
 
 #ifdef __cplusplus

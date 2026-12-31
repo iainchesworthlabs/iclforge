@@ -47,6 +47,9 @@ inline constexpr std::uint32_t kAudio = 0xE1;
 inline constexpr std::uint32_t kSamplingFrequency = 0xB5;
 inline constexpr std::uint32_t kChannels = 0x9F;
 inline constexpr std::uint32_t kBitDepth = 0x6264;
+// Read-side only: the TrackEntry child that says how much of the start of the decoded audio is the
+// encoder's delay (RFC 9559, section 5.1.4.1.25). The writer emits none.
+inline constexpr std::uint32_t kCodecDelay = 0x56AA;
 
 inline constexpr std::uint32_t kCluster = 0x1F43B675;
 inline constexpr std::uint32_t kClusterTimestamp = 0xE7;

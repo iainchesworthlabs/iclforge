@@ -222,7 +222,7 @@ The decoder has its own sequence: first the LFE, then the bed objects, then the 
 
 ## TrueHD and MLP
 
-`iclforge::truehd` decodes TrueHD and MLP, and encodes TrueHD. It does not have the Atmos functions or the metadata edit of the C++ library ([TrueHD and MLP](truehd.md)).
+`iclforge::truehd` decodes and encodes TrueHD and MLP ([TrueHD and MLP](truehd.md)).
 
 | Name | Function |
 |---|---|
@@ -233,6 +233,10 @@ The decoder has its own sequence: first the LFE, then the bed objects, then the 
 | `Decoded` | The samples as 24 bits in an `i32`, and the name of each channel |
 | `Encoder`, `EncoderConfig` | Encodes interleaved integers of 16, 20 or 24 bits. `flush` ends the stream, and `stats` gives its numbers. |
 | `EncodedUnit` | One access unit, and `has_major_sync` for a container |
+| `EncoderConfig::kind` | `StreamKind::Mlp` writes MLP |
+| `EncoderConfig::atmos`, `Encoder::place_objects` | The object channels of an Atmos stream, and their positions. This part is experimental ([TrueHD Atmos](c-api.md#truehd-atmos)). |
+| `Decoded::object_metadata` | The positions of the objects, in a unit that has them |
+| `edit_channel_meaning` | Changes the channel meaning of a complete stream in place |
 
 ```rust
 use iclforge::truehd::{Downmix, Encoder, EncoderConfig};

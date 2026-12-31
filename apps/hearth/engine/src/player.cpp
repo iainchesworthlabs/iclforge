@@ -1510,7 +1510,7 @@ void Player::perform(const TransportOutcome& outcome, PumpReport* report) {
             break;
         case TransportAction::kSeekItem:
             if (session_ && decoder_) {
-                session_->seek(outcome.seek_to, *decoder_);
+                seek_session(outcome.seek_to);
                 // What was decoded and submitted for the old position must
                 // not be heard after the new one; the sink's counts restart
                 // with the flush, and so do ours. Units packed toward a
@@ -1665,11 +1665,25 @@ bool Player::start_session(std::size_t item) {
     return true;
 }
 
+void Player::seek_session(std::chrono::milliseconds to) {
+    // Who decodes the units decides where they can start. A decode here can begin before the place
+    // asked for and drop what comes first; a receiver or a sink that is sent TrueHD's units cannot,
+    // and is silent until the next restart, which can be 3.4 s away. So those start at a restart.
+    const std::optional<audio::BitstreamFormat> stream = transport_.open_format().stream;
+    const bool units_sent = mode_ == OutputMode::kBitstream ||
+                            (mode_ == OutputMode::kNetworkGroup && group_->sends_coded());
+    if (units_sent && stream && audio::is_mat(*stream)) {
+        session_->seek_to_restart(to, *decoder_);
+    } else {
+        session_->seek(to, *decoder_);
+    }
+}
+
 void Player::apply_seek_on_start(std::size_t item) {
     // A seek made on this item lands before its first unit is decoded; one
     // made on any other item is stale now that this one is starting.
     if (seek_on_start_ && seek_on_start_->item == item && session_ && decoder_) {
-        session_->seek(seek_on_start_->to, *decoder_);
+        seek_session(seek_on_start_->to);
     }
     seek_on_start_.reset();
 }

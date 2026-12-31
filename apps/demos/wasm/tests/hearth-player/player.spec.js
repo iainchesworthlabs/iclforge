@@ -143,3 +143,51 @@ test('one tab plays at a time, and Stop ends the connection', async ({ context }
     await expect(second.getByRole('button', { name: 'Start' })).toBeFocused();
     await expect(second.locator('#stopped')).toBeHidden();
 });
+
+test('the page speaks the languages of Hearth', async ({ browser }, info) => {
+    fs.mkdirSync(info.outputDir, { recursive: true });
+    const server = await serve(info.outputDir, { seconds: 1 });
+    const context = await browser.newContext({ locale: 'de-AT' });
+    const page = await context.newPage();
+    await page.goto(`http://${HOST}:${server.port}/`);
+    const root = page.locator('html');
+    await expect(root).toHaveAttribute('lang', 'de');
+    await expect(page.getByLabel('Name dieses Players')).toHaveValue(/^Web-Player \(/);
+
+    // The choice is kept, and the name that nobody typed follows it.
+    await page.getByLabel('Sprache').selectOption('he');
+    await expect(root).toHaveAttribute('dir', 'rtl');
+    await page.reload();
+    await expect(root).toHaveAttribute('lang', 'he');
+    await expect(page.locator('#name')).toHaveValue(/^נגן אינטרנט \(/);
+    await page.locator('#start').click();
+    await expect(page.locator('#status')).toContainText('מחובר');
+    // While it plays, too.
+    await page.locator('#language').selectOption('en');
+    await expect(root).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('#status')).toContainText('Connected');
+    await expect(page.locator('#machine')).toBeHidden();
+
+    // Each language has each sentence of the page and of its script, and no other.
+    const { marked, script, translations, codes } = await page.evaluate(async () => {
+        const module = '/languages.js';
+        const { translations, languages } = await import(module);
+        return {
+            marked: [...document.querySelectorAll('[data-text]')].map((item) => item.getAttribute('data-text') ?? ''),
+            script: await (await fetch('/player.js')).text(),
+            translations: /** @type {Record<string, Record<string, string>>} */ (translations),
+            codes: Object.keys(languages),
+        };
+    });
+    const said = [...script.matchAll(/"([A-Z][^"]*(?:\.|%1\)))"|text\("([^"]+)"/g)].map((match) => match[1] ?? match[2]);
+    const wanted = [...new Set([...marked, ...said])].sort();
+    expect(wanted).toContain('Playing.');
+    expect(Object.keys(translations).sort()).toEqual(codes.filter((code) => code !== 'en').sort());
+    for (const [code, sentences] of Object.entries(translations)) {
+        expect(Object.keys(sentences).sort(), code).toEqual(wanted);
+        for (const [english, sentence] of Object.entries(sentences)) {
+            expect(sentence.includes('%1'), `${code}: ${english}`).toBe(english.includes('%1'));
+        }
+    }
+    await context.close();
+});
