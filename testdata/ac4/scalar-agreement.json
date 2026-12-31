@@ -6,6 +6,22 @@
       "below": 132.7,
       "above": 98.5
     },
+    "apps/forge/gui/tests/fixtures/ac4-signed-altered.ac4": {
+      "below": 131.9,
+      "above": 49.3
+    },
+    "apps/forge/gui/tests/fixtures/ac4-signed-expired.ac4": {
+      "below": 131.9,
+      "above": 49.3
+    },
+    "apps/forge/gui/tests/fixtures/ac4-signed.ac4": {
+      "below": 131.9,
+      "above": 49.3
+    },
+    "apps/forge/gui/tests/fixtures/ac4-unsigned.ac4": {
+      "below": 131.9,
+      "above": 49.3
+    },
     "testdata/ac4/constructed/22_2-aspx-unit7-lr.ac4": {
       "below": 124.0,
       "above": 37.3
