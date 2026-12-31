@@ -259,3 +259,32 @@ if(ICLFORGE_BUILD_TRUEHD)
             "${CMAKE_BINARY_DIR}/bin/wasm_truehd_demo"
         COMMENT "Assembling the servable wasm_truehd_demo/ directory")
 endif()
+
+# ---------------------------------------------------------------------------
+# iclforge_wasm_bench - iclforge-bench (tests/performance/bench_encoder.cpp) as a module for Node, so
+# that docs/platforms/wasm.md's speed figures come from the workloads that the native series times.
+# Not part of a build: `cmake --build <dir> --target iclforge_wasm_bench`, then
+# `node <dir>/bin/wasm_bench/iclforge_bench.js`. Node and Chromium share V8. NODERAWFS lets it read
+# testdata/audio's fixture from the disk.
+# ---------------------------------------------------------------------------
+if(ICLFORGE_BUILD_AC4 AND ICLFORGE_BUILD_TRUEHD)
+    add_executable(iclforge_wasm_bench EXCLUDE_FROM_ALL
+        "${CMAKE_SOURCE_DIR}/tests/performance/bench_encoder.cpp"
+        "${CMAKE_SOURCE_DIR}/tests/performance/bench_encoder_truehd.cpp")
+    target_link_libraries(iclforge_wasm_bench PRIVATE
+        iclforge::ac3 iclforge::ac4 iclforge::truehd iclforge::warnings iclforge::fmt)
+    target_include_directories(iclforge_wasm_bench PRIVATE "${CMAKE_SOURCE_DIR}/tests/performance")
+    target_compile_definitions(iclforge_wasm_bench PRIVATE
+        "ICLFORGE_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\"")
+    target_compile_options(iclforge_wasm_bench PRIVATE "-fexceptions")
+    target_link_options(iclforge_wasm_bench PRIVATE
+        "-fexceptions"
+        "-sENVIRONMENT=node"
+        "-sNODERAWFS=1"
+        "-sEXIT_RUNTIME=1"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sSTACK_SIZE=4194304")
+    set_target_properties(iclforge_wasm_bench PROPERTIES
+        OUTPUT_NAME "iclforge_bench"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/wasm_bench")
+endif()

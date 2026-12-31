@@ -121,7 +121,7 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 
 ## Post-release
 
-1. Examine the release page: the files must be complete and the text must be correct.
+1. Examine the release page: the files must be complete and the text must be correct. The summary of the `github-release` job compares the size of each package with the last release. A warning there shows a package that grew by more than 10%. Make sure that you know the reason.
 2. Make sure that the [browser installer](hearth/sink-installer.md) shows the new version. The release publishes the documentation again, with the new sink firmware.
 3. Examine and merge the pull request of `manifest-bump.yml`.
 4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.

@@ -31,26 +31,51 @@ The demos show that the codec operates correctly in a browser. They are not gene
 
 --8<-- "docs-snippets/generated/platform-browser.md"
 
+## Size and speed
+
+These figures are from 31 December 2026, with Emscripten 7.0.5.
+
+**Size.** A browser gets the gzip size:
+
+| Module | Raw | gzip |
+|---|---|---|
+| Decode | 781 KiB | 317 KiB |
+| Encode | 713 KiB | 272 KiB |
+| AC-4 | 1,952 KiB | 698 KiB |
+| TrueHD | 549 KiB | 208 KiB |
+
+`tools/ci/check_download_sizes.py` contains a limit for each module. The `build-wasm` job fails if a module is larger than its limit.
+
+**Speed.** This is one thread in Node 22 (V8, as in Chromium), on a 2.3 GHz server processor, against real time:
+
+| Format | Encode | Decode |
+|---|---|---|
+| AC-3 5.1 | 97 times | 270 times |
+| E-AC-3 5.1 | 79 times | 290 times |
+| E-AC-3 with 4 Atmos objects | 52 times | 94 times |
+| AC-4 5.1, 448 kbit/s | 29 times | 85 times |
+| AC-4 5.1, 128 kbit/s | 25 times | 81 times |
+| AC-4 5.1.4, 256 kbit/s | 13 times | 45 times |
+| AC-4 with 16 objects, 512 kbit/s | 4 times | 27 times |
+| TrueHD 5.1, 48 kHz | 17 times | 174 times |
+| TrueHD 5.1, 96 kHz | 6 times | 92 times |
+
+To measure again, build the target `iclforge_wasm_bench`, and run it in Node:
+
+```bash
+cmake --build build/config-wasm-emscripten --target iclforge_wasm_bench
+node build/config-wasm-emscripten/bin/wasm_bench/iclforge_bench.js
+```
+
+**No WASM SIMD.** The modules do not use it. In a test, SIMD made the Atmos decode 38% faster and the AC-4 5.1 decode 24% faster. The AC-3 and E-AC-3 encoders became 5% to 24% faster.
+
+But SIMD made the TrueHD decode 20% to 38% slower. A browser without SIMD (for example, Safari before 16.4) cannot load such a module at all. All the formats are faster than real time without it.
+
 ## Encode module
 
 `apps/demos/wasm/encoder_bindings.cpp` contains the AC-3 encoder, the E-AC-3 encoder, the Atmos/JOC encoder and the loudness meter in one module.
 
-**Size.** The modules in `docs/assets/` have these sizes:
-
-| Module | Raw | gzip |
-|---|---|---|
-| Encode | 640 KB | 247 KB |
-| Decode | 615 KB | 226 KB |
-
-**Speed.** This is one thread in Node (V8), with `-O3` and no WASM SIMD:
-
-| Encode | Speed against real time |
-|---|---|
-| AC-3 2.0 | 385 times |
-| E-AC-3 5.1 | 120 times |
-| Atmos/JOC with 4 objects | 82 times |
-
-Thus the module does not need `pthreads` or `SharedArrayBuffer`. It has sufficient speed for a slower mobile processor, and for the microphone.
+**Speed.** The encoders do not need `pthreads` or `SharedArrayBuffer` ([Size and speed](#size-and-speed)). They have sufficient speed for a slower mobile processor, and for the microphone.
 
 **Loudness.** The page uses `iclforge::ac3::meta::LoudnessMeter` and `evaluate_qc_gate`, the same functions as `forge qc`. The integrated loudness is for the full programme, so the pass or fail result is available only at the end. `momentaryLkfs()` and `shortTermLkfs()` give live values.
 
@@ -236,7 +261,7 @@ For the microphone, the page first measures about 1.5 s of sound to get the `dia
 
 This preset does not use vcpkg. The three third-party libraries are {fmt}, nlohmann/json and fast_float. They are header-only, and CMake gets their source with `FetchContent` (`cmake/Fmt.cmake`, `cmake/NlohmannJson.cmake`, `cmake/FastFloat.cmake`). The toolchain file `cmake/toolchains/wasm.emscripten.toolchain.cmake` uses the `Emscripten.cmake` file of the SDK.
 
-The tests used **Emscripten 6.0.6**. The toolchain file does not pin a version, and uses the SDK in `$EMSDK`. CI uses the default version of the `setup-emscripten` action from icl-common-infra.
+The tests used **Emscripten 6.0.6**, and the figures above used 7.0.5. The toolchain file does not pin a version, and uses the SDK in `$EMSDK`. CI uses the default version of the `setup-emscripten` action from icl-common-infra.
 
 ## Publishing
 
