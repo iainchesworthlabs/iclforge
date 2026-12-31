@@ -9,7 +9,7 @@ This package decodes AC-3 and E-AC-3 (Dolby Digital and Dolby Digital Plus) in t
 | `decodeFile` | It decodes a complete file. |
 | `attachHlsAudioBridge` | A connection to hls.js, for browsers that cannot decode E-AC-3 |
 | `iclforge-wasm-decoder/ac4` | An AC-4 decoder and encoder ([AC-4](#ac-4)) |
-| `iclforge-wasm-decoder/truehd` | A TrueHD and MLP decoder, and a TrueHD encoder ([TrueHD and MLP](#truehd-and-mlp)) |
+| `iclforge-wasm-decoder/truehd` | A TrueHD and MLP decoder and encoder, with Atmos objects ([TrueHD and MLP](#truehd-and-mlp)) |
 
 The output has all the channels, or the downmix of §7.8 (Lo/Ro, Lt/Rt or mono). The downmix is that of the library, `iclforge::ac3::OutputStage`.
 
@@ -209,9 +209,10 @@ The [AC-4 demo](https://iainchesworthlabs.com/forge/docs/wasm-ac4-demo/) uses th
 | `truehdScanUnits` | It divides a stream into its access units. |
 | `TruehdScannedStream` | It gives the length of a stream and the positions where a decoder can start. |
 | `TruehdDecoder` | It decodes one access unit at a time. |
-| `TruehdEncoder` | It encodes PCM as a TrueHD stream. |
+| `TruehdEncoder` | It encodes PCM as a TrueHD or MLP stream, with Atmos objects if you want them. |
+| `truehdEditChannelMeaning` | It changes the metadata of a complete TrueHD stream. |
 
-The module does not have the Atmos layer and the metadata editor. The [TrueHD demo](https://iainchesworthlabs.com/forge/docs/wasm-truehd-demo/) uses it.
+The [TrueHD demo](https://iainchesworthlabs.com/forge/docs/wasm-truehd-demo/) uses this module.
 
 ```ts
 import {
@@ -256,7 +257,29 @@ const units = [...encoder.encode(pcm), ...encoder.flush()]; // the `data` of eac
 encoder.close();
 ```
 
-The encoder keeps one restart interval, so most calls of `encode()` return an empty list. With `downmix`, the smaller presentations are downmixes of all the channels. Without it, they have only the first channels. An error is a `TruehdEncodeError`, and its `kind` is a `TruehdEncodeErrorKind`.
+The encoder keeps one restart interval, so most calls of `encode()` return an empty list. With `downmix`, the smaller presentations are downmixes of all the channels. Without it, they have only the first channels. An error is a `TruehdEncodeError`, and its `kind` is a `TruehdEncodeErrorKind`. `isMlp` writes MLP, with 1 to 6 channels. `targetBitrateBps` limits the bit rate.
+
+`atmos` adds an object layer at 48, 96 or 192 kHz. The input then has the channels of the presentations, and after them the object channels:
+
+```ts
+const encoder = new TruehdEncoder(module, { channels: 8, atmos: { channels: 4 } }); // an LFE and 3 objects
+encoder.placeObjects([{ x: 0, y: 0 }, { x: 1, y: 0 }, { z: 1 }]); // encoder.dynamicObjects placements
+const units = encoder.encode(pcm); // encoder.inputChannels is 12
+```
+
+A placement applies from the next sample of `encode()`, until you give another one. `x` goes from left to right, `y` from front to back, and `z` from the floor (-1) to the ceiling (1). With `bedMatrices: true` the input has only the object channels, and the encoder mixes the presentations from them.
+
+`TruehdDecoder` gives the positions in `objectMetadata`. With `TruehdPresentation.All` it also gives the audio of the objects.
+
+`truehdEditChannelMeaning` changes the levels, the source formats and the DRC gains in each major sync. The audio stays the same:
+
+```ts
+import { truehdEditChannelMeaning } from "iclforge-wasm-decoder/truehd";
+
+const { data, changed } = truehdEditChannelMeaning(module, bytes, { sixchDialogueNorm: 24 });
+```
+
+`truehdProbe` gives the present values in `channelMeaning`. The encoder writes the values of its option `channelMeaning`.
 
 ## hls.js/MSE bridge
 

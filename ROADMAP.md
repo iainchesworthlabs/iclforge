@@ -96,14 +96,13 @@ The substream for Atmos objects is **provisional**. The decoder reads it from co
 | Part | Not complete |
 |---|---|
 | Decoder | Heavy DRC. The streams do not show the position of its bits. |
-| Encoder | An IIR filter, a negative output shift and heavy DRC. LSB bypass and noise are only for `kBedMatrices`. The C API, the bindings and the GUI do not write MLP. |
+| Encoder | An IIR filter, a negative output shift and heavy DRC. LSB bypass and noise are only for `kBedMatrices`. The GUI does not write MLP. |
 | Atmos objects (provisional) | A read by an external decoder. The Dolby Reference Player plays the bed, but it did not read the object metadata at 96 or 192 kHz. There are no measurements of the bed render for positions between the loudspeakers, for the height and for the size. `truehd-atmos` does not read IAB. |
 | Containers | A test of an `.m2ts` file with a disc player, and the PES headers of a disc's AC-3 core ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)). There is no external oracle for the MAT reader. |
 | Forge | `live` and `fmp4` refuse TrueHD. There is no recorded run of `play` that sends TrueHD to a receiver. |
 | Hearth | A recorded run of MAT on WASAPI and Core Audio. On Android there is one run, in stereo, with a Shield Pro and one receiver. A network group does not start at the restart before a seek. |
 | Crucible | A recorded run of the TrueHD mode with a receiver |
 | ESP32 sinks | 5.1 on the ESP32-S3, which is too slow through the sink. The S3 lists only 2.0. The memory of the C6 is too small for the decoder. See [ESP32-S3](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/platforms/bare-metal/esp32-s3.md#truehd). |
-| Bindings | The Atmos layer and the edits of metadata |
 | Comparison with Dolby Encoding Engine | The licence ended on 2026-11-06, so new comparisons need a new licence or other Dolby streams. The existing set is on the computer of the owner. |
 
 ### Crucible — cross-platform product (was UX12, Partial)

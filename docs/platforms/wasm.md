@@ -25,7 +25,7 @@ The demos show that the codec operates correctly in a browser. They are not gene
 | TrueHD demo | [Published](../wasm-truehd-demo.md) |
 | `iclforge-wasm-decoder` npm package | **Not in npm.** It is ready to publish, and contains the compiled modules. Build it from `bindings/js/` |
 | AC-4 module | Decodes and encodes AC-4, with objects, substreams and presentations. CI runs the compiled module in Node and in Chromium |
-| TrueHD module | Decodes, probes and scans TrueHD and MLP, and encodes TrueHD. CI runs the compiled module in Node and in Chromium, and compares the decoded samples with FFmpeg |
+| TrueHD module | Decodes, probes, scans and encodes TrueHD and MLP, with Atmos objects. Changes the metadata of TrueHD. CI runs the compiled module in Node and in Chromium, and compares the decoded samples with FFmpeg |
 | Correctness | CI checks properties of the streams and measurements of known signals. It does not compare the samples of the WASM decoder with the samples of the native decoder |
 | Hardware | Not applicable, because the target is the browser |
 
@@ -139,9 +139,10 @@ The page reads the tune on its main thread, in parts of two seconds.
 - `ElementaryReader`, which divides a stream into access units
 - `scan_stream`, which gives the length of a stream and the points where a decoder can start
 - `Decoder`
-- `Encoder`, with the same options as the [C API](../library/c-api.md#truehd-encoding).
+- `Encoder`, with the same options as the [C API](../library/c-api.md#truehd-encoding), and the placements of the objects
+- `edit_channel_meaning`, which changes the metadata of a complete stream.
 
-It does not contain the Atmos layer or the metadata functions. It is a separate module, so a page that plays AC-3 does not load it. The Python and Rust bindings have the same functions.
+It is a separate module, so a page that plays AC-3 does not load it. The Python and Rust bindings have the same functions.
 
 The module also runs in Node (`-sENVIRONMENT=web,node`), so that a test can run it. If a call fails, it returns `{ error, message, detail }`, and `bindings/js/src/truehd.ts` changes that into a `TruehdError` or a `TruehdEncodeError` with the error type of the library. All results are copies, so a decoded unit stays valid after the next call.
 

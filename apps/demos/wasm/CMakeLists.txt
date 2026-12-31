@@ -214,7 +214,8 @@ endif()
 
 # ---------------------------------------------------------------------------
 # TrueHD and MLP (libs/truehd): probe, the scan into access units, the scan of a whole stream for its
-# length and its joining points, the decoder and the encoder, as a module of its own
+# length and its joining points, the decoder, the encoder with the object layer of Atmos, and the
+# edit of the metadata, as a module of its own
 # (truehd_bindings.cpp), because a page that plays AC-3 or AC-4 has no use for the codec's size and
 # nothing in the other modules shares code with it. Guarded on ICLFORGE_BUILD_TRUEHD (default ON).
 #
@@ -230,7 +231,9 @@ endif()
 
 if(ICLFORGE_BUILD_TRUEHD)
     add_executable(iclforge_wasm_truehd truehd_bindings.cpp)
-    target_link_libraries(iclforge_wasm_truehd PRIVATE iclforge::truehd iclforge::warnings)
+    target_link_libraries(iclforge_wasm_truehd PRIVATE iclforge::truehd iclforge::objects iclforge::warnings)
+    # truehd_atmos.hpp: the object layer, which the C API and the Python module also compile in.
+    target_include_directories(iclforge_wasm_truehd PRIVATE "${PROJECT_SOURCE_DIR}/libs/capi/shared")
 
     target_compile_options(iclforge_wasm_truehd PRIVATE "-fexceptions")
     target_link_options(iclforge_wasm_truehd PRIVATE

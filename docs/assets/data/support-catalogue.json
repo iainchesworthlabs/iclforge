@@ -2368,7 +2368,7 @@
       ],
       [
         "TrueHD encode",
-        "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. C++: also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
+        "Public API (C++, C, Python, Rust and JavaScript): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. Also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
         "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata, from a WAV file or an ADM or IAB master (provisional).",
         "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS; also MLP with 1 to 6 channels",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",
@@ -2376,7 +2376,7 @@
       ],
       [
         "TrueHD and MLP decode",
-        "Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream. The caller (`forge`) reads the metadata of the objects.",
+        "Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream. All of them except C++ also give the metadata of the objects, which a C++ caller reads with `iclforge::objects`.",
         "File: `decode`, `probe`, `levels`, `loudness`, `qc`, `monitor`, `play` and `transcode` (to AC-3, E-AC-3 or AC-4), bare or from MP4, Matroska or MPEG-TS. `decode` also writes the objects of an Atmos stream, as WAV files, as an ADM master or on a speaker layout (provisional).",
         "File: playback, WAV export, QC and the integrity gate, bare or from MP4, Matroska or MPEG-TS",
         "No",

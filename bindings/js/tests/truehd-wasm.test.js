@@ -25,6 +25,8 @@ import {
   TruehdEncodeError,
   TruehdEncodeErrorKind,
   truehdDefaultChannelAssignment,
+  truehdEditChannelMeaning,
+  TruehdObjectZone,
   TruehdError,
   TruehdErrorKind,
   TruehdPresentation,
@@ -400,4 +402,212 @@ test("the encoder says what it refuses, and goes on after refused input", { skip
   encoder.close();
   const decoded = decodeAll(m, new Uint8Array(Buffer.concat(units.map(({ data }) => data)))).pcm;
   assert.deepEqual(decoded, [...pcm.map((sample) => sample * 256)]);
+});
+
+test("the encoder writes MLP", { skip }, async () => {
+  const m = await load();
+  for (const [channels, bits] of [
+    [2, 16],
+    [6, 24],
+  ]) {
+    const pcm = integerTones(channels, bits, 6001);
+    const { stream } = encodeAll(m, { isMlp: true, channels, bits }, pcm);
+    const info = truehdProbe(m, stream);
+    assert.equal(info.isMlp, true);
+    assert.equal(info.channelMeaning, null);
+    // MLP has no end-of-stream marker, so the zeros that fill the last unit stay.
+    const decoded = decodeAll(m, stream).pcm;
+    assert.deepEqual(decoded.slice(0, pcm.length), [...pcm.map((sample) => sample * 2 ** (24 - bits))]);
+    assert.ok(decoded.slice(pcm.length).every((sample) => sample === 0));
+  }
+  assert.throws(() => new TruehdEncoder(m, { isMlp: true, channels: 8 }), { kind: TruehdEncodeErrorKind.InvalidConfig });
+});
+
+test("the rate target and the major sync interval reach the library", { skip }, async () => {
+  const m = await load();
+  const pcm = integerTones(2, 16, 48000);
+  const options = { bits: 16, restartIntervalUnits: 8, majorSyncIntervalUnits: 64, targetBitrateBps: 4_000_000 };
+  const { stream, stats } = encodeAll(m, options, pcm);
+  assert.deepEqual(decodeAll(m, stream).pcm, [...pcm.map((sample) => sample * 256)]);
+  assert.ok(stats.minHeadroomUs >= 0);
+  const scanned = new TruehdScannedStream(m, stream, 0);
+  assert.ok(scanned.info.majorSyncs < stats.restartIntervals);
+  scanned.close();
+  assert.throws(() => new TruehdEncoder(m, { targetBitrateBps: 1000 }), { kind: TruehdEncodeErrorKind.InvalidConfig });
+});
+
+const MEANING = {
+  heavyDrcStartUpGain: -32,
+  drcStartUpGain: 63,
+  twochControlEnabled: true,
+  sixchControlEnabled: true,
+  eightchControlEnabled: true,
+  twochDialogueNorm: 63,
+  twochMixLevel: 62,
+  sixchDialogueNorm: 31,
+  sixchMixLevel: 61,
+  sixchSourceFormat: 30,
+  eightchDialogueNorm: 29,
+  eightchMixLevel: 60,
+  eightchSourceFormat: 59,
+};
+
+test("the encoder writes the channel meaning, and an edit changes it without changing the audio", { skip }, async () => {
+  const m = await load();
+  const { stream } = encodeAll(m, { channelMeaning: MEANING }, integerTones(2, 24, 6000));
+  assert.deepEqual(truehdProbe(m, stream).channelMeaning, MEANING);
+
+  const fixture = manifest.fixtures.find((candidate) => candidate.name === "truehd_m51_s24");
+  const source = streamOf(fixture);
+  const copy = Uint8Array.from(source);
+  const whole = truehdEditChannelMeaning(m, source, MEANING);
+  assert.deepEqual(source, copy, "the data given stays as it is");
+  assert.equal(whole.data.length, source.length);
+  assert.equal(whole.units, fixture.access_units);
+  assert.ok(whole.majorSyncs > 0);
+  assert.equal(whole.changed, whole.majorSyncs);
+  assert.equal(whole.distinctBefore, 1);
+  assert.equal(whole.skippedBytes, 0);
+  assert.deepEqual(whole.after, MEANING);
+  assert.deepEqual(whole.before, truehdProbe(m, source).channelMeaning);
+  assert.equal(ffmpegSha256(decodeAll(m, whole.data).pcm), fixture.pcm_sha256);
+
+  // A field that is not named stays.
+  const one = truehdEditChannelMeaning(m, whole.data, { sixchDialogueNorm: 24 });
+  assert.deepEqual(one.after, { ...MEANING, sixchDialogueNorm: 24 });
+});
+
+test("a channel meaning outside its field is refused, and so is an edit of MLP", { skip }, async () => {
+  const m = await load();
+  assert.throws(
+    () => new TruehdEncoder(m, { channelMeaning: { twochDialogueNorm: 300 } }),
+    (error) => error.kind === TruehdEncodeErrorKind.InvalidConfig && /dialogue/.test(error.detail),
+  );
+  const stream = (name) => streamOf(manifest.fixtures.find((candidate) => candidate.name === name));
+  assert.throws(() => truehdEditChannelMeaning(m, stream("truehd_m51_s24"), { sixchMixLevel: 64 }), {
+    kind: TruehdErrorKind.BadParameter,
+  });
+  assert.throws(() => truehdEditChannelMeaning(m, stream("mlp_m51_s24"), { sixchMixLevel: 1 }), {
+    kind: TruehdErrorKind.Unsupported,
+  });
+  assert.throws(() => truehdEditChannelMeaning(m, new Uint8Array(64), {}), { kind: TruehdErrorKind.BadSync });
+});
+
+/** The channels `from` up to `to` of interleaved `pcm`. */
+function channelsOf(pcm, channels, from, to) {
+  return [...pcm].filter((_, i) => i % channels >= from && i % channels < to);
+}
+
+test("the objects of an Atmos stream come back with their audio and their positions", { skip }, async () => {
+  const m = await load();
+  for (const sampleRate of [48000, 96000]) {
+    const encoder = new TruehdEncoder(m, {
+      sampleRate,
+      channels: 8,
+      atmos: { channels: 4, dialogueNorm: 27, mixLevel: 5 },
+    });
+    assert.equal(encoder.inputChannels, 12);
+    assert.equal(encoder.dynamicObjects, 3);
+    assert.equal(encoder.substreams, 4);
+
+    const pcm = integerTones(12, 24, 24000);
+    const moved = {
+      y: 0,
+      z: 1,
+      snap: true,
+      zone: TruehdObjectZone.BackExcluded,
+      enableElevation: false,
+      width: 1,
+      depth: 1,
+      height: 1,
+    };
+    encoder.placeObjects([{ x: 0 }, { gain: 0.5 }, {}]);
+    const units = encoder.encode(pcm.subarray(0, 12000 * 12));
+    encoder.placeObjects([{ x: 1, ...moved }, { gain: 0.5 }, { gain: 0 }]);
+    units.push(...encoder.encode(pcm.subarray(12000 * 12)), ...encoder.flush());
+    encoder.close();
+
+    const stream = new Uint8Array(Buffer.concat(units.map(({ data }) => data)));
+    assert.equal(truehdProbe(m, stream).hasObjectSubstream, true);
+    assert.deepEqual(decodeAll(m, stream).pcm, channelsOf(pcm, 12, 0, 8));
+    const all = { presentation: TruehdPresentation.All };
+    assert.deepEqual(decodeAll(m, stream, all).pcm, channelsOf(pcm, 12, 8, 12));
+
+    const decoder = new TruehdDecoder(m, all);
+    const updates = [];
+    let start = 0;
+    for (const { data } of units) {
+      const decoded = decoder.decode(data);
+      if (decoded.objectMetadata) {
+        assert.equal(decoded.objectMetadata.bedChannels, 1);
+        assert.deepEqual(decoded.objectMetadata.bedLabels, ["LFE"]);
+        assert.equal(decoded.objectMetadata.dynamicObjects, 3);
+        updates.push(...decoded.objectMetadata.updates.map((update) => ({ ...update, sample: start + update.sample })));
+      }
+      start += decoded.samples;
+    }
+    decoder.close();
+    const before = updates.filter(({ sample }) => sample < 12000);
+    const after = updates.filter(({ sample }) => sample >= 12000);
+    assert.ok(before.length > 0 && after.length > 0);
+    assert.ok(before.every(({ objects }) => objects[0].x < 0.01));
+    const last = after.at(-1).objects;
+    assert.ok(last[0].x > 0.99 && last[0].y < 0.01 && last[0].z > 0.99);
+    assert.ok(last[0].width > 0.99 && last[0].depth > 0.99 && last[0].height > 0.99);
+    assert.equal(last[0].snap, true);
+    assert.equal(last[0].zone, TruehdObjectZone.BackExcluded);
+    assert.equal(last[0].enableElevation, false);
+    assert.ok(Math.abs(last[1].gainDb + 6) < 0.6);
+    assert.equal(last[2].active, false);
+  }
+});
+
+test("the presentations can be mixes of the objects", { skip }, async () => {
+  const m = await load();
+  const encoder = new TruehdEncoder(m, { channels: 8, verify: true, atmos: { bedMatrices: true } });
+  assert.equal(encoder.inputChannels, 12);
+  const pcm = integerTones(12, 21, 6000);
+  const units = [...encoder.encode(pcm), ...encoder.flush()];
+  const stats = encoder.stats();
+  encoder.close();
+  assert.equal(stats.verifiedUnits, units.length);
+  assert.equal(stats.shapedIntervals, 0);
+  assert.equal(stats.maxShapeBits, 0);
+  const stream = new Uint8Array(Buffer.concat(units.map(({ data }) => data)));
+  assert.deepEqual(decodeAll(m, stream, { presentation: TruehdPresentation.All }).pcm, [...pcm]);
+});
+
+test("the object layer's settings and the placements are checked", { skip }, async () => {
+  const m = await load();
+  const badInput = { kind: TruehdEncodeErrorKind.BadInput };
+  const plain = new TruehdEncoder(m);
+  assert.equal(plain.inputChannels, 2);
+  assert.equal(plain.dynamicObjects, 0);
+  assert.throws(() => plain.placeObjects([]), badInput);
+  plain.close();
+
+  const silent = new TruehdEncoder(m, { channels: 8, atmos: { channels: 2, lfe: false, emitObjectMetadata: false } });
+  assert.equal(silent.inputChannels, 10);
+  assert.equal(silent.dynamicObjects, 0);
+  const units = [...silent.encode(integerTones(10, 24, 400)), ...silent.flush()];
+  const decoder = new TruehdDecoder(m);
+  assert.equal(decoder.decode(units[0].data).objectMetadata, null);
+  decoder.close();
+  silent.close();
+
+  const encoder = new TruehdEncoder(m, { channels: 8, atmos: { channels: 3 } });
+  for (const placements of [[{}], [{}, { x: NaN }], [{}, { gain: -1 }], [{}, { zone: 6 }]]) {
+    assert.throws(() => encoder.placeObjects(placements), badInput, JSON.stringify(placements));
+  }
+  encoder.placeObjects([{}, {}]);
+  encoder.close();
+
+  for (const atmos of [{ channels: 17 }, { channels: 1 }, { dialogueNorm: 32 }, { mixLevel: -1 }]) {
+    assert.throws(
+      () => new TruehdEncoder(m, { channels: 8, atmos }),
+      { kind: TruehdEncodeErrorKind.InvalidConfig },
+      JSON.stringify(atmos),
+    );
+  }
+  assert.throws(() => new TruehdEncoder(m, { channels: 8, sampleRate: 44100, atmos: {} }));
 });

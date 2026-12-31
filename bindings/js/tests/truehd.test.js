@@ -17,6 +17,7 @@ import {
   TruehdEncodeError,
   TruehdEncodeErrorKind,
   truehdDefaultChannelAssignment,
+  truehdEditChannelMeaning,
   TruehdError,
   TruehdErrorKind,
   TruehdPresentation,
@@ -147,9 +148,23 @@ function makeFake(script = {}) {
       substreams() {
         return 2;
       }
+      inputChannels() {
+        return 12;
+      }
+      dynamicObjects() {
+        return 3;
+      }
+      placeObjects(placements) {
+        log.calls.push(["placeObjects", placements]);
+        return script.placeFailure ?? null;
+      }
       delete() {
         log.deleted += 1;
       }
+    },
+    editChannelMeaning(data, edit) {
+      log.calls.push(["editChannelMeaning", data, edit]);
+      return script.edit ?? { data, changed: 1 };
     },
     defaultChannelAssignment(channels) {
       return channels * 16;
@@ -386,4 +401,37 @@ test("a failure of encode or flush is a TruehdEncodeError of its kind", () => {
     message: "bad input",
   });
   assert.throws(() => encoder.flush(), { name: "TruehdEncodeError", kind: TruehdEncodeErrorKind.RateExceeded });
+});
+
+test("placeObjects hands the placements on, and throws the native failure", () => {
+  const { module, log } = makeFake();
+  const encoder = new TruehdEncoder(module, { atmos: { channels: 4 } });
+  assert.equal(encoder.inputChannels, 12);
+  assert.equal(encoder.dynamicObjects, 3);
+  const placements = [{ x: 0 }, { gain: 0.5 }, {}];
+  encoder.placeObjects(placements);
+  assert.deepEqual(log.calls, [["placeObjects", placements]]);
+
+  const refusing = makeFake({
+    placeFailure: { error: TruehdEncodeErrorKind.BadInput, message: "bad input", detail: "count" },
+  });
+  assert.throws(() => new TruehdEncoder(refusing.module).placeObjects([]), {
+    name: "TruehdEncodeError",
+    kind: TruehdEncodeErrorKind.BadInput,
+    detail: "count",
+  });
+});
+
+test("truehdEditChannelMeaning returns the edited stream, and throws a TruehdError for a failure", () => {
+  const { module, log } = makeFake();
+  const bytes = Uint8Array.of(1, 2);
+  const edit = { sixchDialogueNorm: 24 };
+  assert.deepEqual(truehdEditChannelMeaning(module, bytes, edit), { data: bytes, changed: 1 });
+  assert.deepEqual(log.calls, [["editChannelMeaning", bytes, edit]]);
+
+  const refusing = makeFake({ edit: { error: TruehdErrorKind.Unsupported, message: "unsupported", detail: "MLP" } });
+  assert.throws(() => truehdEditChannelMeaning(refusing.module, bytes, edit), {
+    name: "TruehdError",
+    kind: TruehdErrorKind.Unsupported,
+  });
 });
