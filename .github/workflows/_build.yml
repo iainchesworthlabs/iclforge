@@ -1885,6 +1885,9 @@ jobs:
       - name: Build
         run: cmake --build build/config-wasm-emscripten
 
+      - name: Check the size of the modules
+        run: python3 tools/ci/check_download_sizes.py wasm --dir build/config-wasm-emscripten/bin
+
       # The AC-4 and TrueHD modules are built for Node as well as the web. ac4-wasm.test.js holds every
       # option of the AC-4 encoder to a change in the stream it writes, and truehd-wasm.test.js holds
       # every fixture of testdata/truehd to the samples of FFmpeg's strict decode, decoded and encoded

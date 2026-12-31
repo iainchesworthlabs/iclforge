@@ -415,6 +415,20 @@ jobs:
       # digests against this file for every release, signed or not; gating it on a key
       # that may not be provisioned would silently break that cross-check instead of the
       # digests it protects.
+      # A size jump is information for the maintainer, never a reason to stop a release that is
+      # built and checked, so neither the script nor a failed lookup fails the job.
+      - name: Compare the download sizes with the last release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The list, not /releases/latest: that one leaves out pre-releases.
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=10" \
+            --jq 'map(select(.draft | not)) | first' > "${RUNNER_TEMP}/previous-release.json"
+          python3 tools/ci/check_download_sizes.py release \
+            --dir release-artifacts --previous "${RUNNER_TEMP}/previous-release.json"
+
       - name: Generate SHA512SUMS
         shell: bash
         run: |
