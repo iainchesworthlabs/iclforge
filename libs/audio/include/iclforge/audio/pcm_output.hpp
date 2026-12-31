@@ -142,6 +142,7 @@ public:
     [[nodiscard]] bool can_submit() const;
 
     // MonitorSink's own, forwarded; see monitor.hpp for what each promises.
+    void set_gain(float gain);
     [[nodiscard]] std::optional<MonitorPosition> position() const;
     void flush();
     [[nodiscard]] std::expected<void, MonitorError> pause();

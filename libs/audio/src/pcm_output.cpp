@@ -189,6 +189,10 @@ bool PcmOutput::submit(std::span<const std::span<const float>> rendered, std::si
     return impl_->sink.submit(block);
 }
 
+void PcmOutput::set_gain(float gain) {
+    impl_->sink.set_gain(gain);
+}
+
 std::optional<MonitorPosition> PcmOutput::position() const {
     return impl_->sink.position();
 }

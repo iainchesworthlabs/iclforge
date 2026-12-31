@@ -324,10 +324,12 @@ public:
 
     // The transport bar's master volume - not the per-speaker trim above,
     // which matches speakers to each other: this is the one overall
-    // listening level every artboard's footer shows, applied in take_block()
-    // after render and after trim/delay, the last thing done to a block
-    // before it joins the pending ring. Local PCM only, the same scope trim
-    // and delay already have: a bitstream or a transcode is decoded by the
+    // listening level every artboard's footer shows, after render and after
+    // trim/delay. A PCM sink that can apply it as it plays does
+    // (PcmSink::set_gain()), so a change is heard at once; for one that cannot,
+    // and for a network group's PCM, take_block() does it as the last thing
+    // before a block joins the pending ring. Local PCM only, the same scope
+    // trim and delay already have: a bitstream or a transcode is decoded by the
     // receiver, which has its own volume, so neither reaches this gain
     // (take_block()'s own early returns for both apply here too). 0 dB is
     // unity - what a fresh player already sends - so there is no headroom to
@@ -776,6 +778,8 @@ private:
     // floats; it does not call std::pow).
     double volume_db_ = 0.0;
     float volume_gain_ = 1.0F;
+    // sink_ applies volume_gain_ as it plays, so take_block() does not (PcmSink::set_gain()).
+    bool sink_has_gain_ = false;
 
     Queue queue_;
     Transport transport_{queue_};

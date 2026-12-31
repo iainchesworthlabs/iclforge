@@ -69,6 +69,14 @@ public:
     virtual bool pause() = 0;
     virtual bool resume() = 0;
 
+    // The master volume, as a linear gain on everything the device plays from now on, what is
+    // queued already included. False when this sink cannot: the player then applies it to each
+    // block before submit(), and a change is heard once the queue has played out.
+    virtual bool set_gain(float gain) {
+        static_cast<void>(gain);
+        return false;
+    }
+
     // The Speakers page: where each
     // rendered slot comes out, and what the device is. Non-pure with inert
     // defaults - a sink built before these existed (a test fake, mainly)

@@ -28,6 +28,7 @@
 #include <string>
 #include <thread>
 
+#include "iclforge/audio/output_gain.hpp"
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
 #include "iclforge/audio/speakers.hpp"
@@ -64,6 +65,7 @@ struct MonitorSink::Impl {
     ThreadLoop loop;
     Stream stream;
     std::unique_ptr<RingBuffer> queue;
+    OutputGain gain;
     // Raised by start(). Lowered by stop(), or by state_changed() when the
     // stream ends on its own (see there).
     std::atomic_bool running{false};
@@ -189,6 +191,7 @@ struct MonitorSink::Impl {
             std::fill(out + got, out + sample_count, 0.0f);
             impl.underruns.fetch_add(1, std::memory_order_relaxed);
         }
+        impl.gain.apply(std::span{out, sample_count}, impl.channels);
         impl.rendered.fetch_add(got / impl.channels, std::memory_order_relaxed);
 
         spa_buf->datas[0].chunk->offset = 0;
@@ -354,6 +357,10 @@ bool MonitorSink::paused() const {
     return running() && impl_->paused.load();
 }
 
+void MonitorSink::set_gain(float gain) {
+    impl_->gain.set(gain);
+}
+
 bool MonitorSink::can_submit() const {
     if (!running() || !impl_->queue || impl_->channels == 0) {
         return false;
@@ -428,6 +435,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
     // releases the lock, so Impl is always complete by then.
     impl_->queue =
         std::make_unique<RingBuffer>(static_cast<std::size_t>(channels) * sample_rate);
+    impl_->gain.settle();
     impl_->channels = channels;
     impl_->sample_rate = sample_rate;
     impl_->submitted.store(0, std::memory_order_relaxed);

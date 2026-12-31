@@ -235,8 +235,9 @@ if(NOT ICLFORGE_SENDSPIN_CORE_ONLY)
     target_link_libraries(iclforge-hearth-tests PRIVATE hearth_testsink hearth_player)
     # hearth-player's loopback case runs hearth-testserver against it: the executable and the
     # clip are named here, and built before the tests are.
-    add_dependencies(iclforge-hearth-tests hearth-testserver)
+    add_dependencies(iclforge-hearth-tests hearth-testserver hearth-player)
     target_compile_definitions(iclforge-hearth-tests PRIVATE
+        "ICLFORGE_HEARTH_PLAYER_EXE=\"$<TARGET_FILE:hearth-player>\""
         "ICLFORGE_TESTSERVER_EXE=\"$<TARGET_FILE:hearth-testserver>\""
         "ICLFORGE_DEMO_EC3=\"${CMAKE_SOURCE_DIR}/apps/demos/wasm/assets/demo.ec3\"")
     # test_aiosendspin.cpp takes the player's address from std::getenv - same C4996 reasoning
