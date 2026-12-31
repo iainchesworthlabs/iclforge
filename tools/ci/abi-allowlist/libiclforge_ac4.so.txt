@@ -68,4 +68,3 @@ iclforge::v1::ac4::summarise_signature(std::span<std::byte const, 18446744073709
 iclforge::v1::ac4::sync_frame(std::span<std::byte const, 18446744073709551615ul>, bool)
 iclforge::v1::ac4::verify_stream(std::span<std::byte const, 18446744073709551615ul>, iclforge::v1::base::crypto::VerifyPolicy const&)
 iclforge::v1::ac4::verify_stream_with_trust(std::span<std::byte const, 18446744073709551615ul>, iclforge::v1::ac4::TrustRequest const&)
-std::_Sp_make_shared_tag::_S_ti()::__tag

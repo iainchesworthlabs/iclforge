@@ -14,6 +14,14 @@ iclforge::v1::dsp::QmfSynthesis::pull(std::span<double const, 64ul>, std::span<d
 iclforge::v1::dsp::QmfSynthesis::reset()
 iclforge::v1::dsp::QmfSynthesisF::pull(std::span<float const, 64ul>, std::span<float const, 64ul>, std::span<float, 64ul>)
 iclforge::v1::dsp::QmfSynthesisF::reset()
+iclforge::v1::dsp::StreamResampler::StreamResampler(iclforge::v1::dsp::StreamResampler&&)
+iclforge::v1::dsp::StreamResampler::StreamResampler(unsigned int, unsigned int, unsigned long)
+iclforge::v1::dsp::StreamResampler::delay() const
+iclforge::v1::dsp::StreamResampler::operator=(iclforge::v1::dsp::StreamResampler&&)
+iclforge::v1::dsp::StreamResampler::outputs_for(unsigned long) const
+iclforge::v1::dsp::StreamResampler::process(std::span<std::span<float const, 18446744073709551615ul> const, 18446744073709551615ul>, unsigned long, std::vector<std::vector<float, std::allocator<float> >, std::allocator<std::vector<float, std::allocator<float> > > >&)
+iclforge::v1::dsp::StreamResampler::reset()
+iclforge::v1::dsp::StreamResampler::~StreamResampler()
 iclforge::v1::dsp::qmf_prototype()
 iclforge::v1::dsp::resample(std::span<float const, 18446744073709551615ul>, unsigned int, unsigned int)
 iclforge::v1::dsp::resample_planar(std::span<std::vector<float, std::allocator<float> > const, 18446744073709551615ul>, unsigned int, unsigned int)
