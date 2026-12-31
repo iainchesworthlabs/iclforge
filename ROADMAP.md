@@ -91,7 +91,7 @@ The rules for versions are in [`docs/library/api-stability.md`](https://github.c
 
 `libs/truehd` decodes and encodes TrueHD and MLP. We compare it with FFmpeg and with Dolby's tools. We wrote it from the TrueHD (MLP) Reference Specification, which the owner has and the repository does not. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) has the places where the specification and the streams do not agree. [TrueHD and MLP in the library](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/truehd.md) describes the functions.
 
-The substream for Atmos objects is **provisional**. No external program reads it, and a licensed Dolby decoder can refuse it.
+The substream for Atmos objects is **provisional**. The decoder reads it from commercial discs at 48 kHz. We did not test 96 and 192 kHz. No external program has a recorded decode of the objects that our encoder writes, and a licensed Dolby decoder can refuse them.
 
 | Part | Not complete |
 |---|---|
@@ -111,7 +111,6 @@ The substream for Atmos objects is **provisional**. No external program reads it
 Crucible operates on real hardware with Windows and Linux. The macOS part compiles, and CI runs its tests without a window. These parts are not complete:
 
 - A run of Crucible on a Mac with audio.
-- A drag of a marker from the room back to the bed. The text in the window describes it, but the bed does not accept the marker.
 - A review of the translations by native speakers (CR1).
 - A Windows driver with an attestation signature (see DR6).
 

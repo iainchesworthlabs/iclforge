@@ -118,7 +118,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | `forge`: `play`, `monitor`, `transcode` (to AC-3, E-AC-3 or AC-4), and project files | Available. `play` sends MAT to a receiver, or plays the decode. | The tests of `forge`. There is no recorded run of `play` with a receiver. |
 | `forge`: `fmp4` | Refused (exit status 1) with a reason | No reference |
 | C API: decode and encode | `iclforge_truehd_*` | The SHA-256 of FFmpeg |
-| Atmos: substream 3 (16 channels), the object metadata and the evolution frame | Provisional. Refer to the text below. | The lossless check of the stream, a Python version, and FFmpeg for the bed. For substream 3 and the metadata, there is **no reference** outside this project (`libs/truehd/ERRATA.md` entries 60 to 64). |
+| Atmos: substream 3 (16 channels), the object metadata and the evolution frame | Provisional. Refer to the text below. | The lossless check of the stream, a Python version, and FFmpeg for the bed. The object channels of three streams from Dolby's encoder are the same as the output of the Dolby Reference Player. For the metadata, there is **no reference** outside this project (`libs/truehd/ERRATA.md` entries 60 to 69). |
 | A tag in the evolution frame | Available (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with your own key. It is not the method of Dolby ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). | A Python version that writes the same bytes |
 | The content signature of the specification | Not available | The specification does not confirm the layout ([Signing](signing.md#the-seam-for-other-codecs)) |
 | `mlpa` tracks with Common Encryption | Read with your key, with the code for the other codecs ([Protected files](../concepts/protected-files.md)) | Files that this project encrypted |
@@ -129,7 +129,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | Crucible | A TrueHD 5.1 output mode, which you select | Simulated devices, and no receiver |
 | ESP32-P4 and ESP32-S3 | Available with `CONFIG_ICLFORGE_TRUEHD`, and in the published images since v0.13.0-beta.1. The P4 plays to 5.1, and the S3 only 2.0. | Runs on boards |
 
-**Atmos in TrueHD.** The decoder gives substream 3 as 16 channels, and reads the evolution frame. `forge decode truehd-presentation=all` writes the channels, the objects (`objects_dir`, `adm_out`), and a render to speakers (`truehd-render=`). `forge truehd-atmos` and `EncoderConfig::object_channels` write a 7.1 bed and a maximum of 16 object channels. Substream 3 of the commercial discs that we have does not decode yet.
+**Atmos in TrueHD.** The decoder gives substream 3 as 16 channels, and reads the evolution frame. `forge decode truehd-presentation=all` writes the channels, the objects (`objects_dir`, `adm_out`), and a render to speakers (`truehd-render=`). `forge truehd-atmos` and `EncoderConfig::object_channels` write a 7.1 bed and a maximum of 16 object channels. At 48 kHz, substream 3 of the commercial discs that we have decodes, and each lossless check passes. We did not test 96 and 192 kHz.
 
 ### Inspection
 
@@ -253,7 +253,7 @@ In `iclforge::containers::iamf` ([IAMF](iamf.md)):
 !!! warning "TrueHD has one main independent reference"
     FFmpeg is the only independent reference. Our decoder gives the same samples as FFmpeg, and FFmpeg decodes the output of our encoder to its input. The container layouts are also those of FFmpeg, because the specification has none. There is no reference to read MAT. One receiver, an Onkyo TX-RZ740, played MAT from Hearth. The Dolby Reference Player accepted the streams that we tried ([Roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md)).
 
-    We tested substream 3, the extra data and the end-of-stream marker only with streams that we made. Heavy DRC and the content signature are not available. The Atmos substream is provisional.
+    We tested the extra data and the end-of-stream marker only with streams that we made. Heavy DRC and the content signature are not available. The Atmos substream is provisional.
 
 !!! warning "AC-4 objects have no second decoder, and no receiver has taken AC-4"
     We wrote some parts from only the text, because we have no stream from a different source that uses them:

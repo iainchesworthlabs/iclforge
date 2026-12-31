@@ -101,7 +101,7 @@ frame. `forge decode` can write the objects to files or put them on a speaker la
 truehd-atmos` writes an Atmos stream with a 7.1 bed and a maximum of 16 object channels.
 
 This part is provisional. The owner's specification gives two different layouts for the evolution
-frame, and substream 3 of the owner's discs does not decode at this time. See
+frame. Substream 3 of the owner's discs decodes at 48 kHz, but we did not test 96 and 192 kHz. See
 [Capabilities](../library/capabilities.md#truehd-and-mlp) for the parts that are complete and the parts
 that are not.
 

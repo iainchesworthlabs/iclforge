@@ -30,9 +30,9 @@ A change can make one of these better and a different one worse, so CI measures 
 
 CI measures the time for each frame, and compares it with **real time**. An AC-3 frame contains 32 ms of audio. If the encoder needs 0.32 ms for it, the speed is 100x real time. One minute of audio then needs 0.6 s. An AC-4 frame contains 42.67 ms of audio at 48 kHz.
 
-The Speed card shows the slowest workload of each codec. That is usually an encoder. More than 1x is sufficient for playback. A higher speed is useful to convert many files, to encode live audio, or to use a small computer.
+The Speed card shows the slowest workload of each codec. That is usually an encoder. For AC-3 and E-AC-3, it is a workload with the direct MDCT (`plain_51`, `atmos_4obj`). The encoder uses the fast MDCT by default, and is faster (`plain_51_fast_mdct`, `atmos_4obj_fast_mdct`). More than 1x is sufficient for playback. A higher speed is useful to convert many files, to encode live audio, or to use a small computer.
 
-Each line shows the CPU model. GitHub uses different computers for the CI runs, so the number can change with no change in the code. For example, E-AC-3 had 4x, 5x and 6x in the fourteen runs before 2026-10-12. On the same CPU model, the results agreed to 0.4%.
+Each line shows the CPU model. GitHub uses different computers for the CI runs, so the number can change with no change in the code. For example, E-AC-3 with the direct MDCT had 4x, 5x and 6x in the fourteen runs before 2026-10-12. On the same CPU model, the results agreed to 0.4%.
 
 [Performance trend](performance-trend.md) shows each workload, and compares each CPU model only with itself.
 
@@ -65,7 +65,7 @@ There are two measures.
 | **Allocation per frame** | The bytes and the calls that a frame requests from the heap. It is not the memory in use, because it counts a buffer again each time. | None, so the card has no colour |
 | **Live growth** | The bytes that the codec still holds after many frames (199 of 200 for most workloads) | CI gives a warning at 4 KiB, and fails at 1 MiB. The card is amber from 4 KiB. |
 
-A growth of about 2 KiB is usual. If the memory use grows with the length of the file, a long file or a small device fails.
+For AC-3 and E-AC-3, a growth of about 2 KiB is usual. AC-4 has more: about 227 KiB for the 5.1 decoder. The decoder requests this memory one time, near the start, and the value is the same after 200 and after 1,000 frames. If the memory use grows with the length of the file, a long file or a small device fails.
 
 [Performance trend](performance-trend.md#memory-trend) has the memory tables, with the maximum memory of the process.
 
