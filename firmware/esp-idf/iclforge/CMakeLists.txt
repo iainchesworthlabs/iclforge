@@ -214,8 +214,8 @@ endif()
 # (tools/packaging/pack_esp_component.py).
 #
 # How the interleave converts a float sample to an integer slot is chosen by part, as a header
-# directory: conversion/float/ where the CPU has a floating-point unit, conversion/bits/ where it
-# does not. Each holds iclforge/slot_conversion.hpp, naming the conversion interleave.hpp's
+# directory: conversion/float/ where the CPU has a floating-point unit, conversion/min_max/ where such a
+# CPU is RISC-V and has minimum and maximum instructions, conversion/bits/ where it has no unit. Each holds iclforge/slot_conversion.hpp, naming the conversion interleave.hpp's
 # interleaves default to. On a part without an FPU each float operation is a call into the software
 # floating-point routines, four a sample, and the bits form computes the same integers with integer
 # operations; on a part with one, the float form is the few instructions it looks like. The choice is
@@ -234,7 +234,10 @@ if(NOT EXISTS "${ICLFORGE_ROOT}/libs/device/include/iclforge/interleave.hpp")
         "tools/packaging/pack_esp_component.py.")
 endif()
 target_include_directories(${COMPONENT_LIB} PUBLIC "${ICLFORGE_ROOT}/libs/device/include")
-if(CONFIG_SOC_CPU_HAS_FPU)
+if(CONFIG_SOC_CPU_HAS_FPU AND CONFIG_IDF_TARGET_ARCH_RISCV)
+    target_include_directories(${COMPONENT_LIB} PUBLIC
+        "${ICLFORGE_ROOT}/libs/device/conversion/min_max")
+elseif(CONFIG_SOC_CPU_HAS_FPU)
     target_include_directories(${COMPONENT_LIB} PUBLIC
         "${ICLFORGE_ROOT}/libs/device/conversion/float")
 else()

@@ -71,6 +71,12 @@ using iclforge::render::OutputTrim;
 using iclforge::render::Routing;
 using iclforge::render::SpeakerTrimTable;
 using iclforge::render::TrimDelay;
+#if defined(__riscv_flen)
+// The maximum is one instruction here.
+using Peak = iclforge::render::PeakByMaximum;
+#else
+using Peak = iclforge::render::PeakByComparison;
+#endif
 namespace speaker_trim = iclforge::render::speaker_trim;
 using Location = iclforge::ac3::eac3::chanmap::Location;
 
@@ -1207,7 +1213,7 @@ struct BurstPlayer::Impl {
             std::array<iclforge::render::OutputLevel, Playout::kMaxOutputs> levels{};
             const float from = gain;
             gain = wanted_gain();
-            iclforge::render::process_outputs(
+            iclforge::render::process_outputs<Peak>(
                 output_lane,
                 {.slots = std::span<const std::span<const float>>(rendered_views.data(), slots),
                  .outputs = out,
@@ -1332,7 +1338,7 @@ struct BurstPlayer::Impl {
                 continue;
             }
             const std::span<float> samples = out[o].subspan(offset, n);
-            add_level(o, iclforge::render::measure(samples.data(), n));
+            add_level(o, iclforge::render::measure<Peak>(samples.data(), n));
         }
     }
 

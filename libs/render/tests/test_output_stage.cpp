@@ -8,6 +8,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -273,6 +274,15 @@ TEST_CASE("the meter's level is the peak and the sum of squares", "[render][outp
     CHECK(level.peak == 1.5F);
     CHECK(std::abs(level.sum - sum) < 1e-5);
     CHECK(iclforge::render::measure(samples.data(), 0).peak == 0.0F);
+
+    // The two ways to find the peak agree, and neither takes a NaN for it.
+    samples[4] = std::numeric_limits<float>::quiet_NaN();
+    samples[36] = samples[4];
+    CHECK(iclforge::render::measure<iclforge::render::PeakByComparison>(samples.data(),
+                                                                        samples.size())
+              .peak == 1.5F);
+    CHECK(iclforge::render::measure<iclforge::render::PeakByMaximum>(samples.data(), samples.size())
+              .peak == 1.5F);
 }
 
 TEST_CASE("a bed that the renderer only copies is read where it is", "[render][output_stage]") {

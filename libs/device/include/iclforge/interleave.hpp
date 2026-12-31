@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -27,19 +28,19 @@
 // the DAC clocks out next time - two channels of stale audio that nobody is
 // listening for and everybody can hear.
 //
-// TWO WAYS TO CONVERT A SAMPLE, ONE CHOSEN PER PART. to_pcm16 and
+// WAYS TO CONVERT A SAMPLE, ONE CHOSEN PER PART. to_pcm16 and
 // to_slot_24in32 scale, clip and truncate in float: a handful of instructions on
 // a part with a floating-point unit, such as the ESP32-S3, and four calls into
 // the software floating-point routines on a part without one, such as the
 // ESP32-C6. to_pcm16_from_bits and to_slot_24in32_from_bits (at the bottom of
 // this file) compute the same integers from the float's IEEE-754 bits with
 // integer operations only. Every interleave here takes the conversion as a
-// template argument, FloatConversion or BitConversion, and defaults to
-// SlotConversion, which iclforge/slot_conversion.hpp names. There are two copies
-// of that header, under conversion/float/ and conversion/bits/, and the
-// component's CMakeLists.txt puts one of them on the include path from
-// CONFIG_SOC_CPU_HAS_FPU. A sink calls interleave_16in16 and gets its part's
-// conversion; the host tests name each one.
+// template argument, FloatConversion, MinMaxConversion or BitConversion, and
+// defaults to SlotConversion, which iclforge/slot_conversion.hpp names. There are
+// three copies of that header, under conversion/float/, conversion/min_max/ and
+// conversion/bits/, and the component's CMakeLists.txt puts one of them on the
+// include path from CONFIG_SOC_CPU_HAS_FPU and the architecture. A sink calls interleave_16in16 and
+// gets its part's conversion; the host tests name each one.
 
 namespace iclforge {
 
@@ -122,11 +123,6 @@ inline std::size_t interleave_24in32(std::span<const std::span<const float>> cha
 [[nodiscard]] inline std::int16_t to_pcm16(float sample) {
     constexpr float kScale = 32767.0F;
     const float scaled = sample * kScale;
-#if defined(__riscv_flen)
-    // The same clip in two instructions and no branch (an ESP32-P4).
-    return static_cast<std::int16_t>(
-        static_cast<std::int32_t>(__builtin_fminf(__builtin_fmaxf(scaled, -kScale), kScale)));
-#else
     if (scaled >= kScale) {
         return 32767;
     }
@@ -134,7 +130,15 @@ inline std::size_t interleave_24in32(std::span<const std::span<const float>> cha
         return -32767;
     }
     return static_cast<std::int16_t>(scaled);
-#endif
+}
+
+// to_pcm16 with the clip as a minimum and a maximum, and the same integers. A RISC-V part with a
+// floating-point unit (an ESP32-P4) has an instruction for each, so it takes no branch. Elsewhere
+// each can be a call.
+[[nodiscard]] inline std::int16_t to_pcm16_min_max(float sample) {
+    constexpr float kScale = 32767.0F;
+    const float clipped = std::fmin(std::fmax(sample * kScale, -kScale), kScale);
+    return static_cast<std::int16_t>(static_cast<std::int32_t>(clipped));
 }
 
 // Writes `frames` stereo pairs into `out`, which must hold frames * 2 entries.
@@ -280,6 +284,11 @@ template <int ScaleBits>
 // iclforge/slot_conversion.hpp for the part being built.
 struct FloatConversion {
     [[nodiscard]] static std::int16_t pcm16(float sample) { return to_pcm16(sample); }
+    [[nodiscard]] static std::int32_t slot_24in32(float sample) { return to_slot_24in32(sample); }
+};
+
+struct MinMaxConversion {
+    [[nodiscard]] static std::int16_t pcm16(float sample) { return to_pcm16_min_max(sample); }
     [[nodiscard]] static std::int32_t slot_24in32(float sample) { return to_slot_24in32(sample); }
 };
 

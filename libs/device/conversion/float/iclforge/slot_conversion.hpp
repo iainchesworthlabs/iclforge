@@ -4,10 +4,9 @@
 // part with a floating-point unit: FloatConversion, which is to_pcm16 and
 // to_slot_24in32 scaling, clipping and truncating in float.
 //
-// One of two headers at this path. The component's CMakeLists.txt puts this
-// directory on the include path when CONFIG_SOC_CPU_HAS_FPU is set, which of
-// the parts this component is built for is the ESP32-S3, and conversion/bits/
-// otherwise. The host tests use this one and name BitConversion where they test
+// One of three headers at this path. The component's CMakeLists.txt puts this
+// directory on the include path for a part with a floating-point unit that is not
+// RISC-V, which is the ESP32-S3. The host tests use this one and name BitConversion where they test
 // the other. interleave.hpp says what the two compute and why a part without an
 // FPU wants the other one.
 
