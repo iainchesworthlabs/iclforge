@@ -1,0 +1,1 @@
+**On Windows, you can delete, move or rename a file while Hearth has it open.** Hearth opens a file for as long as it plays it, and Windows did not let other programs delete that file. This applied to TrueHD in earlier versions. Other systems always let you do this.
