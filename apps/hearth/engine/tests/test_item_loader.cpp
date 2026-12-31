@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "platform/process.hpp"
@@ -679,4 +680,22 @@ TEST_CASE("item loader: an audio track asked for by its id is the one read", "[h
         CHECK(session->facts().codec == iclforge::hearth::ItemCodec::kAc3);
         CHECK_FALSE(session->has_compressed_track());
     }
+}
+
+TEST_CASE("item loader: a file can be deleted while its item is open", "[hearth][item-loader]") {
+    // The window's stop and remove return before the engine's thread has let go of the item, so a
+    // file that is open must not refuse to go (file_source.hpp). Windows refuses unless the file
+    // was opened for it.
+    const Folder folder;
+    const std::vector<std::byte> stream = eac3_stream(kFrames);
+    const std::string path = folder.write("open.ec3", stream);
+    const auto item = load(path);
+    REQUIRE(item.has_value());
+    REQUIRE(item->source != nullptr);
+
+    std::error_code error;
+    CHECK(fs::remove(path, error));
+    CHECK_FALSE(error);
+    // What is playing plays on.
+    CHECK(stream_of(*item) == stream);
 }
