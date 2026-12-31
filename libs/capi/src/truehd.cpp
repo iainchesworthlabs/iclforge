@@ -76,6 +76,35 @@ iclforge_status_t iclforge_truehd_probe(const uint8_t* data, size_t size,
     });
 }
 
+// The 'dmlp' box of an MP4's 'mlpa' sample entry, 10 bytes: format_info, the 15-bit peak_data_rate
+// with a reserved bit after it, and 32 reserved bits (libs/containers/ERRATA.md, C3). It is written
+// here and not with iclforge::containers::mp4, which a build of this library can leave out.
+iclforge_status_t iclforge_truehd_codec_config(const uint8_t* data, size_t size,
+                                               iclforge_bytes_t** out_payload) {
+    if (data == nullptr || out_payload == nullptr) {
+        return ICLFORGE_ERROR_INVALID_ARGUMENT;
+    }
+    return guard([&]() -> iclforge_status_t {
+        const auto info = iclforge::truehd::probe_stream(bytes_of(data, size));
+        if (!info) {
+            return from_cpp(info.error().kind);
+        }
+        if (info->major_sync.kind != iclforge::truehd::StreamKind::kTrueHd) {
+            return ICLFORGE_ERROR_TRUEHD_UNSUPPORTED;
+        }
+        const std::uint32_t format_info = info->major_sync.format_info;
+        const std::uint32_t rate = std::uint32_t{info->major_sync.peak_data_rate} << 1U;
+        auto payload = std::make_unique<iclforge_bytes>();
+        for (const std::uint32_t byte :
+             {format_info >> 24U, format_info >> 16U, format_info >> 8U, format_info, rate >> 8U,
+              rate, 0U, 0U, 0U, 0U}) {
+            payload->data.push_back(static_cast<std::byte>(byte & 0xFFU));
+        }
+        *out_payload = payload.release();
+        return ICLFORGE_OK;
+    });
+}
+
 iclforge_status_t iclforge_truehd_scan(const uint8_t* data, size_t size,
                                        iclforge_truehd_units_t** out_units) {
     if (data == nullptr || out_units == nullptr) {

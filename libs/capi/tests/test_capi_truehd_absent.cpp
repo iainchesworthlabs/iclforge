@@ -111,3 +111,11 @@ TEST_CASE("without ICLFORGE_BUILD_TRUEHD the scanned-stream calls are unsupporte
           ICLFORGE_ERROR_UNSUPPORTED);
     iclforge_truehd_scanned_stream_destroy(stream);
 }
+
+TEST_CASE("without ICLFORGE_BUILD_TRUEHD there is no TrueHD configuration box", "[capi][truehd]") {
+    const std::array<std::uint8_t, 16> bytes{};
+    iclforge_bytes_t* box = nullptr;
+    CHECK(iclforge_truehd_codec_config(bytes.data(), bytes.size(), &box) ==
+          ICLFORGE_ERROR_UNSUPPORTED);
+    CHECK(box == nullptr);
+}

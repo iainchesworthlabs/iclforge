@@ -1474,3 +1474,114 @@ TEST_CASE("the object and edit entry points answer a NULL", "[capi][truehd]") {
     CHECK(iclforge_truehd_decoded_object_state(nullptr, 0, 0).active == 0);
     CHECK(std::string_view(iclforge_truehd_channel_meaning_problem(0, nullptr)).empty());
 }
+
+TEST_CASE("TrueHD units go into each container that carries them, and into MAT bursts",
+          "[capi][truehd][containers]") {
+    const auto stream = fixture_bytes("truehd_m51_s24.thd");
+    Units units;
+    REQUIRE(iclforge_truehd_scan(stream.data(), stream.size(), &units.handle) == ICLFORGE_OK);
+    iclforge_truehd_stream_info_t info{};
+    REQUIRE(iclforge_truehd_probe(stream.data(), stream.size(), &info) == ICLFORGE_OK);
+    std::vector<const std::uint8_t*> pointers;
+    std::vector<std::size_t> sizes;
+    std::vector<std::uint8_t> whole;
+    for (std::size_t i = 0; i < iclforge_truehd_units_count(units.handle); ++i) {
+        pointers.push_back(stream.data() + iclforge_truehd_units_offset(units.handle, i));
+        sizes.push_back(iclforge_truehd_units_size(units.handle, i));
+        whole.insert(whole.end(), pointers.back(), pointers.back() + sizes.back());
+    }
+
+    iclforge_bytes_t* box = nullptr;
+    REQUIRE(iclforge_truehd_codec_config(stream.data(), stream.size(), &box) == ICLFORGE_OK);
+    REQUIRE(iclforge_bytes_size(box) == 10);
+    // format_info follows format_sync in the major sync, behind the unit's 4-byte header.
+    const auto* major = stream.data() + info.first_unit_offset + 4;
+    const auto* config = iclforge_bytes_data(box);
+    CHECK(std::equal(config, config + 4, major + 4));
+    CHECK(((config[4] << 8 | config[5]) >> 1) == info.peak_data_rate_field);
+    CHECK(std::all_of(config + 6, config + 10, [](std::uint8_t b) { return b == 0; }));
+
+    iclforge_container_track_t track;
+    iclforge_container_track_init(&track);
+    track.codec = ICLFORGE_CONTAINER_CODEC_TRUEHD;
+    track.sample_rate = info.sample_rate;
+    track.channels = info.channels[1];
+    track.samples_per_frame = static_cast<std::uint32_t>(info.samples_per_access_unit);
+    track.codec_config = config;
+    track.codec_config_size = 10;
+    // One byte for each unit, as the library finds them for a caller that has no list.
+    std::vector<std::uint8_t> keys;
+    for (std::size_t i = 0; i < pointers.size(); ++i) {
+        keys.push_back(sizes[i] >= 8 && pointers[i][4] == 0xF8 && pointers[i][5] == 0x72 ? 1 : 0);
+    }
+    CHECK(std::ranges::count(keys, 1) > 0);
+    CHECK(std::ranges::count(keys, 0) > 0);
+
+    for (const auto container :
+         {ICLFORGE_CONTAINER_MATROSKA, ICLFORGE_CONTAINER_MP4, ICLFORGE_CONTAINER_M2TS}) {
+        INFO("container " << static_cast<int>(container));
+        iclforge_bytes_t* file = nullptr;
+        REQUIRE(iclforge_mux(container, &track, nullptr, pointers.data(), sizes.data(),
+                             pointers.size(), nullptr, &file) == ICLFORGE_OK);
+        iclforge_bytes_t* keyed = nullptr;
+        REQUIRE(iclforge_mux(container, &track, nullptr, pointers.data(), sizes.data(),
+                             pointers.size(), keys.data(), &keyed) == ICLFORGE_OK);
+        REQUIRE(iclforge_bytes_size(file) == iclforge_bytes_size(keyed));
+        CHECK(std::equal(iclforge_bytes_data(file),
+                         iclforge_bytes_data(file) + iclforge_bytes_size(file),
+                         iclforge_bytes_data(keyed)));
+        iclforge_bytes_destroy(keyed);
+
+        iclforge_demuxed_t* demuxed = nullptr;
+        REQUIRE(iclforge_demux(container, iclforge_bytes_data(file), iclforge_bytes_size(file),
+                               nullptr, &demuxed, nullptr) == ICLFORGE_OK);
+        iclforge_container_track_info_t read{};
+        REQUIRE(iclforge_container_contents_track(iclforge_demuxed_contents(demuxed), &read) ==
+                ICLFORGE_OK);
+        CHECK(read.codec == ICLFORGE_CONTAINER_CODEC_TRUEHD);
+        std::vector<std::uint8_t> joined;
+        for (std::size_t i = 0; i < iclforge_demuxed_frame_count(demuxed); ++i) {
+            std::size_t size = 0;
+            const auto* frame = iclforge_demuxed_frame(demuxed, i, &size);
+            joined.insert(joined.end(), frame, frame + size);
+        }
+        CHECK(joined == whole);
+        iclforge_demuxed_destroy(demuxed);
+        iclforge_bytes_destroy(file);
+    }
+    iclforge_bytes_destroy(box);
+
+    // A disc's AC-3 core goes between the units, on the PID of the TrueHD stream.
+    iclforge_muxer_t* muxer = nullptr;
+    REQUIRE(iclforge_muxer_create(ICLFORGE_CONTAINER_M2TS, &track, nullptr, &muxer) ==
+            ICLFORGE_OK);
+    const std::vector<std::uint8_t> core(768, 0x0B);
+    CHECK(iclforge_muxer_push_core(muxer, core.data(), core.size()) == ICLFORGE_OK);
+    iclforge_bytes_t* piece = nullptr;
+    REQUIRE(iclforge_muxer_push(muxer, pointers[0], sizes[0], -1, &piece) == ICLFORGE_OK);
+    CHECK(iclforge_bytes_size(piece) >= 192 * (2 + core.size() / 184));
+    iclforge_bytes_destroy(piece);
+    iclforge_muxer_destroy(muxer);
+
+    iclforge_burst_packer_t* packer = nullptr;
+    REQUIRE(iclforge_burst_packer_create(ICLFORGE_BURST_TRUEHD, &packer) == ICLFORGE_OK);
+    std::vector<std::uint8_t> carrier;
+    for (std::size_t i = 0; i < pointers.size(); ++i) {
+        REQUIRE(iclforge_burst_packer_push(packer, pointers[i], sizes[i], &piece) == ICLFORGE_OK);
+        carrier.insert(carrier.end(), iclforge_bytes_data(piece),
+                       iclforge_bytes_data(piece) + iclforge_bytes_size(piece));
+        iclforge_bytes_destroy(piece);
+    }
+    REQUIRE(iclforge_burst_packer_finish(packer, &piece) == ICLFORGE_OK);
+    carrier.insert(carrier.end(), iclforge_bytes_data(piece),
+                   iclforge_bytes_data(piece) + iclforge_bytes_size(piece));
+    iclforge_bytes_destroy(piece);
+    iclforge_burst_packer_destroy(packer);
+    auto type = ICLFORGE_BURST_AC3;
+    REQUIRE(iclforge_burst_unwrap(carrier.data(), carrier.size(), &type, &piece) == ICLFORGE_OK);
+    CHECK(type == ICLFORGE_BURST_TRUEHD);
+    CHECK(std::vector<std::uint8_t>(iclforge_bytes_data(piece),
+                                    iclforge_bytes_data(piece) + iclforge_bytes_size(piece)) ==
+          whole);
+    iclforge_bytes_destroy(piece);
+}

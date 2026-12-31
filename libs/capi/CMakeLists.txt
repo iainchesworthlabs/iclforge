@@ -72,6 +72,11 @@
 # truehd_absent.cpp (which names no iclforge::truehd:: type) with it off. truehd.cpp is the decoder and
 # truehd_encoder.cpp the encoder; the one absent file answers both.
 #
+# The containers (libs/containers) are one library with parts that ICLFORGE_BUILD_MATROSKA, _MP4 and
+# _MPEGTS switch, and iclforge::containers_static is embedded for the ones that are on. containers.cpp
+# has every container function of iclforge.h and the IEC 61937 bursts, which are always built;
+# containers_<name>.cpp or containers_<name>_absent.cpp gives it each of the three.
+#
 # The lyrics reader (libs/lyrics, the iclforge_lyrics_* functions of iclforge.h) is COMPILED INTO
 # this library, not linked: iclforge::lyrics is an internal library that is never installed, so an
 # installed archive of this one cannot name it as a dependency, and its code is standard-library
@@ -93,12 +98,14 @@ set(_capi_lyrics_dir "${CMAKE_CURRENT_SOURCE_DIR}/../lyrics")
 set(_capi_sources
     src/atmos.cpp
     src/common.cpp
+    src/containers.cpp
     src/decoder.cpp
     src/eac3.cpp
     src/eac3_encoder.cpp
     src/encoder.cpp
     src/levels.cpp
     src/loudness.cpp
+    src/metadata_edit.cpp
     src/qc.cpp
     src/scan.cpp)
 set(_capi_lyrics FALSE)
@@ -109,7 +116,15 @@ if(ICLFORGE_HAS_STD_FILESYSTEM AND EXISTS "${_capi_lyrics_dir}/src/lyrics.cpp"
 else()
     list(APPEND _capi_sources src/lyrics_absent.cpp)
 endif()
-set(_capi_embeds iclforge::ac3_static)
+set(_capi_embeds iclforge::ac3_static iclforge::containers_static)
+foreach(_container IN ITEMS matroska mp4 mpegts)
+    string(TOUPPER "${_container}" _option)
+    if(ICLFORGE_BUILD_${_option})
+        list(APPEND _capi_sources src/containers_${_container}.cpp)
+    else()
+        list(APPEND _capi_sources src/containers_${_container}_absent.cpp)
+    endif()
+endforeach()
 if(ICLFORGE_BUILD_AC4)
     list(APPEND _capi_sources src/ac4.cpp src/ac4_encoder.cpp)
     list(APPEND _capi_embeds iclforge::ac4_static)

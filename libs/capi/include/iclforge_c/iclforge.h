@@ -57,8 +57,8 @@ typedef enum iclforge_status {
     ICLFORGE_ERROR_OUT_OF_MEMORY = 2,
     ICLFORGE_ERROR_INTERNAL =
         3, /* an exception crossed the C boundary; see docs/library/c-api.md */
-    /* A call this library was not built to answer - a codec this build left
-     * out (ICLFORGE_BUILD_AC4 or ICLFORGE_BUILD_TRUEHD off), not a bad argument or a bad stream. Every
+    /* A call this library was not built to answer - a codec or a container this
+     * build left out (ICLFORGE_BUILD_AC4 off, for example), not a bad argument or a bad stream. Every
      * fallible entry point of that codec's section returns it, including
      * *_create() (the created-object out-parameter is left NULL); a function
      * that returns something else directly returns a NULL pointer, 0, or a
@@ -83,6 +83,16 @@ typedef enum iclforge_status {
     ICLFORGE_ERROR_DECODE_RESERVED_VALUE = 33,
     ICLFORGE_ERROR_DECODE_UNSUPPORTED = 34,
     ICLFORGE_ERROR_DECODE_INVALID_STREAM = 35,
+
+    /* iclforge::ac3::io::EditError - iclforge_metadata_*() and iclforge_read_frame_metadata(). */
+    ICLFORGE_ERROR_EDIT_BAD_SYNC_WORD = 40,
+    ICLFORGE_ERROR_EDIT_TRUNCATED = 41,
+    ICLFORGE_ERROR_EDIT_UNSUPPORTED_BSID = 42,
+    ICLFORGE_ERROR_EDIT_RESERVED_VALUE = 43,
+    ICLFORGE_ERROR_EDIT_FIELD_ABSENT = 44, /* no syncframe carries the field, or can */
+    ICLFORGE_ERROR_EDIT_OUT_OF_RANGE = 45,
+    ICLFORGE_ERROR_EDIT_CANNOT_INSERT = 46, /* a frame cannot take the field */
+    ICLFORGE_ERROR_EDIT_NO_SPARE_BITS = 47, /* an AC-3 frame has too little padding for it */
 
     /* iclforge::ac3::io::ScanError — iclforge_scan() only; split_frames()/split_access_units()/
      * stream_bsid() stay on iclforge::ac3::DecodeError above, since iclforge::ac3::io::scan() is
@@ -136,7 +146,38 @@ typedef enum iclforge_status {
     ICLFORGE_ERROR_TRUEHD_ENCODE_UNSUPPORTED = 122,
     ICLFORGE_ERROR_TRUEHD_ENCODE_RATE_EXCEEDED = 123,
     ICLFORGE_ERROR_TRUEHD_ENCODE_VERIFY_FAILED = 124,
-    ICLFORGE_ERROR_TRUEHD_ENCODE_INTERNAL = 125
+    ICLFORGE_ERROR_TRUEHD_ENCODE_INTERNAL = 125,
+
+    /* iclforge_mux() and iclforge_muxer_*(). */
+    ICLFORGE_ERROR_MUX_NO_FRAMES = 140,
+    ICLFORGE_ERROR_MUX_INVALID_TRACK = 141, /* or a codec that the container cannot carry */
+    ICLFORGE_ERROR_MUX_INVALID_OPTIONS = 142,
+    ICLFORGE_ERROR_MUX_FRAME_TOO_LARGE = 143,
+    ICLFORGE_ERROR_MUX_FILE_TOO_LARGE = 144,
+    ICLFORGE_ERROR_MUX_NO_CORE = 145, /* iclforge_muxer_push_core() on another stream */
+
+    /* iclforge_demux() and iclforge_demuxer_*(). */
+    ICLFORGE_ERROR_DEMUX_WRONG_FORMAT = 150, /* not a file of this container */
+    ICLFORGE_ERROR_DEMUX_TRUNCATED = 151,    /* the file ends before its audio track */
+    ICLFORGE_ERROR_DEMUX_MALFORMED = 152,
+    ICLFORGE_ERROR_DEMUX_NO_AUDIO = 153, /* no audio track that can be read */
+    ICLFORGE_ERROR_DEMUX_LIMIT_EXCEEDED = 154,
+    ICLFORGE_ERROR_DEMUX_INDEX_AT_END = 155, /* iclforge_demuxer_*(): use iclforge_demux() */
+    ICLFORGE_ERROR_DEMUX_ENCRYPTED = 156,    /* the track is encrypted, and no key was given */
+    ICLFORGE_ERROR_DEMUX_MISSING_KEY = 157,  /* there is no key for its key ID */
+    ICLFORGE_ERROR_DEMUX_WRONG_KEY = 158,
+    ICLFORGE_ERROR_DEMUX_UNSUPPORTED_ENCRYPTION = 159,
+    ICLFORGE_ERROR_DEMUX_UNSUPPORTED_COMPRESSION = 160,
+    ICLFORGE_ERROR_DEMUX_BAD_KEYS = 161, /* iclforge_demux_options_t::keys is not a key file */
+
+    /* iclforge_burst_*(). */
+    ICLFORGE_ERROR_BURST_NOT_A_FRAME = 170,
+    ICLFORGE_ERROR_BURST_FRAME_TOO_LARGE = 171,
+    ICLFORGE_ERROR_BURST_UNSUPPORTED_RATE = 172,
+    ICLFORGE_ERROR_BURST_RATE_CHANGED = 173,
+    ICLFORGE_ERROR_BURST_NO_SYNC = 174,
+    ICLFORGE_ERROR_BURST_TRUNCATED = 175,
+    ICLFORGE_ERROR_BURST_INVALID = 176
 } iclforge_status_t;
 
 /* A short, static, human-readable description of `status` — e.g. for a log
@@ -3485,6 +3526,469 @@ ICLFORGE_C_EXPORT iclforge_status_t iclforge_truehd_edit_channel_meaning(
  * its range, or "" when all of them fit. A static string. */
 ICLFORGE_C_EXPORT const char* iclforge_truehd_channel_meaning_problem(
     uint32_t fields, const iclforge_truehd_channel_meaning_t* values);
+
+/* --- containers (iclforge::containers) ------------------------------------------------ *
+ *
+ * Matroska, MP4 and MPEG-2 transport stream files, with one audio track of coded frames, and IEC
+ * 61937 bursts. A frame is one access unit and is not read or changed: AC-3 and E-AC-3 units come
+ * from iclforge_scan() or the encoders, AC-4 in an MP4 is the raw frame
+ * (iclforge_ac4_encoded_frame_data()) and in a transport stream the sync frame
+ * (iclforge_ac4_sync_frame()), and TrueHD units come from iclforge_truehd_scan() or its encoder.
+ *
+ * Each of the three containers is optional in a build of this library, and a call for one that is
+ * not in it returns ICLFORGE_ERROR_UNSUPPORTED. HLS and DASH manifests, IAMF, and reading a file
+ * through a callback stay in C++. */
+
+typedef enum iclforge_container {
+    ICLFORGE_CONTAINER_MATROSKA = 0,
+    ICLFORGE_CONTAINER_MP4 = 1, /* a whole file, with its sample table */
+    /* An initialization segment and media segments (CMAF). A reader takes both forms as either. */
+    ICLFORGE_CONTAINER_FRAGMENTED_MP4 = 2,
+    ICLFORGE_CONTAINER_MPEGTS = 3,
+    /* Blu-ray's 192-byte packets. A reader finds the packet size and takes both forms as either. */
+    ICLFORGE_CONTAINER_M2TS = 4
+} iclforge_container_t;
+
+typedef enum iclforge_container_codec {
+    ICLFORGE_CONTAINER_CODEC_AC3 = 0,
+    ICLFORGE_CONTAINER_CODEC_EAC3 = 1,
+    ICLFORGE_CONTAINER_CODEC_AC4 = 2, /* no Matroska: it has no identifier for AC-4 */
+    ICLFORGE_CONTAINER_CODEC_TRUEHD = 3,
+    ICLFORGE_CONTAINER_CODEC_MLP = 4, /* Matroska only */
+    ICLFORGE_CONTAINER_CODEC_OTHER = 5
+} iclforge_container_codec_t;
+
+/* The track to write. The pointers are read during the call that takes the structure. */
+typedef struct iclforge_container_track {
+    iclforge_container_codec_t codec;
+    /* Matroska only: the CodecID to write in place of the codec's own, which
+     * ICLFORGE_CONTAINER_CODEC_OTHER needs. NULL for none. */
+    const char* codec_id;
+    uint32_t sample_rate;
+    int channels;
+    uint32_t samples_per_frame;
+    /* MP4 only: the units of a second that samples_per_frame counts in. 0 is the sample rate. An
+     * AC-4 stream takes both from iclforge_ac4_media_timing(). */
+    uint32_t timescale;
+    uint32_t bit_depth;   /* Matroska only; 0 writes none */
+    const char* language; /* ISO 639-2; NULL is "und". Not written to a transport stream. */
+    /* MP4 only, and needed there: the payload of the codec's configuration box. See
+     * iclforge_scanned_stream_codec_config(), iclforge_ac4_build_dac4() and
+     * iclforge_truehd_codec_config(). */
+    const uint8_t* codec_config;
+    size_t codec_config_size;
+} iclforge_container_track_t;
+
+/* E-AC-3, 48 kHz, 2 channels, 1536 samples a frame. */
+ICLFORGE_C_EXPORT void iclforge_container_track_init(iclforge_container_track_t* track);
+
+/* Which registry a transport stream names its codec by. iclforge::containers::mpegts's
+ * BroadcastProfile, same ordinals. */
+typedef enum iclforge_ts_profile {
+    ICLFORGE_TS_PROFILE_DVB = 0,   /* AC-3, E-AC-3 and AC-4 */
+    ICLFORGE_TS_PROFILE_ATSC = 1,  /* AC-3 and E-AC-3 */
+    ICLFORGE_TS_PROFILE_BLURAY = 2 /* AC-3, E-AC-3 and TrueHD */
+} iclforge_ts_profile_t;
+
+/* An independent substream 1 to 3 beside the main programme. Mirrors
+ * iclforge::containers::mpegts::SubstreamService. */
+typedef struct iclforge_ts_substream_service {
+    int present;
+    int bsmod;
+    int bsmod_present;
+    int acmod;
+    int lfe;
+    int dsurmod;
+    int mix_metadata;       /* DVB only */
+    int substream_priority; /* ATSC only */
+} iclforge_ts_substream_service_t;
+
+/* What the AC-3 or E-AC-3 descriptor of a transport stream says of the service: values of the bit
+ * stream, and what an operator decides (full_service and those after it). Mirrors
+ * iclforge::containers::mpegts::ServiceInfo. */
+typedef struct iclforge_ts_service {
+    int bsmod;
+    int bsmod_present;
+    int acmod;
+    int lfe;
+    int channels;
+    int bsid;
+    int dsurmod;
+    int bit_rate_code;    /* AC-3 only: the index of the bit rate in A/52 Table 5.18 */
+    int sample_rate_code; /* fscod */
+    int mix_metadata;     /* E-AC-3 only */
+    int independent_substreams; /* bit n: independent substream n is in the stream */
+    iclforge_ts_substream_service_t associated_substreams[3]; /* substreams 1, 2 and 3 */
+    int full_service;                                         /* 0 or 1; -1 derives it from bsmod */
+    int mainid;                                               /* 0 to 7; -1 writes none */
+    int priority; /* ATSC, with a mainid: 1 primary, 2 other, 3 not specified */
+    int asvc;     /* 0 to 255, for an associated service; -1 writes none */
+} iclforge_ts_service_t;
+
+/* A complete main service in stereo. */
+ICLFORGE_C_EXPORT void iclforge_ts_service_init(iclforge_ts_service_t* service);
+
+/* iclforge_ts_service_init(), then the values that a scan read from an AC-3 or E-AC-3 stream. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_ts_service_from_scan(
+    const iclforge_scanned_stream_t* stream, iclforge_ts_service_t* service);
+
+typedef struct iclforge_mux_options {
+    /* Matroska and MP4: the program named as the writer. NULL is "iclforge". */
+    const char* writing_app;
+    /* Matroska: the length of a cluster in milliseconds. */
+    uint32_t cluster_ms;
+    /* MP4, the whole file only: an edit list that plays `edit_duration` from `edit_start`, both in
+     * the units of the track's timescale. It leaves out an encoder's delay and padding. */
+    int has_edit;
+    uint64_t edit_start;
+    uint64_t edit_duration;
+    /* Fragmented MP4: the frames in a segment. A segment starts with a keyframe, so this is the
+     * least that one holds. */
+    uint32_t frames_per_fragment;
+    /* Fragmented MP4: the 'ceao' brand of ETSI TS 103 420, for E-AC-3 with Atmos objects. */
+    int object_audio_brand;
+    /* Fragmented MP4: more compatible brands of four characters, with commas between them. NULL for
+     * none. */
+    const char* brands;
+    /* Transport streams. */
+    iclforge_ts_profile_t ts_profile;
+    uint16_t ts_program_number;
+    uint16_t ts_transport_stream_id;
+    uint16_t ts_pmt_pid;
+    uint16_t ts_audio_pid;
+    uint32_t ts_psi_repeat;               /* the units between two programme maps; 0 is each 100 ms */
+    const iclforge_ts_service_t* service; /* NULL is iclforge_ts_service_init()'s */
+} iclforge_mux_options_t;
+
+/* The defaults for one container. ICLFORGE_CONTAINER_M2TS has the Blu-ray profile and PIDs. */
+ICLFORGE_C_EXPORT void iclforge_mux_options_init(iclforge_mux_options_t* options,
+                                                 iclforge_container_t container);
+
+/* Writes `frame_count` frames to one file. `options` may be NULL for the defaults.
+ *
+ * `key_frames` has one byte for each frame, nonzero where a decoder can start. With NULL, each
+ * TrueHD or MLP unit that has a major sync is a keyframe, and each frame of another codec. That is
+ * right for AC-3 and E-AC-3. An AC-4 stream with frames that are not I-frames needs the array.
+ *
+ * A fragmented MP4 is the initialization segment and then each media segment. The errors are
+ * ICLFORGE_ERROR_MUX_*. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_mux(
+    iclforge_container_t container, const iclforge_container_track_t* track,
+    const iclforge_mux_options_t* options, const uint8_t* const* frames, const size_t* frame_sizes,
+    size_t frame_count, const uint8_t* key_frames, iclforge_bytes_t** out_file);
+
+/* A writer that takes the frames one at a time and holds a second of them or less. Its bytes, in
+ * order, are a playable file. ICLFORGE_CONTAINER_MP4 needs all the frames for its table, and is
+ * ICLFORGE_ERROR_MUX_INVALID_OPTIONS here; use ICLFORGE_CONTAINER_FRAGMENTED_MP4. A writer must be
+ * used by one thread at a time. */
+typedef struct iclforge_muxer iclforge_muxer_t;
+
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_muxer_create(
+    iclforge_container_t container, const iclforge_container_track_t* track,
+    const iclforge_mux_options_t* options, iclforge_muxer_t** out_muxer);
+ICLFORGE_C_EXPORT void iclforge_muxer_destroy(iclforge_muxer_t* muxer);
+
+/* The bytes to write before any others: Matroska's header, or the initialization segment of a
+ * fragmented MP4. Empty for a transport stream. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_muxer_header(const iclforge_muxer_t* muxer,
+                                                          iclforge_bytes_t** out_bytes);
+
+/* Adds a frame and returns the bytes that are now complete: a cluster, a media segment or some
+ * packets. They are often empty. `key_frame` is 0, 1, or -1 for what iclforge_mux() does with no
+ * `key_frames`. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_muxer_push(iclforge_muxer_t* muxer,
+                                                        const uint8_t* frame, size_t frame_size,
+                                                        int key_frame,
+                                                        iclforge_bytes_t** out_bytes);
+
+/* ICLFORGE_CONTAINER_M2TS with TrueHD only: a frame of the AC-3 core that a disc carries beside it,
+ * 1536 samples at 48 kHz. Push each one before the TrueHD unit that plays when it starts. Others
+ * return ICLFORGE_ERROR_MUX_NO_CORE. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_muxer_push_core(iclforge_muxer_t* muxer,
+                                                             const uint8_t* frame,
+                                                             size_t frame_size);
+
+/* The bytes that end the file. Call it once, after the last frame. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_muxer_finish(iclforge_muxer_t* muxer,
+                                                          iclforge_bytes_t** out_bytes);
+
+/* The configuration box payload ('dac3' or 'dec3') of a scanned stream, for
+ * iclforge_container_track_t::codec_config. It has the Atmos extension when the stream has
+ * objects. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_scanned_stream_codec_config(
+    const iclforge_scanned_stream_t* stream, iclforge_bytes_t** out_payload);
+
+/* The same for TrueHD ('dmlp'), from the first major sync in `data`. The error is that of
+ * iclforge_truehd_probe(). MLP has no MP4 form: ICLFORGE_ERROR_TRUEHD_UNSUPPORTED. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_truehd_codec_config(const uint8_t* data, size_t size,
+                                                                 iclforge_bytes_t** out_payload);
+
+/* --- reading --- */
+
+typedef struct iclforge_demux_options {
+    /* The track to read: a Matroska track number, an MP4 track ID or the PID of a transport stream.
+     * 0 takes the first audio track of a codec that `codecs` permits. */
+    uint64_t track;
+    /* Which codecs track 0 can take: bit n for the iclforge_container_codec_t with that value. MLP
+     * goes with TrueHD. 0 is all of them. */
+    uint32_t codecs;
+    /* Transport streams: the programme. 0 is the first one with a stream that can be read. */
+    uint16_t program_number;
+    /* The keys for encrypted tracks, as the text of a key file (docs/library/muxing-and-sinks.md).
+     * NULL for none. Read during the call that takes the structure. */
+    const char* keys;
+    size_t keys_size;
+} iclforge_demux_options_t;
+
+/* All zero, which is the first readable track and no keys. */
+ICLFORGE_C_EXPORT void iclforge_demux_options_init(iclforge_demux_options_t* options);
+
+/* What a file says of its audio track and of the others. The object belongs to the reader that gave
+ * it. */
+typedef struct iclforge_container_contents iclforge_container_contents_t;
+
+typedef struct iclforge_container_track_info {
+    iclforge_container_codec_t codec;
+    uint64_t track;       /* as iclforge_demux_options_t::track */
+    uint32_t sample_rate; /* 0 in a transport stream, which does not say, as the next */
+    int channels;
+    uint32_t timescale;       /* MP4 only */
+    uint32_t movie_timescale; /* MP4 only: the units of an edit's duration */
+    int encrypted;            /* the track was encrypted, and its frames are decrypted */
+    /* Transport streams only. */
+    uint16_t program_number;
+    uint16_t pmt_pid;
+    int stream_type;
+    int packet_size; /* 188, 192 or 204 */
+    /* A later programme map replaced the stream with one of another codec or another language, and
+     * the payloads stop there. */
+    int codec_changed;
+    int language_changed;
+} iclforge_container_track_info_t;
+
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_container_contents_track(
+    const iclforge_container_contents_t* contents, iclforge_container_track_info_t* info);
+/* The codec as the file names it ("A_EAC3", "ec-3"), "" in a transport stream; and the language,
+ * "" when a transport stream has none. Both live as long as `contents`. */
+ICLFORGE_C_EXPORT const char* iclforge_container_contents_codec_id(
+    const iclforge_container_contents_t* contents);
+ICLFORGE_C_EXPORT const char* iclforge_container_contents_language(
+    const iclforge_container_contents_t* contents);
+/* MP4: the payload of the codec's configuration box, as stored. NULL and 0 when there is none. */
+ICLFORGE_C_EXPORT const uint8_t* iclforge_container_contents_codec_config(
+    const iclforge_container_contents_t* contents, size_t* out_size);
+
+/* One entry of an MP4 track's edit list. */
+typedef struct iclforge_container_edit {
+    uint64_t duration;  /* in the movie's timescale */
+    int64_t media_time; /* in the track's timescale; -1 plays nothing */
+    double media_rate;
+} iclforge_container_edit_t;
+
+ICLFORGE_C_EXPORT size_t iclforge_container_contents_edit_count(
+    const iclforge_container_contents_t* contents);
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_container_contents_edit(
+    const iclforge_container_contents_t* contents, size_t index, iclforge_container_edit_t* edit);
+
+/* The service that a transport stream's AC-3 or E-AC-3 descriptor states. Returns 1, or 0 with
+ * `service` untouched when there is no descriptor. A descriptor does not hold the exact acmod,
+ * channels, lfe and dsurmod: iclforge_scan() reads those from the stream. */
+ICLFORGE_C_EXPORT int iclforge_container_contents_service(
+    const iclforge_container_contents_t* contents, iclforge_ts_service_t* service);
+
+typedef enum iclforge_container_track_kind {
+    ICLFORGE_CONTAINER_TRACK_AUDIO = 0,
+    ICLFORGE_CONTAINER_TRACK_VIDEO = 1,
+    ICLFORGE_CONTAINER_TRACK_TEXT = 2,
+    ICLFORGE_CONTAINER_TRACK_OTHER = 3
+} iclforge_container_track_kind_t;
+
+/* A track that was not read, 64 at most. Of a transport stream, only the ones that can be. */
+typedef struct iclforge_container_other_track {
+    uint64_t track;
+    iclforge_container_track_kind_t kind;
+    iclforge_container_codec_t codec;
+    int encrypted;
+} iclforge_container_other_track_t;
+
+ICLFORGE_C_EXPORT size_t iclforge_container_contents_other_count(
+    const iclforge_container_contents_t* contents);
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_container_contents_other(
+    const iclforge_container_contents_t* contents, size_t index,
+    iclforge_container_other_track_t* other);
+ICLFORGE_C_EXPORT const char* iclforge_container_contents_other_codec_id(
+    const iclforge_container_contents_t* contents, size_t index);
+ICLFORGE_C_EXPORT const char* iclforge_container_contents_other_language(
+    const iclforge_container_contents_t* contents, size_t index);
+
+/* A file read in one call. */
+typedef struct iclforge_demuxed iclforge_demuxed_t;
+
+/* Reads the frames of one track. They point into `file` where they can, so `file` must live as long
+ * as the result. `options` may be NULL. `out_detail` may be NULL: on an error of
+ * ICLFORGE_ERROR_DEMUX_* it gets a sentence, which names the track, the scheme and the key ID for
+ * one that is encrypted.
+ *
+ * A Matroska or MP4 frame is one access unit. A transport stream gives the payloads of its PES
+ * packets, which can hold a part of a unit or several: put them together in order, and split the
+ * result with iclforge_scan() or iclforge_truehd_scan(). A Matroska file or a transport stream that
+ * stops in the middle gives the frames before the cut. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_demux(iclforge_container_t container,
+                                                   const uint8_t* file, size_t file_size,
+                                                   const iclforge_demux_options_t* options,
+                                                   iclforge_demuxed_t** out_demuxed,
+                                                   iclforge_bytes_t** out_detail);
+ICLFORGE_C_EXPORT void iclforge_demuxed_destroy(iclforge_demuxed_t* demuxed);
+ICLFORGE_C_EXPORT size_t iclforge_demuxed_frame_count(const iclforge_demuxed_t* demuxed);
+/* Frame `index` and its size; NULL and 0 for an index out of range. */
+ICLFORGE_C_EXPORT const uint8_t* iclforge_demuxed_frame(const iclforge_demuxed_t* demuxed,
+                                                        size_t index, size_t* out_size);
+ICLFORGE_C_EXPORT const iclforge_container_contents_t* iclforge_demuxed_contents(
+    const iclforge_demuxed_t* demuxed);
+
+/* A reader that takes the file in pieces of any size and does not hold it. An MP4 with its index at
+ * the end is ICLFORGE_ERROR_DEMUX_INDEX_AT_END here, and iclforge_demux() reads it. Of the
+ * other tracks of an MP4, this reader lists the encrypted ones alone. A reader must be used by one
+ * thread at a time. */
+typedef struct iclforge_demuxer iclforge_demuxer_t;
+
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_demuxer_create(iclforge_container_t container,
+                                                            const iclforge_demux_options_t* options,
+                                                            iclforge_demuxer_t** out_demuxer);
+ICLFORGE_C_EXPORT void iclforge_demuxer_destroy(iclforge_demuxer_t* demuxer);
+
+/* Reads the next piece. The frames that are now complete replace those of the call before. On an
+ * error they are the ones before the fault. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_demuxer_push(iclforge_demuxer_t* demuxer,
+                                                          const uint8_t* data, size_t size);
+/* Call it once, at the end of the file. It can complete a last payload of a transport stream. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_demuxer_finish(iclforge_demuxer_t* demuxer);
+
+/* The frames of the last push or finish; they live until the next. */
+ICLFORGE_C_EXPORT size_t iclforge_demuxer_frame_count(const iclforge_demuxer_t* demuxer);
+ICLFORGE_C_EXPORT const uint8_t* iclforge_demuxer_frame(const iclforge_demuxer_t* demuxer,
+                                                        size_t index, size_t* out_size);
+/* NULL until the file has said what the track is. The next push or finish can change it. */
+ICLFORGE_C_EXPORT const iclforge_container_contents_t* iclforge_demuxer_contents(
+    const iclforge_demuxer_t* demuxer);
+/* The sentence for the last error, as iclforge_demux()'s `out_detail`; "" when there is none. It
+ * lives until the next call. */
+ICLFORGE_C_EXPORT const char* iclforge_demuxer_detail(const iclforge_demuxer_t* demuxer);
+
+/* --- IEC 61937 bursts --- */
+
+/* The coded stream in the shape of 16-bit stereo PCM, for S/PDIF or HDMI. The values are the data
+ * types of IEC 61937. */
+typedef enum iclforge_burst_type {
+    ICLFORGE_BURST_AC3 = 0x01,       /* one syncframe a burst, at the sample rate */
+    ICLFORGE_BURST_EAC3 = 0x15,      /* 1536 samples a burst, at 4 times the sample rate */
+    ICLFORGE_BURST_TRUEHD = 0x16,    /* MAT frames of 24 access units, at 8 channels of 192 kHz */
+    ICLFORGE_BURST_AC4 = 0x18,       /* one sync frame a burst */
+    ICLFORGE_BURST_AC4_HBR4 = 0x38,  /* ... at 4 times the rate */
+    ICLFORGE_BURST_AC4_HBR16 = 0x58, /* ... at 16 times the rate */
+    ICLFORGE_BURST_AC4_LD = 0x78     /* ... low delay, at 48 kHz only */
+} iclforge_burst_type_t;
+
+typedef struct iclforge_burst_packer iclforge_burst_packer_t;
+
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_burst_packer_create(
+    iclforge_burst_type_t type, iclforge_burst_packer_t** out_packer);
+ICLFORGE_C_EXPORT void iclforge_burst_packer_destroy(iclforge_burst_packer_t* packer);
+
+/* Adds one access unit, in the form its burst type names, and returns the bursts that are now
+ * complete: little-endian 16-bit words. They are empty while E-AC-3 or TrueHD collects units. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_burst_packer_push(iclforge_burst_packer_t* packer,
+                                                               const uint8_t* unit,
+                                                               size_t unit_size,
+                                                               iclforge_bytes_t** out_bytes);
+/* Ends a TrueHD stream: the last MAT frame, with padding for the units that it lacks. Empty for
+ * the other types, whose last incomplete burst is dropped. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_burst_packer_finish(iclforge_burst_packer_t* packer,
+                                                                 iclforge_bytes_t** out_bytes);
+
+/* The coded stream back out of a whole carrier, in either byte order. `out_type` may be NULL. An
+ * AC-4 stream is ICLFORGE_BURST_AC4 or the type of its last burst. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_burst_unwrap(const uint8_t* carrier,
+                                                          size_t carrier_size,
+                                                          iclforge_burst_type_t* out_type,
+                                                          iclforge_bytes_t** out_stream);
+
+/* --- metadata of a finished AC-3 or E-AC-3 stream (iclforge::ac3::io) ------------------- *
+ *
+ * These change the metadata of a coded stream and make its CRCs again. The audio does not change,
+ * so a decoder gives the same samples, apart from what the metadata makes it do. */
+
+/* The fields to change: a value counts when its `has_` field is nonzero. All zero changes
+ * nothing. */
+typedef struct iclforge_metadata_edit {
+    int has_dialnorm;
+    int dialnorm; /* 1 to 31 */
+    int has_dialnorm2;
+    int dialnorm2; /* 1 to 31; dual mono only */
+    int has_compr;
+    int compr; /* 0 to 255: the heavy compression word of A/52 section 7.7.2 */
+    int has_compr2;
+    int compr2; /* 0 to 255; dual mono only */
+    int has_bsmod;
+    int bsmod; /* 0 to 7 */
+    int has_dsurmod;
+    int dsurmod; /* 0 to 3; stereo only */
+} iclforge_metadata_edit_t;
+
+typedef struct iclforge_metadata_edit_summary {
+    size_t syncframes;  /* read */
+    size_t changed;     /* syncframes with other bytes than before */
+    size_t grown;       /* syncframes that got longer; iclforge_metadata_insert_stream() only */
+    size_t added_bytes; /* the bytes that the stream is longer by */
+} iclforge_metadata_edit_summary_t;
+
+/* Writes the fields of `edit` in place, in each syncframe that carries them. A field that no
+ * syncframe carries is ICLFORGE_ERROR_EDIT_FIELD_ABSENT. On an error, nothing is changed.
+ * `summary` may be NULL. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_metadata_edit_stream(
+    uint8_t* stream, size_t size, const iclforge_metadata_edit_t* edit,
+    iclforge_metadata_edit_summary_t* summary);
+
+/* The same for a stream that does not carry a field yet: the field is added, and the result is a
+ * new stream. An E-AC-3 syncframe grows for it. An AC-3 syncframe has a fixed size, so the field
+ * uses its padding. When a frame has too little, the call fails with
+ * ICLFORGE_ERROR_EDIT_NO_SPARE_BITS. With `next_ac3_bit_rate` nonzero, each AC-3 frame gets the
+ * next higher bit rate instead, and the added room is padding. `summary` may be NULL. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_metadata_insert_stream(
+    const uint8_t* stream, size_t size, const iclforge_metadata_edit_t* edit, int next_ac3_bit_rate,
+    iclforge_bytes_t** out_stream, iclforge_metadata_edit_summary_t* summary);
+
+/* The metadata of one syncframe. A value counts when its `has_` field is nonzero: the others are
+ * not in the frame. */
+typedef struct iclforge_frame_metadata {
+    int is_eac3;
+    int bsid;
+    size_t bytes; /* the syncframe, from its own size field */
+    iclforge_sample_rate_t sample_rate;
+    int stream_type;  /* E-AC-3's strmtyp; 0 for AC-3 */
+    int substream_id; /* 0 for AC-3 */
+    int blocks;       /* audio blocks: 1, 2, 3 or 6 */
+    iclforge_acmod_t acmod;
+    int lfe;
+    iclforge_metadata_edit_t fields; /* the fields that an edit can change; dialnorm always is */
+    /* AC-3 only. */
+    int has_centre_mix_level;
+    iclforge_centre_mix_level_t centre_mix_level;
+    int has_surround_mix_level;
+    iclforge_surround_mix_level_t surround_mix_level;
+    /* E-AC-3 only: the codes of the mixing metadata as they are in the frame (A/52 Table E1.2), or
+     * -1 for one that is not there. */
+    int dmixmod;
+    int ltrtcmixlev;
+    int lorocmixlev;
+    int ltrtsurmixlev;
+    int lorosurmixlev;
+    int lfemixlevcod;
+} iclforge_frame_metadata_t;
+
+/* Reads the syncframe at the start of `frame`, which may hold more. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_read_frame_metadata(
+    const uint8_t* frame, size_t size, iclforge_frame_metadata_t* metadata);
 
 
 #ifdef __cplusplus

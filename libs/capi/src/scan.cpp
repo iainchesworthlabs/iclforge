@@ -1,6 +1,8 @@
 #include <memory>
 #include <span>
 
+#include "iclforge/ac3/io/dec3.hpp"
+
 #include "internal.hpp"
 
 using iclforge_c::guard;
@@ -336,6 +338,19 @@ int iclforge_scanned_stream_uniform_access_unit_samples(const iclforge_scanned_s
     }
     if (out_samples != nullptr) *out_samples = *samples;
     return 1;
+}
+
+iclforge_status_t iclforge_scanned_stream_codec_config(const iclforge_scanned_stream_t* stream,
+                                                       iclforge_bytes_t** out_payload) {
+    if (stream == nullptr || out_payload == nullptr) {
+        return ICLFORGE_ERROR_INVALID_ARGUMENT;
+    }
+    return guard([&]() -> iclforge_status_t {
+        *out_payload = std::make_unique<iclforge_bytes>(iclforge_bytes{
+                                    .data = iclforge::ac3::io::build_codec_config_box(stream->data)})
+                           .release();
+        return ICLFORGE_OK;
+    });
 }
 
 }  // extern "C"

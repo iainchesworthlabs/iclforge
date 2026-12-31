@@ -28,6 +28,10 @@ iclforge_status_t iclforge_truehd_probe(const uint8_t*, size_t, iclforge_truehd_
     return ICLFORGE_ERROR_UNSUPPORTED;
 }
 
+iclforge_status_t iclforge_truehd_codec_config(const uint8_t*, size_t, iclforge_bytes_t**) {
+    return ICLFORGE_ERROR_UNSUPPORTED;
+}
+
 iclforge_status_t iclforge_truehd_scan(const uint8_t*, size_t, iclforge_truehd_units_t**) {
     return ICLFORGE_ERROR_UNSUPPORTED;
 }
