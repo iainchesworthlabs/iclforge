@@ -151,6 +151,7 @@ last two columns show the results in emulation and on real hardware:
 | Target | What runs there | Under emulation | Real hardware |
 |---|---|:---:|:---:|
 | Windows x64 | Library, `forge`, `forge-gui`, Hearth, Crucible | — | ✅¹ |
+| Windows arm64 | Library, `forge`, `forge-gui`, Hearth, Crucible. CI starts them, but there is no test with sound | — | — |
 | Linux x64 / arm64 | Library, `forge`, `forge-gui`, Hearth, Crucible | — | ✅² |
 | Raspberry Pi 4B | Everything Linux arm64 runs | — | ✅³ |
 | macOS arm64 / Intel | Library, `forge`, `forge-gui`, Hearth. Crucible only compiles | — | ✗⁴ |
