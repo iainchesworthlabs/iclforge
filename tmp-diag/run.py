@@ -1,4 +1,5 @@
-import subprocess, re, os, glob, sys
+import subprocess, re, os, glob, sys, platform
+print('PROCESSOR', platform.processor(), os.environ.get('VCToolsVersion'), flush=True)
 B = 'build/config-windows-msvc'
 T = subprocess.run(['ninja','-C',B,'-t','targets','all'],capture_output=True,text=True).stdout
 exe = re.search(r'^(\S*iclforge-app-media-tests\.exe):', T, re.M).group(1)
@@ -38,9 +39,7 @@ for k in comp:
 for k in comp:
     build(k,'/d2SSAOptimizer-'); link(); run(f'{k} without the SSA optimizer'); build(k,'')
 for k in comp: build(k,'/Z7')
-link('/DEBUG /OPT:REF /OPT:ICF'); run('with symbols')
-cdb = r'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-r = subprocess.run([os.path.abspath(os.path.join(B,exe)),test,'-s'],cwd=work,capture_output=True,text=True,errors='replace'); print(r.stdout[-2500:]); print('cdb', os.path.exists(cdb))
-if os.path.exists(cdb):
-    r = subprocess.run([cdb,'-g','-G','-c','.exr -1;.lastevent;.ecxr;kn 40;r;q',os.path.abspath(os.path.join(B,exe)),test],cwd=work,capture_output=True,text=True,errors='replace',timeout=300)
-    print(r.stdout[-9000:])
+mapfile=os.path.abspath('diag.map'); link('/DEBUG /OPT:REF /OPT:ICF /MAP:'+mapfile); run('with symbols')
+sys.stdout.flush()
+sys.path.insert(0,os.path.dirname(__file__)); import stacktrace
+stacktrace.trace(f'"{os.path.abspath(os.path.join(B,exe))}" "{test}"', work, mapfile)
