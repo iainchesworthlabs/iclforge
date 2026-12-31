@@ -14,7 +14,7 @@
 | TrueHD IEC 61937 (MAT) | Public API: `MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream` | `spdif` to a WAV or raw bursts and `unspdif` back; `play` to an output that opens the eight-channel link, with no recorded receiver test | No | Pinned mode makes the bursts, and the MAT link of the audio library sends them. There is no recorded receiver test. | Desktop: to a receiver through ALSA and PipeWire; other outputs have no recorded receiver test |
 | Atmos/JOC object encode | Public API | File and live | File and live | Placed applications | No |
 | Atmos/JOC object decode | Public API | Inspect and spatial play | Inspect and monitor | No | Desktop and ESP32 |
-| AC-4 content signing | Public API (C++): `iclforge::ac4` content signature, with the operator's own key and certificate chain | `ac4-sign` and `ac4-verify`; `sign-content` on `ac4-encode` and `atmos-encode`, `verify-content` and `check-content` on `decode` | No | No | No |
+| AC-4 content signing | Public API (C++): `iclforge::ac4` content signature, with the operator's own key and certificate chain | `ac4-sign` and `ac4-verify`; `sign-content` on `ac4-encode` and `atmos-encode`, `verify-content` and `check-content` on `decode` | Signs an AC-4 encode; the QC dialog examines the signature of a raw stream | No | No |
 | TrueHD content signing | Public API: a tag in each evolution frame, with your own key | `metadata` with `sign-objects`; `decode` with `verify-objects` or `gate-objects` | No | No | No |
 | Probe and JSON inspection | Public API | Yes | Open stream | No | No |
 | Metadata and loudness QC | Public API | Yes | Yes | Settings only | No |

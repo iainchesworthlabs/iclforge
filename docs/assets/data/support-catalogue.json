@@ -2402,7 +2402,7 @@
         "AC-4 content signing",
         "Public API (C++): `iclforge::ac4` content signature, with the operator's own key and certificate chain",
         "`ac4-sign` and `ac4-verify`; `sign-content` on `ac4-encode` and `atmos-encode`, `verify-content` and `check-content` on `decode`",
-        "No",
+        "Signs an AC-4 encode; the QC dialog examines the signature of a raw stream",
         "No",
         "No"
       ],

@@ -48,6 +48,40 @@ Dialog {
         onAccepted: QcController.measureFile(selectedFile)
     }
 
+    // Whom to trust for an AC-4 content signature: held while the window is open and stored nowhere.
+    FileDialog {
+        id: qcTrustDialog
+        objectName: "qcTrustDialog"
+        title: qsTr("Choose a certificate or public key that you trust")
+        nameFilters: [qsTr("Certificates and public keys (*.pem *.crt *.cer *.der *.pub)"),
+                     qsTr("All files (*)")]
+        onAccepted: SignatureCheck.setTrust(selectedFile)
+    }
+
+    // Each file chosen here has its signature checked beside its measurement.
+    Connections {
+        target: QcController
+        function onFilePathChanged() {
+            SignatureCheck.check(QcController.filePath);
+        }
+    }
+
+    // A sentence for each token of iclforge::base::crypto::to_string(VerifyOutcome).
+    function signatureVerdict(outcome) {
+        switch (outcome) {
+        case "valid": return qsTr("Valid, by a signer that you trust");
+        case "untrusted": return qsTr("The file agrees with its signature, but nothing that you trust identifies the signer");
+        case "no-signature": return qsTr("The file has no signature");
+        case "unreadable": return qsTr("Not valid: the signature cannot be read");
+        case "chain-rejected": return qsTr("Not valid: the certificates are not acceptable");
+        case "signature-invalid": return qsTr("Not valid: the signature is not from the certificate's key");
+        case "content-altered": return qsTr("Not valid: the audio stream was changed after signing");
+        case "metadata-altered": return qsTr("Not valid: the signer's information was changed after signing");
+        case "refused-by-policy": return qsTr("Not valid: the signer's information is not acceptable");
+        }
+        return "";
+    }
+
     // The report `forge qc report=` writes: a page to read or hand over, or JSON for a script.
     FileDialog {
         id: qcReportDialog
@@ -194,6 +228,97 @@ Dialog {
                 // the shown entry; a pick has already replaced the binding.
                 onModelChanged: currentIndex = QcController.presentationIndex + 1
                 onActivated: QcController.presentationIndex = currentIndex - 1
+            }
+        }
+
+        // AC-4: the content signature of a raw stream, as `forge ac4-verify` checks it. It is above
+        // the measurement because it has a verdict for a stream that no longer decodes too.
+        ColumnLayout {
+            objectName: "qcSignature"
+            Layout.fillWidth: true
+            spacing: Theme.space2
+            visible: SignatureCheck.hasResult
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space3
+                Text {
+                    text: qsTr("CONTENT SIGNATURE")
+                    font.pixelSize: Theme.fontMicro
+                    font.letterSpacing: 1.2
+                    color: Theme.textMuted
+                }
+                Text {
+                    objectName: "qcSignatureVerdict"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: root.signatureVerdict(SignatureCheck.outcome)
+                    font.pixelSize: Theme.fontSmall
+                    font.weight: Font.DemiBold
+                    color: SignatureCheck.outcome === "valid" ? Theme.good
+                           : SignatureCheck.outcome === "untrusted"
+                             || SignatureCheck.outcome === "no-signature" ? Theme.text : Theme.bad
+                }
+            }
+            Text {
+                objectName: "qcSignatureSigner"
+                Layout.fillWidth: true
+                visible: SignatureCheck.signer.length > 0
+                wrapMode: Text.WordWrap
+                text: qsTr("Signed by %1 on %2 (UTC)").arg(SignatureCheck.signer).arg(SignatureCheck.signedDate)
+                font.pixelSize: Theme.fontSmall
+                color: Theme.neutral700
+            }
+            Text {
+                objectName: "qcSignatureFindings"
+                Layout.fillWidth: true
+                visible: SignatureCheck.findings.length > 0
+                wrapMode: Text.WordWrap
+                text: SignatureCheck.findings
+                font.pixelSize: Theme.fontMicro
+                font.family: Theme.monoFamily
+                color: Theme.neutral700
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space3
+                visible: SignatureCheck.outcome !== "no-signature"
+                Button {
+                    objectName: "qcSignatureTrustButton"
+                    text: qsTr("Trust a certificate or key…")
+                    onClicked: qcTrustDialog.open()
+                }
+                Text {
+                    objectName: "qcSignatureTrustName"
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    text: SignatureCheck.trustName.length > 0 ? SignatureCheck.trustName
+                                                             : qsTr("Nothing is trusted yet")
+                    font.pixelSize: Theme.fontSmall
+                    color: Theme.textMuted
+                }
+                Button {
+                    objectName: "qcSignatureClearTrust"
+                    text: qsTr("Clear")
+                    visible: SignatureCheck.trustName.length > 0
+                    Accessible.name: qsTr("Trust nothing")
+                    onClicked: SignatureCheck.clearTrust()
+                }
+                CheckBox {
+                    objectName: "qcSignatureAtSignedDate"
+                    text: qsTr("Judge at the date of signing")
+                    checked: SignatureCheck.atSignedDate
+                    onToggled: SignatureCheck.atSignedDate = checked
+                }
+            }
+            Text {
+                objectName: "qcSignatureTrustError"
+                Layout.fillWidth: true
+                visible: SignatureCheck.trustError.length > 0
+                wrapMode: Text.WordWrap
+                text: SignatureCheck.trustError
+                color: Theme.bad
+                font.pixelSize: Theme.fontSmall
             }
         }
 
