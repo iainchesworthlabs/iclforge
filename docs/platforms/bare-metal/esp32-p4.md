@@ -683,6 +683,15 @@ These are the results of 2026-12-29 on the v1.3 board at 5.1.4, with streams of 
 
 The PCM hashes and the levels of the eight streams are the same as on the host. The lowest free internal RAM was 11 KB.
 
+Those plays had no limit. These are the results of 2026-12-31 with the limit of 7, in three plays of each stream from a URL:
+
+| Stream | What the board leaves out | Decode, x real time | Underruns in a play |
+|---|---|---:|---:|
+| 7 objects, A-JOC with decorrelation | Nothing | 0.85 to 0.86 | 0 |
+| 5.1 bed and 4 direct-coded objects | `objects` | 0.50 to 0.51 | 0 |
+| 5.1 bed and 4 objects, A-JOC | `objects` | 0.49 | 0 |
+| 16 objects, A-JOC, in 5 signals | `separation` | 0.55 | 0 |
+
 ### 5.1.4 from a server
 
 The board accepts 5.1.4 in AC-4 from a server, and a presentation with a maximum of 7 objects. These are the results of 2026-12-31 on the v1.3 board at 5.1.4, in three plays of each stream. A frame has 42.7 ms:
