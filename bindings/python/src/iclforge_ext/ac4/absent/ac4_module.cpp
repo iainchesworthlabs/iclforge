@@ -8,7 +8,7 @@
 // containers absent/ variants beside it. `ac3.ac4` is simply absent from the
 // module, so a caller reaching for it gets Python's own AttributeError.
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 void register_ac4(pybind11::module_& /*m*/) {}
 

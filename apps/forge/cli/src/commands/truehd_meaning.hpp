@@ -6,7 +6,7 @@
 
 #include "iclforge/truehd/io/major_sync.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 class JsonSink;
 }  // namespace iclforge::apps
 

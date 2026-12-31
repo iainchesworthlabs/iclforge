@@ -7,7 +7,7 @@
 // - see libs/audio/src/backend/posix/ for the same shape applied to a bigger
 // surface.
 
-namespace iclforge::cli::platform {
+namespace iclforge::inline v1::cli::platform {
 
 void set_stdio_binary() {
     // No-op: see the file comment above.

@@ -18,7 +18,7 @@
 // from the document the core holds and handed over once a frame. Nothing here is a clock or a
 // document; make_lyric_frame() is a function of its arguments.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 // One row of text on the stage.
 struct LyricRow {

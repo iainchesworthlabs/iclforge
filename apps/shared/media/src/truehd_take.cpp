@@ -15,7 +15,7 @@
 
 #include "truehd_encode_core.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace th = iclforge::truehd;
 

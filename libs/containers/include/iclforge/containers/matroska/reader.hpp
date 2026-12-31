@@ -68,7 +68,7 @@
 // the third, and libs/containers/fuzz/fuzz_matroska_demux.cpp drives the whole walker with
 // arbitrary bytes.
 
-namespace iclforge::containers::matroska {
+namespace iclforge::inline v1::containers::matroska {
 
 namespace detail {
 // Reader's parse state, defined in libs/containers/src/matroska/reader.cpp. A

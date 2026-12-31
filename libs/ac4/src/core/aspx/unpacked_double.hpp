@@ -9,7 +9,7 @@
 // double. Each function rounds as IEEE 754 does, to nearest and to even, so its value is the one
 // that the double type gives. For values far from the ends of a double's range, and finite.
 
-namespace iclforge::ac4::detail::aspx {
+namespace iclforge::inline v1::ac4::detail::aspx {
 
 // A finite double as its integer mantissa, in [2^52, 2^53) or 0, and the power of two it counts in.
 struct UnpackedDouble {

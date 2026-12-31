@@ -53,7 +53,7 @@
 #include "iclforge/time_zones.hpp"
 #include "iclforge/wall_clock.hpp"
 
-namespace iclforge::prefs {
+namespace iclforge::inline v1::prefs {
 
 // --- what an entry is ---------------------------------------------------------------------------------
 

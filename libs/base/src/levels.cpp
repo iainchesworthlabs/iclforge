@@ -11,7 +11,7 @@
 #include <vector>
 #include "iclforge/base/speaker.hpp"
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 namespace {
 

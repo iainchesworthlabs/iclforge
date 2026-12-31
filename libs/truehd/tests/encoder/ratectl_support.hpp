@@ -18,7 +18,7 @@
 // What the rate control and layout tests share: a mixed test signal for a 7.1 bed and object
 // channels, and an encode that keeps the bytes, the statistics and the interval figures.
 
-namespace iclforge::truehd::testing {
+namespace iclforge::inline v1::truehd::testing {
 
 // One cycle of the signal is six phases of half a second each; every channel has a tone of its own
 // and noise from a generator of its own, and the phases change what dominates:

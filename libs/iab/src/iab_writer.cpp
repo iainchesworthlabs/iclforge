@@ -19,7 +19,7 @@
 // the parse_* function of the same name in iab_reader.cpp and writes the fields of one syntax
 // table in the table's order.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

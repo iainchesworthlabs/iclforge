@@ -35,7 +35,7 @@
 // < 2N it defines KBD_RIGHT on; the reading taken is the right half at the
 // same position, offset by NW (libs/ac4/ERRATA.md, "KBD_RIGHT's argument").
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 // The transforms and windows for one full block length at one sampling
 // frequency: an inverse MDCT and a KBD_LEFT half window, with Table 186's

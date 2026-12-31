@@ -29,7 +29,7 @@
 // Writers return the whole message text. Strings a peer sent are decoded copies, bounded by
 // the message's own size, and names longer than a message allows are cut (plain_text.hpp).
 
-namespace iclforge::sendspin::messages {
+namespace iclforge::inline v1::sendspin::messages {
 
 inline constexpr std::string_view kPlayerRole = "player@v1";
 

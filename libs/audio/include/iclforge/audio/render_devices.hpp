@@ -35,7 +35,7 @@
 // the Sources seam below: an enumeration of the test's own and no platform
 // watcher.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 class RenderDeviceWatch {
 public:

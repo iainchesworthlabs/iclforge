@@ -13,7 +13,7 @@
 // carries is opaque: a cue is a time and the bytes that were stored for it, and the codec's name says
 // to the caller what those bytes are.
 
-namespace iclforge::containers {
+namespace iclforge::inline v1::containers {
 
 // Reads up to `out.size()` bytes of a file at `offset` and returns how many there were. Fewer than
 // were asked for is the end of the file, or a caller that wants the reading to stop.

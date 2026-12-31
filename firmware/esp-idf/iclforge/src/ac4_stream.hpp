@@ -27,7 +27,7 @@
 // presentation that has channels too is played as those channels, with its objects left undecoded,
 // and a presentation of objects alone is refused.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class Ac4Stream {
    public:

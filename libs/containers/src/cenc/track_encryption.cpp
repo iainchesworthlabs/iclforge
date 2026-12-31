@@ -15,7 +15,7 @@
 #include "iclforge/base/crypto/aes.hpp"
 #include "iclforge/base/crypto/decryption_keys.hpp"
 
-namespace iclforge::containers::detail::cenc {
+namespace iclforge::inline v1::containers::detail::cenc {
 
 namespace {
 

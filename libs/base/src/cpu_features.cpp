@@ -8,7 +8,7 @@
 
 #include "iclforge/base/detail/hardware_avx2.hpp"
 
-namespace iclforge::internal::cpu {
+namespace iclforge::inline v1::internal::cpu {
 
 namespace {
 

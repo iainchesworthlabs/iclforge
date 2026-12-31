@@ -7,7 +7,7 @@
 // rather than the API disappearing - callers keep compiling, and get told no
 // instead of getting nothing. See posix/monitor.cpp for the same convention.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(SpatialError error) {
     switch (error) {

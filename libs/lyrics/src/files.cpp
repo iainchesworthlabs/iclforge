@@ -17,7 +17,7 @@
 // machinery they pull in: an S3 with Wi-Fi up has a few hundred bytes of internal RAM to spare for
 // its decode task's stack.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 namespace {
 

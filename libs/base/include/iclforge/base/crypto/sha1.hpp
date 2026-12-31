@@ -18,7 +18,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 [[nodiscard]] ICLFORGE_BASE_EXPORT std::array<std::byte, 20> sha1(std::span<const std::byte> data);
 

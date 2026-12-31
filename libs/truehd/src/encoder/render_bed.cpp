@@ -14,7 +14,7 @@
 #include "iclforge/truehd/encoder/object_paths.hpp"
 #include <vector>
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 namespace {
 

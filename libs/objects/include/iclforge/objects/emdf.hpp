@@ -26,7 +26,7 @@
 // identified payloads, so this module knows only how to pack bits, and the
 // OAMD and JOC payload writers know nothing about where they end up.
 
-namespace iclforge::objects::emdf {
+namespace iclforge::inline v1::objects::emdf {
 
 // §H.2.2.1.1. The container is found by scanning for this word rather than by
 // a fixed offset, because nauxbits is only known after the audio is decoded.

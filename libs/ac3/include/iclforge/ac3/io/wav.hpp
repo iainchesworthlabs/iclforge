@@ -12,7 +12,7 @@
 // their names are aliases here.
 // What is AC-3's is how a WAV's channels map onto A/52's coded order.
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 using base::describe;
 using base::read_wav;

@@ -8,7 +8,7 @@
 // instructions, but macOS publishes the fact as a sysctl (macOS 12 and later), so the probe asks
 // rather than assumes; a system that does not have the name takes the portable code.
 
-namespace iclforge::internal::crypto::hw {
+namespace iclforge::inline v1::internal::crypto::hw {
 
 bool cpu_reports_sha256() noexcept {
     int present = 0;

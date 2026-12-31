@@ -6,7 +6,7 @@
 // posix's. Every entry point fails with kNoBackend rather than the API
 // disappearing. See posix/spatial.cpp for the same convention in full.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(SpatialError error) {
     switch (error) {

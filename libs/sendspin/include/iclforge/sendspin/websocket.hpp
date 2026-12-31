@@ -29,7 +29,7 @@
 // thread of its own. Each also has cpp-httplib's ping thread while ConnectionOptions::
 // ping_interval is non-zero.
 
-namespace iclforge::sendspin::transport::websocket {
+namespace iclforge::inline v1::sendspin::transport::websocket {
 
 // The recommended ports and path (connection.md): a client listens on 8928, a server on 8927,
 // and both advertise the path in their mDNS TXT record.

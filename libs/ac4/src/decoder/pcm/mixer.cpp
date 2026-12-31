@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // Where a channel sits for panning, in degrees clockwise from the front: L, C

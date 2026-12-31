@@ -6,7 +6,7 @@
 
 #include "iclforge/preferences.hpp"
 
-namespace iclforge::prefs::testing {
+namespace iclforge::inline v1::prefs::testing {
 
 class FakeBackend final : public Backend {
    public:

@@ -5,7 +5,7 @@
 #include <numbers>
 #include <span>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 using S = Speaker;

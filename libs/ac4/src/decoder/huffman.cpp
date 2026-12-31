@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 int huff_decode(BitReader& reader, const Codebook& codebook, std::string_view element) {
     const std::size_t start = reader.bit_position();

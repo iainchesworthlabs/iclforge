@@ -72,7 +72,7 @@
 // and the §7.8 fold are whatever each DecoderConfig asked for. The programmes
 // are summed without a limiter; a sum past full scale is the caller's to meet.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 struct AssociatedServiceMixConfig {
     // The fold each programme's decoder was configured with

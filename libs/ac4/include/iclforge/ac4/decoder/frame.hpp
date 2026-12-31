@@ -17,7 +17,7 @@
 // decoded channels and objects, the report of what the frame carries, the blocks a
 // streaming caller takes them in, and how a concealed frame was made.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 enum class DecodeError : std::uint8_t {
     kTruncated,        // a syntax element ran past the end of its substream

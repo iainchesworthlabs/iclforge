@@ -24,7 +24,7 @@
 // and libs/ac3/tests/core/test_mdct_fixed.cpp holds every entry to the C library's on whatever
 // machine runs it). Which a build uses for which scalar is mdct.cpp's rule, with the measurement
 // behind it.
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 inline constexpr int kMdctN = kTransformLength;  // 512
 inline constexpr double kMdctPi = std::numbers::pi;

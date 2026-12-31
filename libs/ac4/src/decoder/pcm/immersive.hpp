@@ -16,7 +16,7 @@
 // The channels hold the intermediate signals A'' to K'' as pcm/routing.hpp's
 // header comment gives them until these tools make channels of them.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Whether `codec_mode`, an immersive_mode, has the simple coupling of scpl_parts().
 [[nodiscard]] bool couples_in_time(int codec_mode) noexcept;

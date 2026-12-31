@@ -8,7 +8,7 @@
 
 #include "crypto/wipe.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 // Every table below is computed from its definition in FIPS 197, so there is no table to mistype.

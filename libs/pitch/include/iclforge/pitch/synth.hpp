@@ -14,7 +14,7 @@
 // It is a test signal, not a model of singers: it has no consonants, no sibilance and no children's
 // voices, and says so wherever a result is quoted.
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 struct VoiceNote {
     double start_s = 0.0;

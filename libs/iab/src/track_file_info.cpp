@@ -28,7 +28,7 @@
 // registers name some items differently from the standards: Container Duration is EssenceLength
 // there, and Generation UID is LinkedGenerationID.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

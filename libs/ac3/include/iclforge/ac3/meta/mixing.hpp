@@ -18,7 +18,7 @@
 // mix that folds down badly one way can be corrected without spoiling the
 // other, plus an LFE mix level AC-3 has no way to express.
 
-namespace iclforge::ac3::meta {
+namespace iclforge::inline v1::ac3::meta {
 
 // The printed table values (0.707, 0.595, 0.841 …) are rounded quarter-powers
 // of two; these are the exact ones, so that a chain of them is exact.

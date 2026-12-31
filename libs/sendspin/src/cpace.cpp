@@ -12,7 +12,7 @@
 #include "iclforge/sendspin/crypto.hpp"
 #include "field25519.hpp"
 
-namespace iclforge::sendspin::cpace {
+namespace iclforge::inline v1::sendspin::cpace {
 
 namespace {
 

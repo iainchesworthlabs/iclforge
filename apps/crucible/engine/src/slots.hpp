@@ -23,7 +23,7 @@
 // platform layer chose - a process id on Windows), so it is tested on every
 // CI leg, not only the one that can run the demo.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 using AppId = std::uint32_t;
 

@@ -11,7 +11,7 @@
 
 #include "iclforge/containers/timed_text.hpp"
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 namespace {
 

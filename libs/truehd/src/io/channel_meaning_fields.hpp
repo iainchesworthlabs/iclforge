@@ -8,7 +8,7 @@
 // with the same words. Each sentence is a string literal: it goes into an Error's detail, which
 // owns nothing.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 struct MeaningField {
     std::string_view problem;

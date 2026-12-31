@@ -19,7 +19,7 @@
 // channels, and the coded channels 8 and up are the elements themselves. A mix gain is therefore a
 // positive pan gain here and a negative coefficient on the wire.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 inline constexpr int kRenderBedRows = 8;
 inline constexpr int kRenderMaxElements = 16;

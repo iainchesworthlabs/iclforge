@@ -82,7 +82,7 @@
 //     (sqrt 2 g), g = 2 + 1 / sqrt 2 (Pseudocode 8's input gain), and their
 //     mirrors (ajcc_core()).
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The QMF slots each estimate reads, and its DFT's bins (acpl_encoder.cpp).
 inline constexpr int kAcplWindowSlots = 48;

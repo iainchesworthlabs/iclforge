@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // §7.5, Table 7.25 "Rematrix Banding Table A": [low, high] inclusive bin
 // bounds of the (at most) four 2/0 rematrixing bands, coupling not in use.

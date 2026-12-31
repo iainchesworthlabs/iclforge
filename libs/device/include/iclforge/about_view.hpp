@@ -16,7 +16,7 @@
 // Free of ESP-IDF and LVGL like dev_view.hpp; test_about_view.cpp holds the rows to the letter. What it
 // never carries is what the developer view never carries: the Wi-Fi passphrase and the pairing token.
 
-namespace iclforge::aboutview {
+namespace iclforge::inline v1::aboutview {
 
 using devview::Facts;
 using devview::Tone;

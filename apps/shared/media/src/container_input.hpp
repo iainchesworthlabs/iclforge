@@ -25,15 +25,15 @@
 // ac3/iec61937/iec61937.hpp) - since disambiguating a container from a bare elementary stream is
 // exactly where knowing both sides earns its keep (see ContainerKind's own comment).
 
-namespace iclforge::containers::matroska {
+namespace iclforge::inline v1::containers::matroska {
 struct ReadTrack;
 }  // namespace iclforge::containers::matroska
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 struct ReadTrack;
 }  // namespace iclforge::containers::mp4
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // Which container a file actually is, decided by its first bytes rather than
 // its name - a rip is as likely to be called "title00.mkv" when it is not

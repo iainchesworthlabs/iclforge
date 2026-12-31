@@ -24,7 +24,7 @@
 // output that is produced as it is encoded. read_isobmff() reads both forms, and
 // read_isobmff_tracks() every IA track of a file that has more than one.
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 struct IsobmffOptions {
     // Written into the handler box's name field.

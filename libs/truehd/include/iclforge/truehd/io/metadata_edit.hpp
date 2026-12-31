@@ -25,7 +25,7 @@
 // specification gives no units, no table for the source formats and no word on what a
 // control-enabled bit gates (ERRATA.md questions 51 to 55).
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // What to change. Every member is optional: one that is not set is left as the stream has it. The
 // numbers are the fields' values, checked against their widths by apply_edit() and not before.

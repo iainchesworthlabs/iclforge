@@ -16,7 +16,7 @@
 // no_xcb_window_reader.cpp when the build was configured without it, whose
 // connect() says so. No X header is named here; only the xcb reader has one.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct X11ActiveWindow {
     std::uint32_t window = 0;          // the XID _NET_ACTIVE_WINDOW names; 0: none

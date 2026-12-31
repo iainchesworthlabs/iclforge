@@ -34,7 +34,7 @@
 // reads the digits with strtod, given the locale's own decimal point so that it too is locale-
 // independent; the two are held to the same table of cases (libs/base/tests/test_number_parse.cpp).
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 struct NumberSyntax {
     bool leading_plus = false;   // "+1.5"

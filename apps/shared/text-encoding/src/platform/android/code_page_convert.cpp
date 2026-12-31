@@ -10,7 +10,7 @@
 // because the tests that are on link it. A page is reported as not installed, and a conversion
 // as not made, which is what code_pages.cpp already says of a page a system lacks.
 
-namespace iclforge::apps::platform {
+namespace iclforge::inline v1::apps::platform {
 
 bool code_page_installed(const CodePage& /*page*/) {
     return false;

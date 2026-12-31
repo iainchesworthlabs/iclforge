@@ -22,7 +22,7 @@
 #include "iclforge/ac3/meta/drc.hpp"  // to_db
 #include "iclforge/ac3/meta/mixing.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 namespace {
 

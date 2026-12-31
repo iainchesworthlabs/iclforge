@@ -6,7 +6,7 @@
 // take (iclforge/dsp/tiered/real.hpp, from libs/dsp/variants/decode-scalar-<tier>/), so that the
 // codec and the transforms it calls are one tier.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 using Real = dsp::tiered::Real;
 

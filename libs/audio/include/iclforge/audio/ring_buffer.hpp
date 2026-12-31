@@ -18,7 +18,7 @@
 // Exactly one thread may write and one may read. Capacity is rounded up to a
 // power of two so the index wrap is a mask rather than a modulo.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 template <typename T>
 class BasicRingBuffer {

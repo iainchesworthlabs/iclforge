@@ -21,7 +21,7 @@
 // THE WORDS ARE FOR A PERSON IN A ROOM. A confirming step says what happens in plain sentences, what is
 // lost, and for the one action that can strand a board, what brings it back.
 
-namespace iclforge::sysactions {
+namespace iclforge::inline v1::sysactions {
 
 using devview::Tone;
 

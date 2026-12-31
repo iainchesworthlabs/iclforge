@@ -56,7 +56,7 @@
 // Neither is known to be what a TrueHD stream carries. `forge probe` says which of the two reads
 // each frame it finds, which is how a real stream settles it.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // TS 103 420 Table 55; TH spec v3.6 §15.4.
 inline constexpr std::uint32_t kEvolutionPayloadOamd = 11;

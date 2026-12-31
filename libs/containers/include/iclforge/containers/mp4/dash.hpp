@@ -15,7 +15,7 @@
 // manifest flavors. See mp4/hls.hpp's own header comment for the same
 // codec-blindness this module keeps.
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 // One DASH descriptor (ISO/IEC 23009-1 §5.8.2's DescriptorType): the scheme it
 // names and its value there.

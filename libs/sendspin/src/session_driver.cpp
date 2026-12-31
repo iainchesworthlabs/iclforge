@@ -13,7 +13,7 @@
 #include "iclforge/sendspin/session.hpp"
 #include "iclforge/sendspin/transport.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 namespace {
 

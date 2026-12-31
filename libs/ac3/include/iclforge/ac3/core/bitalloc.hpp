@@ -19,7 +19,7 @@
 // allocation (§7.2.2.6) lets an encoder nudge the masking curve this routine
 // derives from exponents alone, in either direction, per band.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // Bit-allocation parameter codes as transmitted in the BSI/audblk. Defaults
 // are the spec's basic-encoder values (§8.2.12).

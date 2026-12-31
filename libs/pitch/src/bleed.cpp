@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 namespace {
 

@@ -31,7 +31,7 @@
 // object's own signal), and folding it into the fronts would put bass where a
 // bass-managed receiver has already decided it does not belong.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 // Per-frame scratch for one application's fold, sized once.
 struct BedMix {

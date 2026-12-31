@@ -15,7 +15,7 @@
 // processing a system asks for, which presentation it decodes, what it does with a
 // frame that will not decode, and full or core decoding.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // --- The syntax trace -------------------------------------------------------
 //

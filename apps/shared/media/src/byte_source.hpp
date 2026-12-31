@@ -16,7 +16,7 @@
 // vector are all one. The application supplies the file-backed one; this header and the engine have
 // no file I/O of their own.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 class ByteSource {
 public:

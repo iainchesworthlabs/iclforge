@@ -34,7 +34,7 @@
 //     in it resolves, but it is not a complete Composition, and PackageResult::has_main_image
 //     says so.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 using ImfUuid = std::array<std::uint8_t, 16>;
 

@@ -1,1 +1,0 @@
-**Hearth does not read a full AC-3, E-AC-3 or AC-4 track into memory.** This applies to the `.ac3`, `.ec3`, `.ac4`, Matroska and MP4 files. Hearth reads such a file one time to make an index, and then reads the data as it plays, as it did for TrueHD. Thus the memory does not increase with the size of the file. Hearth continues to read a Transport Stream fully into memory.

@@ -26,7 +26,7 @@
 #include "iclforge/base/layout.hpp"
 #include "iclforge/render/layout.hpp"
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 // One output slot of a layout, as the plan needs it.
 struct PlanSpot {

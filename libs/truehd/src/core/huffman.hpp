@@ -10,7 +10,7 @@
 // TH spec App. C: the three Huffman codebooks the residuals of a channel can use (huff_type 1..3),
 // as the (code, length) of each symbol and as 9-bit lookup tables built from them at compile time.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 struct BookEntry {
     std::int8_t symbol;

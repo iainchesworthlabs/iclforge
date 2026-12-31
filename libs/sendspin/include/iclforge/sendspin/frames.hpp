@@ -22,7 +22,7 @@
 // with flag bit 1 on the first fragment, bit 0 on the last, and the other bits
 // zero.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 namespace message_id {
 inline constexpr std::uint8_t kJson = 0;

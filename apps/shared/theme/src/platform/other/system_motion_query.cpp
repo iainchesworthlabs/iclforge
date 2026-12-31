@@ -1,6 +1,6 @@
 #include "system_motion_query.hpp"
 
-namespace iclforge::theme {
+namespace iclforge::inline v1::theme {
 
 // A platform this program has no way to ask - the BSDs, Haiku - answers "not
 // reduced". The person's own Settings > Appearance > Motion choice still

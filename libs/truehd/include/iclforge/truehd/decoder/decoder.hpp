@@ -41,7 +41,7 @@
 // ERRATA.md, beside this library, records every place the specification and the streams disagree,
 // the reading taken for each, and the questions only the owner can answer.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // Which substreams a decode reads (TH spec §2.2, §20.2). Reading fewer is cheaper; the PCM is the
 // last one's.

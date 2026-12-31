@@ -12,7 +12,7 @@
 // passed over and not read, and a file with no text track is left as soon as its Tracks element says
 // so.
 
-namespace iclforge::containers::matroska {
+namespace iclforge::inline v1::containers::matroska {
 
 // The file's text tracks, each with the cues found, and none for a file that is not Matroska or has
 // no text track. A damaged or cut file gives what comes before the damage. Blocks that are

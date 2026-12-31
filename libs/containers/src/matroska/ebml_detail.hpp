@@ -17,7 +17,7 @@
 // its own length marker in the leading bits, so unlike a size it is never
 // re-encoded.
 
-namespace iclforge::containers::matroska::detail {
+namespace iclforge::inline v1::containers::matroska::detail {
 
 inline constexpr std::uint32_t kEbmlHeader = 0x1A45DFA3;
 inline constexpr std::uint32_t kEbmlVersion = 0x4286;

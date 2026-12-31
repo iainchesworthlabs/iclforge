@@ -10,7 +10,7 @@
 
 #include "iclforge/firmware.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct FirmwarePull::Impl {
     Firmware* firmware = nullptr;

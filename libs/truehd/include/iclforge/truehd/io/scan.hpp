@@ -31,7 +31,7 @@
 // padding its end-of-stream marker counts (TH spec §16.5). The marker is in the substream
 // segments, so the scan reads it by decoding the last restart interval once.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // A unit a decoder can start at: its number counted from the first unit of the stream, and where it
 // begins in the data.

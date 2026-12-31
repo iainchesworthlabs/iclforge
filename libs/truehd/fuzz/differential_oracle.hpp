@@ -96,7 +96,7 @@
 
 extern char** environ;
 
-namespace iclforge::truehd_fuzzdiff {
+namespace iclforge::inline v1::truehd_fuzzdiff {
 
 // An input above this is not offered to FFmpeg: the cost of a process is the same, the cost of the
 // comparison grows, and a stream this long adds nothing a shorter one does not reach.

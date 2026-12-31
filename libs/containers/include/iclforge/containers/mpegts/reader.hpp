@@ -83,7 +83,7 @@
 // and ReadOptions bounds what may be buffered. libs/containers/fuzz/fuzz_mpegts_demux.cpp
 // drives both entry points with arbitrary bytes.
 
-namespace iclforge::containers::mpegts {
+namespace iclforge::inline v1::containers::mpegts {
 
 namespace detail {
 // Reader's parse state, defined in libs/containers/src/mpegts/reader.cpp - a

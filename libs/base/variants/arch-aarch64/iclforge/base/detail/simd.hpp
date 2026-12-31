@@ -30,7 +30,7 @@
 // from this file.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::arch {
+namespace iclforge::inline v1::internal::arch {
 
 inline constexpr const char* kSimdName = "aarch64-neon";
 

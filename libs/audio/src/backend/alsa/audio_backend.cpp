@@ -17,7 +17,7 @@
 // false. A machine with no sound card at all - a container, a CI runner -
 // enumerates nothing and gets an empty list, not an error.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 const AudioBackend& audio_backend() {
     static constexpr AudioBackend kBackend{

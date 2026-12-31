@@ -64,7 +64,7 @@
 #include "iclforge/truehd/export.hpp"
 #include "iclforge/truehd/io/evolution.hpp"
 
-namespace iclforge::truehd::signing {
+namespace iclforge::inline v1::truehd::signing {
 
 // Signs the evolution frame of `unit` with `key`, in place: the tag goes into
 // protection_bits_primary and the extra data's parity byte (TH spec §16.4) is recomputed. False,

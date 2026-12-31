@@ -18,7 +18,7 @@
 // Every member function is called with the thread loop's lock held, except
 // where the loop has already been stopped.
 
-namespace iclforge::pipewire {
+namespace iclforge::inline v1::pipewire {
 
 // SPA's position for one of tap_channel_names()' names.
 [[nodiscard]] spa_audio_channel tap_channel_position(std::string_view name);

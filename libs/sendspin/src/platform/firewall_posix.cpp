@@ -3,7 +3,7 @@
 // Linux and macOS do not gate an unlisted listener behind a one-time prompt the way Windows
 // does, so there is nothing for this module to do on either.
 
-namespace iclforge::sendspin::firewall {
+namespace iclforge::inline v1::sendspin::firewall {
 
 bool ensure_inbound_rule(const RuleSpec& /*spec*/) { return true; }
 

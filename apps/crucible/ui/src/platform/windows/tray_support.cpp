@@ -7,7 +7,7 @@
 // Qt's own question is the right one here - a session with the notification
 // area turned off answers no, and the setting greys with the reason below.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 bool tray_is_published() { return QSystemTrayIcon::isSystemTrayAvailable(); }
 

@@ -5,7 +5,7 @@
 #include <thread>
 #include <utility>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 TapPool::TapPool(std::shared_ptr<AudioDevices> devices, std::uint16_t channels,
                  std::uint32_t sample_rate)

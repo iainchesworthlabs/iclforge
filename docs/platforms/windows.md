@@ -17,7 +17,7 @@ This page has the facts that are specific to Windows. For all presets, options a
 | TrueHD output (MAT) | Written and tested without a device. There is no recorded run with a receiver on Windows |
 | Passthrough capture | **There is no recorded test** with an HDMI or S/PDIF capture card |
 | Null sink of Crucible | A kernel driver with a **test signature only**. A computer with default settings refuses to load it. See [the driver page](windows-driver-acx.md) |
-| ARM64 | One nightly CI leg, which builds and tests all the programs. Releases have the CLI since v0.10.0-beta.1. The first release after v0.15.0-beta.1 also has `forge-gui`, Hearth and Crucible. **There is no test on a computer with sound** ([ARM64](#arm64)) |
+| ARM64 | One nightly CI leg, which builds and tests all the programs. Releases have the CLI since v0.10.0-beta.1. Releases since v1.0.0-rc.1 also have `forge-gui`, Hearth and Crucible. **There is no test on a computer with sound** ([ARM64](#arm64)) |
 
 This table shows x64 and ARM64. The package status and the runtime evidence are separate. A package can exist when there is no hardware test of some of its functions.
 
@@ -219,7 +219,7 @@ CI packages `windows-msvc` and `windows-msvc-arm64` in each run that builds them
 
 **The installer** (`iclforge-<version>-win64.exe`, or `-win-arm64.exe` for ARM64) contains `forge`, `forge-gui` and `hearth`. The Start Menu folder has an entry for `forge-gui`, an entry for `hearth`, and a "forge command prompt" with the `bin` folder on `PATH`. Crucible is not in the installer, because its driver has a test signature only (`cmake/CPackProjectConfig.cmake`).
 
-**The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*`, `iclforge-hearth-player-*` and `iclforge-crucible-*`. Each release from v0.13.0-beta.1 has all five for x64. The first release after v0.15.0-beta.1 has all five for ARM64.
+**The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*`, `iclforge-hearth-player-*` and `iclforge-crucible-*`. Each release from v0.13.0-beta.1 has all five for x64. Releases since v1.0.0-rc.1 have all five for ARM64.
 
 **File types.** The installer registers `.ac3` and `.ec3` as `IclForge.Stream`, and opens them with `hearth.exe`. In a build without Hearth, it uses `forge-gui.exe`. The uninstaller removes the two keys. The commands are in `cmake/Packaging.cmake`. Nothing registers `.ac4`.
 

@@ -18,7 +18,7 @@
 // Their own reasoning - why a full matrix rather than a period-reduced one,
 // and what precomputing bought - stayed with them.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 namespace {
 

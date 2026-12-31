@@ -8,7 +8,7 @@
 #include "tiered/kbd.hpp"
 #include "tiered/transform_tables.hpp"
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 namespace {
 
 // Block lengths are the full length halved up to four times (clause 5.5.3).

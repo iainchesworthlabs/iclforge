@@ -19,7 +19,7 @@
 // (jni_entry.cpp) is the only file that names a JNIEnv, so this is what a host test of the app's
 // native core would link.
 
-namespace iclforge::hearth_android {
+namespace iclforge::inline v1::hearth_android {
 
 struct SinkTotals {
     std::uint32_t connections = 0;

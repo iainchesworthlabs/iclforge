@@ -1,1 +1,0 @@
-**Hearth's web player page plays 5.1 and 7.1.** The page uses the speakers that the browser reports, and a test plays a tone from each one. You can select fewer speakers. 7.1 is the maximum, because a browser has no channels for height speakers.

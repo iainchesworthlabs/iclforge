@@ -21,7 +21,7 @@
 // silence rather than holding the frame. The taps come from an
 // AudioDevices (audio_devices.hpp): WASAPI in the app, fakes in the tests.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct TapRead {
     AppId app = 0;

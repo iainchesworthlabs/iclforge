@@ -30,7 +30,7 @@
 // screen factor are not rendered, as the layout renderer renders none of them
 // for E-AC-3.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 class Ac4ObjectRenderer {
    public:

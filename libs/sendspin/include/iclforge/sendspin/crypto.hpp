@@ -21,7 +21,7 @@
 // default port is not, and Sendspin's rates (a chunk every 32 ms per connection)
 // make the lock's cost irrelevant.
 
-namespace iclforge::sendspin::crypto {
+namespace iclforge::inline v1::sendspin::crypto {
 
 using Key32 = std::array<std::uint8_t, 32>;
 using Digest32 = std::array<std::uint8_t, 32>;

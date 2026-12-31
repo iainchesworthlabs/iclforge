@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::apps::truehd_encode {
+namespace iclforge::inline v1::apps::truehd_encode {
 
 namespace th = iclforge::truehd;
 

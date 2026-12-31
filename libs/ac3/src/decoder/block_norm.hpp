@@ -54,7 +54,7 @@
 // exponent one too small costs a bit of precision, one too large costs the
 // block.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 template <typename Scalar>
 inline constexpr bool kNormalisedStore = std::is_same_v<Scalar, iclforge::internal::Fixed32>;

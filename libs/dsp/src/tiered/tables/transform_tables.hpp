@@ -7,7 +7,7 @@
 // only by libs/dsp/src/tiered/transform_tables.cpp, which narrows them to the tier's
 // scalar while it compiles.
 
-namespace iclforge::dsp::tiered::tables {
+namespace iclforge::inline v1::dsp::tiered::tables {
 
 inline constexpr std::array<double, 2728> kFftRoots2048 = {
     0x1.0000000000000p+0, -0x0.0p+0, 0x1.0000000000000p+0, -0x0.0p+0, 0x1.0000000000000p+0,

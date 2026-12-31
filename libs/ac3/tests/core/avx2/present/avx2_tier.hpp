@@ -16,7 +16,7 @@
 // variants - see tools/checks/check_platform_macros.ps1 for why a feature-flag
 // #ifdef is no more welcome here than a platform one.
 
-namespace iclforge::test::avx2 {
+namespace iclforge::inline v1::test::avx2 {
 
 // True in this variant by construction. The test file branches on this with a
 // plain `if`, not a preprocessor conditional, which is what keeps BOTH arms

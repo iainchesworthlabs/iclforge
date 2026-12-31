@@ -24,7 +24,7 @@
 // tested against a tree built by hand rather than against /proc
 // (apps/crucible/engine/tests/platform/linux/test_x11_foreground.cpp).
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 constexpr int kMaxAncestorHops = 16;
 

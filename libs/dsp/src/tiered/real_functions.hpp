@@ -20,7 +20,7 @@
 // this target, and not in the decoder's, because libs/ac4/src/decoder includes from libs/ac4/src/core and
 // libs/ac4/src/core from libs/base (tools/checks/projects.json).
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 // 2^x. At float the argument is clamped to the range of a float's exponent, where the C library's
 // exp2f would overflow to infinity or underflow to zero.

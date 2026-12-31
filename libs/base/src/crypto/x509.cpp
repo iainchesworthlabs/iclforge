@@ -17,7 +17,7 @@
 #include "iclforge/base/crypto/sha1.hpp"
 #include "iclforge/base/crypto/sha256.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 // Object identifiers, written in dotted form. RFC 5280 Appendix A, RFC 5480 §2.1.1, RFC 5758 §3.2.

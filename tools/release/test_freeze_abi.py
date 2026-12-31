@@ -46,6 +46,7 @@ class FreezeCxx(unittest.TestCase):
             "// namespace iclforge::ac3 {\n",
             'const char* s = "namespace iclforge::ac3 {";\n',
             "}  // namespace iclforge::ac3\n",
+            "namespace iclforge::hearth::ui {\n}\n",
         ):
             with self.subTest(text):
                 self.check(text, text)
@@ -96,9 +97,21 @@ class TheRealTree(unittest.TestCase):
             for block in blocks(masked):
                 if block.named and block.path[0] == "iclforge":
                     head = masked[block.head : block.open]
-                    if "iclforge" in head and "inline v1" not in head:
+                    hearth = name.startswith("apps/hearth/") and block.path[1:2] == ("hearth",)
+                    if "iclforge" in head and "inline v1" not in head and not hearth:
                         missed.append(f"{name}: {' '.join(head.split())}")
         self.assertEqual(missed, [])
+
+    def test_a_translated_class_is_outside_the_inline_namespace(self) -> None:
+        """Qt looks for a message by the full name of its class, so v1 would lose the message."""
+        contexts = {
+            name
+            for path in (freeze_abi.REPO / "apps").rglob("*.ts")
+            if "build" not in path.parts
+            for name in re.findall(r"<name>(iclforge::[^<]*)</name>", path.read_text("utf-8"))
+        }
+        self.assertTrue(contexts)
+        self.assertEqual([c for c in contexts if not c.startswith("iclforge::hearth::")], [])
 
 
 if __name__ == "__main__":

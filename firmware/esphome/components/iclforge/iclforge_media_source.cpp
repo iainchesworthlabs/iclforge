@@ -20,7 +20,7 @@
 #include <cstring>
 
 namespace esphome {
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 static const char *const TAG = "iclforge.media_source";
 

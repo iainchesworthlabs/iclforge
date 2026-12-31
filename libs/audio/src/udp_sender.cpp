@@ -2,7 +2,7 @@
 
 #include "net/udp_socket.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 struct UdpSender::Impl {
     UdpSocket socket;

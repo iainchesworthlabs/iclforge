@@ -13,7 +13,7 @@
 #include "iclforge/base/bitreader.hpp"
 #include "iclforge/base/bitwriter.hpp"
 
-namespace iclforge::objects::emdf {
+namespace iclforge::inline v1::objects::emdf {
 
 namespace {
 

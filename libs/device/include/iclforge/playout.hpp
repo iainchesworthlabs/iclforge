@@ -26,7 +26,7 @@
 //
 // Times are local microseconds (esp_timer on a board).
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // --- The DMA ring's clock ------------------------------------------------------
 //

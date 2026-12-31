@@ -18,7 +18,7 @@
 // renders - the boards, the desktop player's engine and its test sink - makes
 // the same decision from the same inputs.
 
-namespace iclforge::ac3::render {
+namespace iclforge::inline v1::ac3::render {
 
 // kAuto reconstructs exactly when the layout has height speakers, which is
 // the case the bed cannot serve; kAlways does so for any rendered layout;

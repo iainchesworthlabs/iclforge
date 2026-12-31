@@ -16,7 +16,7 @@
 // huff_decode_diff() returns for them, the codeword's index less its
 // codebook's cb_off, for every band.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // ajcc_framing_data(), 6.2.6.2.
 struct AjccFramingFields {

@@ -8,7 +8,7 @@
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/handshake_session.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 handshake::PskChoice MemoryServerStore::choose(const crypto::Key32& client_key) const {
     const std::lock_guard lock(mutex_);

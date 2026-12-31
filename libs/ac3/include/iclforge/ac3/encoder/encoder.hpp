@@ -34,7 +34,7 @@
 // long-run rate is exact. At 32/48 kHz the same accumulator degenerates to
 // the constant frame size.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 struct EncoderConfig {
     SampleRate sample_rate = SampleRate::k48000;

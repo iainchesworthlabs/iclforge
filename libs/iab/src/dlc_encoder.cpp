@@ -20,7 +20,7 @@
 // Whatever it chooses, decode_dlc() returns the input integers exactly, because the residual is
 // computed with the same integer arithmetic B.7 and B.8 give the decoder.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

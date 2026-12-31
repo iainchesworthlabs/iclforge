@@ -23,7 +23,7 @@
 #include "iclforge/objects/scene.hpp"
 #include "recording_sink.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // Which of Table 162's profiles a drc= curve is: plan::Metadata keeps the
 // curve (meta::profile()), where AC-4 names the profile (drc_eac3_profile).

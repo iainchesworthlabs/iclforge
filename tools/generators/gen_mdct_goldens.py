@@ -111,7 +111,7 @@ def main() -> None:
         "",
         "#include <array>",
         "",
-        "namespace iclforge::golden {",
+        "namespace iclforge::inline v1::golden {",
         "",
         fmt_array("kTable733", table, per_line=8),
         fmt_array("kKbdWindow512", window),

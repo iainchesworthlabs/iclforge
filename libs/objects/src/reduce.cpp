@@ -17,7 +17,7 @@
 // reduce.hpp describes the method. The names here: a "source" is an input object or bed channel, a
 // "cluster" is an output object.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 namespace {
 

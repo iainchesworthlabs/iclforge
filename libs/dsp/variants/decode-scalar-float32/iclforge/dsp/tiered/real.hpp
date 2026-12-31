@@ -11,7 +11,7 @@
 // a build failure rather than a silent, unmeasured cost - the same promise
 // iclforge::ac3's own float decode path makes.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 using Real = float;
 

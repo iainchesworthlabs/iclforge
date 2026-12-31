@@ -15,7 +15,7 @@
 // padding only at the end and only as much as the last group needs, nothing outside the
 // alphabet, and zero bits past the last whole byte.
 
-namespace iclforge::sendspin::base64 {
+namespace iclforge::inline v1::sendspin::base64 {
 
 // Characters for `bytes` bytes: 4 * ceil(n / 3).
 [[nodiscard]] constexpr std::size_t encoded_size(std::size_t bytes) {

@@ -5,7 +5,7 @@
 
 #include "code_page_convert.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace {
 

@@ -29,7 +29,7 @@
 // with a reason saying why it does not need to - which the UI shows in place
 // of a button, rather than offering an action that would do nothing.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct RenderEndpoint {
     std::string id;

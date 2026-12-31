@@ -27,7 +27,7 @@
 // No SeekHead, no Cues, no chapters, no tags. Those matter for seeking in
 // large files, not for playing back what this project produces.
 
-namespace iclforge::containers::matroska {
+namespace iclforge::inline v1::containers::matroska {
 
 // Matroska CodecID strings (the Matroska codec mappings registry).
 inline constexpr std::string_view kCodecEac3 = "A_EAC3";

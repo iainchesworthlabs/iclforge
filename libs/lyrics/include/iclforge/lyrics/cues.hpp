@@ -28,7 +28,7 @@
 //
 // The singer of a line is read from an ASS script alone.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 struct TimedCue {
     std::int64_t start_ms = 0;

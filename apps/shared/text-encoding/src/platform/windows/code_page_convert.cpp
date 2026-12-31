@@ -7,7 +7,7 @@
 
 #include <windows.h>
 
-namespace iclforge::apps::platform {
+namespace iclforge::inline v1::apps::platform {
 
 bool code_page_installed(const CodePage& page) {
     return IsValidCodePage(page.windows_id) != 0;

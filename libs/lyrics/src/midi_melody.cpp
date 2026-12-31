@@ -12,7 +12,7 @@
 // note on and off. parse_midi_karaoke() in lyrics.cpp reads the same container for the words; the
 // two are kept apart so that the words' reader is not touched here.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 namespace {
 

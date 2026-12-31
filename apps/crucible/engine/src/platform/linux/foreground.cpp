@@ -39,7 +39,7 @@
 // says so instead, and the Room page prints it. Which case this is comes
 // from display_session.hpp, from the seat's own word first.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

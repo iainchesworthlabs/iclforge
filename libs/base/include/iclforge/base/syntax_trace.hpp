@@ -13,7 +13,7 @@
 // sink is attached (bitreader.hpp, bitwriter.hpp); what counts as one element is the codec's to
 // say (AC-4's: iclforge/ac4/core/syntax.hpp).
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 struct SyntaxRecord {
     int substream = 0;             // the unit the offsets count from (AC-4: a substream's index)

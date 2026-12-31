@@ -19,7 +19,7 @@
 // RingBuffer; callers pull from that buffer at their own pace. Nothing on the
 // capture side allocates, locks or blocks.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 enum class CaptureError : std::uint8_t {
     kNoBackend,          // built without a platform capture backend

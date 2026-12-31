@@ -12,7 +12,7 @@
 // mdns.h does: starting the socket library, the IPv4 interfaces, the host name, and the socket
 // calls whose types differ between platforms. One file per platform, chosen by CMake.
 
-namespace iclforge::sendspin::discovery::mdns_platform {
+namespace iclforge::inline v1::sendspin::discovery::mdns_platform {
 
 using Ipv4 = std::array<std::uint8_t, 4>;
 

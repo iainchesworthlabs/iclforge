@@ -14,7 +14,7 @@
 #include <system_error>
 #include <vector>
 
-namespace iclforge::sendspin::json {
+namespace iclforge::inline v1::sendspin::json {
 
 namespace {
 

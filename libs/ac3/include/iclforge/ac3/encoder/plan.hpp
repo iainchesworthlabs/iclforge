@@ -34,7 +34,7 @@
 // AccessUnitConfig values and says how a source's channels reach them; the
 // encoders are unchanged and unaware of it.
 
-namespace iclforge::ac3::plan {
+namespace iclforge::inline v1::ac3::plan {
 
 // --- codec ------------------------------------------------------------------
 //

@@ -8,7 +8,7 @@
 // Every entry cites the section or table it comes from; nothing here is
 // derived from any third-party implementation.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // A/52 §5.4.1.1: every syncframe begins with this 16-bit sync word.
 inline constexpr std::uint16_t kSyncWord = 0x0B77;

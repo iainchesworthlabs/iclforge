@@ -47,7 +47,7 @@ class SendspinTimeFilter;
 // local times reach it counted from just before the first exchange, and come back out of it
 // on the caller's scale: a clock that reads negative works like any other.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 class ClockSync {
    public:

@@ -25,7 +25,7 @@
 // value from its defining expression, so there is one statement of each table
 // in the project and this is a narrowing of it.
 
-namespace iclforge::ac3::eac3 {
+namespace iclforge::inline v1::ac3::eac3 {
 
 namespace fixed_detail {
 

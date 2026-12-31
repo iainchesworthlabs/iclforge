@@ -28,7 +28,7 @@
 // its private header: src/forge/src/internal/ is not on the probe's include
 // path, deliberately, and two declarations of the same two functions are the
 // whole interface.
-namespace iclforge::internal::profiling {
+namespace iclforge::inline v1::internal::profiling {
 void zone_enter(const char* name);
 void zone_leave();
 }  // namespace iclforge::internal::profiling
@@ -128,7 +128,7 @@ std::size_t resolve(const char* name) {
 
 }  // namespace
 
-namespace iclforge::internal::profiling {
+namespace iclforge::inline v1::internal::profiling {
 
 void zone_enter(const char* name) {
     const void* const caller = iclforge_probe::thread_token();

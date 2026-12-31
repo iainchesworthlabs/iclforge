@@ -39,7 +39,7 @@
 // measured as the reconstruction gives it with a coefficient of 1, scaled to
 // the missing energy.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 struct AjocSetup {
     int num_dmx = 1;

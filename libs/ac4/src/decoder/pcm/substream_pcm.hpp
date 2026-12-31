@@ -92,7 +92,7 @@
 // signals in QinAJOC's order (a static downmix's L, R, C, Ls and Rs), or the
 // element's channels L, R, C, Ls and Rs as it has them.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // What decode() takes besides the substream: the frame's place in the stream,
 // the output processing the system asks for, and what the frame's metadata

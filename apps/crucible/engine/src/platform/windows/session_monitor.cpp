@@ -17,7 +17,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

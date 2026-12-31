@@ -33,7 +33,7 @@
 // mutex guards the callback and the stats against a caller reading stats()
 // from its own thread at the same time.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 using iclforge::pipewire::Context;
 using iclforge::pipewire::Core;

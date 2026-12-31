@@ -47,7 +47,7 @@
 // seven outputs) but the layout it makes, 7.1.2, says why it cannot be applied. The sentence of a greyed button is the
 // verdict's own, for that smallest layout.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // How the heights are mounted. kHigh is the grammar's default and spells no suffix: on the wall or up-firing, which
 // the renderer plays the same (the library's one upper tier). kCeiling is ":top", straight overhead.

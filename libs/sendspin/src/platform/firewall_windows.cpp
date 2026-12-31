@@ -25,7 +25,7 @@
 // unelevated process carry on. Every run after the first finds the rule already there and never
 // needs any of this.
 
-namespace iclforge::sendspin::firewall {
+namespace iclforge::inline v1::sendspin::firewall {
 
 namespace {
 

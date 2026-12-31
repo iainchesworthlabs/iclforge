@@ -7,7 +7,7 @@
 
 #include "iclforge/dsp/detail/fft_stockham.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 namespace {
 

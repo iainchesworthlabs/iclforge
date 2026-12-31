@@ -18,7 +18,7 @@
 // smoothed the same way, so a slot that just got an application fades in
 // rather than switching on.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct PlacementTarget {
     iclforge::objects::oba::Position position{0.5, 0.5, 0.0};

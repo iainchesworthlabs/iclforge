@@ -42,7 +42,7 @@
 // so the period follows the stream's frame rate instead of being fixed; see
 // the AC-4 section below.
 
-namespace iclforge::containers::iec61937 {
+namespace iclforge::inline v1::containers::iec61937 {
 
 inline constexpr std::size_t kBurstBytes = 6144;
 inline constexpr std::size_t kEac3BurstBytes = 24576;

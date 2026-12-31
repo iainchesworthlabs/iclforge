@@ -7,7 +7,7 @@
 // value means "reduced" - are held by a unit test on every platform, not
 // only on the one desktop that produces them. The platform files
 // (platform/<os>/system_motion_query.cpp) fetch the text and hand it here.
-namespace iclforge::theme {
+namespace iclforge::inline v1::theme {
 
 namespace detail {
 

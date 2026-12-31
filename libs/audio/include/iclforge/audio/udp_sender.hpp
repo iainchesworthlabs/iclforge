@@ -15,7 +15,7 @@
 // can block on DNS from a thread that is sending a lyric event. Fire-and-forget: UDP has no
 // delivery, and a send that the operating system accepted is all this can say.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 class UdpSender {
 public:

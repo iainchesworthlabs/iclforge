@@ -9,7 +9,7 @@
 // ContentCompAlgo 0 stores in place of each frame. Written from the two RFCs. It is here, and not a
 // dependency, because this one use is the whole need: a frame at a time, read only.
 
-namespace iclforge::containers::matroska::detail {
+namespace iclforge::inline v1::containers::matroska::detail {
 
 enum class InflateStatus : std::uint8_t {
     kOk,

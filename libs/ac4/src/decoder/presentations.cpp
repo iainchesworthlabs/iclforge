@@ -8,7 +8,7 @@
 
 #include "pcm/routing.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // Part 2 Table 53: the substream type of each ac4_sgi_specifier() of
@@ -515,7 +515,7 @@ std::optional<std::size_t> select(const Toc& toc, const PresentationChoice& choi
 
 }  // namespace iclforge::ac4::detail
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 std::optional<std::size_t> select_presentation(const Toc& toc, const PresentationChoice& choice, int level) {
     std::vector<detail::PresentationPlan> plans;

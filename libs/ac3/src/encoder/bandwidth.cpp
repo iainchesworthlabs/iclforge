@@ -12,7 +12,7 @@
 #include "iclforge/ac3/core/exponents.hpp"
 #include "iclforge/ac3/core/types.hpp"
 
-namespace iclforge::ac3::encoder {
+namespace iclforge::inline v1::ac3::encoder {
 
 namespace {
 

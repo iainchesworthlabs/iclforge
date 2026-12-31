@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-namespace iclforge::theme {
+namespace iclforge::inline v1::theme {
 
 bool query_system_reduced_motion() {
     // Settings > Accessibility > Visual effects > Animation effects. The

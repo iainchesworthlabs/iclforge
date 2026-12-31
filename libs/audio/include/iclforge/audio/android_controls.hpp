@@ -19,7 +19,7 @@
 // because LivePositionSource opens it again by that id. Android's own numbers for devices are not:
 // use InputDevice.getDescriptor(), or the properties of a MidiDeviceInfo with the port number.
 
-namespace iclforge::audio::android {
+namespace iclforge::inline v1::audio::android {
 
 // A MidiDeviceInfo output port that the app has open. Adding an id again changes its name.
 void add_midi_input(const ControlInput& input);

@@ -2,7 +2,7 @@
 
 #include <httplib.h>
 
-namespace iclforge::sendspin::transport::websocket {
+namespace iclforge::inline v1::sendspin::transport::websocket {
 
 // The options a Listener's socket is bound with, in place of cpp-httplib's defaults. Those set
 // SO_REUSEPORT where the platform has it and SO_REUSEADDR elsewhere, and either lets a second

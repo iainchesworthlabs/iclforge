@@ -19,7 +19,7 @@
 // BS.1770's two filters at 48 kHz, read at each QMF subband's centre frequency, with the QMF
 // analysis's energy gain, the sum of QWIN's squared coefficients, taken out.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // A compression curve and its time constants, in dB2 and ms (Table 166, Table 162 for a default
 // profile, or Table 167's defaults).

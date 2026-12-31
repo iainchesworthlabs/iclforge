@@ -18,7 +18,7 @@
 #include "iclforge/ac3/core/tables.hpp"
 #include "iclforge/ac3/core/types.hpp"
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 namespace {
 

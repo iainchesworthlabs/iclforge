@@ -52,7 +52,7 @@
 // frame, without holding the file in memory - the same incremental spirit
 // DecoderConfig::trace/syntax already follow.
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 // "frame,substream,block,stream,kind,index,value\n" - write this once, before
 // the first append_trace_csv call, for a self-describing file.

@@ -18,7 +18,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::nowview {
+namespace iclforge::inline v1::nowview {
 
 // One object of what is playing. A text left empty is not known.
 struct TitleUpdate {

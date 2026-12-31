@@ -20,7 +20,7 @@
 // See this directory's WIN32/else split in tests/support/CMakeLists.txt for the
 // selection itself.
 
-namespace iclforge::test::platform {
+namespace iclforge::inline v1::test::platform {
 
 // This process's OS-assigned id, rendered as a string.
 //

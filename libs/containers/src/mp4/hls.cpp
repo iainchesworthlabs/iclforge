@@ -11,7 +11,7 @@
 #include "manifest_detail.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 namespace {
 

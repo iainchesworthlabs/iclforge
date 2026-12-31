@@ -12,7 +12,7 @@
 #include "iclforge/sendspin/crypto.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
-namespace iclforge::sendspin::pairing {
+namespace iclforge::inline v1::sendspin::pairing {
 
 namespace {
 

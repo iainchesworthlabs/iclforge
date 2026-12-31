@@ -17,7 +17,7 @@
 // (apps/hearth/testsink/src/burst_output.cpp), for the same reasons, so that a
 // board and a test sink place a stream's channels alike.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // The layout an access unit decodes to, from its headers alone: each
 // syncframe's acmod and lfeon, and a dependent's chanmap where it carries one,

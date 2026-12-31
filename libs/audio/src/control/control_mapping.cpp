@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 using iclforge::objects::oba::Position;
 using iclforge::objects::oba::SceneOscUpdate;

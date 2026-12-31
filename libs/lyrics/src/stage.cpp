@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <iterator>
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 namespace {
 

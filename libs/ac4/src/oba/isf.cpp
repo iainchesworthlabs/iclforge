@@ -7,7 +7,7 @@
 
 #include "core/tables/isf_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 using S = Speaker;

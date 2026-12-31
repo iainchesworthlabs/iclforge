@@ -18,7 +18,7 @@
 // The loop below is the schedule from FIPS 180-4 section 6.2.2 written on those: with V[j] the
 // four words W[4j..4j+3], V[j] = msg2(msg1(V[j-4], V[j-3]) + (V[j-1]:V[j-2] >> 4 bytes), V[j-1]).
 
-namespace iclforge::internal::crypto::hw {
+namespace iclforge::inline v1::internal::crypto::hw {
 
 void compress(std::uint32_t* state, const std::uint8_t* data, std::size_t blocks) noexcept {
     // Big-endian message words to little-endian lanes.

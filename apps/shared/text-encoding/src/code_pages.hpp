@@ -17,7 +17,7 @@
 //
 // A page is never guessed at. A caller names one: forge's `lyrics-encoding=`, or the choice on the
 // Forge GUI's Lyrics row.
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 struct CodePage {
     // What `lyrics-encoding=` takes and a project keeps: lower case, no spaces.

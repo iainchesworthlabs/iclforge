@@ -1,6 +1,6 @@
 # API stability and the road to v1.0
 
-This page tells you what "stable" will mean from `v1.0.0`, and what we must do before that. All the releases up to now are `0.x.y` prereleases. They do not promise compatibility between two versions ([Versioning](../releasing.md#versioning)).
+This page tells you what "stable" will mean from `v1.0.0`, and what we must do before that. The interface is frozen in `v1.0.0-rc.1`, and changes before `v1.0.0` only to correct a fault. The `0.x.y` prereleases do not promise compatibility between two versions ([Versioning](../releasing.md#versioning)).
 
 ## Header tiers
 
@@ -113,18 +113,14 @@ CI must enforce the ABI check (`abidiff` and `check_abi_symbols.py`) from the sa
 
 From `v1.0.0`, each symbol is in `inline namespace v1`. The linker sees `iclforge::v1::ac3::FrameEncoder`, and your code continues to use `iclforge::ac3::FrameEncoder`. Thus two major versions of a library can operate in one process.
 
-We do not have the namespace before that release, because it changes the names of all the symbols. `tools/release/freeze_abi.py` adds it. The script does these steps:
+The namespace is in the source from `v1.0.0-rc.1`. It changed the names of all the symbols, so a program that you compiled against a `0.x` version must be compiled again. `tools/release/freeze_abi.py` added it, and a second run changes nothing. The script did these steps:
 
-1. It puts each `namespace iclforge` block in the inline namespace, also in the programs, the firmware and the generators. If it does not change one block, the compiler finds two possible names and stops.
-2. It changes the symbol names in the build files and the scripts.
-3. It changes the lists of symbols in `tools/ci/abi-allowlist/`.
-4. It sets `ABI_ENFORCE` to `'true'` in `_abi.yml`, and thus the ABI gate becomes mandatory. The gate runs in the merge queue and each night. It fails if the exported symbols do not agree with the lists. It also fails for an incompatible change against the last release, but only from `v1.0.0`. A `0.x` release and a release candidate make no promise.
+1. It put each `namespace iclforge` block in the inline namespace, also in the programs, the firmware and the generators. If one block stays outside, the compiler finds two possible names and stops. The one exception is `iclforge::hearth`, the namespace of a program: Qt finds its translations by the full names of the classes. In all other places, write `namespace iclforge::inline v1` in a new file.
+2. It changed the symbol names in the build files and the scripts.
+3. It changed the lists of symbols in `tools/ci/abi-allowlist/`.
+4. It set `ABI_ENFORCE` to `'true'` in `_abi.yml`, and thus the ABI gate became mandatory. The gate runs in the merge queue and each night. It fails if the exported symbols do not agree with the lists. It also fails for an incompatible change against the last release, but only from `v1.0.0`. A `0.x` release and a release candidate make no promise.
 
-Without options, the script only shows the changes. Use `--apply` in the pull request for `v1.0.0`. In the same pull request, change the package name `libiclforge0` to `libiclforge1` in `cmake/Packaging.cmake` and `notices/forge/notices.cmake`. The script does not do this.
-
-**The test of the script.** On 2026-12-24, we used it on a copy of the source, with the version `1.0.0`, shared libraries and Clang 22 on Linux x64. The codec libraries, the C API, `forge` and the examples built, and all 4,355 tests of that build passed. The `SONAME` of each library had `.so.1` at its end, and each exported `iclforge` symbol was in `v1`. We did not build these parts: Hearth, Crucible, the Qt programs, the ADM module, the Python package, the firmware, and the files for Windows, macOS and Android.
-
-**The lists of symbols are not up to date.** Six of the ten lists do not agree with the source, and the script is not the cause. For example, `libiclforge_ac3.so.txt` has `build_codec_config_box`, which is not in the source now. Before the gate becomes mandatory, make the lists again with `tools/ci/check_abi_symbols.py --update` and the libraries from CI.
+If you add or remove an exported symbol, make the lists again with `tools/ci/check_abi_symbols.py --update`. Use shared libraries from the preset `config-linux-llvm-shared`, and the version of Clang in `.github/toolchain-versions.json`.
 
 ## C API compile-time version
 

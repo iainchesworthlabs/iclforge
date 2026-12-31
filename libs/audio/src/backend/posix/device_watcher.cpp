@@ -7,7 +7,7 @@
 // get told no instead of getting nothing. See
 // platform/posix/audio_backend.cpp for why there is no backend here.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(DeviceWatchError error) {
     switch (error) {

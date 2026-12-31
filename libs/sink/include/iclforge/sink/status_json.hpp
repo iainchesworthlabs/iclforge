@@ -10,7 +10,7 @@
 // state, for the screen's format chip), the code a server asked to pair by, and how many servers
 // are paired. Strings are escaped to the letter of RFC 8259 and left in UTF-8.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 [[nodiscard]] std::string status_json(const Sink::Status& status);
 

@@ -52,7 +52,7 @@
 // and Main.qml's onClosing quits instead of hiding a window with no way back
 // to it.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 bool tray_is_published() { return QSystemTrayIcon::isSystemTrayAvailable(); }
 

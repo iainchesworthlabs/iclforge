@@ -50,7 +50,7 @@
 // curve's level detector measures (libs/ac4/ERRATA.md, "Alternative and
 // real-time loudness correction").
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Part 2 clause 4.8.5.4: for each of Table 67's categories (TargetDevice's order), the
 // loud_corr_target code an alternative presentation gives it, a category no target specifies

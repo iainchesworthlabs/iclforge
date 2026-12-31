@@ -25,7 +25,7 @@
 // std::shared_ptr<Group>, never constructs or dereferences one, so the
 // incomplete type is enough here; network_group_sink.cpp includes the real
 // header where a Group is actually used.
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 class Group;
 }  // namespace iclforge::sendspin
 

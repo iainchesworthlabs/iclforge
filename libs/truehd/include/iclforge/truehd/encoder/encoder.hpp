@@ -50,7 +50,7 @@
 // The Atmos substream is experimental: its settings are in AtmosConfig, apart from those of the
 // lossless encoder, which are stable (docs/library/api-stability.md).
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 enum class EncodeErrorKind : std::uint8_t {
     kInvalidConfig,  // a configuration the encoder does not write

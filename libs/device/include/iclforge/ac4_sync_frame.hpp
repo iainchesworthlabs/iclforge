@@ -12,7 +12,7 @@
 // frame padded with zeros to a whole 8 bytes, which this leaves alone. iclforge::ac4::scan() reads
 // the same header, into a list; the player reads one frame per chunk and has no room for a list.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // The raw frame, or nothing for bytes that are not one whole sync frame: not an AC-4 sync word,
 // shorter than its own header, a frame of no bytes, or one that runs past the end (the CRC word

@@ -7,7 +7,7 @@
 // tools/checks/check_platform_macros.ps1's header comment says why, and
 // libs/audio/CMakeLists.txt is the worked example it points at.
 
-namespace iclforge::cli::platform {
+namespace iclforge::inline v1::cli::platform {
 
 namespace {
 

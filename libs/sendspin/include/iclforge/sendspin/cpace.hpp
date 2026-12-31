@@ -20,7 +20,7 @@
 // maps to the identity (a low-order point on the curve or its twist), aborts the
 // run, as do tags that do not verify. K is never exposed.
 
-namespace iclforge::sendspin::cpace {
+namespace iclforge::inline v1::sendspin::cpace {
 
 using crypto::Bytes;
 using crypto::Digest64;

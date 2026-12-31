@@ -15,7 +15,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(UdpSocketError error) {
     switch (error) {

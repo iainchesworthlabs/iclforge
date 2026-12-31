@@ -28,7 +28,7 @@
 // made - and there is no Settings app to fall back to, which is what
 // open_sound_settings() being a no-op reflects.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

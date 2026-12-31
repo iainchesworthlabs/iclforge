@@ -14,7 +14,7 @@
 // above never test for a null. The same rule holds here, where the
 // "platform" is a Linux CI leg with no audio hardware and no window manager.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

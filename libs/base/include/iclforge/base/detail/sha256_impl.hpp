@@ -20,7 +20,7 @@
 // portable code behind sha256_compress_hardware() and sha256_hardware_supported() == false.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::crypto {
+namespace iclforge::inline v1::internal::crypto {
 
 // One round of the FIPS 180-4 compression function per 64-byte block: `state` is a..h and is
 // advanced in place over `blocks` consecutive blocks of `data`. No padding, no length: the caller

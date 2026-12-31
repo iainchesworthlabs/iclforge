@@ -189,7 +189,7 @@ message(STATUS "Forge notices  : ${ICLFORGE_NOTICES_PLATFORM} build, sections: $
 # The licence also goes into the two library components, `library` (the
 # headers, the import library and the CMake package - the iclforge-dev-*
 # archive, libiclforge-dev, iclforge-devel) and `libruntime` (the shared
-# object alone - libiclforge0). Both reach someone who never downloads the
+# object alone - libiclforge1). Both reach someone who never downloads the
 # runtime archive, and a library handed over under the GPL with no copy of
 # the licence beside it is the omission this file exists to close. Debian
 # policy asks for a copyright file in every binary package, not only the one
@@ -202,7 +202,7 @@ message(STATUS "Forge notices  : ${ICLFORGE_NOTICES_PLATFORM} build, sections: $
 # Each component's copyright goes under its OWN package name, because that
 # is the only path dpkg and lintian look at: /usr/share/doc/<binary package>/
 # copyright. A copy under share/doc/iclforge/ satisfies the runtime package
-# and nothing else, so libiclforge-dev and libiclforge0 would each ship a
+# and nothing else, so libiclforge-dev and libiclforge1 would each ship a
 # GPL library with no copyright file of their own - which is the omission
 # this block exists to close, appearing to be closed. The names come from
 # cmake/Packaging.cmake's CPACK_DEBIAN_<COMPONENT>_PACKAGE_NAME.
@@ -210,12 +210,12 @@ message(STATUS "Forge notices  : ${ICLFORGE_NOTICES_PLATFORM} build, sections: $
 # LICENSE.txt is for a person who unpacked an archive. On Linux it goes under
 # the same package name: dpkg refuses to install a package that has a file of
 # another installed package, so one shared directory made libiclforge-dev
-# impossible to install beside the libiclforge0 that it depends on.
+# impossible to install beside the libiclforge1 that it depends on.
 foreach(_iclforge_lib_component library libruntime)
     if(_iclforge_lib_component STREQUAL "library")
         set(_iclforge_lib_package "libiclforge-dev")
     else()
-        set(_iclforge_lib_package "libiclforge0")
+        set(_iclforge_lib_package "libiclforge1")
     endif()
     if(WIN32 OR APPLE)
         install(FILES "${CMAKE_SOURCE_DIR}/LICENSE"

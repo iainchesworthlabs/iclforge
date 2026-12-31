@@ -28,7 +28,7 @@
 // level and the gain are smoothed as clause 5.7.9.3.1.2 gives, with the time
 // constants of the mode (meta/drc.hpp's DrcSmoothing).
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Table 166: a transmitted curve's control points and time constants.
 [[nodiscard]] DrcCurve drc_curve(const DrcCompressionCurve& transmitted) noexcept;

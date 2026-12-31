@@ -1,6 +1,6 @@
 #include "core/tables/noise_tables.hpp"
 
-namespace iclforge::ac4::detail::tables {
+namespace iclforge::inline v1::ac4::detail::tables {
 
 const std::array<float, 256> kRandomNoiseTable = {
    0.643120f, 0.970001f, -0.340081f, -0.643120f, 0.889720f, -0.612330f, 0.332226f, 0.038815f,

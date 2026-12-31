@@ -17,7 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace iclforge::internal::crypto::hw {
+namespace iclforge::inline v1::internal::crypto::hw {
 
 // True if the CPU this process is running on can execute the kernel. Uncached: the caller asks
 // once.

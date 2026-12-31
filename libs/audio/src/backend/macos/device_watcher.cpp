@@ -114,7 +114,7 @@
 
 #include "coreaudio_support.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

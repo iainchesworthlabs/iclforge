@@ -26,7 +26,7 @@
 // output policy never chooses the headphone route (docs/crucible/design/promotion.md,
 // Phase 4).
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

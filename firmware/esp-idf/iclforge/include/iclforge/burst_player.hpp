@@ -60,7 +60,7 @@
 // and the decoder's own - are checked when they arrive and applied by the
 // decode task at the next burst boundary.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // Where a burst player writes: a PlayoutSink that can also be opened for a
 // number of outputs. The i2s sink is one; the capture sink is the other.

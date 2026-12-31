@@ -14,7 +14,7 @@
 
 // Provisional, owner to confirm: see the header and libs/truehd/ERRATA.md, "Atmos, spec v3.6".
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 namespace {
 

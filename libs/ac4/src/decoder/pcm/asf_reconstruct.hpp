@@ -21,7 +21,7 @@
 // ungroup(), so that a scale factor band of a group is one contiguous run,
 // as the stereo processing of clause 5.3 wants it.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // 2^((sf - 100) / 4) for every scale factor, 0 to 255, at the decoder's scalar: what
 // std::pow(2.0, 0.25 * (sf - 100)) gives, rounded to Real, made once instead of once

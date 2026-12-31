@@ -19,7 +19,7 @@
 // presents itself as one; a pad that speaks only its maker's HID protocol needs that maker's (or
 // Steam's) XInput driver.
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 namespace {
 

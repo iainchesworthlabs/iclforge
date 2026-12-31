@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 constexpr std::string_view kBeginPrefix = "-----BEGIN ";

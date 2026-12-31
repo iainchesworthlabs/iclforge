@@ -12,7 +12,7 @@
 
 #include "ebml_detail.hpp"
 
-namespace iclforge::containers::matroska {
+namespace iclforge::inline v1::containers::matroska {
 
 namespace {
 

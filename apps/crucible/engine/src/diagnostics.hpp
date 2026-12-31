@@ -40,7 +40,7 @@
 // the ring, the console runner can reuse the renderer, and iclforge-crucible-tests holds
 // the rule on every CI leg.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 // A bounded ring of recent one-line notes: what changed and what refused,
 // never anything per frame. Written from the frame thread, the probe thread,

@@ -87,7 +87,7 @@ def render() -> str:
         "// tools/generators/gen_ac4_fixed_tables.py from the float tables of",
         "// libs/dsp/src/tiered/tables/qmf_tables.cpp; do not edit by hand.",
         "",
-        "namespace iclforge::dsp::tiered::tables {",
+        "namespace iclforge::inline v1::dsp::tiered::tables {",
         "",
         "// QWIN in Q1.30: each float of kQwin times 2^30, rounded half away from zero. One output",
         "// of the analysis sums five taps whose magnitudes add to at most "

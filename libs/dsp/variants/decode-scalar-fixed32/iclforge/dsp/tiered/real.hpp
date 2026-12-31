@@ -12,7 +12,7 @@
 // a small value's bits; the kernels that need one take it through the overload sets
 // of tiered/real_functions.hpp, and the floating tiers' exponents are zero.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 using Real = iclforge::internal::Fixed32;
 

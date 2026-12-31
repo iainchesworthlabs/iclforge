@@ -7,7 +7,7 @@
 
 #include "iclforge/objects/oamd.hpp"
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 // One block of a decoded programme's PCM, as the *_by_block forms hand it
 // over: kSamplesPerBlock samples of every output slot, in the same slot order

@@ -10,7 +10,7 @@
 // track each downmix signal takes. libs/ac4/ERRATA.md, "A-JOC's downmix",
 // records the readings.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The computed downmix's groups: for each object at `positions` (Annex F.2's
 // X, Y and Z), the downmix signal it is summed into, of `signals`. The objects

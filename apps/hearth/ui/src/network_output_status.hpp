@@ -11,7 +11,7 @@
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "network_group_sink.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 class Group;
 }  // namespace iclforge::sendspin
 

@@ -25,7 +25,7 @@
 #include "packets.hpp"
 #include "platform.hpp"
 
-namespace iclforge::sendspin::discovery::mdns {
+namespace iclforge::inline v1::sendspin::discovery::mdns {
 
 namespace {
 

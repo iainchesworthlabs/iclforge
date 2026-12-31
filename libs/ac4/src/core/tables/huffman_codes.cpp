@@ -1,6 +1,6 @@
 #include "core/tables/huffman_codes.hpp"
 
-namespace iclforge::ac4::detail::tables {
+namespace iclforge::inline v1::ac4::detail::tables {
 
 // Table A.1, ASF_HCB_SCALEFAC.
 constinit const std::array<HuffCode, 121> kAsfHcbScalefacCodes = {{

@@ -17,7 +17,7 @@
 //
 // A stream with no index is a channel-based one, with no objects to place.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // The objects a stream declares, from its complexity index: none when it has no index.
 [[nodiscard]] constexpr int declared_objects(std::optional<int> oba_complexity_index) {

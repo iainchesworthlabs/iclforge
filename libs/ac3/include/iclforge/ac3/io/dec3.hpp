@@ -23,7 +23,7 @@
 // the same way it treats every access unit as opaque bytes - see
 // iclforge::containers::mp4::AudioTrack::codec_config and examples/mux_mp4.cpp.
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 // Which of a stream's programmes the box describes, which has to be the ones
 // the track holds. ScannedStream::access_units is the lead programme alone, so

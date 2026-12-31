@@ -19,7 +19,7 @@
 // programs encrypted (tools/generators/gen_protected_fixtures.py), a list of keys, and AES-CBC in
 // the direction that the library has no use for.
 
-namespace iclforge::containers::encrypted_files {
+namespace iclforge::inline v1::containers::encrypted_files {
 
 using Bytes = std::vector<std::byte>;
 using Keys = std::shared_ptr<const base::crypto::DecryptionKeys>;

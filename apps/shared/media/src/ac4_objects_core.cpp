@@ -7,7 +7,7 @@
 #include <limits>
 #include <numbers>
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 std::vector<ObjectSlot> object_slots_from_assignment(
     const iclforge::ac3::plan::Assignment& assignment,

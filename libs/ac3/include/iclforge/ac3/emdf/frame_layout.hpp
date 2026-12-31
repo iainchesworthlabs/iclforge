@@ -47,7 +47,7 @@
 // untouched instead of refusing it for being out of scope. See
 // FrameLayout::object_signals.
 
-namespace iclforge::ac3::emdf {
+namespace iclforge::inline v1::ac3::emdf {
 
 // A closed bit range [first, last], counted from the frame's first bit.
 struct BitRange {

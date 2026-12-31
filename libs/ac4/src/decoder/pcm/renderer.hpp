@@ -28,7 +28,7 @@
 // rendering"). The channels the configuration leaves out are silenced, as
 // 5.10.2.2 says.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The immersive element's content and decoding, as the renderer takes them.
 struct ImmersiveLayout {

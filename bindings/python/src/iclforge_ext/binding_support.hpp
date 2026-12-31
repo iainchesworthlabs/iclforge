@@ -38,7 +38,7 @@
 // optional_modules.hpp and bindings/python/CMakeLists.txt), which is what makes this a
 // header rather than a detail of one .cpp.
 
-namespace iclforge::python::detail {
+namespace iclforge::inline v1::python::detail {
 
 namespace py = pybind11;
 

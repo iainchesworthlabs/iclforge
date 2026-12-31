@@ -9,7 +9,7 @@
 
 // See truehd_stream.hpp.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace th = iclforge::truehd;
 

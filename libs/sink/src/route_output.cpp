@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace ac = sendspin::player;
 

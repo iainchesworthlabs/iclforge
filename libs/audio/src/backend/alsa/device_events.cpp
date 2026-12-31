@@ -13,7 +13,7 @@
 #include <cstring>
 #include <string_view>
 
-namespace iclforge::alsa {
+namespace iclforge::inline v1::alsa {
 
 namespace {
 

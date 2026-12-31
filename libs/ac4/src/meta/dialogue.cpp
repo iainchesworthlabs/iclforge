@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 double de_parameter(int index, bool cross_channel) noexcept {
     if (cross_channel) {

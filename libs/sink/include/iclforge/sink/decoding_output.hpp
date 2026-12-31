@@ -55,7 +55,7 @@
 //
 // Not thread-safe: the sink calls it from the session's callbacks, under the session's lock.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 // Where a decoding output's samples go: one stream at a time, as interleaved float frames of the
 // layout's slots, with the time each burst is due. The test sink's is a float WAV file and a

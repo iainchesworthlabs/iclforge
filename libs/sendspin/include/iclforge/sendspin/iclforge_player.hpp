@@ -24,7 +24,7 @@
 // Nothing here depends on the codec library: the enumerations name what the page's text names, and
 // a sink maps them onto iclforge::ac3 and iclforge::render.
 
-namespace iclforge::sendspin::player {
+namespace iclforge::inline v1::sendspin::player {
 
 inline constexpr std::string_view kRole = "_iclforge_player@v1";
 inline constexpr std::string_view kSupportKey = "_iclforge_player@v1_support";

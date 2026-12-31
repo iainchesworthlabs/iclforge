@@ -6,7 +6,7 @@
 // `forge play` decides from what the endpoint says of itself. Header-only and free of any device
 // call, so that a test can hold every branch on a machine with no output.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 enum class TruehdPlayRoute : std::uint8_t {
     kPassthrough,   // MAT bursts (IEC 61937 data type 22), for the receiver to decode

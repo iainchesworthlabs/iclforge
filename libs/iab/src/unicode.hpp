@@ -9,7 +9,7 @@
 // UTF-8 in and out, for the strings of the Header Metadata (UTF-16 in the file) and of the IMF
 // package's XML.
 
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 inline constexpr char32_t kReplacementCharacter = 0xFFFD;
 

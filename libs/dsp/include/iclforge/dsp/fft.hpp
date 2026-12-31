@@ -21,7 +21,7 @@
 // property tests), and the FFT holds those to tighter error than the direct form did. The output
 // spans must not alias the inputs (never legal here, even in the direct form).
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 inline constexpr int kDftLength = 512;
 

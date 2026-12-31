@@ -14,7 +14,7 @@
 // applied. A sample may be empty of text, which is how such a track says that nothing is shown.
 // The samples of a fragmented file (moof) are not read.
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 // None for a file that is not MP4, has no text track, or whose tables do not agree.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::vector<TextTrack> read_text_tracks(

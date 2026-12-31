@@ -30,7 +30,7 @@
 #include "iclforge/containers/mp4/dash.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace plan = iclforge::ac3::plan;
 

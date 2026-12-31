@@ -35,7 +35,7 @@
 // Both need N to be a multiple of 4 whose half is 2^a * 3^b * 5^c, which
 // every block length of clause 5.5.3 is.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 template <typename Real>
 class Imdct {

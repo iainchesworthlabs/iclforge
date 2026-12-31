@@ -26,7 +26,7 @@
 // reader has no offsets to give. index_container_track says so (StreamedTrack::whole_file), and a
 // caller that plays a transport stream reads the file whole.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // The runs of a file that make up a track, in order. Frames that follow one another in the file
 // are one run, so a track a muxer writes without other tracks in between is a handful of runs and

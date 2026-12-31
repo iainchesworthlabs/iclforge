@@ -22,7 +22,7 @@
 #include "iclforge/base/crypto/signing_key.hpp"
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 class ICLFORGE_BASE_EXPORT DecryptionKeys {
    public:

@@ -27,7 +27,7 @@
 #include "iclforge/sendspin/stream_roles.hpp"
 #include "iclforge/sendspin/transport.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 namespace {
 

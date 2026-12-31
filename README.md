@@ -59,7 +59,8 @@ There can be
 patents on these formats. You must find out if they have an effect on your use. This project does not
 give an answer to that question.
 
-**Status.** The API is not stable. All releases at this time are 0.x betas. The Latest release badge
+**Status.** The newest version is a release candidate for 1.0.0. Its API is frozen, and the promise of
+compatibility starts with 1.0.0 ([API stability](docs/library/api-stability.md)). The Latest release badge
 above shows the newest one, and [CHANGELOG.md](CHANGELOG.md) records the contents of each release.
 
 **Names.** Up to the pre-release 0.10.0-beta.1, the name of the family was AC3Forge. Its programs were

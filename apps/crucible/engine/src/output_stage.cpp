@@ -21,7 +21,7 @@
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/truehd/encoder/encoder.hpp"
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

@@ -16,7 +16,7 @@
 //
 // Only the Android backend defines them, and only an Android app includes this header.
 
-namespace iclforge::audio::android {
+namespace iclforge::inline v1::audio::android {
 
 // The process's JavaVM, from the app's JNI_OnLoad. Before any PassthroughSink is started.
 void set_java_vm(JavaVM* vm);

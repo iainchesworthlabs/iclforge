@@ -17,7 +17,7 @@
 #include "iclforge/ac3/io/elementary.hpp"
 #include "stream_playback.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace {
 

@@ -47,7 +47,7 @@
 // ac3/verify/selfcheck.hpp for the encode-then-decode-then-compare driver
 // most callers actually want.
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 // One coded stream's state within one block, as that side believed it. Streams
 // are numbered exactly as both the encoder and the decoder already number them

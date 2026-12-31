@@ -44,7 +44,7 @@
 // and mp4/dash.hpp build the HLS media playlist and DASH MPD that point at
 // what either produces.
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 // ISOBMFF sample entry codes (ISO/IEC 14496-15 §5.5 registers 'ac-3'; ETSI
 // TS 102 366 Annex F itself is what ties each to its dac3/dec3 box). These

@@ -10,7 +10,7 @@
 // set() may be called from any thread. settle() and apply() belong to the device's thread, or to
 // whoever starts it before it runs. No locks and no allocation.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 class OutputGain {
    public:

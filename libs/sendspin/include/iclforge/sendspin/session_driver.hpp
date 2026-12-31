@@ -38,7 +38,7 @@
 //
 // A board has no driver: its WebSocket handler calls the session directly.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 // Local monotonic time from std::chrono::steady_clock.
 class SteadyClock final : public Clock {

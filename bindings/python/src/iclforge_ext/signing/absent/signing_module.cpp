@@ -9,7 +9,7 @@
 // is what the `#ifdef ICLFORGE_PY_HAVE_SIGNING` this replaced also produced -
 // the behaviour is unchanged, only where the decision is written down.
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 void register_signing(pybind11::module_& /*m*/) {}
 

@@ -9,7 +9,7 @@
 #include "iclforge/dsp/detail/fft_stockham.hpp"
 #include "simd_avx2.hpp"
 
-namespace iclforge::ac3::internal::avx2 {
+namespace iclforge::inline v1::ac3::internal::avx2 {
 
 void apply_analysis_window(std::span<const double, 512> x, std::span<double, 512> windowed) {
     const double* const in = x.data();

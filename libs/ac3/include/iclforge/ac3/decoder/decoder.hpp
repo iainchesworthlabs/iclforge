@@ -72,7 +72,7 @@
 // the encoder chose AND on the level change they cause, and those are two
 // different claims.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 enum class DecodeError : std::uint8_t {
     kTruncated,

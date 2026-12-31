@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 std::string_view describe(OutputMode mode) {
     switch (mode) {

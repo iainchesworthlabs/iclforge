@@ -14,7 +14,7 @@
 #include "decoder/syntax/acpl.hpp"
 #include "decoder/syntax/reset.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 using acpl::kSubbands;

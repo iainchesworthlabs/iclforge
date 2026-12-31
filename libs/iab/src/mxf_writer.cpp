@@ -28,7 +28,7 @@
 // ST 2067-201 Annex D and the MCA items are registered. The static Local Tags are the ones of
 // ST 377-1 Annex H; the items without one use dynamic Local Tags (ST 377-1 9.2.2).
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

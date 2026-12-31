@@ -7,7 +7,7 @@
 // loopback exists from Windows 10 build 20348 on - so unlike the other
 // backends' constexpr tables this one is computed once, at first use.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 const AudioBackend& audio_backend() {
     static const AudioBackend kBackend = [] {

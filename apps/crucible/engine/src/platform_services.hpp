@@ -26,7 +26,7 @@
 // build with no platform half at all, which is what lets the engine's tests
 // run on a Linux CI leg that has no audio hardware.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 // Render endpoints, sinks and taps: the production set for this platform.
 [[nodiscard]] std::shared_ptr<AudioDevices> platform_audio_devices();

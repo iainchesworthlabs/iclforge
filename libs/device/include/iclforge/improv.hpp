@@ -35,7 +35,7 @@
 #include <span>
 #include <string_view>
 
-namespace iclforge::improv {
+namespace iclforge::inline v1::improv {
 
 inline constexpr std::array<std::uint8_t, 6> kHeader{'I', 'M', 'P', 'R', 'O', 'V'};
 inline constexpr std::uint8_t kVersion = 1;

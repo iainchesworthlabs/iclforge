@@ -17,7 +17,7 @@
 //
 // Free of ESP-IDF, so libs/device/tests/test_decoder_keep.cpp checks it on the host.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // What a stream needs decoding with.
 enum class DecoderNeed {

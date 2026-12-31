@@ -44,7 +44,7 @@
 // for with null bursts, also counted; so a pass-through member of a group is within a burst of the
 // others, and says how often it was not.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 // What one stream looks like on the link.
 struct LinkFormat {

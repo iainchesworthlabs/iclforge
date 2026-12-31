@@ -6,7 +6,7 @@
 
 #include "tiered/kbd.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr int kLengthsPerFrame = 5;  // the full length and its halves to a sixteenth

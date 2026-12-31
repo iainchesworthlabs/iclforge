@@ -9,7 +9,7 @@
 // libopus's fixed-point decoder behind OpusStream (opus.cmake builds it). The decoder's state is
 // one block from the heap, which opus_decoder_get_size() sizes for the channel count.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct OpusStream::Impl {
     OpusDecoder* decoder = nullptr;

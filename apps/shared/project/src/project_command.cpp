@@ -12,7 +12,7 @@
 #include "iclforge/ac3/encoder/plan.hpp"
 #include "karaoke_parts.hpp"
 
-namespace iclforge::apps::project {
+namespace iclforge::inline v1::apps::project {
 
 namespace fs = std::filesystem;
 namespace plan = iclforge::ac3::plan;

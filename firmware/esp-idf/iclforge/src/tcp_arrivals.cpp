@@ -17,7 +17,7 @@
 #include "iclforge_lwip_hooks.h"
 #include "peer/ipv4_peer.hpp"
 
-namespace iclforge::tcp_arrivals {
+namespace iclforge::inline v1::tcp_arrivals {
 namespace {
 
 // Streams logged at once: SendspinHost's four connections, and one that

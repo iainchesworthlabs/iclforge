@@ -18,7 +18,7 @@
 
 #include "iclforge/ac3/meta/qc.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 struct QcReportProgramme {
     // Empty for a stream's only programme; "Ch1" and "Ch2" for 1+1; the presentation for TrueHD.

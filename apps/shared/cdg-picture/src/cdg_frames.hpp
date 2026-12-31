@@ -20,7 +20,7 @@
 // Nothing here owns a clock: the picture is a function of the position it is asked for, so a
 // pause and a seek are only another position, and the screen replays from the start when the
 // position goes back.
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 class CdgFrames {
 public:

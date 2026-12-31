@@ -12,7 +12,7 @@
 #include "iclforge/base/crypto/aes.hpp"
 #include "iclforge/base/crypto/decryption_keys.hpp"
 
-namespace iclforge::containers::mpegts::detail {
+namespace iclforge::inline v1::containers::mpegts::detail {
 
 namespace {
 

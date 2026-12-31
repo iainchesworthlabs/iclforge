@@ -14,7 +14,7 @@
 #include "isobmff_detail.hpp"
 #include "isobmff_writer.hpp"
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 namespace {
 

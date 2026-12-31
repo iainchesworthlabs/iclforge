@@ -10,7 +10,7 @@
 // the other. interleave.hpp says what the two compute and why a part without an
 // FPU wants the other one.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct FloatConversion;
 using SlotConversion = FloatConversion;

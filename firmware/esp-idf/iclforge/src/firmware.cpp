@@ -43,7 +43,7 @@
 #include "iclforge/firmware_status.hpp"
 #include "iclforge/firmware_update.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 // How the last update ended, and the image an update wrote until its trial

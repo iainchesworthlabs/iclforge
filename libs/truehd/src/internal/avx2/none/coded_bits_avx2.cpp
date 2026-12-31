@@ -9,7 +9,7 @@
 // says no), so these bodies cannot be reached and std::unreachable() is the right one, as in
 // libs/ac3/src/internal/avx2/none.
 
-namespace iclforge::truehd::internal::avx2 {
+namespace iclforge::inline v1::truehd::internal::avx2 {
 
 int huffman_bits(std::span<const std::int32_t> /*residuals*/, std::int32_t /*centre*/, int /*lb*/,
                  int /*min_symbol*/, int /*max_symbol*/, const std::uint8_t* /*lengths*/,

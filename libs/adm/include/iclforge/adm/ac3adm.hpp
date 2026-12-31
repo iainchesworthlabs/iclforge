@@ -41,7 +41,7 @@
 //     audioTrackFormat/audioTrackUID) and its ID/coordinate/time-format
 //     conventions.
 
-namespace iclforge::adm {
+namespace iclforge::inline v1::adm {
 
 enum class AdmError : std::uint8_t {
     kCannotOpen,        // path could not be opened for reading, OR libbw64 opened it and then

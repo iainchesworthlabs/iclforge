@@ -60,7 +60,7 @@
 // would print an empty pair of quotes; that is a UI gap on a platform nobody
 // has run, recorded here rather than papered over with a made-up name.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

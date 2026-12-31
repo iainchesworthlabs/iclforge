@@ -19,7 +19,7 @@
 
 #include <algorithm>
 
-namespace iclforge::screen {
+namespace iclforge::inline v1::screen {
 
 inline constexpr int kMinTargetPx = 48;
 inline constexpr int kMinGapPx = 6;

@@ -19,7 +19,7 @@
 #include "output_policy.hpp"
 #include "virtual_device.hpp"
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

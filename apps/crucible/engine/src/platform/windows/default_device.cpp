@@ -16,7 +16,7 @@
 #include <cwctype>
 #include <string>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

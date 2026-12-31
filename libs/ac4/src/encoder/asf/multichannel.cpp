@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <utility>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // Table 178, chel_matsel 0 to 11, as read off the printed entries: for 0,

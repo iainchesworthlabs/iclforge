@@ -36,7 +36,7 @@
 // The stub variant's bodies are unreachable by construction, not merely
 // unused: every caller checks kReferenceTransformAvailable first.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 // §8.2.3.2 direct form, alpha = 0 (long), -1 and +1 (the two halves of a
 // block-switched block). Same phase formula, same std::cos, same accumulation

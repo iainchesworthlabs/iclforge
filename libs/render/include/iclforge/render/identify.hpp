@@ -29,7 +29,7 @@
 // Levels are RMS relative to full scale (1.0), as iclforge::ac3::analysis::LevelMeter
 // reports them. Tested on the host in libs/render/tests/test_identify.cpp.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 class IdentifyTone {
    public:

@@ -40,7 +40,7 @@
 // Thread-safe: a handshake on the Sendspin server's task looks a PSK up while
 // the control surface's task lists the records.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class SendspinStore final : public iclforge::sendspin::handshake::ClientKeyring {
    public:

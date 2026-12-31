@@ -18,7 +18,7 @@
 // which is still worth reading: the constraint it leaves behind is that the
 // tray's menu in Main.qml must not nest a submenu.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 // True where the window may create a tray icon.
 [[nodiscard]] bool tray_is_published();

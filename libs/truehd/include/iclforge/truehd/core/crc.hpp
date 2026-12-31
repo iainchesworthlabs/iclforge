@@ -11,7 +11,7 @@
 // into the result) were found by running the candidates over the streams FFmpeg's encoder writes,
 // and are entries of ERRATA.md.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // TH spec §4.1: the CRC-16 (polynomial 0x002D, initial value 0) of the major sync. `covered` is the
 // major sync from its first byte (the sync word) up to, not including, the two CRC bytes. The

@@ -69,7 +69,7 @@
 // publishes. The one exception is `stats`, which is a snapshot the Player
 // already makes safe from any task.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class Firmware;
 class FirmwarePull;

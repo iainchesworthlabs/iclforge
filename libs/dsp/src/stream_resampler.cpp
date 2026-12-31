@@ -11,7 +11,7 @@
 #include "iclforge/dsp/tiered/real.hpp"
 #include "tiered/resampler.hpp"
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 struct StreamResampler::Impl {
     std::shared_ptr<const tiered::BasicResamplerFilter<tiered::Real>> filter;

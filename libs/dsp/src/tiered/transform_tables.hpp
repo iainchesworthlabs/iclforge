@@ -20,7 +20,7 @@
 // point on a part with no double-precision unit, which took an ESP32-S3 0.4 s at the first frame
 // of a stream of 1,920 or 1,536 samples a frame.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 template <typename Real>
 struct TransformTable {

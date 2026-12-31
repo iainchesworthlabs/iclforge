@@ -26,7 +26,7 @@
 #include "iclforge/ac4/export.hpp"
 #include "iclforge/base/crypto/content_signature.hpp"
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 enum class StreamSignatureErrorKind : std::uint8_t {
     kNotAnAc4Stream,         // does not begin with an AC-4 sync frame

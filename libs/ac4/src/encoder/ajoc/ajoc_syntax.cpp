@@ -9,7 +9,7 @@
 #include "core/tables/huffman_codes.hpp"
 #include "core/tables/huffman_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 enum class HcbType : std::uint8_t { kF0, kDf, kDt };

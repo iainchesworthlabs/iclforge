@@ -40,7 +40,7 @@
 // The values go into the delay line shifted by the slot's exponent, less the 1/128, at the time
 // domain's scale; the window's ten products per output are summed in 64 bits and rounded once.
 
-namespace iclforge::dsp::tiered::qmf::fixed {
+namespace iclforge::inline v1::dsp::tiered::qmf::fixed {
 
 using iclforge::internal::Fixed32;
 

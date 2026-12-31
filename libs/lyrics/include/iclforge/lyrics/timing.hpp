@@ -27,7 +27,7 @@
 //   - a word starts at or after its line's start and at or after the word before it, and ends where
 //     the next one starts or the line does.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 // `lyrics` as `.lrc` text: UTF-8 without a byte-order mark, one line to a line, in the order held.
 //

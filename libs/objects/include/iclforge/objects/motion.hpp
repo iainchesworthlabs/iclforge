@@ -19,7 +19,7 @@
 // evaluate(time_s) shape is deliberately time-based so a future live-driven
 // cursor could reuse it, but that plumbing is not built here.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 // One authored point in a per-object motion path: a placement anchored to a
 // moment in time.

@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <utility>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr int kIndices = 32;

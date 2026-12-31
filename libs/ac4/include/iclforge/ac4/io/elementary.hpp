@@ -13,7 +13,7 @@
 // over them, whole (scan()) or as a stream arrives (SyncFrameSplitter). A sync
 // frame's raw_ac4_frame is what parse_raw_frame() (iclforge/ac4/core/toc.hpp) reads.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // Annex G.3.1 ac4_syncframe(). `raw_ac4_frame` is the frame_size-bounded
 // span passed to parse_raw_frame() - everything between the frame_size

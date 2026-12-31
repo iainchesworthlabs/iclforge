@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 // Which fold to produce. kAsCoded is the default and does nothing at all -
 // the coded channels come out exactly as they went in.

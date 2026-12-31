@@ -14,7 +14,7 @@
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/adm/ac3adm.hpp"
 
-namespace iclforge::adm {
+namespace iclforge::inline v1::adm {
 
 std::string_view describe(BridgeError error) {
     switch (error) {

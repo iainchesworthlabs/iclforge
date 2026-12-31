@@ -74,7 +74,7 @@
 //     elements (Table E1.2 and E1.3 gate those on strmtyp 0). strmtyp 3 is
 //     reserved and refused.
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 enum class EditError : std::uint8_t {
     kBadSyncWord,

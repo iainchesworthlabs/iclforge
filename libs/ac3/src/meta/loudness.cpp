@@ -10,7 +10,7 @@
 #include "iclforge/ac3/core/types.hpp"
 #include "iclforge/base/loudness.hpp"
 
-namespace iclforge::ac3::meta {
+namespace iclforge::inline v1::ac3::meta {
 
 namespace {
 

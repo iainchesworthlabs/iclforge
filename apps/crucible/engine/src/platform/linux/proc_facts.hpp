@@ -38,7 +38,7 @@
 // be running on the machine, which is the one thing a test cannot choose. It
 // is the same reason process_tree.hpp injects its two readers.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 inline constexpr std::string_view kProcRoot = "/proc";
 

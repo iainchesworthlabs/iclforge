@@ -24,7 +24,7 @@
 //
 // Free of ESP-IDF, so libs/device/tests/test_link_watch.cpp checks it on the host.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class LinkWatch {
    public:

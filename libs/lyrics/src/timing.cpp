@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <utility>
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 namespace {
 

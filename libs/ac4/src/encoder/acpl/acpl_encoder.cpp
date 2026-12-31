@@ -13,7 +13,7 @@
 #include "iclforge/dsp/detail/fft_stockham.hpp"
 #include "tiered/fft.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 using acpl::kMaxParamBands;

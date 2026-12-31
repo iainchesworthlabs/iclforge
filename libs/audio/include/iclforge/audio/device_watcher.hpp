@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 // WASAPI loopback tap. An audio endpoint arriving, leaving, changing state or
 // becoming the default: the events an application that follows the sink

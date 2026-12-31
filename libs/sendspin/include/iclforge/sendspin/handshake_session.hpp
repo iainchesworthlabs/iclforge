@@ -29,7 +29,7 @@
 // Neither machine times anything: the driver closes a connection whose next handshake
 // message does not arrive in time (about 30 s).
 
-namespace iclforge::sendspin::handshake {
+namespace iclforge::inline v1::sendspin::handshake {
 
 // A PSK a client holds, tagged with its category.
 struct PskCandidate {

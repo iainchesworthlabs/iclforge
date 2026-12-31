@@ -35,7 +35,7 @@
 
 #include "iclforge/block_tap.hpp"
 
-namespace iclforge::meters {
+namespace iclforge::inline v1::meters {
 
 inline constexpr std::size_t kTapMaxOutputs = 16;
 // The newest samples a spectrum frame reads (iclforge::dsp::spectrum::kHistory).

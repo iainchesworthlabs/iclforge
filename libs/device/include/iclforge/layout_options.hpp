@@ -41,7 +41,7 @@
 // record it comes from. A profile with no row, or a scratch build, has measured nothing beyond stereo, which every
 // board plays, and says so ("not verified") rather than inventing a limit.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 enum class LayoutVerdict : std::uint8_t { supported, with_limits, unavailable };
 

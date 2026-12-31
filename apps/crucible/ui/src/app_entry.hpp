@@ -8,7 +8,7 @@
 
 #include "engine.hpp"
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 // One application as the window sees it: a live object whose properties
 // change in place as the engine's status changes. The rail, the room views,

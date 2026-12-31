@@ -13,7 +13,7 @@
 
 #include "iclforge/base/wav.hpp"
 
-namespace iclforge::base::detail {
+namespace iclforge::inline v1::base::detail {
 
 namespace {
 

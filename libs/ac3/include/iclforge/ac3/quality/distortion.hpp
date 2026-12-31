@@ -53,7 +53,7 @@
 // them into one number here would price them all at once. A caller that
 // wants them measures the streams it wants and sums.
 
-namespace iclforge::ac3::quality {
+namespace iclforge::inline v1::ac3::quality {
 
 // §7.2.2.3's banding. The same 50 for every sample rate: the table maps
 // bins, not frequencies, and a band's width in Hz follows the rate.

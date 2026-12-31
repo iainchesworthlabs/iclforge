@@ -16,7 +16,7 @@
 // reader refuses any of the wrong length: a pairing message that no conformant peer produces
 // is a protocol error (pairing.md, Protocol errors).
 
-namespace iclforge::sendspin::pairing_messages {
+namespace iclforge::inline v1::sendspin::pairing_messages {
 
 using crypto::Digest32;
 using crypto::Digest64;

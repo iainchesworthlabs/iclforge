@@ -30,7 +30,7 @@
 // stores the difference rather than the reader subtracting one from the
 // other - is a played count that runs backwards or wraps.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 class PlaybackCounter {
 public:

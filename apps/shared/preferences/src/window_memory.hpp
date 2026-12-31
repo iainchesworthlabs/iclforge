@@ -33,7 +33,7 @@
 // (QSettings::setPath on a temporary directory), so there is nothing remembered for them to open
 // at, and a window under test opens at its own size.
 
-namespace iclforge::window_memory {
+namespace iclforge::inline v1::window_memory {
 
 class WindowMemory : public QObject {
     Q_OBJECT

@@ -10,7 +10,7 @@
 #include "iclforge/sendspin/codec.hpp"
 #include "iclforge/sendspin/messages.hpp"
 
-namespace iclforge::sendspin::codec {
+namespace iclforge::inline v1::sendspin::codec {
 
 namespace {
 

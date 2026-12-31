@@ -20,7 +20,7 @@
 // These strings are printed verbatim when a caller is turned away, so they
 // name what is missing rather than merely reporting that something is.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 const AudioBackend& audio_backend() {
     static constexpr AudioBackend kBackend{

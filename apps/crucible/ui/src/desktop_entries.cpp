@@ -17,7 +17,7 @@
 // See desktop_entries.hpp. Everything here is plain C++ over the Desktop
 // Entry Specification's text format; nothing consults a theme or Qt.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 namespace {
 

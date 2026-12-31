@@ -5,7 +5,7 @@
 
 #include <immintrin.h>
 
-namespace iclforge::ac3::internal::avx2 {
+namespace iclforge::inline v1::ac3::internal::avx2 {
 
 bool avx2_probe_matches_expected() noexcept {
     // Four independent lanes, plain add - no FMA, matching the project-wide

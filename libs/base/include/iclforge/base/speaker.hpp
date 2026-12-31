@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 // Where a channel is meant to be heard, as a list of speakers rather than a codec's coding of
 // them: the names of TS 103 190-1 clause D.1 and TS 103 190-2 clause A.3, those of the channel

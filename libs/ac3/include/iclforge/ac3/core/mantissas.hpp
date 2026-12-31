@@ -24,7 +24,7 @@
 // The SNR-search bit counter and the packer must agree exactly, so both are
 // built on the same machinery here.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // Bits per directly-coded mantissa (0 for the grouped baps 1, 2, 4 and for
 // bap 0) — Table 7.18 qntztab.

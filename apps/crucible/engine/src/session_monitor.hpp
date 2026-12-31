@@ -28,7 +28,7 @@
 // thread because enumerating processes and reading version resources cost
 // 48 ms on the frame thread (windows-demo.md, "The application review").
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct AppSession {
     AppId app = 0;               // the root process of the tree

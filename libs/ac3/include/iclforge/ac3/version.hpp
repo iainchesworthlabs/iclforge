@@ -5,7 +5,7 @@
 // The family's version is iclforge::base's (iclforge/base/version.hpp); these
 // names are its aliases, for a program that includes only the codec.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 using base::build_target;
 using base::git_branch;

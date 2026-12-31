@@ -21,7 +21,7 @@
 // of a stream read with their CRC checked, and a comparison of two streams that shows where they
 // differ.
 
-namespace iclforge::truehd::testing {
+namespace iclforge::inline v1::truehd::testing {
 
 inline constexpr std::size_t kUnitHeader = 4;
 inline constexpr std::size_t kMeaningAt = 18;

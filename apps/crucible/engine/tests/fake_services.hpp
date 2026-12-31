@@ -26,7 +26,7 @@
 // Thread-safe where the engine's frame thread and the test thread both touch
 // them, matching fake_devices.hpp.
 
-namespace iclforge::crucible::testing {
+namespace iclforge::inline v1::crucible::testing {
 
 class FakeSessionMonitor final : public SessionMonitor {
 public:

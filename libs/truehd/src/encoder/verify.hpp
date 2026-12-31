@@ -11,7 +11,7 @@
 // The comparison behind EncoderConfig::verify, in a header of its own so that a test can hand it a
 // decode that is wrong (the encoder never produces one).
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 // Why `got`, the decode of an access unit the encoder has just written, is not the source it was
 // made from, or an empty view when it is. `source[c][base + t]` is channel c at sample t of the

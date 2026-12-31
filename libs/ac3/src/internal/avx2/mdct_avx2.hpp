@@ -22,7 +22,7 @@
 // argument mdct.cpp's own comments make for the SSE2 seam.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::ac3::internal::avx2 {
+namespace iclforge::inline v1::ac3::internal::avx2 {
 
 // mdct.cpp's apply_analysis_window, four samples per iteration instead of
 // two. Unit stride throughout, nothing to gather or scatter.

@@ -3,7 +3,7 @@
 #include <QByteArray>
 #include <QtEnvironmentVariables>
 
-namespace iclforge::theme {
+namespace iclforge::inline v1::theme {
 
 // Makes Qt collect a QML engine's garbage in one go. Call it before the first
 // QML engine is made, which reads the setting once.

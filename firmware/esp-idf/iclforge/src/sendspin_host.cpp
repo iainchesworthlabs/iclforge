@@ -42,7 +42,7 @@
 #include "iclforge/sendspin/transport.hpp"
 #include "iclforge/tcp_arrivals.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 namespace ss = iclforge::sendspin;

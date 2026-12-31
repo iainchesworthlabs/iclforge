@@ -20,7 +20,7 @@
 // other band's, and every band's under DIFF_TIME, the codeword's index less its
 // codebook's cb_off (huff_decode_diff()).
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // One ajoc_huff_data(), 6.2.5.5.
 struct AjocSetFields {

@@ -30,7 +30,7 @@
 // A caller reaching for ac3.signing in a build without it gets Python's own
 // AttributeError on the missing submodule, exactly as before.
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 // Adds the bitstream metadata (bsi, mixing), the output stage's configuration, the concealment
 // types, the variable-rate configuration and the metadata edits. The configuration classes of `m`

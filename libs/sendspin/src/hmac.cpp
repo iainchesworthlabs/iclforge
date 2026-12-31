@@ -9,7 +9,7 @@
 // RFC 2104 HMAC over the backend's hashes, and the one wipe every secret-holding
 // type here uses.
 
-namespace iclforge::sendspin::crypto {
+namespace iclforge::inline v1::sendspin::crypto {
 
 namespace {
 

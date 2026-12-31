@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <initializer_list>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 using S = Speaker;

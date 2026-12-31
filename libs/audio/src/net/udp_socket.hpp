@@ -30,7 +30,7 @@
 // Internal - not installed under include/ac3/audio/. Nothing outside
 // live_positions.cpp needs a socket type at all.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 enum class UdpSocketError : std::uint8_t {
     kBadAddress,    // bind_address did not parse as an IPv4 dotted-quad

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace iclforge::sendspin::base64 {
+namespace iclforge::inline v1::sendspin::base64 {
 
 namespace {
 

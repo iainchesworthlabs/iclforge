@@ -28,7 +28,7 @@ endif()
 # CPACK_COMPONENT_LIBRARY_GROUP/CPACK_COMPONENT_LIBRUNTIME_GROUP "dev" merges
 # library+libruntime into one archive for ZIP/TGZ - correct there, but DEB/
 # RPM want those same two components to stay three independent .deb/.rpm
-# files (runtime, libiclforge0, libiclforge-dev/iclforge-devel), which is the
+# files (runtime, libiclforge1, libiclforge-dev/iclforge-devel), which is the
 # entire reason they're split into their own CPack components in the first
 # place (see cmake/InstallLibrary.cmake). IGNORE - one package per component,
 # not per group - restores that for exactly these two generators' own passes,

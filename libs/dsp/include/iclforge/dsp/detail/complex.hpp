@@ -39,7 +39,7 @@
 // handling (C99 Annex G's proviso for multiplication), which never matters
 // for one.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 template <typename Real>
 struct Complex {

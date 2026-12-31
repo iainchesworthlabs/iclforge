@@ -8,7 +8,7 @@
 // The AC-3 core of a Blu-ray TrueHD track, for `forge` and the Forge window. Compiled straight into
 // each, as the other files beside this one are.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // A TrueHD stream with the frames of its AC-3 compatibility core taken out. A Blu-ray's TrueHD
 // track is said to carry the core in the same stream as the access units (libs/containers/ERRATA.md,

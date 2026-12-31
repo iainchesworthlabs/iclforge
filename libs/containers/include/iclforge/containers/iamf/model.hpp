@@ -23,7 +23,7 @@
 // their coded integers. The helper functions at the end convert the ones a caller usually wants as
 // decibels or normalized coordinates.
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 using Bytes = std::vector<std::byte>;
 

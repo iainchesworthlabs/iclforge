@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 namespace {
 

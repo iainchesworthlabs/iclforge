@@ -14,7 +14,7 @@
 #include "iclforge/truehd/io/elementary.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
 
-namespace iclforge::apps::truehd_wrap {
+namespace iclforge::inline v1::apps::truehd_wrap {
 
 namespace th = iclforge::truehd;
 namespace mkv = iclforge::containers::matroska;

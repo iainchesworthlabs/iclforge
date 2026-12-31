@@ -21,7 +21,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto::thrift {
+namespace iclforge::inline v1::base::crypto::thrift {
 
 // CS spec §7.2 (the TType numbers of Thrift's binary protocol).
 enum class Type : std::uint8_t {

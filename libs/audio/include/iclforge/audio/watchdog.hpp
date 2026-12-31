@@ -18,7 +18,7 @@
 // rather than this reading it itself - a test can then advance time in exact
 // steps instead of sleeping for real.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 class SilenceWatchdog {
 public:

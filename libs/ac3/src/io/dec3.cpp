@@ -14,7 +14,7 @@
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/meta/bsi.hpp"
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 namespace {
 

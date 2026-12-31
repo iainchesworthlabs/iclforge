@@ -15,7 +15,7 @@
 // (docs/concepts/object-signing.md), loaded the same way for forge's `ac4-sign` and `sign-content`
 // and for the Forge GUI's AC-4 page. No key or certificate is stored or shipped.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 struct ContentSigner {
     // Empty: ICLFORGE_CONTENT_KEY_FILE or ICLFORGE_CONTENT_KEY, and ICLFORGE_CONTENT_CHAIN_FILE.

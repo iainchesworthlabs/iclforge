@@ -89,7 +89,7 @@
 // ERRATA.md beside this library records where the two standards are
 // ambiguous or defective and the reading taken for each.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // One decoder per stream: configuration sent only in I-frames (A-SPX, A-CPL,
 // DRC, dialogue enhancement) persists from one frame to the next, until a

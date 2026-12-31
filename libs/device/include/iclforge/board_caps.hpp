@@ -27,7 +27,7 @@
 #include "iclforge/hardware_info.hpp"
 #include "iclforge/sink_plan.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // --- the screen -------------------------------------------------------------------------------------
 

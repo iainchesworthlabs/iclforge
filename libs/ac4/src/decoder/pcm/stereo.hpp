@@ -22,7 +22,7 @@
 // stray copy of the one inside the sap_mode 3 branch (libs/ac4/ERRATA.md,
 // "Pseudocode 59's stray block").
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 struct StereoParameters {
     // a, b, c, d per group and band, as Pseudocode 59 sets them; 1, 0, 0, 1

@@ -154,7 +154,7 @@ def render() -> str:
         "// only by libs/dsp/src/tiered/transform_tables.cpp, which narrows them to the tier's",
         "// scalar while it compiles.",
         "",
-        "namespace iclforge::dsp::tiered::tables {",
+        "namespace iclforge::inline v1::dsp::tiered::tables {",
         "",
     ]
     for length in LENGTHS:

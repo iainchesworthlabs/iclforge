@@ -13,7 +13,7 @@
 #include "iclforge/ac3/core/types.hpp"
 #include "iclforge/ac3/export.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // 2^-k for k in [0, 32): the scale a decoded exponent applies to its
 // mantissa (§7.1.3), a coupling coordinate's exponent to its mantissa
@@ -59,7 +59,7 @@ template <typename Scalar>
 // independently computed allocation silently diverges. decode_exponents here
 // is that normative §7.1.3 algorithm, shared with the in-repo decoder.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 inline constexpr int kMaxExponent = 24;          // §8.2.7
 inline constexpr int kMaxAbsoluteExponent = 15;  // 4-bit exps[ch][0] field, §7.1.2

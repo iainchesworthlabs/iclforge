@@ -1,1 +1,0 @@
-**Hearth's web player page is in the seven languages of Hearth.** The page uses the language of the browser, or the one that you select at the bottom of the page. A machine made the translations, as for the window.

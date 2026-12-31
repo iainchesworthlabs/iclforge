@@ -16,7 +16,7 @@
 
 #include "platform.hpp"
 
-namespace iclforge::sendspin::discovery::mdns_platform {
+namespace iclforge::inline v1::sendspin::discovery::mdns_platform {
 
 namespace {
 

@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::nowview {
+namespace iclforge::inline v1::nowview {
 
 // --- the view -------------------------------------------------------------------------------------
 

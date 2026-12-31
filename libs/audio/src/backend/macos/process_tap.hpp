@@ -36,7 +36,7 @@
 // headers and the surveyed real-world implementations say it does - never
 // something that was watched happening. Written 2026-09-06.
 
-namespace iclforge::coreaudio {
+namespace iclforge::inline v1::coreaudio {
 
 // How many channels the tap mixes the processes it covers down to.
 //

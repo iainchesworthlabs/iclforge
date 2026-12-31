@@ -20,7 +20,7 @@
 // dequantisation and the reconstruction are libs/ac4/src/core/ajoc's and
 // libs/ac4/src/oba/objects.cpp's.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 inline constexpr int kMaxAjocDecorr = 7;       // ajoc_num_decorr is 3 bits
 inline constexpr int kMaxAjocBands = 23;       // Table 78

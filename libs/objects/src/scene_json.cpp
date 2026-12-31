@@ -33,7 +33,7 @@
 // one of them and says nothing, so which one is in force would be the reader's
 // choice rather than the file's.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 namespace {
 

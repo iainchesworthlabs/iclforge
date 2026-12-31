@@ -20,7 +20,7 @@
 // buttons itself, but it delivers through the main thread's run loop, which a command-line program
 // does not run; IOHIDManager runs on whichever run loop it is given, here the reading thread's.
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 namespace {
 

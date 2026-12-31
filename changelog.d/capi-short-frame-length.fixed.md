@@ -1,1 +1,0 @@
-**The C API gives the correct length of a short E-AC-3 frame.** `iclforge_decoded_substream_samples_per_channel()` and `iclforge_decoded_access_unit_samples_per_channel()` always returned 1536. A frame of one, two or three blocks has 256, 512 or 768 samples, so a caller read after the end of the PCM.

@@ -1,6 +1,6 @@
 #include "core/tables/isf_tables.hpp"
 
-namespace iclforge::ac4::detail::tables {
+namespace iclforge::inline v1::ac4::detail::tables {
 namespace {
 
 constexpr std::array<float, 8> kSR3100To2 = {

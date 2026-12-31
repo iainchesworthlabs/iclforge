@@ -26,7 +26,7 @@
 // compiler that turns a mask into a branch. It is for an operator signing on a machine they
 // control.
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 using Word = std::uint32_t;

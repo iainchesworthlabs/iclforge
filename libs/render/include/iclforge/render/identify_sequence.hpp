@@ -30,7 +30,7 @@
 // fill() writes one block for all of the outputs: the tone on the speaker whose turn it is, silence on every
 // other. Standard library only, no allocation, tested on the host (libs/render/tests/test_identify_sequence.cpp).
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 class IdentifySequence {
    public:

@@ -28,7 +28,7 @@
 // owner's conditions hold, and does what it answers.
 // libs/device/tests/test_firmware_trial.cpp runs the rules on a laptop.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct TrialPolicy {
     // How long every condition has to hold without a break.

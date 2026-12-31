@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace iclforge::window_memory {
+namespace iclforge::inline v1::window_memory {
 
 namespace {
 

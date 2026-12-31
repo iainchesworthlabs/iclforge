@@ -17,7 +17,7 @@
 // Dolby Digital Plus (E-AC-3) and Dolby MLP, which is what TrueHD's MAT frame is called here.
 // AC-4 has no subtype in the SDK (passthrough.hpp), so it has no format.
 
-namespace iclforge::windows_audio {
+namespace iclforge::inline v1::windows_audio {
 
 // KSDATAFORMAT_SUBTYPE_IEC61937_DOLBY_DIGITAL from ksmedia.h:
 // {00000092-0000-0010-8000-00aa00389b71}. The low 16 bits of Data1 are the

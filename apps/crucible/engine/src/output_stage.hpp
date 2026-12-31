@@ -35,7 +35,7 @@
 // switch stops the old sink and starts the new one; the encoder upstream
 // never notices.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct OutputStageConfig {
     // Where endpoints and sinks come from; null means WASAPI.

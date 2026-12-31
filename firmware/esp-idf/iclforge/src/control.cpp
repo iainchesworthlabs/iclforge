@@ -40,7 +40,7 @@ extern const char iclforge_ui_html_end[] asm("_binary_iclforge_ui_html_gz_end");
 extern const char iclforge_ui_js_start[] asm("_binary_iclforge_ui_js_gz_start");
 extern const char iclforge_ui_js_end[] asm("_binary_iclforge_ui_js_gz_end");
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 // The most of the log one GET /log sends: its copy is on the server's heap

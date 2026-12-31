@@ -6,7 +6,7 @@
 
 #include "tiered/tables/transform_tables.hpp"
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 namespace {
 
 // What follows is used by the tiers that have fixed-point tables; a build whose scalar is double

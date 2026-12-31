@@ -31,7 +31,7 @@
 // follows. Never rename or renumber a key that has been stored: a board in the field has
 // it under that name.
 
-namespace iclforge::settingskeys {
+namespace iclforge::inline v1::settingskeys {
 
 // The keys, spelled once. settings.cpp opens NVS with these.
 inline constexpr const char* kName = "name";

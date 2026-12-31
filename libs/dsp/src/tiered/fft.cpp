@@ -10,7 +10,7 @@
 #include <complex>
 #include <numbers>
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 namespace {
 
 // The radices that factor `length`, radix 4 first. Empty, with `ok` false,

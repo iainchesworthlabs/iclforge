@@ -20,7 +20,7 @@
 // is. Reading the sessions is an inter-process call and happens on a thread of its own
 // (media_monitor.hpp); nothing here blocks except MediaSessions::read().
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 enum class MediaPlayback : std::uint8_t {
     kStopped,

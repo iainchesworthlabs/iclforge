@@ -1,1 +1,0 @@
-**In Crucible, you can drag a marker from the room back to the bed.** The text in the bed told you to do this, but the bed did not accept the marker. It operates from the plan, the elevation and the 3D view, and the border of the bed changes colour when you can release the marker.

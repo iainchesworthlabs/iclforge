@@ -19,7 +19,7 @@
 #include "iclforge/containers/iec61937/iec61937.hpp"
 #include "iclforge/containers/iec61937/mat.hpp"
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

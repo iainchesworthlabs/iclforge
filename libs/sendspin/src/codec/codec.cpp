@@ -5,7 +5,7 @@
 #include "iclforge/sendspin/messages.hpp"
 #include "codecs.hpp"
 
-namespace iclforge::sendspin::codec {
+namespace iclforge::inline v1::sendspin::codec {
 
 std::unique_ptr<Encoder> make_encoder(const messages::AudioFormat& format, const EncoderOptions& options) {
     switch (format.codec) {

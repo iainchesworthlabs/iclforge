@@ -5,7 +5,7 @@
 
 #include <fast_float/fast_float.h>
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 std::optional<ParsedDouble> parse_double(std::string_view text, NumberSyntax syntax) noexcept {
     namespace ff = fast_float;

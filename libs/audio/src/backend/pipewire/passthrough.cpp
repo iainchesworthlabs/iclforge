@@ -70,7 +70,7 @@
 #include "iclforge/containers/iec61937/iec61937.hpp"
 #include "pipewire_support.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

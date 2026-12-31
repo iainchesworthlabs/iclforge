@@ -56,7 +56,7 @@
 // frames") confirming the same "external MXF-unwrap hands a frame buffer to the existing parser"
 // split this reader uses.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 // Reads an IAB Track File (SMPTE ST 2067-201) and returns the same IABitstreamFrame sequence
 // parse_iabitstream() returns for a bare elementary `.iab` file - see this header's own top

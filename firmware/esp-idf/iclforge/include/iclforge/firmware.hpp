@@ -37,7 +37,7 @@
 
 struct httpd_req;
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // An image the board fetches for itself:
 // firmware_pull.hpp downloads it from a release whose signed index it has verified and hands the

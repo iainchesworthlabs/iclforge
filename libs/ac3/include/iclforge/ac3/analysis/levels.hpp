@@ -14,7 +14,7 @@
 // What is AC-3's is the acmod: A/52 Table 5.8's channel order, names and
 // directions, and a meter keyed on them.
 
-namespace iclforge::ac3::analysis {
+namespace iclforge::inline v1::ac3::analysis {
 
 using base::ChannelLevel;
 using base::ChannelSummary;

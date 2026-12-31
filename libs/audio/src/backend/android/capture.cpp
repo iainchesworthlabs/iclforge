@@ -11,7 +11,7 @@
 // (AAudio has an input direction) if some later app needs it; it just is not
 // this one.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(CaptureError error) {
     switch (error) {

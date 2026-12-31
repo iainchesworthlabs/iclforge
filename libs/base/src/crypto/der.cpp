@@ -6,7 +6,7 @@
 #include <span>
 #include <string>
 
-namespace iclforge::base::crypto::der {
+namespace iclforge::inline v1::base::crypto::der {
 
 std::optional<Tlv> read(std::span<const std::byte>& input) {
     if (input.size() < 2) {

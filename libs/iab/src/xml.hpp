@@ -10,7 +10,7 @@
 // elements of an existing Composition Playlist are, so that a new version can be made from the
 // document's own bytes.
 
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 // Whether `text` is UTF-8 with only the characters XML 1.0 2.2 allows.
 [[nodiscard]] bool is_xml_text(std::string_view text);

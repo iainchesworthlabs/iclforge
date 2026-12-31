@@ -22,7 +22,7 @@
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 namespace hs = iclforge::sendspin::handshake;

@@ -14,7 +14,7 @@
 // More lanes than kMaxLanes is not used: the scratch a decoder keeps for its lanes is sized for
 // that many, and the parts this exists for have two cores.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 inline constexpr std::size_t kMaxLanes = 2;
 

@@ -4,7 +4,7 @@
 
 #include "iclforge/base/number_parse.hpp"
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 bool read_double(std::string_view token, double& out) {
     // The two ways out of range are not the same thing. Overflow is a genuine

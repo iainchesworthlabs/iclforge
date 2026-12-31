@@ -14,7 +14,7 @@
 // a codebook, the value is 0. Each codebook's Fast table is built from its
 // entries at compile time (make_fast_table in huffman_codebook.hpp).
 
-namespace iclforge::ac4::detail::tables {
+namespace iclforge::inline v1::ac4::detail::tables {
 
 namespace {
 

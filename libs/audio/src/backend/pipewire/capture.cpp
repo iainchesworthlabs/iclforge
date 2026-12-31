@@ -58,7 +58,7 @@
 #include "pipewire_support.hpp"
 #include "process_tap.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

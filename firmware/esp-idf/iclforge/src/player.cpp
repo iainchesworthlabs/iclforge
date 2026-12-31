@@ -40,7 +40,7 @@
 #include "iclforge/ac4/io/elementary.hpp"
 #endif
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 using iclforge::render::LayoutRenderer;

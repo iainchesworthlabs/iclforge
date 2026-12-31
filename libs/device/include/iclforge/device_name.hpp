@@ -40,7 +40,7 @@
 // Free of ESP-IDF and of LVGL, like dev_view.hpp: libs/device/tests/test_device_name.cpp holds it to
 // the letter.
 
-namespace iclforge::devname {
+namespace iclforge::inline v1::devname {
 
 // Sendspin's limit (messaging.md, client/hello), so that the board can keep any name a server gives it.
 inline constexpr std::size_t kMaxBytes = 64;

@@ -20,7 +20,7 @@
 #include "iclforge/sendspin/pairing.hpp"
 #include "iclforge/sendspin/pairing_messages.hpp"
 
-namespace iclforge::sendspin::pairing_flow {
+namespace iclforge::inline v1::sendspin::pairing_flow {
 
 namespace {
 

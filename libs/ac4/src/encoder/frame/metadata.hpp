@@ -18,7 +18,7 @@
 // de_data()). A transcription of the syntax tables separate from the
 // decoder's reader.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Part 1 clause 4.3.14: dialogue enhancement's parameter bands.
 inline constexpr std::size_t kDeBands = 8;

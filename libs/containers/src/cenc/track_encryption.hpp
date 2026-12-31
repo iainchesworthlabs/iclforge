@@ -26,7 +26,7 @@
 //   the auxiliary information of the sample: its IV and its subsample map, from 'senc' or from
 //   the bytes that 'saiz' and 'saio' point at.
 
-namespace iclforge::containers::detail::cenc {
+namespace iclforge::inline v1::containers::detail::cenc {
 
 using KeyId = std::array<std::uint8_t, 16>;
 

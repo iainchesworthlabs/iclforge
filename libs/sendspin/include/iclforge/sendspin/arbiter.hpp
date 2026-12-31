@@ -28,7 +28,7 @@
 // PlayerSession::displace() - and persists last_playback(). It has a lock of its own, so the
 // sessions' listeners may call it from any thread.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 class Arbiter {
    public:

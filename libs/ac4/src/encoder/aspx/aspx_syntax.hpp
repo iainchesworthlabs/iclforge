@@ -17,7 +17,7 @@
 // them by the encoder (libs/ac4/src/encoder/aspx/aspx_encoder.hpp), which also
 // derives the counts the syntax reads with.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // aspx_config(), Table 50.
 struct AspxConfigFields {

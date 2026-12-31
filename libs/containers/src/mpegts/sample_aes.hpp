@@ -14,7 +14,7 @@
 // the end is clear. The chain starts again from the IV at each AC-3 frame, and at each E-AC-3 audio
 // frame, which can be several syncframes: the substreams, and the blocks up to 1536 samples.
 
-namespace iclforge::containers::mpegts::detail {
+namespace iclforge::inline v1::containers::mpegts::detail {
 
 class SampleAesDecryptor {
    public:

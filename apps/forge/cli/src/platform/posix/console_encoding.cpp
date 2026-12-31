@@ -11,7 +11,7 @@
 // stdio_binary.cpp's POSIX half gives: the call site never asks which
 // platform it is running on.
 
-namespace iclforge::cli::platform {
+namespace iclforge::inline v1::cli::platform {
 
 unsigned int set_console_utf8() {
     return 0;

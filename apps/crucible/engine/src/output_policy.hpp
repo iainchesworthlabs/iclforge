@@ -23,7 +23,7 @@
 // the default has been moved to the null sink, the best a receiver on the
 // default endpoint can get is the reason saying so.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 enum class OutputMode : std::uint8_t {
     kAtmos,        // E-AC-3 JOC, exclusive bitstream, objects intact

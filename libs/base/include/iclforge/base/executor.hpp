@@ -24,7 +24,7 @@
 // (libs/ac4/include/iclforge/ac4/decoder/executor.hpp, which names this one), and moved here
 // when the AC-3 and E-AC-3 decoders took it for their transforms and for JOC.
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 class Executor {
    public:

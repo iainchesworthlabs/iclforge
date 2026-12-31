@@ -18,7 +18,7 @@
 // A raw .thd / .mlp stream: access units back to back (TH spec §3.1), with a major sync in some of
 // them.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // What a stream is, from its first major sync and the restart headers of the units that follow it.
 struct StreamInfo {

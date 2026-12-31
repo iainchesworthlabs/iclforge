@@ -25,7 +25,7 @@
 // Message" and "OSC Bundle" define how they compose. What this file does
 // NOT implement is scene_osc.hpp's own header comment.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 namespace {
 

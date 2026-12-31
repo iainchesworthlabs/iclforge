@@ -11,7 +11,7 @@
 // stream that uses fewer of Annex E's tools takes less: a plain 5.1 took 120,978 bytes. Which tools
 // a stream uses is not in its first headers, and it can start to use one later.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct CodedShape {
     bool eac3 = false;

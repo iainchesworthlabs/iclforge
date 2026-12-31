@@ -6,7 +6,7 @@
 // tools/generators/gen_ac4_tables.py from the attachment ts_103190_tables.c;
 // do not edit by hand.
 
-namespace iclforge::ac4::detail::tables {
+namespace iclforge::inline v1::ac4::detail::tables {
 
 // What GetRandomNoiseValue() (Pseudocode 57) looks up, in the float32 the
 // attachment declares: the speech spectral frontend's noise, and the audio

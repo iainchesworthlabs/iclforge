@@ -6,7 +6,7 @@
 // A file with keys in it: a sink's store (store.hpp) and the test server's keep theirs with this. Each
 // platform has its own way to keep a file from other users, so it is written in src/platform/.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 // Puts `text` in `path`, in place of what it held. The text goes to a new file beside it, which is
 // renamed over it, so a crash never leaves half a file. On a file system with permissions, that file is

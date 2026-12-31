@@ -22,7 +22,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 namespace {
 

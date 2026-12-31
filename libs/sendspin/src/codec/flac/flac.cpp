@@ -18,7 +18,7 @@
 // FLAC for player@v1 over libFLAC: each unit is one FLAC frame, and codec_header is the fLaC
 // marker with the STREAMINFO block (roles/player/v1.md, Codec framing).
 
-namespace iclforge::sendspin::codec {
+namespace iclforge::inline v1::sendspin::codec {
 
 namespace {
 

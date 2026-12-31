@@ -34,3 +34,13 @@ target_include_directories(${COMPONENT_LIB} PRIVATE
 # fails and where, and move this to just under it.
 target_compile_definitions(${COMPONENT_LIB} PRIVATE
     ICLFORGE_PROBE_HEAP_BUDGET_BYTES=230000)
+
+# The encode probe's 7.1 measurement switch, the same option and default as
+# firmware/baremetal/CMakeLists.txt gives the hosted shapes and the S3 and P4
+# projects beside this one - see their comments. encode_probe.cpp does not
+# compile without the definition.
+# idf.py -DICLFORGE_ESP_PROFILE=encoder -DICLFORGE_PROBE_SEVEN_ONE=ON build
+set(ICLFORGE_PROBE_SEVEN_ONE OFF CACHE BOOL
+    "Encode probe: add the 7.1 access-unit fixture (a footprint measurement; does not fit)")
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    "ICLFORGE_PROBE_SEVEN_ONE=$<BOOL:${ICLFORGE_PROBE_SEVEN_ONE}>")

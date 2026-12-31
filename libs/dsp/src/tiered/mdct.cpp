@@ -10,7 +10,7 @@
 #include "tiered/scalar_traits.hpp"
 #include "tiered/transform_tables.hpp"
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 namespace {
 
 // xcos1[k] + j xsin1[k] = -cos(2 pi (8k + 1) / 16N) - j sin(2 pi (8k + 1) / 16N),

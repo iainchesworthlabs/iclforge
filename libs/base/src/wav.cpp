@@ -17,7 +17,7 @@
 
 #include "wav_format.hpp"
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 namespace {
 

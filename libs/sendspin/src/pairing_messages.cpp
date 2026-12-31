@@ -15,7 +15,7 @@
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/plain_text.hpp"
 
-namespace iclforge::sendspin::pairing_messages {
+namespace iclforge::inline v1::sendspin::pairing_messages {
 
 namespace {
 

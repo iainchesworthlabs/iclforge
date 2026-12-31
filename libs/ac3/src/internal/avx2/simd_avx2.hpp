@@ -25,7 +25,7 @@
 // CMakeLists.txt's own comment).
 // ---------------------------------------------------------------------------
 
-namespace iclforge::ac3::internal::avx2 {
+namespace iclforge::inline v1::ac3::internal::avx2 {
 
 struct f64x4 {
     __m256d v;

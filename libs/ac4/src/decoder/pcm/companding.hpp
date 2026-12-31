@@ -15,7 +15,7 @@
 // levels here are measured against full scale 1.0 (libs/ac4/ERRATA.md,
 // "Companding measures against full scale 1.0").
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // One channel companding_control() lists, in its order (Part 1 Table 212).
 struct CompandingChannel {

@@ -22,7 +22,7 @@
 #include "iclforge/truehd/core/syntax.hpp"
 #include "iclforge/truehd/encoder/object_paths.hpp"
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 namespace {
 

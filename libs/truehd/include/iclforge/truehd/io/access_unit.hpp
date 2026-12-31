@@ -19,7 +19,7 @@
 // are the first of the header; units follow one another with no gap (no frame sync word, the length
 // says where the next begins).
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // TH spec §6.1: one directory entry.
 struct SubstreamEntry {

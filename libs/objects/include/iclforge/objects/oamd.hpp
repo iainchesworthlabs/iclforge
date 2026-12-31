@@ -30,7 +30,7 @@
 // former, so the encoder permutes once on the way in and everything object-
 // facing stays in Table 12 order.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 // §4.2.1's room-anchored system: left-handed and normalized to the room
 // cuboid. x runs 0 at the left wall to 1 at the right, y 0 at the front wall

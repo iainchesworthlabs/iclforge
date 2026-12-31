@@ -18,7 +18,7 @@
 // performs, in every lane, the operations this one performs, in the same order
 // and without fused multiply-add, so that the two give the same bits.
 
-namespace iclforge::dsp::tiered::qmf {
+namespace iclforge::inline v1::dsp::tiered::qmf {
 
 // Logical block `b` of a delay line of ten blocks, 0 the newest, sits at
 // physical block (head + b) mod 10.

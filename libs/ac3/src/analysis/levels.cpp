@@ -12,7 +12,7 @@
 #include "iclforge/base/levels.hpp"
 #include "iclforge/render/spatial.hpp"
 
-namespace iclforge::ac3::analysis {
+namespace iclforge::inline v1::ac3::analysis {
 
 namespace {
 

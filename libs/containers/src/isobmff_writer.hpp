@@ -14,7 +14,7 @@
 // Every free function here is `inline`: this header is included by more than one .cpp in the
 // same target, so ODR requires it.
 
-namespace iclforge::containers::detail {
+namespace iclforge::inline v1::containers::detail {
 
 using Bytes = std::vector<std::byte>;
 

@@ -11,7 +11,7 @@
 #include "iclforge/base/detail/simd.hpp"
 #include "iclforge/base/detail/profiling.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // to_fixed25 and exponent_from_fixed are header-inline (exponents.hpp says
 // why); this stays out of line because its callers are whole-block ones that

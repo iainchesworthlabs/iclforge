@@ -35,7 +35,7 @@
 // scope, as every store of these programs is, so the format a test or a smoke run sets (an INI file
 // in a temporary directory through QSettings::setPath) is the one read and written.
 
-namespace iclforge::settings_migration {
+namespace iclforge::inline v1::settings_migration {
 
 struct Identity {
     QString organization;

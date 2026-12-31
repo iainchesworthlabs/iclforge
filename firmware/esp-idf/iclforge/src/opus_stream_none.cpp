@@ -3,7 +3,7 @@
 // OpusStream in a build without CONFIG_ICLFORGE_SENDSPIN_OPUS: nothing decodes, so the player lists
 // no Opus format and refuses a stream of it (opus_stream.hpp).
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct OpusStream::Impl {};
 

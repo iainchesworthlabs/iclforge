@@ -15,7 +15,7 @@
 
 #include "iclforge/board_caps.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct BoardVariant {
     const char* name;

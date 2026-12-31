@@ -17,7 +17,7 @@
 // Standard library only, no clock and no allocation after construction except in `push()`'s output
 // vector, so that Hearth, the browser build and the sink firmware can all link it.
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 // A semitone is 100 cents; MIDI note 69 is 440 Hz. Fractional note numbers are what a pitch is.
 [[nodiscard]] inline double midi_from_hz(double hz) {

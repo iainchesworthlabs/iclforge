@@ -22,7 +22,7 @@
 // Each advertiser and browser runs a thread of its own. A browser calls its listener on that
 // thread.
 
-namespace iclforge::sendspin::discovery::mdns {
+namespace iclforge::inline v1::sendspin::discovery::mdns {
 
 // Every member has a default, {} included, so a designated initializer can name only what it
 // changes - NetworkSinks names request_firewall_exception alone. GCC's

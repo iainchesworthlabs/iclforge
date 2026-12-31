@@ -17,7 +17,7 @@
 // description carries. The containers library knows no codec (tools/checks/projects.json), so this
 // is the one place the tests meet the truehd library: a test-support header, not part of either.
 
-namespace iclforge::containers::testing {
+namespace iclforge::inline v1::containers::testing {
 
 struct TruehdStream {
     std::vector<std::byte> bytes;                   // the file

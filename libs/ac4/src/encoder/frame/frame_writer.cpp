@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // Substream indices in substream_index_table() of the frame of one

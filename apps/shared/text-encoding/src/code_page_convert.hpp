@@ -8,7 +8,7 @@
 // The two functions each platform defines, exactly one src/platform/<os>/code_page_convert.cpp in
 // a build and no #ifdef choosing between them: the shape src/platform/ has in apps/hearth/engine.
 // code_pages.cpp's code_page_available() and code_page_to_utf8() are these, with the table.
-namespace iclforge::apps::platform {
+namespace iclforge::inline v1::apps::platform {
 
 // Whether the operating system has the page.
 [[nodiscard]] bool code_page_installed(const CodePage& page);

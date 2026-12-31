@@ -1,1 +1,0 @@
-**The ESP32-P4 plays AC-4 5.1.4 from a server.** Before, the server sent such a stream to the board as stereo PCM. The board also accepts a presentation with a maximum of 7 objects, where the limit was 5. The player now divides its output work between the two cores.

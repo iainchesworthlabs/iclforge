@@ -12,7 +12,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 // Exported: iclforge::ac3's signer calls it, and libs/base/tests/test_crypto.cpp runs RFC 4231's
 // vectors against it.

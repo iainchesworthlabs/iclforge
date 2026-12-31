@@ -22,7 +22,7 @@
 // channel) and one or two vocals (V1, V2, one channel each), and the mode follows from which of them
 // there are. A project names a source's part in its `part` member.
 
-namespace iclforge::apps::project {
+namespace iclforge::inline v1::apps::project {
 
 // The `part` values of a project's source: "backing", "melody", "vocal1" and "vocal2".
 inline constexpr std::string_view kPartBacking = "backing";

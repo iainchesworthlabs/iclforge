@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 [[nodiscard]] std::size_t at(int index) noexcept {

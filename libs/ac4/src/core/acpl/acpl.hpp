@@ -19,7 +19,7 @@
 // to see what a decoder will make of the parameters it sends. A matrix of
 // slots is laid out as the QMF banks' (dsp/qmf.hpp): value [ts * 64 + sb].
 
-namespace iclforge::ac4::detail::acpl {
+namespace iclforge::inline v1::ac4::detail::acpl {
 
 inline constexpr int kSubbands = 64;       // num_qmf_subbands
 inline constexpr int kMaxSlots = 32;       // num_qmf_timeslots of a 2 048-sample frame, the longest

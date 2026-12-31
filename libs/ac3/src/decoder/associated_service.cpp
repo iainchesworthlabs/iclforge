@@ -20,7 +20,7 @@
 #include "iclforge/ac3/meta/mixing.hpp"
 #include "iclforge/base/layout.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 namespace {
 

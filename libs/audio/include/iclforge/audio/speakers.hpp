@@ -28,7 +28,7 @@
 // the ALSA, PipeWire and CoreAudio backends need the same numbers to report a
 // mask of their own.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 using Location = iclforge::base::Location;
 

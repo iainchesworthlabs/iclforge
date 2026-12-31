@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::containers::iec61937 {
+namespace iclforge::inline v1::containers::iec61937 {
 
 namespace {
 

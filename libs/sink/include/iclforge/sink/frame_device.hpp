@@ -15,7 +15,7 @@
 // (make_audio_device(), over iclforge::audio) is one; the null device below is another, which plays
 // in real time to nowhere, so the loopback test and a machine with no speakers run the whole path.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 class FrameDevice {
    public:

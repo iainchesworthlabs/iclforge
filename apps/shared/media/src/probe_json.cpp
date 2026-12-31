@@ -16,7 +16,7 @@
 // See probe_json.hpp. Moved here from apps/forge/cli/src/commands/probe.cpp, which
 // writes the same document it always did through these.
 
-namespace iclforge::apps::probe_json {
+namespace iclforge::inline v1::apps::probe_json {
 
 // --- naming ----------------------------------------------------------------
 // Every label here is fixed text keyed off a transmitted value. They are the

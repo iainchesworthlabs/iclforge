@@ -35,7 +35,7 @@
 // only split their shared energy in proportion to how loud each one is. That
 // is not a defect of this encoder; it is what a parametric object coder is.
 
-namespace iclforge::ac3::oba {
+namespace iclforge::inline v1::ac3::oba {
 
 struct AtmosConfig {
     SampleRate sample_rate = SampleRate::k48000;

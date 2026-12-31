@@ -13,7 +13,7 @@
 // today whether or not a rule could be added, this only changes whether the operating system has
 // to ask about it first.
 
-namespace iclforge::sendspin::firewall {
+namespace iclforge::inline v1::sendspin::firewall {
 
 enum class Protocol { kTcp, kUdp };
 

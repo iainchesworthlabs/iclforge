@@ -59,7 +59,7 @@
 // that is AC-4's alone is behind that switch, in this header and in player.cpp
 // (src/ac4_bridge.hpp has the rest), so a build without it is what it was.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // Where the bitstream comes from. One implementation per transport; the player
 // never learns which. Called from the fetch task only.

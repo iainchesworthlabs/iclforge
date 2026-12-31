@@ -497,47 +497,67 @@ void iclforge_ac4_object_metadata_update_init(iclforge_ac4_object_metadata_updat
         .properties = iclforge_c::from_cpp(defaults.properties)};
 }
 
+// The defaults of the structures below are constants that are copied whole. When a function sets the
+// members one by one after the zeros, the Visual C++ 14.52 compiler for Arm64 can lose a store: it
+// left discard_unknown of iclforge_ac4_emdf_payload_t at 0.
+
 void iclforge_ac4_further_loudness_init(iclforge_ac4_further_loudness_t* loudness) {
     if (loudness == nullptr) {
         return;
     }
-    const iclforge::ac4::FurtherLoudness defaults{};
-    *loudness = iclforge_ac4_further_loudness_t{};
-    loudness->practice = static_cast<iclforge_ac4_loudness_practice_t>(defaults.practice);
-    loudness->speech_gating = static_cast<iclforge_ac4_dialogue_gating_t>(defaults.speech_gating);
-    loudness->loudness_range_v2 = defaults.loudness_range_v2 ? 1 : 0;
+    static constexpr iclforge_ac4_further_loudness_t kDefaults = [] {
+        constexpr iclforge::ac4::FurtherLoudness defaults{};
+        iclforge_ac4_further_loudness_t values{};
+        values.practice = static_cast<iclforge_ac4_loudness_practice_t>(defaults.practice);
+        values.speech_gating = static_cast<iclforge_ac4_dialogue_gating_t>(defaults.speech_gating);
+        values.loudness_range_v2 = defaults.loudness_range_v2 ? 1 : 0;
+        return values;
+    }();
+    *loudness = kDefaults;
 }
 
 void iclforge_ac4_drc_mode_config_init(iclforge_ac4_drc_mode_config_t* mode) {
     if (mode == nullptr) {
         return;
     }
-    const iclforge::ac4::DrcModeConfig defaults{};
-    *mode = iclforge_ac4_drc_mode_config_t{};
-    mode->id = defaults.id;
-    mode->output_level_from_db = defaults.output_level_from_db;
-    mode->output_level_to_db = defaults.output_level_to_db;
+    static constexpr iclforge_ac4_drc_mode_config_t kDefaults = [] {
+        constexpr iclforge::ac4::DrcModeConfig defaults{};
+        iclforge_ac4_drc_mode_config_t values{};
+        values.id = defaults.id;
+        values.output_level_from_db = defaults.output_level_from_db;
+        values.output_level_to_db = defaults.output_level_to_db;
+        return values;
+    }();
+    *mode = kDefaults;
 }
 
 void iclforge_ac4_drc_config_init(iclforge_ac4_drc_config_t* drc) {
     if (drc == nullptr) {
         return;
     }
-    *drc = iclforge_ac4_drc_config_t{};
-    drc->profile = static_cast<iclforge_ac4_drc_profile_t>(iclforge::ac4::DrcConfig{}.profile);
+    static constexpr iclforge_ac4_drc_config_t kDefaults = [] {
+        iclforge_ac4_drc_config_t values{};
+        values.profile = static_cast<iclforge_ac4_drc_profile_t>(iclforge::ac4::DrcConfig{}.profile);
+        return values;
+    }();
+    *drc = kDefaults;
 }
 
 void iclforge_ac4_downmix_config_init(iclforge_ac4_downmix_config_t* downmix) {
     if (downmix == nullptr) {
         return;
     }
-    const iclforge::ac4::DownmixConfig defaults{};
-    *downmix = iclforge_ac4_downmix_config_t{};
-    downmix->loro_centre_db = defaults.loro_centre_db;
-    downmix->loro_surround_db = defaults.loro_surround_db;
-    downmix->preferred = static_cast<iclforge_ac4_preferred_downmix_t>(defaults.preferred);
-    downmix->height_db = defaults.height_db;
-    downmix->back_db = defaults.back_db;
+    static constexpr iclforge_ac4_downmix_config_t kDefaults = [] {
+        constexpr iclforge::ac4::DownmixConfig defaults{};
+        iclforge_ac4_downmix_config_t values{};
+        values.loro_centre_db = defaults.loro_centre_db;
+        values.loro_surround_db = defaults.loro_surround_db;
+        values.preferred = static_cast<iclforge_ac4_preferred_downmix_t>(defaults.preferred);
+        values.height_db = defaults.height_db;
+        values.back_db = defaults.back_db;
+        return values;
+    }();
+    *downmix = kDefaults;
 }
 
 void iclforge_ac4_dialogue_config_init(iclforge_ac4_dialogue_config_t* dialogue) {
@@ -566,8 +586,6 @@ void iclforge_ac4_emdf_payload_init(iclforge_ac4_emdf_payload_t* payload) {
     if (payload == nullptr) {
         return;
     }
-    // A constant that is copied whole. When the members are set one by one after the zeros, the
-    // Visual C++ 14.52 compiler for Arm64 loses the store to discard_unknown.
     static constexpr iclforge_ac4_emdf_payload_t kDefaults = [] {
         iclforge_ac4_emdf_payload_t defaults{};
         defaults.id = iclforge::ac4::EmdfPayload{}.id;
@@ -581,6 +599,8 @@ void iclforge_ac4_substream_config_init(iclforge_ac4_substream_config_t* substre
     if (substream == nullptr) {
         return;
     }
+    // Not a constant, because the C++ defaults hold vectors. The Arm64 build keeps these two stores,
+    // which the tests check.
     const iclforge::ac4::SubstreamConfig defaults{};
     *substream = iclforge_ac4_substream_config_t{};
     substream->channels = defaults.channels;

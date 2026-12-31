@@ -38,7 +38,7 @@
 #include "iclforge/firmware.hpp"
 #include "iclforge/firmware_update.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 using update::Latest;

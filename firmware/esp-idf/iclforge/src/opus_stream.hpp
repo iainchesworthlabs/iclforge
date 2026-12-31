@@ -15,7 +15,7 @@
 // to decode a 20 ms stereo packet at 128 kbit/s, 27,060 bytes of decoder state, about 16.4 KB of
 // the decoding task's stack.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class OpusStream {
    public:

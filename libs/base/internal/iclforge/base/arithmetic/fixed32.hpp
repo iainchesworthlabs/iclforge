@@ -48,7 +48,7 @@
 // PCM on x86, on the Cortex-M3 leg and on a RISC-V part, bit for bit, by
 // construction - which is what lets the probe gate it with an exact hash.
 
-namespace iclforge::internal {
+namespace iclforge::inline v1::internal {
 
 struct Fixed32 {
     static constexpr int kFractionBits = 24;

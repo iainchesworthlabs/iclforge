@@ -19,7 +19,7 @@
 // The tag construction is specified in the header; this file is the unit walk and the placement. No
 // key is held, derived or searched for here: every key arrives as a SigningKey from the caller.
 
-namespace iclforge::truehd::signing {
+namespace iclforge::inline v1::truehd::signing {
 
 namespace {
 

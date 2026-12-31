@@ -29,7 +29,7 @@
 // docs/building.md.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::arch {
+namespace iclforge::inline v1::internal::arch {
 
 inline constexpr const char* kSimdName = "x86_64-sse2";
 

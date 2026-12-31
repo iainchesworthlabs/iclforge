@@ -7,7 +7,7 @@
 #include <span>
 #include <string_view>
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 namespace {
 

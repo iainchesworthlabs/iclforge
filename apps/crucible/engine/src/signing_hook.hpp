@@ -17,7 +17,7 @@
 // all, because an unsigned-but-present container is a hard refusal on a
 // validating decoder rather than a graceful fallback.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 class SigningHook {
 public:

@@ -9,7 +9,7 @@
 #include "iclforge/truehd/io/access_unit.hpp"
 #include "iclforge/truehd/io/evolution.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 class JsonSink;
 }  // namespace iclforge::apps
 

@@ -21,7 +21,7 @@
 #include "iclforge/time_zone_data.hpp"
 #include "iclforge/wall_clock.hpp"
 
-namespace iclforge::wallclock {
+namespace iclforge::inline v1::wallclock {
 
 // The longest a zone's name is held in NVS: the longest in the table is 30.
 inline constexpr std::size_t kTimeZoneNameMaxBytes = 39;

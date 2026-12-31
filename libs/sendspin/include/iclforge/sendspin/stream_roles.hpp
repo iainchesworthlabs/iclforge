@@ -19,7 +19,7 @@
 // parsers that check what one message can say about itself. The messages that carry the objects
 // are messages.hpp's.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 // --- artwork@v1 --------------------------------------------------------------------------------
 

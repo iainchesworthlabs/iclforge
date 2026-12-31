@@ -15,7 +15,7 @@
 // session runs under a desktop thread over a transport::Connection and inside a board's
 // WebSocket handler alike. drive() in session_driver.hpp is the desktop's loop.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 struct SessionOutput {
     // To send, in order.

@@ -11,7 +11,7 @@
 // and their shape are the shared core's (libs/ac4/src/core/huffman_codebook.hpp
 // and tables/huffman_tables.hpp); reading them is the decoder's.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Reads one codeword and returns its index, recording one SyntaxRecord named
 // `element` with the codeword's length and that index. Returns -1, with

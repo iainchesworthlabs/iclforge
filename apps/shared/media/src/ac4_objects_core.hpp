@@ -26,7 +26,7 @@
 // Compiled straight into each application, as the rest of apps/shared/media/src is
 // (recording_sink.hpp says why there is no library target).
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // --- Which channels are objects ---------------------------------------------
 

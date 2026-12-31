@@ -15,7 +15,7 @@
 // own that is good while that output is the one that opened it: a server that has been displaced
 // is still holding an output, and must not write null bursts into the stream that displaced it.
 
-namespace iclforge::hearth_android {
+namespace iclforge::inline v1::hearth_android {
 
 class SharedAudio {
    public:

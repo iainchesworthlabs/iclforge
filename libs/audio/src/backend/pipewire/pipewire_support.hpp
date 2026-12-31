@@ -32,7 +32,7 @@
 // say that once, here, rather than at every call site in the three files
 // that use them.
 
-namespace iclforge::pipewire {
+namespace iclforge::inline v1::pipewire {
 
 struct ThreadLoopDeleter {
     void operator()(pw_thread_loop* loop) const { pw_thread_loop_destroy(loop); }

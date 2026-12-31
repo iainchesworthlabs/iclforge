@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace iclforge::test::crypto {
+namespace iclforge::inline v1::test::crypto {
 
 inline std::vector<std::byte> from_hex(std::string_view hex) {
     std::vector<std::byte> out;

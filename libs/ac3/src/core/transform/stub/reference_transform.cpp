@@ -26,7 +26,7 @@
 // one, so such a bug shows up immediately in a round trip rather than as a
 // slight quality change nobody attributes.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 static_assert(!kReferenceTransformAvailable,
               "this translation unit is only for the profile that declares the direct-form "

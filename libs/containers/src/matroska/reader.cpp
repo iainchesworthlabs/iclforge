@@ -20,7 +20,7 @@
 #include "matroska/content_encoding.hpp"
 #include "matroska/inflate.hpp"
 
-namespace iclforge::containers::matroska {
+namespace iclforge::inline v1::containers::matroska {
 
 namespace {
 

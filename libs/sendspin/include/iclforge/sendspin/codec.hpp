@@ -15,7 +15,7 @@
 //
 // PCM needs nothing. FLAC and Opus come from libFLAC and Opus through vcpkg's hearth feature.
 
-namespace iclforge::sendspin::codec {
+namespace iclforge::inline v1::sendspin::codec {
 
 // What one audio chunk carries: whole PCM frames, whole FLAC frames, or one Opus packet.
 struct Unit {

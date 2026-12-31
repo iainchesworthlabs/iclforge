@@ -32,7 +32,7 @@
 // same curve
 // optional for the same reason.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The working vectors thresholds() fills in, for a caller to keep between
 // calls.

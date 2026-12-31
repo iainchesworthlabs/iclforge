@@ -26,7 +26,7 @@
 // Compiled into each application that uses it, like the rest of apps/shared/media/src: it needs
 // iclforge::truehd and iclforge::containers.
 
-namespace iclforge::apps::truehd_wrap {
+namespace iclforge::inline v1::apps::truehd_wrap {
 
 // kM2ts is Blu-ray's file form of kTransport: 192-byte source packets with arrival times.
 enum class Container { kMatroska, kMp4, kTransport, kM2ts };

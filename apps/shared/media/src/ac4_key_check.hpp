@@ -7,7 +7,7 @@
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/containers/mp4/reader.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // Watches the samples of a protected AC-4 track as they are decrypted. Nothing in a raw AC-4 frame
 // is fixed, so the MP4 reader cannot tell that a key is wrong, as it can for the other codecs: the

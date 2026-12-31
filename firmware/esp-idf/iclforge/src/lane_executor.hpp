@@ -20,7 +20,7 @@
 
 #include "iclforge/base/executor.hpp"
 
-namespace iclforge::lanes {
+namespace iclforge::inline v1::lanes {
 
 // A decoder's Executor over the part's other core: one worker task pinned there, woken by a
 // task notification when the decode task has a stage of per-channel work for it, which the two

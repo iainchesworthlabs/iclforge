@@ -17,7 +17,7 @@
 // variable is what makes a stop prompt anyway - a re-probe interval of
 // seconds must not be how long stop() takes.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 struct RenderDeviceWatch::Impl {
     Options options;

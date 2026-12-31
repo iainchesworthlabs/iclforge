@@ -17,7 +17,7 @@
 #include "iclforge/base/crypto/hmac_sha256.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
 
-namespace iclforge::ac3::signing {
+namespace iclforge::inline v1::ac3::signing {
 namespace {
 
 // Where the frame's fields are is iclforge::ac3::emdf::walk_frame's job (see

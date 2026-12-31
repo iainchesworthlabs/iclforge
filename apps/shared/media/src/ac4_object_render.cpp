@@ -8,7 +8,7 @@
 #include "iclforge/ac3/core/eac3_tables.hpp"
 #include "iclforge/objects/oamd.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 namespace {
 
 using Location = iclforge::ac3::eac3::chanmap::Location;

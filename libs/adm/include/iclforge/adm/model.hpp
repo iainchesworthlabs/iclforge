@@ -38,7 +38,7 @@
 // it stays entirely inside this module's implementation, never in a public
 // header.
 
-namespace iclforge::adm {
+namespace iclforge::inline v1::adm {
 
 // BS.2076-2 §8, Fig. 4/5: an audioBlockFormat's position is either polar
 // (azimuth/elevation/distance) or Cartesian (X/Y/Z) - "not both" (§5.8.3

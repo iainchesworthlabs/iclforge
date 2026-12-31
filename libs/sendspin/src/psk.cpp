@@ -9,7 +9,7 @@
 // psk_id, the one handshake-message value that needs a hash, apart from
 // handshake.cpp so the message parsers build without a crypto backend.
 
-namespace iclforge::sendspin::handshake {
+namespace iclforge::inline v1::sendspin::handshake {
 
 std::optional<crypto::Digest32> psk_id(const crypto::Key32& psk) {
     static constexpr std::string_view kLabel = "sendspin-psk-id-v1";

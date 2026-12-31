@@ -43,7 +43,8 @@ The [Quick start](quickstart.md) tells you how to install the software, how to b
 and where to find the ESP32-S3 sink.
 
 !!! note "Status"
-    Releases are 0.x betas and the API is not stable. The
+    The newest version is a release candidate for 1.0.0. Its API is frozen, and the promise of
+    compatibility starts with 1.0.0 ([API stability](library/api-stability.md)). The
     [changelog](https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md) records
     the changes in each release. The platform pages show which results are from CI, from emulation and
     from real hardware.

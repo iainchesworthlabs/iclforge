@@ -41,7 +41,7 @@
 // out. A count is exact and comparable, and dividing early would lose the bin
 // total that says how much evidence each figure rests on.
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 // One coded stream's census. Streams are numbered exactly as StreamTrace and
 // Eac3StreamTrace already number them: the full-bandwidth channels first, then

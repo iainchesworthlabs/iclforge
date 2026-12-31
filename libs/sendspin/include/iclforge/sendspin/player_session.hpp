@@ -58,7 +58,7 @@
 // visualizer@v1's stream and frames on the player's clock; and source@v1's commands, input stream
 // and chunks.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 // The token cap (PlayerConfig::max_json_tokens) of a sink on a board, hearth-sink's: one block of
 // 8 KB at the most, where the default's 64 KB cannot be had - an ESP32-C6 with Wi-Fi up has no

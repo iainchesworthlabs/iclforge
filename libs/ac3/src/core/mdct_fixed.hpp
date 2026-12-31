@@ -64,7 +64,7 @@
 // to the format once - a twiddle at 2^-24 is closer to the true value than
 // anything the arithmetic around it keeps.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 // The pair's working value (see "No saturation" above). The FFT kernel takes
 // it as its value type, as the AVX2 path gives it four transforms in a

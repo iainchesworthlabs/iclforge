@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 [[nodiscard]] std::uint64_t u(int value) noexcept {

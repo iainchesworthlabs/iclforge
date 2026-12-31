@@ -12,7 +12,7 @@
 #include "iclforge/base/arithmetic/scalar_math.hpp"
 #include "tiered/scalar_traits.hpp"
 
-namespace iclforge::ac4::detail::aspx {
+namespace iclforge::inline v1::ac4::detail::aspx {
 namespace {
 
 // Pseudocode 85's two dB conversions, power-referenced (10, not 20): a power

@@ -16,7 +16,7 @@
 #include "iclforge/audio/speakers.hpp"
 #include "iclforge/render/layout.hpp"
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 NullDevice::NullDevice(std::uint64_t capacity_frames) : capacity_(capacity_frames) {}
 

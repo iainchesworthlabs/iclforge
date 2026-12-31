@@ -9,7 +9,7 @@
 
 // See coded_stream.hpp.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace {
 

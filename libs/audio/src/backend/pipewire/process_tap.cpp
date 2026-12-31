@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::pipewire {
+namespace iclforge::inline v1::pipewire {
 
 namespace {
 

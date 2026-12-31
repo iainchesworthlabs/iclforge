@@ -27,7 +27,7 @@
 // layout with both top pairs, 22.2, has Tsl and Tsr share the top front pair's
 // ranks, so those four keep the decoder's order among themselves.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 [[nodiscard]] inline int ac4_wav_rank(iclforge::ac4::Speaker speaker) {
     switch (speaker) {

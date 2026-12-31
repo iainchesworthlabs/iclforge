@@ -28,7 +28,7 @@
 #include "iclforge/sendspin/websocket.hpp"
 #include "iclforge/sink/passthrough.hpp"
 
-namespace iclforge::sink::harness {
+namespace iclforge::inline v1::sink::harness {
 
 namespace {
 

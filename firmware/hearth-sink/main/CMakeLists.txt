@@ -219,7 +219,7 @@ endif()
 # has markers to serve: a plain build carries none of it.
 if(ICLFORGE_STAGE_TIMERS AND ICLFORGE_STAGE_TIMER_SRCS)
     target_link_options(${COMPONENT_LIB} INTERFACE
-        "-Wl,--undefined=_ZN8iclforge8internal9profiling10zone_enterEPKc")
+        "-Wl,--undefined=_ZN8iclforge2v18internal9profiling10zone_enterEPKc")
 endif()
 
 # How long the audio actually is. The partition is 256 KB and the sample is

@@ -54,7 +54,7 @@
 // and no other member of the seam makes a promise about it.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::arch {
+namespace iclforge::inline v1::internal::arch {
 
 // Reported by version_details() (`--version`) so a binary says which of the
 // three directories it was built from, and printed by

@@ -19,7 +19,7 @@
 // what it has passed on from them. No system call is made here, so the tests of this directory run
 // on every system (libs/audio/tests/android_control/).
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 namespace {
 
@@ -241,7 +241,7 @@ std::expected<void, PositionSourceError> GamepadDevice::read(GamepadState& state
 
 }  // namespace iclforge::audio::control
 
-namespace iclforge::audio::android {
+namespace iclforge::inline v1::audio::android {
 
 void add_midi_input(const ControlInput& input) {
     control::midi().add(input);

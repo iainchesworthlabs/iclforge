@@ -24,7 +24,7 @@
 // qmf_slots (f + d_ctrl) - hfgen_slots on, and its dialogue enhancement, DRC
 // and gains to slots qmf_slots (f + d_ctrl) on.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 struct FrameTiming {
     int frame_rate_index = 13;

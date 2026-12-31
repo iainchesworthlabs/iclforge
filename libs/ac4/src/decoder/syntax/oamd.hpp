@@ -23,7 +23,7 @@
 // position, a gain, when an update takes effect - is libs/ac4/src/decoder/pcm/
 // objects.cpp's, by clause 6.3.9 and Annex F.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The most object_info_block()s an object carries in one frame:
 // num_obj_info_blocks is 3 bits (6.2.8.2).

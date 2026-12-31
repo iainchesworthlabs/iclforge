@@ -77,7 +77,7 @@
 //     a zoneExclusion that is not one of Table B.18's presets. AtmosEncoder transmits the carried
 //     items in the OAMD payload and stops there - its own bed render treats every object as a point
 //     source (see ObjectPlacement). docs/library/adm-bridge.md has the full account.
-namespace iclforge::adm {
+namespace iclforge::inline v1::adm {
 
 // The channels, the LFE ones not counted, that build() and build_iab() take by default: what one
 // AtmosEncoder carries. TS 103 420 §8.3.2.2 caps a programme at 16 objects, and the encoder's

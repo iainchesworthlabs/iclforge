@@ -18,7 +18,7 @@
 // bindings/python/CMakeLists.txt for the selection that picks this file over the
 // absent/ one beside it.
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 namespace py = pybind11;
 using detail::to_bytes;

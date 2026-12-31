@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 // The freedesktop side of the Linux application icon: which .desktop entry
 // a running process belongs to, and what that entry's Icon= is. Qt-free and

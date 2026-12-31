@@ -16,7 +16,7 @@
 // double: every build outside the ESP32 boards, and the reference every other tier is measured
 // against.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 using Real = double;
 

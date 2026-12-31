@@ -8,7 +8,7 @@
 #include <QString>
 #include <QStringList>
 
-namespace iclforge::theme {
+namespace iclforge::inline v1::theme {
 
 namespace {
 

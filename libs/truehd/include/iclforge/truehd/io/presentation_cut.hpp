@@ -14,7 +14,7 @@
 // receiver would decode and drop: 19 to 29% of a stream for the 2 channel presentation of a
 // 5.1 or 7.1 stream with downmix substreams.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // The access unit that starts at `unit[0]` with only its first `keep` substreams: the header and the
 // directory rewritten for them (and the major sync, when the unit has one, for `keep` substreams,

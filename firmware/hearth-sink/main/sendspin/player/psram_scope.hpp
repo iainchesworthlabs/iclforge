@@ -13,7 +13,7 @@
 // Blocks are freed as any are, with free(), wherever and whenever. Only one task has a scope open at
 // a time (the caller's own lock); another task's allocations are not touched.
 
-namespace iclforge::player {
+namespace iclforge::inline v1::player {
 
 class PsramScope {
 public:

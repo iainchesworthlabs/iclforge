@@ -29,7 +29,7 @@
 
 struct httpd_req;
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class Firmware;
 

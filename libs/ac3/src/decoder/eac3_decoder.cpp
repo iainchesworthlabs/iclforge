@@ -63,7 +63,7 @@
 // conditional. That hoisting is why this cannot share decode_frame's loop:
 // the two syntaxes agree only on the payload underneath.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 
 namespace {

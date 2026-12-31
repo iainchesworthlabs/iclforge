@@ -34,7 +34,7 @@
 #include "iclforge/audio/speakers.hpp"
 #include "pipewire_support.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

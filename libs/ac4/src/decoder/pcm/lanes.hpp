@@ -10,7 +10,7 @@
 // calling thread, as lane 0, where not. The iterations must not touch each other's data: the
 // decoded PCM is the same either way, bit for bit.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The loop of run_lanes(), one copy for all callers. The body of a caller's loop is thus in the
 // image once, for one lane and for more.

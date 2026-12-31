@@ -1,6 +1,6 @@
 #include "core/tables/ssf_tables.hpp"
 
-namespace iclforge::ac4::detail::tables {
+namespace iclforge::inline v1::ac4::detail::tables {
 namespace {
 
 constexpr std::array<std::uint8_t, 363> kMat0 = {

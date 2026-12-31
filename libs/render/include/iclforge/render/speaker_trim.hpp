@@ -38,7 +38,7 @@
 // data of 150 bytes, for a board's settings to hold by value. NOTHING here allocates except the text, report and
 // JSON helpers, which the control surface calls and a player never does.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 // A speaker's role as a number that is stored: 0 to 21 are the Table E2.5 locations in the order below, 22 to 37
 // are the slots 1 to 16 of a layout that placed a speaker by angle. The numbers are in the settings of boards on

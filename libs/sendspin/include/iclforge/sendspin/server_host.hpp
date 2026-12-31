@@ -52,7 +52,7 @@
 //
 // Thread-safe. Events arrive on the host's own thread.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 struct ServerHostOptions {
     noise::KeyPair identity;

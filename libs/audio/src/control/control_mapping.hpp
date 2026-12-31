@@ -13,7 +13,7 @@
 // SceneOscUpdate an OSC message produces, so LivePositionSource merges and applies all three the
 // same way. No device call is made here.
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 struct ControlChange {
     std::uint8_t channel = 0;  // 0-15

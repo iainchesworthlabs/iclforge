@@ -10,7 +10,7 @@
 // something says so through its own support(), so the X11 Foreground above
 // this never tests for a null reader, and the UI prints what is missing.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

@@ -76,7 +76,7 @@
 // values off the bitstream is iclforge::ac3::io::scan's, which is why ServiceInfo is
 // plain integers and this module still has no dependency on iclforge::ac3.
 
-namespace iclforge::containers::mpegts {
+namespace iclforge::inline v1::containers::mpegts {
 
 enum class AudioCodec : std::uint8_t {
     kAc3,

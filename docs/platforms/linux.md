@@ -192,7 +192,7 @@ A release uses `pack-linux-gcc` and `pack-linux-gcc-arm64` with the GUI on. Thes
 | Package | Content |
 |---|---|
 | `iclforge` | `forge` and `forge-gui` |
-| `libiclforge0` | The shared library |
+| `libiclforge1` | The shared library |
 | `libiclforge-dev` (`iclforge-devel` as an RPM) | The headers and the development files |
 | `iclforge-hearth` | Hearth |
 | `iclforge-crucible` | Crucible, from a separate PipeWire build |

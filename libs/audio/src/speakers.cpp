@@ -13,7 +13,7 @@
 
 #include "iclforge/base/layout.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

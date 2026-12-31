@@ -22,7 +22,7 @@
 // src/io/ - not installed, not part of iclforge::ac3::io's public surface (see
 // ac3/io/wav.hpp for that).
 
-namespace iclforge::base::detail {
+namespace iclforge::inline v1::base::detail {
 
 // How samples sit in the data chunk. The container width in bytes is what
 // the reader strides by; the interpretation is what it converts with.

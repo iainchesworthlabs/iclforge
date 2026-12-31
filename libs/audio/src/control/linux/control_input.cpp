@@ -25,7 +25,7 @@
 // neither depends on which audio backend was built. A raw MIDI node is one hardware port. A program
 // that only offers an ALSA sequencer port reaches it through the kernel's snd-virmidi module.
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 namespace {
 

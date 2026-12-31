@@ -43,7 +43,7 @@
 // before they are submitted, so one pass covers every output whatever it is
 // plugged into.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 // How wide to open for `device`: its own channel count where the backend can
 // say, else `rendered_channels`. RenderDeviceInfo::channels is 0 for "cannot

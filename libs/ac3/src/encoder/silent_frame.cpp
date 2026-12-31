@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 std::string_view describe(FrameError error) {
     switch (error) {

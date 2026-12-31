@@ -21,7 +21,7 @@
 // default, and nothing a request says lifts its cap. Standard library only, tested on the host
 // (libs/render/tests/test_identify_request.cpp).
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 struct IdentifyRequest {
     enum class Shape : std::uint8_t {

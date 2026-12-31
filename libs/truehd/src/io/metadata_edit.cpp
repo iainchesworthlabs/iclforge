@@ -17,7 +17,7 @@
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "io/channel_meaning_fields.hpp"
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 namespace {
 

@@ -24,7 +24,7 @@
 // Close frames, pings and pongs are the backend's business and never reach a
 // session.
 
-namespace iclforge::sendspin::transport {
+namespace iclforge::inline v1::sendspin::transport {
 
 enum class FrameKind : std::uint8_t {
     kText,

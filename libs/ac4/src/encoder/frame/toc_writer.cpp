@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // A field of `bits` bits whose all-ones value escapes to variable_bits(n_bits)

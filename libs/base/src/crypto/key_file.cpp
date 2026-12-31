@@ -11,7 +11,7 @@
 
 #include "crypto/wipe.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 std::expected<std::vector<std::byte>, KeyFileError> read_key_file(const std::string& path,
                                                                   std::size_t max_bytes) {

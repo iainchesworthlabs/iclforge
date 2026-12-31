@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace iclforge::ac4::detail::acpl {
+namespace iclforge::inline v1::ac4::detail::acpl {
 namespace {
 
 [[nodiscard]] std::size_t at(int index) noexcept {

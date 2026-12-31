@@ -15,7 +15,7 @@
 #include "ac4_channels.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 std::vector<iclforge::ac4::Speaker> ac4_input_speakers(std::size_t count,
                                                        iclforge::ac4::AdditionalPair pair,

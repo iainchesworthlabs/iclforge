@@ -45,7 +45,7 @@
 // "no window" rather than as a lost display, so the rule is quietly off until
 // the manager is back.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

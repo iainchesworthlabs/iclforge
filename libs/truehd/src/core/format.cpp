@@ -8,7 +8,7 @@
 
 #include "iclforge/truehd/core/error.hpp"
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 std::string_view channel_name(Channel channel) noexcept {
     switch (channel) {

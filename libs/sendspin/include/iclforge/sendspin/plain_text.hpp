@@ -7,7 +7,7 @@
 // plain text), counted in bytes of UTF-8. A reader refuses a longer value; a writer cuts what it was
 // given with clip_utf8(), so that an operator's long name never costs a connection.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 // A server's, client's, group's or input's name, and each device_info string.
 inline constexpr std::size_t kMaxNameBytes = 64;

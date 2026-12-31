@@ -6,7 +6,7 @@
 #include <array>
 #include <cstdint>
 
-namespace iclforge::golden {
+namespace iclforge::inline v1::golden {
 
 // Linear gain of every dynrng word (A/52 section 7.7.1.2).
 inline constexpr std::array<double, 256> kDynrngGain = {{

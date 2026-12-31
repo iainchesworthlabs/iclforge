@@ -19,7 +19,7 @@
 #include "iclforge/now_view.hpp"
 #include "iclforge/wall_clock.hpp"
 
-namespace iclforge::panelfollow {
+namespace iclforge::inline v1::panelfollow {
 
 class PanelFollow {
    public:

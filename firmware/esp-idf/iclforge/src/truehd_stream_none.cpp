@@ -2,7 +2,7 @@
 
 #include "truehd_stream.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct TruehdStream::Impl {
     Report report;

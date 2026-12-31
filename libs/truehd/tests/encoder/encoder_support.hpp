@@ -16,7 +16,7 @@
 // What the encoder's tests share: a test signal, a drain over the streaming API and a decode of
 // the result.
 
-namespace iclforge::truehd::testing {
+namespace iclforge::inline v1::truehd::testing {
 
 // A different signal in every channel: a tone of its own, a slow amplitude change, noise from a
 // generator of its own and, in the second half, a burst that changes the character of the

@@ -23,7 +23,7 @@
 // sign, hand the unit to the output stage - and the UI talks to it through
 // the thread-safe commands below and reads back a status snapshot.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 class DiagnosticLog;  // diagnostics.hpp, which includes this header
 

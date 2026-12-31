@@ -13,7 +13,7 @@
 // value, holding the codeword in the low `bits` bits, MSB first - which is
 // the order §6.6.3 reads them in ("starting with the MSB").
 
-namespace iclforge::ac3::oba::joc {
+namespace iclforge::inline v1::ac3::oba::joc {
 
 struct HuffCode {
     std::uint32_t code;

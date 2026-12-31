@@ -10,7 +10,7 @@
 // their coefficients from these paths, and the encoder sends them to the decoder as the matrix
 // sections of substream 3 change from block to block.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // Gains are whole numbers in units of 2^-kObjectGainBits, so that a path means the same to every
 // implementation (the Python reference computes the same coefficients from the same integers).

@@ -16,14 +16,14 @@ A tag, or a manual start of `release.yml`, starts these workflows:
 | `npm.yml` | It builds, tests and packs `bindings/js/`. Its `publish` job runs only with a manual start on a tag. | Nothing |
 | `esp-component.yml` | It packs and tests the ESP-IDF component. Its `publish` job needs a manual start, and an `esp-component` environment and token that do not exist. | Nothing |
 
-This table shows the published packages on 2026-12-30, from GitHub and from each registry:
+This table shows the published packages on 2026-12-31, from GitHub and from each registry:
 
 | Registry | State |
 |---|---|
-| GitHub Releases | Fifteen prereleases, from `v0.2.0-beta.1` to `v0.15.0-beta.1`. There is no stable release. |
-| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.15.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
-| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v0.15.0-beta.1`. |
-| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `0.15.0-beta.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
+| GitHub Releases | Sixteen prereleases, from `v0.2.0-beta.1` to `v1.0.0-rc.1`. There is no stable release. |
+| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 1.0.0rc1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
+| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v1.0.0-rc.1`. |
+| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `1.0.0-rc.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
 | winget | Not published. A bot closed pull request #419594 on `microsoft/winget-pkgs` (see [winget manifest](#winget-manifest)). |
 | ConanCenter | Not published. There is no pull request. |
 | npm | Not published |
@@ -44,6 +44,7 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.13.0-beta.1` | 302 | The packages of `hearth-player`, and Hearth for Android |
 | `v0.14.0-beta.1` | 302 | No new type of file |
 | `v0.15.0-beta.1` | 302 | No new type of file |
+| `v1.0.0-rc.1` | | The Windows arm64 packages of Hearth and Crucible. The arm64 packages of Forge also have the window. |
 
 ## Versioning
 
@@ -71,7 +72,7 @@ If the build cannot find a tag, the version is `0.0.0-dev`. This is usual for CI
 4. Make sure that the commit is on `main`. `resolve-version` refuses other commits, but a dry run is permitted.
 5. Select the tag.
 6. Put the changelog together, before you tag (see below).
-7. For `v1.0.0` only: do the steps of [Publishing to npm](#publishing-to-npm) that come before the tag, and run the script in [API stability](library/api-stability.md#inline-namespace-for-abi-tagging).
+7. For `v1.0.0` only: do the steps of [Publishing to npm](#publishing-to-npm) that come before the tag.
 
 **The code-scanning alerts.** This command lists the open alerts:
 
@@ -401,7 +402,7 @@ A release has one package for each operating system and architecture. If two com
 |---|---|---|---|---|
 | Windows | x64 | windows-msvc | `.zip`, `.exe` (NSIS) | `.zip` |
 | Windows | arm64 | windows-msvc-arm64 | `.zip`, `.exe` (NSIS) | `.zip` |
-| Linux | x86_64 | linux-gcc | `.tar.gz`, `.zip`, `.deb`, `.rpm` | `.tar.gz`, `.zip`, and the packages `libiclforge0` and `iclforge-devel` (RPM), or `libiclforge0` and `libiclforge-dev` (DEB) |
+| Linux | x86_64 | linux-gcc | `.tar.gz`, `.zip`, `.deb`, `.rpm` | `.tar.gz`, `.zip`, and the packages `libiclforge1` and `iclforge-devel` (RPM), or `libiclforge1` and `libiclforge-dev` (DEB) |
 | Linux | aarch64, such as Raspberry Pi 4 and 5 | linux-gcc-arm64 | `.tar.gz`, `.zip`, `.deb`, `.rpm` | The same as x86_64 |
 | macOS | arm64 and x86_64 (universal) | macos-llvm and macos-llvm-x64, joined by `package-macos-universal` | `.dmg` | `.zip`, which can be missing |
 | Android (Shield) | arm64 | build-android | `.apk` | None |
@@ -420,7 +421,7 @@ A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-
 
 **The user packages** contain `forge` and `forge-gui`. **The library packages** are for a program that uses `find_package(iclforge)` ([the library page](library/index.md)). They contain the headers, the static and shared libraries and the CMake configuration. They do not contain `iclforge::audio`.
 
-**Windows arm64.** The first release after `v0.15.0-beta.1` has `forge-gui`, Hearth and Crucible for arm64. Earlier ones have only `forge` and `hearth-player`. The failure of this leg fails the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
+**Windows arm64.** Releases since `v1.0.0-rc.1` have `forge-gui`, Hearth and Crucible for arm64. Earlier ones have only `forge` and `hearth-player`. The failure of this leg fails the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
 
 **macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes the `.dmg` with `forge` and `forge-gui`, and a zip for each of Hearth and Crucible.
 
@@ -437,8 +438,8 @@ The two builds send their files as a tar file. GitHub artifacts do not keep the 
 | Package | Content |
 |---|---|
 | `iclforge` | `forge` |
-| `libiclforge0` | The shared library that a program loads |
-| `libiclforge-dev` or `iclforge-devel` | The headers, the static libraries and the CMake configuration. It needs the same version of `libiclforge0`. |
+| `libiclforge1` | The shared library that a program loads |
+| `libiclforge-dev` or `iclforge-devel` | The headers, the static libraries and the CMake configuration. It needs the same version of `libiclforge1`. |
 
 **Crucible for Windows.** The archive has `crucible.exe`, `crucible-run`, the scripts of the driver, its own copy of Qt, and the notices. The installer of `forge` does not contain Crucible, because the driver has only a test signature and Windows must accept test signatures. `tools/ci/check_crucible_package.py` examines the archive.
 
