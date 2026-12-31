@@ -43,7 +43,7 @@ while (const auto unit = reader.next()) {
 
 `decode()` returns no samples and no error for a unit before the first major sync, or before the first restart header of a substream. If a check fails, `Strictness::kStrict` returns an error, and `kLenient` counts it. The checks are the check nibble, the CRC, the parity byte and the lossless check.
 
-The decoder reads substreams 0 to 2 (up to 8 channels) and the 16-channel substream 3. The encoders of FFmpeg write no 7.1 and no substream 3. The decoder of FFmpeg reads the 7.1 streams of our encoder, but it refuses substream 3. Thus nothing outside this project examines substream 3.
+The decoder reads substreams 0 to 2 (up to 8 channels) and the 16-channel substream 3. The encoders of FFmpeg write no 7.1 and no substream 3. The decoder of FFmpeg reads the 7.1 streams of our encoder, but it refuses substream 3. The open-source `truehdd` decoder reads the default layout of substream 3 (ERRATA.md, entry 104).
 
 ## Encoding
 
@@ -86,4 +86,4 @@ The hand-built streams have these functions:
 - The extra data and the DRC word of the directory
 - The 16-channel substream, and a 12-channel substream 3 with object metadata (`hb_atmos_objects`)
 
-Nothing outside this project examines the structure of the extra data, the DRC values, the block data CRC, the terminators and the 16-channel substream.
+Nothing outside this project examines the structure of the extra data, the DRC values, the block data CRC and the terminators.

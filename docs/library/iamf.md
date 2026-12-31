@@ -159,7 +159,9 @@ const auto file = iclforge::containers::iamf::mux_coded(track, frames);
 
 **Channels, with FFmpeg 7.0.2.** We examined full, trimmed, fragmented and raw files. The demuxer reads the Audio Element, the Mix Presentation and each substream, and can write the file again. The first substream decodes to the input samples, to 24 bits. The trim is also correct: 46,400 of 48,000 samples stay after a trim of 1,500 and 100.
 
-**Objects and the other parts of v2.0.** No other program that we had can read these, because FFmpeg 7.0.2 reads IAMF v1.0.0. Only the tests in `libs/containers/tests/iamf/` examine them. The tests make OBU bytes by hand from the syntax, and write and read a Sequence with each structure.
+**Objects, with `libiamf`** (commit 67eaf12, `ipcm` only). `iamfdec` reads our files with objects, as raw OBUs and as MP4, and the two outputs are the same. The files contained objects at 0, 30 and −110 degrees, a pair, a raised object and an object in orbit. One file contained three elements in one mix. Each object comes out of the correct speakers at the correct level. The positions were polar.
+
+**The other parts of v2.0.** No other program examined these: the Cartesian positions, and the structures that `iamfdec` does not show. The tests in `libs/containers/tests/iamf/` make OBU bytes by hand from the syntax, and write and read a Sequence with each structure. FFmpeg 7.0.2 reads only IAMF v1.0.0.
 
 **Opus, AAC-LC and FLAC, with FFmpeg 8.0.1.** The programmes were stereo and 5.1. The packets were from `libopus`, the AAC encoder of FFmpeg and a simple FLAC packer. The decode of the IAMF file gives the same samples as the decode of the original files, with the correct trim. The FLAC samples are the same as the source.
 

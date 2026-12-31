@@ -252,8 +252,7 @@ iclforge_status_t iclforge_truehd_decoder_create(const iclforge_truehd_decoder_c
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     const int presentation = iclforge_c::stored_value(config->presentation);
-    if (!iclforge_c::reserved_words_clear(*config) ||
-        presentation < ICLFORGE_TRUEHD_PRESENTATION_BEST ||
+    if (presentation < ICLFORGE_TRUEHD_PRESENTATION_BEST ||
         presentation > ICLFORGE_TRUEHD_PRESENTATION_ALL) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }

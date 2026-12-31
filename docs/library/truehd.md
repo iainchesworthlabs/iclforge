@@ -5,7 +5,7 @@ The library `iclforge::truehd` has a reader, a lossless decoder and an encoder f
 - Dolby TrueHD (`0xF8726FBA`), for Blu-ray and HD DVD
 - MLP (`0xF8726FBB`), for DVD-Audio. The encoder writes one substream of 1 to 6 channels.
 
-The main header is `iclforge/truehd/decoder/decoder.hpp`. The bitstream layer is in `iclforge/truehd/core/` and `iclforge/truehd/io/`. The code is from the *Dolby TrueHD (MLP) Reference Specification*, v3.9, of the project owner ("TH spec" in the code). The library links `iclforge::base` only. It decodes and writes the Atmos substream, but this is provisional, because no other software reads our streams. `forge` handles the object audio metadata, with `iclforge::objects`.
+The main header is `iclforge/truehd/decoder/decoder.hpp`. The bitstream layer is in `iclforge/truehd/core/` and `iclforge/truehd/io/`. The code is from the *Dolby TrueHD (MLP) Reference Specification*, v3.9, of the project owner ("TH spec" in the code). The library links `iclforge::base` only. It decodes and writes the Atmos substream, but the settings for this are Experimental ([API stability](api-stability.md#experimental-modules)). `forge` handles the object audio metadata, with `iclforge::objects`.
 
 In some places, the specification contradicts itself or the streams, or says nothing. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) has an entry for each. It starts with the questions that only the owner of the specification can answer. If a stream made us select a different interpretation, the entry tells you so.
 
@@ -174,7 +174,7 @@ With `AtmosConfig::object_channels` in `EncoderConfig::atmos`, the encoder write
 
 The substreams of the bed are the same, byte for byte, as in a 7.1 stream of the bed only. Thus the strict decode of FFmpeg, which ignores substream 3, gives the bed.
 
-**This is provisional** (entry 63). There are two layouts, and only this repository reads substream 3:
+**This is experimental** (entry 63). The open-source `truehdd` decoder reads the default layout ([entry 104](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)), but no licensed decoder did this. There are two layouts:
 
 | `AtmosConfig::object_layout` | Structure |
 |---|---|
@@ -234,7 +234,7 @@ For the DEE streams, ALTER means that an option of DEE changes the audio. There 
 - It does not read heavy DRC in the restart header (TH spec 12.2), because the streams do not show the position of its bits.
 - It does not do a check of the block data CRC, but only of the length before it.
 - It does not verify the signature and protection bytes of the evolution frame.
-- We tested substream 3 only at 48 kHz (question 66). The object layer is provisional (entries 61 to 64).
+- We tested substream 3 of commercial discs only at 48 kHz (question 66). The object layer is provisional (entries 61 to 64).
 
 **In the encoder:**
 

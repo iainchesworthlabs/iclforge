@@ -52,7 +52,7 @@ The [header map](header-map.md) lists the headers that you usually use. This pag
 | `iclforge/ac3/emdf/frame_layout.hpp` | Internal. `strip_objects` and `iclforge::ac3::signing` use it to read a frame. |
 | `iclforge/objects/placement.hpp` | Public. `AtmosEncoder::encode_frame` takes an `ObjectPlacement`. |
 | `iclforge/containers/iec61937/iec61937.hpp` | Public. |
-| `iclforge/containers/iec61937/mat.hpp` | **Experimental**, with TrueHD. |
+| `iclforge/containers/iec61937/mat.hpp` | Public. It puts TrueHD in MAT frames. |
 | `iclforge/containers/timed_text.hpp` | Public. The readers for the text in Matroska and MP4 give its types. |
 | `iclforge/dsp/qmf.hpp` | Public. `AtmosConfig` can select `oba::joc::Domain::kQmf`. |
 | `iclforge/dsp/biquad.hpp`, `resampler.hpp`, `stream_resampler.hpp` | Public. You can use `dsp::resample`, `resample_planar` and `StreamResampler` in your program. |
@@ -66,12 +66,17 @@ The [header map](header-map.md) lists the headers that you usually use. This pag
 | `iclforge/containers/matroska/`, `iclforge/containers/mp4/`, `iclforge/containers/mpegts/` | Public. |
 | `iclforge/adm/ac3adm.hpp`, `model.hpp` | Public, in a module that you must turn on (`-DICLFORGE_BUILD_ADM=ON`). |
 | `iclforge/adm/bridge.hpp`, `iab_bridge.hpp`, `coordinates.hpp` | Public, in the same module. |
-| `iclforge/iab/` | **Experimental**, but installed and on by default. |
-| `iclforge/containers/iamf/` | **Experimental**, because the module is new. It is installed and on by default. |
+| `iclforge/iab/imf_package.hpp` | **Experimental**. This is the writer of IMF packages. |
+| The other headers of `iclforge/iab/` | Public. |
+| `iclforge/containers/iamf/` | Public. This includes the objects. |
 | `iclforge/ac4/core/syntax.hpp` | Diagnostic. This is the syntax trace of AC-4. |
-| The other headers of `iclforge/ac4/` | **Experimental**, but installed and on by default. |
-| `iclforge/truehd/` | **Experimental**, but installed and on by default. |
-| `iclforge_c/iclforge.h`, `iclforge_c/version.h` | Public, with the limits in [C API](c-api.md). |
+| `iclforge/ac4/io/content_signature.hpp` | **Experimental**. |
+| The other headers of `iclforge/ac4/` | Public, without the [experimental parts](#experimental-modules) of `encoder/config.hpp` and `encoder/encoder.hpp`. |
+| `iclforge/truehd/core/crc.hpp` | Internal. It calculates the check values. |
+| `iclforge/truehd/core/syntax.hpp` | Diagnostic. This is the syntax of a segment. |
+| `iclforge/truehd/encoder/object_paths.hpp`, `bed_pan.hpp`, `layout.hpp`, `iclforge/truehd/io/evolution.hpp`, `iclforge/truehd/signing/evolution_signer.hpp` | **Experimental**. These are for Atmos. |
+| The other headers of `iclforge/truehd/` | Public, without the [experimental parts](#experimental-modules) of `encoder/encoder.hpp` and `decoder/decoder.hpp`. |
+| `iclforge_c/iclforge.h`, `iclforge_c/version.h` | Public, with the limits in [C API](c-api.md), and without the [experimental parts](#experimental-modules). |
 | `iclforge/base/crypto/signing_key.hpp`, `decryption_keys.hpp`, `iclforge/ac3/signing/emdf_atmos_signer.hpp` | Public. |
 | `iclforge/base/crypto/content_signature.hpp`, `credentials.hpp`, `chain.hpp`, `x509.hpp`, `ecdsa_p256.hpp` | **Experimental**, with AC-4. Only the content signature of AC-4 uses them. |
 | `iclforge/base/crypto/der.hpp`, `pem.hpp`, `sha1.hpp`, `thrift_binary.hpp` | Internal. The content signature uses these formats. |
@@ -149,13 +154,30 @@ We examined a `struct_size` field, as in Vulkan, and did not select it. It adds 
 
 ## Experimental modules
 
-An installed module that is on by default can be outside the promise of `v1.0.0`. A new module starts as Experimental, and a decision on this page is necessary to change that. These modules are Experimental now:
+An installed module that is on by default can be outside the promise of `v1.0.0`. A new module starts as Experimental, and a decision on this page is necessary to change that.
 
-- **`iclforge::iab`** (`ICLFORGE_BUILD_IAB`), the reader and writer for SMPTE ST 2098-2. `forge atmos-iab` uses it through `iclforge::adm`, and the GUI does not. It writes the bitstream, the MXF track file and, new in this version, the IMF package ([Header map](header-map.md)). We continue to add to its model.
-- **`iclforge::truehd`** (`ICLFORGE_BUILD_TRUEHD`), and the `iclforge_truehd_*` functions of the C API. For the full interoperability tests (`IM6`), we need MLP and FBA material that is not public.
-- **`iclforge::ac4`**, with its inspector, decoder and encoder ([AC-4](ac4.md)). We made its interface for channels, and then added fields for the immersive layouts, core decoding and objects. The code that the decoder and the encoder share has private headers, and thus no tier.
-- **`iclforge::render`**, which started in the ESP32 player, and is now also in the desktop player. Its speaker management is new.
-- **`iclforge::containers::iamf`**, the reader and writer for IAMF.
+These modules became Public for `v1.0.0`: `iclforge::iab`, `iclforge::containers::iamf`, `iclforge::ac4` and `iclforge::truehd`. For each of them, a program from a different project reads our files ([Validation](../verification.md)). One module and some parts of the others stay Experimental:
+
+| Part | Reason |
+|---|---|
+| **`iclforge::render`**, without `spatial.hpp` and `pcm_block.hpp` | It started in the ESP32 player, and is now also in the desktop player. Its speaker management is new. |
+| IAB: `imf_package.hpp` | The writer of IMF packages is new, and no commercial IMF tool checked a package from it. |
+| AC-4: `EncoderConfig::Experimental`, and each layout, codec mode and tool that needs one of its flags | No decoder outside this project read these streams. |
+| AC-4: `ObjectsConfig`, `ObjectConfig`, `ObjectMetadataUpdate` and `encode_objects()` | The same reason. The decoder gives objects through its Public interface. |
+| AC-4: the content signature | We have no signed stream from a different program that we can use as a reference. |
+| TrueHD: `EncoderConfig::atmos` (`AtmosConfig`, `object_paths.hpp`, `bed_pan.hpp`, `layout.hpp`), and `evolution.hpp` with its signature | An open-source decoder reads the objects, but no licensed decoder did this. The settings can change. |
+| TrueHD: the diagnostics (`DecoderConfig::diagnostics`, `Decoder::lab()`) | They are for our examination of streams. |
+
+**These parts do not change the size of a Public type.** Their settings are in a `BoxedOptional`, or in a structure with reserved space. Thus a program that does not use them stays compatible.
+
+**The same parts of the C API** are Experimental:
+
+- the types `iclforge_ac4_experimental_t`, `iclforge_ac4_objects_config_t`, `iclforge_ac4_object_config_t`, `iclforge_ac4_object_metadata_update_t`, `iclforge_ac4_sign_config_t`, `iclforge_ac4_verify_config_t`, `iclforge_truehd_atmos_config_t`, `iclforge_truehd_atmos_stats_t` and `iclforge_truehd_object_state_t`
+- the `_init()` functions of these types
+- `iclforge_ac4_encoder_encode_objects()`, `iclforge_ac4_sign_stream()`, `iclforge_ac4_verify_stream()` and `iclforge_ac4_signature_outcome_name()`
+- `iclforge_truehd_encoder_place_objects()`, `iclforge_truehd_encoder_atmos_stats()`, `iclforge_truehd_decoded_has_object_metadata()`, `iclforge_truehd_decoded_dynamic_object_count()`, and the functions that start with `iclforge_truehd_decoded_object_`.
+
+**The channel meaning of TrueHD** (`ChannelMeaning`) is Public, but the specification does not give the unit of each value. We can correct the description of a field in a `1.x` version.
 
 `iclforge::adm` is off by default (`-DICLFORGE_BUILD_ADM=ON`), but is Public. The bridge from ADM to Atmos uses it, and its interface did not change after the ADM writer and the scene timeline. A module that is off by default can be stable.
 

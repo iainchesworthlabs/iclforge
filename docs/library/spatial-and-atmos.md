@@ -341,7 +341,7 @@ If you do not need this, use `scene_from_text()`.
 
 ### Not in the C API or the Python bindings
 
-The two bindings have `AtmosEncoder`, but not `ObjectScene`. Their interfaces will become stable, and we do not want an experimental type there. A part of the type is also of no use, because a program could load a scene but not calculate its positions. In these languages, read and write the JSON, and give the placements to the encoder.
+The two bindings have `AtmosEncoder`, but not `ObjectScene`. `ObjectScene` is Public in C++, and a later `1.x` version can add it to the bindings. In these languages, read and write the JSON, and give the placements to the encoder.
 
 `forge atmos-path`, the scene option of `atmos-encode`, the export of the GUI and the [station broadcast](station-broadcast.md) scene use this layer.
 

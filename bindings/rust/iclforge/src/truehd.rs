@@ -934,8 +934,8 @@ impl ObjectLayout {
 }
 
 /// Mirrors `iclforge_truehd_atmos_config_t`: the object channels of a TrueHD Atmos stream.
-/// Experimental: no decoder outside this project has been recorded to read the objects of a stream
-/// written here.
+/// Experimental: the open-source `truehdd` decoder reads the objects of a stream written here, but
+/// a licensed decoder can refuse them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AtmosConfig {
     /// 1 to 16, the LFE included.
