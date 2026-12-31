@@ -34,12 +34,3 @@ def link(extra=''):
     r = sh('del bin\\iclforge-app-media-tests.exe') if not extra else None
     r = sh(cmds[-1].replace('/INCREMENTAL:NO','/INCREMENTAL:NO '+extra) )
     if r.returncode: print('LINK', r.stdout[-1500:])
-sys.path.insert(0,os.path.dirname(__file__)); import variants
-src=open(variants.S,encoding='utf-8').read()
-for tag,text in variants.make(src).items():
-    open(variants.S,'w',encoding='utf-8',newline='\n').write(text); build('coded',''); link(); run(tag)
-open(variants.S,'w',encoding='utf-8',newline='\n').write(src)
-r=sh(comp['coded']+' /FA'); link(); run('as before again')
-asm=glob.glob(B+'/coded_stream*.asm'); print(asm)
-if asm:
-    t=open(asm[0],errors='replace').read(); a=t.find('index_ac3@apps@iclforge@@YA'); a=t.find('PROC',a); b=t.find('ENDP',a); print('ASM BEGIN'); print(t[a-200:b]); print('ASM END')
