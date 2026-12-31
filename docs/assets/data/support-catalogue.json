@@ -273,7 +273,7 @@
         "esp32": [
           "limited",
           "hardware",
-          "P4 and S3, in the published images; real time to 5.1 on the P4 (5.1.4 from a file or a URL) and at 2.0 on the S3; the P4 places up to 5 objects from a server"
+          "P4 and S3, in the published images; real time to 5.1.4 on the P4 and at 2.0 on the S3; the P4 places up to 7 objects"
         ],
         "bare-metal": [
           "source",
@@ -796,7 +796,7 @@
         "browser": [
           "published",
           "ci",
-          "The player page of Hearth plays in a group, in stereo"
+          "The player page of Hearth plays in a group, to 7.1; no recorded run on a phone"
         ],
         "android": [
           "published",
@@ -1044,7 +1044,7 @@
         "browser": [
           "published",
           "ci",
-          "The player page of Hearth: stereo, from PCM. No recorded run on a phone"
+          "The player page of Hearth: to 7.1, from PCM. No recorded run on a phone"
         ],
         "android": [
           "published",
@@ -1054,7 +1054,7 @@
         "esp32": [
           "published",
           "hardware",
-          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. The images decode AC-4 and TrueHD on the P4 (to 5.1) and the S3 (at 2.0). The P4 also places up to 5 AC-4 objects."
+          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. The images decode AC-4 and TrueHD: on the P4 to 5.1.4 in AC-4 and 5.1 in TrueHD, and on the S3 at 2.0. The P4 also places up to 7 AC-4 objects."
         ],
         "bare-metal": [
           "unavailable",
@@ -1915,7 +1915,7 @@
           [
             "published",
             "ci",
-            "Hearth serves it; plays stereo PCM in a group; no recorded run on a phone"
+            "Hearth serves it; plays PCM to 7.1 in a group; no recorded run on a phone"
           ]
         ],
         [
@@ -2123,7 +2123,7 @@
           [
             "limited",
             "hardware",
-            "behind CONFIG_ICLFORGE_AC4; 2.0 and 5.1 in real time, and 5.1.4 from a file or a URL; places objects"
+            "behind CONFIG_ICLFORGE_AC4; 2.0, 5.1 and 5.1.4 in real time; places up to 7 objects"
           ],
           [
             "unavailable",
@@ -2255,7 +2255,7 @@
           [
             "limited",
             "hardware",
-            "Paired 2.0 stream over Wi-Fi through the onboard C6. No recorded test of TDM on v1.3 silicon. No DAC. AC-4 and TrueHD to 5.1, and up to 5 AC-4 objects."
+            "Paired 2.0 stream over Wi-Fi through the onboard C6. TDM plays on v1.3 silicon; no measurement of its clocks. No DAC. AC-4 to 5.1.4, TrueHD to 5.1, and up to 7 AC-4 objects."
           ],
           [
             "unavailable",
@@ -2829,7 +2829,7 @@
       "artifact": "The player page that Hearth serves",
       "action": "Read Play in a web browser",
       "url": "hearth/web-player/",
-      "note": "Release v0.15.0-beta.1 is the first with this page. Install Hearth on a computer, and turn on the setting for web browsers. The page plays stereo."
+      "note": "Release v0.15.0-beta.1 is the first with this page. Install Hearth on a computer, and turn on the setting for web browsers. The page plays to 7.1 since v1.0.0-rc.1."
     },
     {
       "product": "Hearth",

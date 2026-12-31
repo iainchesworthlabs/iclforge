@@ -16,14 +16,13 @@ Forge has two applications that use the [ICL Forge library](../library/index.md)
     - put objects on a plan of the room and move them
     - capture live audio (AC-3, E-AC-3 and AC-4)
     - check, play and inspect a stream, and show the level of each channel
-    - [encode TrueHD](gui/truehd-encode.md) from WAV files
+    - [encode TrueHD](gui/truehd-encode.md) from WAV files or live audio, and MLP from WAV files
     - make a [karaoke stream](gui/karaoke.md) from a backing, a melody guide and vocals
-    - sign an AC-4 stream with your key when it encodes it
+    - sign an AC-4 stream with your key when it encodes it, and check the signature
     - save the session as a [project file](gui/projects.md).
 
-`forge-gui` shows the equivalent `forge` command at the bottom of the window. It cannot check the signature of
-an AC-4 stream. The two applications refuse an MP4 file with protected audio, and give the
-reason.
+`forge-gui` shows the equivalent `forge` command at the bottom of the window. The two
+applications refuse an MP4 file with protected audio, and give the reason.
 
 Where the two applications are available, one package contains them.
 

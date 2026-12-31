@@ -628,7 +628,7 @@ The lengths of the names in the second test are 13 and 10 bytes. These are the c
 
 | Part | Result |
 |---|---|
-| [ESP32-P4](../../docs/platforms/bare-metal/esp32-p4.md#ac-4) | 2.0 and 5.1 are in real time. 5.1.4 is in real time from a file or a URL, and not from a server. |
+| [ESP32-P4](../../docs/platforms/bare-metal/esp32-p4.md#ac-4) | 2.0, 5.1, 5.1.4 and a maximum of 7 objects are in real time, from a file, a URL or a server. |
 | [ESP32-S3](../../docs/platforms/bare-metal/esp32-s3.md#playback-speed) | 2.0 is in real time, with `sdkconfig.s3-fast` and `sdkconfig.s3-dcache`. The state of the decoder is in PSRAM. |
 | [ESP32-C6](../../docs/platforms/bare-metal/esp32-c6.md#ac-4) | The decoder does not fit together with Wi-Fi. |
 

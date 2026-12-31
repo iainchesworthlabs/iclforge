@@ -71,7 +71,7 @@ The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3`
 
 ## On the v1.x board
 
-This board plays AC-3 and E-AC-3 at 2.0 in a paired Sendspin session. It decodes AC-4 to 5.1 in real time ([ESP32-P4](../platforms/bare-metal/esp32-p4.md)).
+This board plays AC-3 and E-AC-3 at 2.0 in a paired Sendspin session. It decodes AC-4 to 5.1.4 in real time ([ESP32-P4](../platforms/bare-metal/esp32-p4.md)).
 
 Its TDM frame has 256 bits: eight 32-bit slots or sixteen 16-bit slots (`PUT /slot-width`). Before v3, the controller has no PLL clock source and uses the audio PLL. The audio PLL has a maximum of 125 MHz, but the 512-bit frame of a v3.x chip needs about 147 MHz at 48 kHz. `GET /hardware` tells you so. Set a TDM DAC on this board for the 256-bit frame. On a v1.3 board (2026-12-24), AC-3 5.1 and E-AC-3 2.0 played at 5.1 and 7.1 with 32-bit slots, and at 7.1.4 and 9.1.6 with 16-bit slots. Each played three times without an underrun. There is no measurement of the clocks on the pins.
 
