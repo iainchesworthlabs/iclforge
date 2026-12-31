@@ -237,15 +237,16 @@ TEST_CASE("the AVX2 residual of a filter equals the scalar one", "[truehd][encod
     for (int round = 0; round < 4000; ++round) {
         FilterSpec filter;
         filter.order = static_cast<std::uint8_t>(1 + next() % 8);
-        filter.shift = static_cast<std::uint8_t>(8 + next() % 8);
         // Small coefficients keep the residual inside the limit, and full ones on loud samples
-        // take it past.
-        const std::int64_t largest = std::int64_t{1} << (6 + next() % 10);
+        // take it past. Few rounds would draw both, so one in eight has them.
+        const bool loud = round % 8 == 0;
+        filter.shift = static_cast<std::uint8_t>(loud ? 8 : 8 + next() % 8);
+        const std::int64_t largest = std::int64_t{1} << (loud ? 15 : 6 + next() % 10);
         for (std::size_t k = 0; k < filter.order; ++k) {
             filter.coeff[k] = within(largest);
         }
         std::vector<std::int32_t> samples(filter.order + next() % 70);
-        const std::int64_t loudest = std::int64_t{1} << (4 + next() % 21);
+        const std::int64_t loudest = std::int64_t{1} << (loud ? 24 : 4 + next() % 21);
         for (std::int32_t& sample : samples) {
             sample = within(loudest);
         }

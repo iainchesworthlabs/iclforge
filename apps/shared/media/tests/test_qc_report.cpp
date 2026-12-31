@@ -116,6 +116,8 @@ TEST_CASE("the HTML report is one page that escapes what it is given", "[qc][rep
 }
 
 TEST_CASE("a report names the file it is about and its hash", "[qc][report]") {
+    // In a new build directory this can be the first test that uses the scratch directory.
+    std::filesystem::create_directories(ICLFORGE_TEST_SCRATCH_DIR);
     const auto path = std::filesystem::path{ICLFORGE_TEST_SCRATCH_DIR} /
                       ("qc_report_" + iclforge::test::platform::process_id() + ".bin");
     {
