@@ -49,8 +49,9 @@ GATE = ".github/workflows/_abi.yml"
 NOT_MANGLED = ("tools/release/", "tools/checks/test_", "CHANGELOG.md")
 
 # `using namespace` and an alias (`namespace x = iclforge::y;`) use a name and declare nothing.
-# `iclforge::hearth` stays as it is. It is a program, and no library declares anything in it. Qt finds
-# a translation by the full name of its class, and its lupdate does not read `inline v1::hearth`.
+# `iclforge::hearth` stays as it is. It is a program, and no library declares anything in it. Qt
+# finds a translation by the full name of its class, and its lupdate does not read
+# `inline v1::hearth`.
 _BLOCK = re.compile(
     r"(?<!using )(?<!using\n)\bnamespace\s+iclforge\b(?!\s*::\s*hearth\b)"
     r"(?=(?:\s*::\s*(?!inline\b)\w+)*\s*\{)"
