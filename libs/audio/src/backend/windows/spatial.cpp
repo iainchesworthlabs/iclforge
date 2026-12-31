@@ -41,7 +41,7 @@
 
 #include "iclforge/audio/ring_buffer.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

@@ -8,7 +8,7 @@
 
 #include "iclforge/lyrics/cdg.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 using iclforge::lyrics::CdgFile;
 using iclforge::lyrics::CdgScreen;

@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

@@ -23,7 +23,7 @@
 // The text is defective in several places, whose readings libs/ac4/ERRATA.md gives under
 // "The speech spectral frontend". No stream here uses the tool.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 inline constexpr int kSsfMaxBands = 19;    // Pseudocode 7's MAX_NUM_BANDS
 inline constexpr int kSsfMaxBlocks = 4;    // SHORT_STRIDE's num_blocks

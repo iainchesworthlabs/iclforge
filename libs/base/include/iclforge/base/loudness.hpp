@@ -26,7 +26,7 @@
 // measures first and configures the encoder second, which is exactly what
 // real encoders do with an analysis pass.
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 // The one non-unity weight either algorithm uses, and the same number in
 // both: Annex 1's Table 3 gives it to Ls and Rs by name, and Annex 3's

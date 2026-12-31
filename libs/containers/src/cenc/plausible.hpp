@@ -7,7 +7,7 @@
 // How a wrong key shows: what comes out does not start as the codec's frames do. The readers know
 // no codec beyond the name a track gives it, and these two fixed forms are all they look at.
 
-namespace iclforge::containers::detail {
+namespace iclforge::inline v1::containers::detail {
 
 // An AC-3 or E-AC-3 frame starts with the syncword (TS 102 366 section 5.3.1).
 [[nodiscard]] inline bool starts_with_ac3_syncword(std::span<const std::byte> frame) {

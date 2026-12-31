@@ -15,7 +15,7 @@
 // tokens, the dynamic pairing code, the commitment to nonce_B, the CPace session
 // id and the wrapping of the long-term PSK and nonce_B.
 
-namespace iclforge::sendspin::pairing {
+namespace iclforge::inline v1::sendspin::pairing {
 
 using crypto::Bytes;
 using crypto::Digest32;

@@ -22,7 +22,7 @@
 // Nothing here keeps a clock or a document: make_stage() is a function of its arguments, as
 // lyric_position() is, and a seek, a pause and a stop are only a different position.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 // The most lines either side of the current one that a Stage names. StageOptions asks for fewer.
 inline constexpr std::size_t kStageMaxContext = 4;

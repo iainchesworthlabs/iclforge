@@ -24,7 +24,7 @@
 // before is served from the cache, unless the request asks for it to be read
 // again. A path with another of its audio tracks chosen is another item.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 class MediaInspector {
 public:

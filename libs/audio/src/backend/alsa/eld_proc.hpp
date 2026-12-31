@@ -25,7 +25,7 @@
 // libs/audio/tests/backend/alsa/test_alsa_eld_parsing.cpp. sink_capabilities.cpp is the
 // (untestable-here) other half: finding which file to read.
 
-namespace iclforge::alsa {
+namespace iclforge::inline v1::alsa {
 
 namespace detail {
 

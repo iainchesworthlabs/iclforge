@@ -9,7 +9,7 @@
 // substream, and a matrix with a non-zero matrix_noise_shift adds a value of it, scaled, to its
 // sum before the sum is shifted down.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 // TH spec §17.4: the 256 signed 8-bit values, indexed by seed >> 15 (low 8 bits). Values from -28
 // to +92.

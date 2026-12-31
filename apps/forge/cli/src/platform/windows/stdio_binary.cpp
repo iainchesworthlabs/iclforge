@@ -10,7 +10,7 @@
 // on top of the same CRT file descriptors _fileno() names here, so flipping
 // fd 0/1 to _O_BINARY changes what the C++ streams see too, not just <cstdio>.
 
-namespace iclforge::cli::platform {
+namespace iclforge::inline v1::cli::platform {
 
 void set_stdio_binary() {
     (void)_setmode(_fileno(stdin), _O_BINARY);

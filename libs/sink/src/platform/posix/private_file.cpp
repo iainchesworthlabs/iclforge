@@ -9,7 +9,7 @@
 #include <system_error>
 #include <unistd.h>
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

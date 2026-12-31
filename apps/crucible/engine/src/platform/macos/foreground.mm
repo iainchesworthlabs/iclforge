@@ -109,7 +109,7 @@
 // which is main-thread-only; ui/src/platform/macos/app_icon_provider.mm is the
 // file in this application that has that constraint, and it says so.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

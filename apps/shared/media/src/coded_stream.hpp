@@ -21,7 +21,7 @@
 // frames once, a window at a time, and keep an offset and a length for each unit (24 bytes with
 // its start, for the 32 ms of an E-AC-3 unit).
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // One programme's access units, and the samples each codes.
 struct ProgrammeUnits {

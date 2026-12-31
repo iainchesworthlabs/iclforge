@@ -29,7 +29,7 @@
 #include "iclforge/objects/placement.hpp"
 #include "iclforge/render/spatial.hpp"
 
-namespace iclforge::ac3::oba {
+namespace iclforge::inline v1::ac3::oba {
 
 namespace {
 

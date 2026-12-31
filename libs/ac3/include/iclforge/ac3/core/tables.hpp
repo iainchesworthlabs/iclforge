@@ -11,7 +11,7 @@
 // A/52 Table 5.18, the bit rates and the syncframe sizes, transcribed from ATSC A/52:2018.
 // The types and base constants are core/types.hpp's, included here too.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // A/52 Table 5.18: the 19 nominal bit rates. frmsizecod / 2 indexes this list.
 inline constexpr std::array<std::uint16_t, 19> kBitratesKbps = {

@@ -108,7 +108,7 @@
 // way ITU-R BS.2051 lays 7.1 out. That is why the directions are resolved
 // once, over the whole layout, rather than per slot as the tokens arrive.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 struct Speaker {
     enum class Kind : std::uint8_t {

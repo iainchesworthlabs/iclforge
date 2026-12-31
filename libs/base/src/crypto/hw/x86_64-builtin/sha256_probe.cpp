@@ -7,7 +7,7 @@
 // clang-cl shares that one). <cpuid.h> rather than __builtin_cpu_supports("sha"), whose spelling
 // of the feature is newer than the oldest compiler this project builds with.
 
-namespace iclforge::internal::crypto::hw {
+namespace iclforge::inline v1::internal::crypto::hw {
 
 bool cpu_reports_sha256() noexcept {
     unsigned eax = 0;

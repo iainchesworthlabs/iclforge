@@ -36,7 +36,7 @@
 // (karaoke_parts.hpp), with the service set to bsmod 7 unless the options name one; that is what the
 // Karaoke flow writes for the same parts, so the flow's project and the bare parts are one stream.
 
-namespace iclforge::apps::project {
+namespace iclforge::inline v1::apps::project {
 
 struct Step {
     // What follows `forge`: the command and its arguments, one to an element, no quoting.

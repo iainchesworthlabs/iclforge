@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <span>
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class BlockTap {
    public:

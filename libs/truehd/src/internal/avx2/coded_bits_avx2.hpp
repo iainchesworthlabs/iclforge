@@ -19,7 +19,7 @@
 // else.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::truehd::internal::avx2 {
+namespace iclforge::inline v1::truehd::internal::avx2 {
 
 // Returned when a residual is outside +-2^30, the range in which `residual + centre` fits 32 bits
 // for every centre the coder can produce (|centre| < 2^27). The encoder's own residuals are inside

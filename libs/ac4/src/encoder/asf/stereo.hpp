@@ -28,7 +28,7 @@
 // race 1 dB of SNR on music at 192 kbps. Each frame takes the sap_mode whose
 // bands and side information cost least.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 struct StereoChoice {
     int sap_mode = 0;                        // Table 47: 0 L/R, 1 M/S per band, 2 all M/S, 3 prediction

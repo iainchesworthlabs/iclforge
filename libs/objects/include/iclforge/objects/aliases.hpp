@@ -4,10 +4,10 @@
 // they are iclforge::objects::oba and iclforge::objects::emdf, and the old names stay as aliases
 // without a promise (docs/library/api-stability.md). Every header of the library includes this one.
 
-namespace iclforge::objects::oba {}
-namespace iclforge::objects::emdf {}
+namespace iclforge::inline v1::objects::oba {}
+namespace iclforge::inline v1::objects::emdf {}
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 namespace oba = objects::oba;
 namespace emdf = objects::emdf;

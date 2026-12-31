@@ -13,7 +13,7 @@
 // (docs/platforms/windows-demo.md, "Phase 4"). Windows-only, this
 // directory only.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct CodeIntegrityState {
     bool test_signing = false;   // bcdedit /set testsigning on, after a reboot

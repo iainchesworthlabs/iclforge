@@ -5,7 +5,7 @@
 #include <numbers>
 #include <numeric>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 std::vector<int> downmix_groups(std::span<const std::array<double, 3>> positions, int signals) {
     const std::size_t n = positions.size();

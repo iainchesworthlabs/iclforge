@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 iclforge::objects::oba::ObjectPlacement bed_placement(BedChannel channel) {
     iclforge::objects::oba::ObjectPlacement placement;

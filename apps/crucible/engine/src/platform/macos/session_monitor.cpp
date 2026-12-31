@@ -153,7 +153,7 @@
 // "Per-application capture: the Core Audio process tap" carries the whole of
 // it, including both figures in circulation for the version floor.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

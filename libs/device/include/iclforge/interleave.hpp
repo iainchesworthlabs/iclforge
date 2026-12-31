@@ -42,7 +42,7 @@
 // include path from CONFIG_SOC_CPU_HAS_FPU and the architecture. A sink calls interleave_16in16 and
 // gets its part's conversion; the host tests name each one.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // 24-bit in a 32-bit slot, which is what a TDM DAC (a PCM3168A, say) expects and
 // what the ESP32-S3's I2S produces with a 32-bit slot width.

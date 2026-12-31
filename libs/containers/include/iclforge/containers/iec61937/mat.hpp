@@ -37,7 +37,7 @@
 // length and input_timing, which open it (TH spec §3.1), and the sync word and sampling rate of a
 // major sync, which say how many samples a unit lasts.
 
-namespace iclforge::containers::iec61937 {
+namespace iclforge::inline v1::containers::iec61937 {
 
 // One burst, preamble included: the period of a MAT frame in the carrier (TH spec §21.3). ERRATA
 // M1.

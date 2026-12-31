@@ -28,7 +28,7 @@
 #include "candidates.hpp"
 #include "eld_proc.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

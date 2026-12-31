@@ -12,7 +12,7 @@
 // with 2 transliterated to 9 so a token needs only QR alphanumeric characters.
 // Needs no crypto, so it builds in the dependency-free core.
 
-namespace iclforge::sendspin::pairing {
+namespace iclforge::inline v1::sendspin::pairing {
 
 namespace {
 

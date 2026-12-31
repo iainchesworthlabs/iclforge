@@ -50,7 +50,7 @@
 // where it belongs. So an RF-mode decode's level is only partly this stage's:
 // the dialnorm normalisation is, the 11 dB above it are the decoders'.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 using base::DownmixTarget;  // ac3/core/downmix_target.hpp
 

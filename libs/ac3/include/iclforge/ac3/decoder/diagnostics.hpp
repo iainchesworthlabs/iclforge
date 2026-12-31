@@ -25,7 +25,7 @@
 // the minimal profile entirely; this answers "what happened", always
 // compiled in, and aimed at production rather than development.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 enum class DiagnosticEvent : std::uint8_t {
     // §6.2 (AC-3 crc1/crc2)/§E2.3.1.2 (E-AC-3 crc2): the CRC did not check

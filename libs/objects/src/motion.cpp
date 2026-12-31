@@ -10,7 +10,7 @@
 #include <variant>
 #include <vector>
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 namespace {
 

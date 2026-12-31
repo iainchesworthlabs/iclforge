@@ -35,7 +35,7 @@
 // ASCII, and the desks that matter carry UTF-8), cut at 480 bytes on a character boundary so that a
 // datagram stays under an Ethernet frame.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 // One OSC argument: an int32 (type tag `i`), a float32 (`f`) or a string (`s`).
 struct OscArg {

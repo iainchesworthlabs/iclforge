@@ -7,7 +7,7 @@
 // libs/audio/src/render_devices.cpp gives: the engine is built for platforms whose C++ library has
 // no <stop_token>.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

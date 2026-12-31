@@ -13,7 +13,7 @@
 // layout are the implementation's business; the caller keeps keys and values
 // in order and closes what it opens.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 class JsonSink {
 public:

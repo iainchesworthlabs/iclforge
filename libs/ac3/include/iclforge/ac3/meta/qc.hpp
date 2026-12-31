@@ -49,7 +49,7 @@
 //     row is absent rather than guessed - and -24/+/-2/-2 would in any case
 //     restate kAtscA85.
 
-namespace iclforge::ac3::meta {
+namespace iclforge::inline v1::ac3::meta {
 
 // How a preset enforces its loudness target. Most delivery specs state a
 // target to hit and a symmetric tolerance around it; a distribution platform

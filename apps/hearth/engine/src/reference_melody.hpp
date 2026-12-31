@@ -23,7 +23,7 @@
 // This is a pass over the whole stream (a few seconds for a song), so it is a job for a worker
 // thread: `cancel` is looked at every few hundred frames.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 enum class ReferencePart : std::uint8_t {
     kMelodyGuide,  // M

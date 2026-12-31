@@ -7,7 +7,7 @@
 // (Tables 209 and 210). The decoder applies them (decoder/pcm/de.hpp); the encoder quantises to
 // them (encoder/frame/dialogue.hpp).
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Table 173: the first QMF subband of each of the eight parameter bands, and one past the last
 // band's.

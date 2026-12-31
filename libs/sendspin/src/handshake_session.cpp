@@ -13,7 +13,7 @@
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
-namespace iclforge::sendspin::handshake {
+namespace iclforge::inline v1::sendspin::handshake {
 
 namespace {
 

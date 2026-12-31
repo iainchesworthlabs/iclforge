@@ -7,7 +7,7 @@
 #include "tiered/qmf_slot.hpp"
 #include "tiered/tables/qmf_tables.hpp"
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 namespace {
 
 constexpr std::size_t kSubbands = kQmfSubbands;

@@ -34,7 +34,7 @@
 // seconds, refined at the full rate, and searched again every half second together with the path,
 // so that a device that changes its buffering is followed. Standard library only.
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 struct BleedOptions {
     // The rate of both streams, which are mono; the caller brings them to it. 16 kHz is what the

@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <span>
 
-namespace iclforge::ac4::detail::aspx {
+namespace iclforge::inline v1::ac4::detail::aspx {
 namespace {
 
 // 5.7.6.3.1.1.

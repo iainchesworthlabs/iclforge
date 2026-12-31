@@ -31,7 +31,7 @@
 // from a seed; the frames and regions are written by tests/support/evolution_support.hpp, which
 // shares no code with the signer, so a signed region is compared with one the test builds itself.
 
-namespace iclforge::truehd::signing {
+namespace iclforge::inline v1::truehd::signing {
 namespace {
 
 using base::crypto::SigningKey;

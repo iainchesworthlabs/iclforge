@@ -25,7 +25,7 @@
 // as sink_wait.hpp beside it is, so a test can hold the policy and a window's
 // bytes can be compared with the command line's.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // Samples [start, start + out.size()) of `channel`, a source whose first
 // sample is `offset` samples into the programme: silence ahead of it (an

@@ -26,7 +26,7 @@
 // type and timing mode), so the functions that handle Temporal Units take the Sequence whose
 // Descriptors define them as `context`.
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 enum class Error : std::uint8_t {
     kTruncated,           // the data ended inside an OBU, box or field

@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::hearth_android {
+namespace iclforge::inline v1::hearth_android {
 
 namespace {
 

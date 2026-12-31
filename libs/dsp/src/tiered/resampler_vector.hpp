@@ -29,7 +29,7 @@
 // what dot_four_lanes() gives on a copy of the phase written out backwards. The seam has no
 // reversing load, so the four coefficients of a vector are four scalar loads.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 [[nodiscard]] inline float dot_four_lanes(const float* coefficients, const float* samples,
                                           std::size_t taps) noexcept {

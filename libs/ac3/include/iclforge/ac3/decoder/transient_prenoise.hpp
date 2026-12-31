@@ -17,7 +17,7 @@
 // output, and is signaled per full-bandwidth channel by the decoder's own
 // transproce/chintransproc/transprocloc/transproclen fields.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // TC1/TC2 in the spec's own naming: the two synthesis-buffer/cross-fade
 // system constants used throughout §3.7.2's pseudocode.

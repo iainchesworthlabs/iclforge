@@ -11,7 +11,7 @@
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 Channel::Channel(noise::Handshake::Transport keys, std::size_t max_message_bytes)
     : send_(std::move(keys.send)),

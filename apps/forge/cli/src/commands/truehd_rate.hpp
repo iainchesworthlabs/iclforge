@@ -9,7 +9,7 @@
 #include "iclforge/truehd/core/error.hpp"
 #include "iclforge/truehd/encoder/ratectl.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 class JsonSink;
 }  // namespace iclforge::apps
 

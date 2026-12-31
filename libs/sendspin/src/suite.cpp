@@ -6,7 +6,7 @@
 // The Noise suite names, apart from noise.cpp so the handshake-message parsers
 // build without a crypto backend (the fuzz build has none).
 
-namespace iclforge::sendspin::noise {
+namespace iclforge::inline v1::sendspin::noise {
 
 std::string_view suite_name(Suite suite) {
     return suite == Suite::kChaChaPolySha256 ? "25519_ChaChaPoly_SHA256" : "25519_AESGCM_SHA256";

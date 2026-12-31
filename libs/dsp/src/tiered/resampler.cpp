@@ -12,7 +12,7 @@
 #include "tiered/resampler_design.hpp"
 #include "tiered/resampler_vector.hpp"
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 template <typename Coefficient>
 BasicResamplerFilter<Coefficient>::BasicResamplerFilter(int up, int down) {

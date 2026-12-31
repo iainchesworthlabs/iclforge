@@ -14,7 +14,7 @@
 #include "iclforge/lyrics/cues.hpp"
 #include "iclforge/lyrics/timing.hpp"
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

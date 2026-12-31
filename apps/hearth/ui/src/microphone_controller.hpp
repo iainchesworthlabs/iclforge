@@ -28,12 +28,12 @@
 //
 // Not polled by the engine: a 20 ms timer runs while the microphone is on, and the position is
 // handed in by whoever shows it (the card), as KaraokeController's is.
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 class MicrophoneInput;
 struct TakeInfo;
 }
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 class MicrophoneController : public QObject {
     Q_OBJECT

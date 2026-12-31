@@ -5,7 +5,7 @@
 
 #include "iclforge/truehd/export.hpp"
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // Why a read or a decode stopped. Every one is an expected condition of untrusted input and is
 // returned, not thrown (CONTRIBUTING.md).

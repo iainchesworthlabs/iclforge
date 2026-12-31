@@ -10,7 +10,7 @@
 // identical rule.
 #include <windows.h>
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 void install_native_log_sink() {
     process_diagnostics().add_observer([](std::string_view line) {

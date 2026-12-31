@@ -40,7 +40,7 @@
 #include "bitalloc_memo.hpp"
 #include "gain.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // Each case says what is wrong with the stream, except kUnsupported and
 // kNoReferenceTransform, which say what this decoder or this build does not

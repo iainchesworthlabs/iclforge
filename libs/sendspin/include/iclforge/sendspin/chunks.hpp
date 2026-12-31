@@ -31,7 +31,7 @@
 // type matches the running stream, and whether its timestamp is late, are the
 // session's to judge.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 inline constexpr std::size_t kAudioChunkHeaderBytes = 13;
 inline constexpr std::size_t kBurstChunkHeaderBytes = 17;

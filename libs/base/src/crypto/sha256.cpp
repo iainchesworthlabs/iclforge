@@ -11,7 +11,7 @@
 #include "crypto/sha256_hw.hpp"
 #include "iclforge/base/detail/sha256_impl.hpp"
 
-namespace iclforge::internal::crypto {
+namespace iclforge::inline v1::internal::crypto {
 namespace {
 
 constexpr std::uint32_t ror(std::uint32_t x, int r) {
@@ -84,7 +84,7 @@ void sha256_compress_hardware(std::uint32_t* state, const std::uint8_t* data,
 
 }  // namespace iclforge::internal::crypto
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 constexpr std::array<std::uint32_t, 8> kInitialHash = {

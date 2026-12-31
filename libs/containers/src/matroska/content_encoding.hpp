@@ -15,7 +15,7 @@
 // What a TrackEntry's ContentEncodings say was done to its frames, for the readers that undo it:
 // reader.cpp for audio and text.cpp for text (RFC 9559 section 5.1.4.1.31).
 
-namespace iclforge::containers::matroska::detail {
+namespace iclforge::inline v1::containers::matroska::detail {
 
 // The most bytes header stripping may take off a frame. They are the start every frame has in
 // common, a few bytes in practice, and they are written once for all the frames they are put back

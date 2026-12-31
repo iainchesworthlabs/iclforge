@@ -59,7 +59,7 @@
 // would be a transient the encoder spends a block switch on - and encodes
 // until every sample taken has come out.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 class Ac3Transcoder {
 public:

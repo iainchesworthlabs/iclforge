@@ -35,7 +35,7 @@
 // The rules that must agree with index_verify.py's (what an index may contain, what a version is,
 // how versions order) are written twice on purpose, and both test suites hold the same cases.
 
-namespace iclforge::update {
+namespace iclforge::inline v1::update {
 
 inline constexpr std::size_t kMaxIndexBytes = 4096;
 inline constexpr std::size_t kMaxSignatureBytes = 8192;

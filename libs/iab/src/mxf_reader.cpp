@@ -16,7 +16,7 @@
 // ST 2067-201:2021 to find one IAB Track File's single clip-wrapped essence KLV - see mxf.hpp's
 // own header comment for the overall design and what is deliberately out of scope.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

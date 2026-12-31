@@ -38,7 +38,7 @@
 // pair and C of the layout the core leaves out, so the tool adds to them the part of the
 // enhancement that the screen pair's share of the inputs would have had.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 inline constexpr int kDeFront = 3;  // L, R and C, the order clause 5.7.8.6 gives the 3x6 matrix
 // The subbands Table 173's bands cover: the first 41, a subband above them has no parameters.

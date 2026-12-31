@@ -27,7 +27,7 @@
 // The item is read twice, once for its level and once to encode it, so this is a job for a worker
 // thread: `cancel` is looked at for every access unit.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 enum class SungPart : std::uint8_t { kVocal1, kVocal2 };
 

@@ -25,7 +25,7 @@
 // everywhere. A ratio that is not one of the three, which only a test asks for, is designed at run
 // time with the same functions and gives the same coefficients.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 // What the design fixes for a ratio up / down (in lowest terms, not 1): the filter's length and
 // the constants its coefficients are computed from.

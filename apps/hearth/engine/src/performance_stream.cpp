@@ -26,7 +26,7 @@
 #include "item_lyrics.hpp"
 #include "stream_decoder.hpp"
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

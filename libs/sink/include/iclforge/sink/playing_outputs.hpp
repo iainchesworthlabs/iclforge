@@ -33,7 +33,7 @@
 // A stream that is not in the layout's own slots is rendered to the layout as a coded stream's bed
 // is.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 // Makes the device one stream plays to.
 using DeviceFactory = std::function<std::unique_ptr<FrameDevice>()>;

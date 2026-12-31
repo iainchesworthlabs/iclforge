@@ -24,7 +24,7 @@
 // ratio in lowest terms, the passband to 0.86 of the lower rate's Nyquist
 // frequency, the stopband from it, 100 dB down.
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 // Resamples one channel of audio from input_rate to output_rate via that
 // polyphase filter, computed offline over the whole buffer at once: output

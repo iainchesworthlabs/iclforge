@@ -19,7 +19,7 @@
 // Standard library only and device-free, so that every platform tests the arithmetic the same way
 // whether or not its backend gives stamps.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 class CaptureTimeline {
    public:

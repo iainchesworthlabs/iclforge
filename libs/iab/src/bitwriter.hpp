@@ -13,7 +13,7 @@
 // is the start of the element being built, so align() pads relative to the element, as the
 // AlignBits fields in §9 require.
 
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 class BitWriter {
 public:

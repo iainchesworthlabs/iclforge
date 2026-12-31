@@ -30,7 +30,7 @@
 // frame - this generalises that established pattern rather than inventing a
 // new one.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 enum class PositionSourceError : std::uint8_t {
     kBadAddress,      // bind_address did not parse as an IPv4 dotted-quad

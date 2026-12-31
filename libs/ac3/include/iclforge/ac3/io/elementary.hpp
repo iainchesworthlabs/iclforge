@@ -30,7 +30,7 @@
 // A stream can also be BOTH at once, which is what kAc3CoreEac3Extension
 // below is for - see its own comment.
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 enum class StreamKind : std::uint8_t {
     kAc3,   // bsid <= 10

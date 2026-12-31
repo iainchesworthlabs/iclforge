@@ -18,7 +18,7 @@
 #include "iclforge/truehd/core/syntax.hpp"
 #include "internal/avx2/coded_bits_avx2.hpp"
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 namespace {
 

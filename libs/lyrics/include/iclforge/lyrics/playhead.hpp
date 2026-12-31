@@ -18,7 +18,7 @@
 // start them before the sound does. Standard library only, no clock of its own and no allocation: the
 // caller passes the time, so a test sets it and a board reads its own.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 class Playhead {
 public:

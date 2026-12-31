@@ -2,7 +2,7 @@
 
 #include "core/tables/noise_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 RandGenState reset_rand_gen_state_snf(int sequence_counter) noexcept {
     // Pseudocode 24, in int as it is written; sequence_counter is 10 bits, and

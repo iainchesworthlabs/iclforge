@@ -10,7 +10,7 @@
 #include "tiered/qmf_constants.hpp"
 #include "tiered/qmf_slot.hpp"
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 namespace {
 

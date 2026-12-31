@@ -38,7 +38,7 @@
 #include "iclforge/ac3/io/object_strip.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
 
-namespace iclforge::ac3::signing {
+namespace iclforge::inline v1::ac3::signing {
 
 // Signs, in place, every syncframe in `stream` that carries an EMDF object
 // container (OAMD payload), using `key`. Frames without a container are left

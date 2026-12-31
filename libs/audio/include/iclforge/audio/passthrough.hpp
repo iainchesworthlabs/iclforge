@@ -48,7 +48,7 @@
 // FFmpeg's spdif muxer, and for E-AC-3 also cross-checked against Microsoft's
 // own IEC 61937 documentation); this is only delivery.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 enum class PassthroughError : std::uint8_t {
     kNoBackend,  // built without a platform passthrough backend

@@ -7,7 +7,7 @@
 // needs endpoint events yet. Every entry point fails with kNoBackend rather
 // than the API disappearing, matching platform/posix/device_watcher.cpp.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(DeviceWatchError error) {
     switch (error) {

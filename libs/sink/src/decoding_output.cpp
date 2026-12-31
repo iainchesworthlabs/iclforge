@@ -26,7 +26,7 @@
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

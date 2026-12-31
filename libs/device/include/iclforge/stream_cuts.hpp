@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <mutex>
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class StreamCuts {
    public:

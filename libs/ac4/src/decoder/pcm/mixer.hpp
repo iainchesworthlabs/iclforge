@@ -22,7 +22,7 @@
 // divided by the number of substreams (libs/ac4/ERRATA.md, "The mixer's
 // sum").
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The most substreams a presentation mixes into its main audio; the rest of a
 // larger one are left out (ERRATA, "Where the substreams are mixed").

@@ -1,1 +1,0 @@
-**A damaged WAV file no longer stops a program for ever.** A chunk with a declared size of `0xFFFFFFF7` made `read_wav` and `WavStreamReader` examine the same chunk again and again, because the step to the next chunk was calculated in 32 bits. A file of 60 bytes was sufficient. The reader now goes past the end of the file, and refuses the file.

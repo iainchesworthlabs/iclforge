@@ -16,7 +16,7 @@
 // throughout: this header is included by more than one .cpp in the same
 // target, so ODR requires it (matching isobmff_detail.hpp's own note).
 
-namespace iclforge::containers::mp4::manifest_detail {
+namespace iclforge::inline v1::containers::mp4::manifest_detail {
 
 // A segment's duration counts in the track's timescale (iclforge::containers::mp4::timescale_of()),
 // which is its sample rate unless AudioTrack::timescale says otherwise.

@@ -22,7 +22,7 @@
 // enumerate_render_devices()'s RenderDeviceInfo, not by this static report -
 // exactly as WASAPI's IsFormatSupported answers it per-device on Windows.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 const AudioBackend& audio_backend() {
     static constexpr AudioBackend kBackend{

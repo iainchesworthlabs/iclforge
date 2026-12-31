@@ -31,7 +31,7 @@
 // coefficients before the transform (the program's last dependent substream's word for every
 // substream, §E3.8.5), and the objects are reconstructed from the bed it scaled.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // The choice itself is codec-neutral and lives in iclforge/base/dynamic_range.hpp; the names are
 // re-exported here, as iclforge/base/karaoke.hpp's are, so that the board's settings and routes (a

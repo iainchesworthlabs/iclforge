@@ -23,7 +23,7 @@
 // - is this module's own. See adm_model.hpp's header comment for why the two
 // must never mix unqualified.
 
-namespace iclforge::adm::detail {
+namespace iclforge::inline v1::adm::detail {
 
 namespace {
 

@@ -21,7 +21,7 @@
 // are shared with wav.cpp (src/io/wav_format.hpp), so a block-at-a-time
 // consumer sees exactly the samples read_wav produces.
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 namespace {
 

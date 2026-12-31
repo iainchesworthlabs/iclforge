@@ -48,7 +48,7 @@
 // accumulated. AccessUnitReader below extends that to the input side, so a
 // caller need not hold the file either.
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 // A field's observed extent over a whole stream. `seen` distinguishes "never
 // carried" from "carried, and happened to be zero" - the same distinction

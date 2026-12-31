@@ -6,7 +6,7 @@
 // by tools/generators/gen_ac4_tables.py from the attachment ts_103190_tables.c;
 // do not edit by hand.
 
-namespace iclforge::dsp::tiered::tables {
+namespace iclforge::inline v1::dsp::tiered::tables {
 
 // The window of the QMF analysis and synthesis banks (clauses 5.7.3 and
 // 5.7.4), in the float the attachment declares. It carries its own signs.

@@ -15,7 +15,7 @@
 //
 // Nothing here owns a clock. The view binds `positionMs` to its lyric clock, and the picture is a
 // function of that position (and of whatever offset the source takes off).
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 class CdgPicture : public QQuickPaintedItem {
     Q_OBJECT

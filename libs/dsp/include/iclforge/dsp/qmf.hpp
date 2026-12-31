@@ -40,7 +40,7 @@
 // in an oversampled complex domain, which any prototype of this structure
 // provides.
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 // §7.1's subband count, and the hop that goes with it: one timeslot of 64
 // complex subband samples per 64 input samples.

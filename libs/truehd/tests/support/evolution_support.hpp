@@ -20,7 +20,7 @@
 // so a test that signs one of these and compares with what it builds itself is an independent
 // check. Keys are made by the test, from a seed, at run time; no key is written into any file.
 
-namespace iclforge::truehd::testing {
+namespace iclforge::inline v1::truehd::testing {
 
 struct FramePayloadSpec {
     unsigned id = 11;

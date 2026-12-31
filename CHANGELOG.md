@@ -12,6 +12,118 @@ See [README.md](README.md) for the project overview and
 
 Changes pending release are one file each in [`changelog.d/`](changelog.d/README.md); a release moves them into the section below.
 
+## [1.0.0-rc.1] - 2026-12-31
+
+First release candidate for version 1.0.0. It has the interface that the C++ library and the C API will keep from 1.0.0, now with AC-4, TrueHD, IAB and IAMF. Forge, Hearth and Crucible have packages for Windows on Arm. The C API, Python, Rust and JavaScript have most of the functions that only C++ had before. Hearth reads long files in parts, and a change of its volume is heard at once. The ESP32-P4 plays AC-4 5.1.4 from a server.
+
+Before you upgrade: compile again each program that uses the library, because the names in the binary interface are different. In C++, the experimental settings of AC-4 and TrueHD are now in separate types. In C, call the `_init()` function of each configuration before you use it. If you use Hearth, Forge or Crucible, install this version. It corrects a security fault in how earlier versions show names.
+
+### Added
+
+- **`forge cut`, `cat`, `metadata` and `normalize` read AC-4.** They refused it before. A cut starts at an I-frame, and a join marks each later input as a splice. `metadata` changes the dialnorm, the DRC profile and the stereo downmix values that a stream sends, and `normalize` writes the measured dialnorm of each presentation. The coded audio does not change.
+
+- **On Android, a MIDI device or a game controller can place the objects.** `iclforge::audio::LivePositionSource` now has these two sources on Android also, with the same controls as on the other systems. The application passes its devices and their events to the library (`iclforge/audio/android_controls.hpp`), because Android gives an application no device nodes. The Shield demo has this function as **Object control** in its settings panel. There is no recorded test with a real MIDI device or controller.
+
+- **Hearth's web player page is in the seven languages of Hearth.** The page uses the language of the browser, or the one that you select at the bottom of the page. A machine made the translations, as for the window.
+
+- **Hearth's web player page plays 5.1 and 7.1.** The page uses the speakers that the browser reports, and a test plays a tone from each one. You can select fewer speakers. 7.1 is the maximum, because a browser has no channels for height speakers.
+
+- **The C API reads and writes containers, packs IEC 61937 bursts, and edits AC-3 and E-AC-3 metadata.** `iclforge_mux()` and `iclforge_demux()` write and read Matroska, MP4, fragmented MP4 and MPEG-2 transport streams, encrypted tracks included. `iclforge_muxer_t` and `iclforge_demuxer_t` do the same in pieces. `iclforge_burst_packer_t` and `iclforge_burst_unwrap()` are for S/PDIF and HDMI. `iclforge_metadata_edit_stream()`, `iclforge_metadata_insert_stream()` and `iclforge_read_frame_metadata()` change and read the metadata of a complete stream. The configurations of TrueHD and of the containers also have the reserved words of the other configurations.
+
+- **The C API has all the settings of the AC-3 and E-AC-3 encoders.** `iclforge_eac3_frame_config_t` now has the mixing and informational metadata, a variable or average bit rate, short frames (`numblkscod`), `dialnorm2`, DRC and heavy compression, the convertible substream, and the settings of the bit allocation. `iclforge_encoder_config_t` has the informational metadata, the alternate syntax of Annex D, and the same settings of the bit allocation. The decoders give the metadata back (`iclforge_decoded_substream_mixing()` and similar functions). `iclforge_eac3_access_unit_encoder_samples_per_frame()` is new. These structures are larger, so compile your program again.
+
+- **The C API and the Rust crate write MLP and TrueHD Atmos, and edit TrueHD metadata.** `iclforge_truehd_encoder_config_t` has the new fields `kind`, `major_sync_interval_units`, `target_bitrate_bps`, `channel_meaning` and `atmos`, and `iclforge_truehd_encoder_place_objects()` moves the objects. A decoded unit gives the positions of the objects. `iclforge_truehd_edit_channel_meaning()` changes the channel meaning of a complete stream. The structures of the TrueHD encoder, its statistics and `iclforge_truehd_probe()` have a new layout, so compile your program again.
+
+- **The ESP32-P4 plays AC-4 5.1.4 from a server.** Before, the server sent such a stream to the board as stereo PCM. The board also accepts a presentation with a maximum of 7 objects, where the limit was 5. The player now divides its output work between the two cores.
+
+- **AC-4 dialogue stems, EMDF payloads and presentation gains in the window.** The AC-4 tab takes a WAV file with the dialogue only, and can raise a mix that follows it. Each substream and each presentation can carry EMDF payloads. A presentation has gains for its substreams, and for its main audio while associated audio plays. A project keeps all of them, and `forge project` uses them.
+
+- **The QC dialog of the Forge window examines the content signature of an AC-4 file.** It shows if the stream changed after it was signed, who signed it and when. Select a certificate or a public key to say whom you trust. Before, only `forge ac4-verify` did this check.
+
+- **Forge window: MLP writing.** **Encode TrueHD…** writes an MLP stream, the format of DVD-Audio, when the output name ends in `.mlp`.
+
+- **Forge writes the full IMF package around an IAB track file.** `forge imf-package` takes an `.iab` file or an MXF track file, and writes the Composition Playlist, the Packing List and `ASSETMAP.xml` adjacent to the track file. An IMF composition must have pictures. With `imf-base=`, it adds the IAB track to a composition that has pictures, and makes a supplemental package. The library has the same function, `iclforge::iab::write_imf_package`, and `read_iab_track_file_info`, which reads the description of an IAB track file. Netflix Photon 5.0.1 and the schemas of SMPTE found no error in the packages.
+
+- **The browser package encodes AC-3 and E-AC-3, and edits their metadata.** The new export `iclforge-wasm-decoder/ac3` has `Ac3Encoder`, for 1 to 5.1 channels. It writes all the metadata of the two codecs, and the variable bit rate and short frames of E-AC-3. `ac3EditStreamMetadata()` and `ac3InsertStreamMetadata()` change the metadata of a complete stream, and the audio stays the same.
+
+- **The browser package writes MLP and TrueHD Atmos, and edits TrueHD metadata.** `TruehdEncoder` has the options `isMlp`, `targetBitrateBps`, `channelMeaning` and `atmos`, and `placeObjects()` moves the objects. The decoder gives the positions in `objectMetadata`. `truehdEditChannelMeaning()` changes the metadata of a complete stream, and the audio stays the same.
+
+- **A live session writes AC-4 objects.** `forge live ... atmos codec=ac4` and an object session in the Forge window with the codec AC-4 write each object as an AC-4 object, A-JOC or direct-coded. The monitor plays the objects of the stream in 5.1. A receiver gets the same objects as E-AC-3, or their 5.1 bed as AC-3.
+
+- **TrueHD in a live session.** `forge live codec=truehd`, and **TrueHD (lossless)** in the window's live session and Record, keep each sample of the capture device while the audio arrives. The take is a raw `.thd`, Matroska, an MPEG-TS or a WAV with MAT bursts. A receiver gets TrueHD if its output accepts MAT, and AC-3 if not. A take of eight channels, also with `forge record codec=truehd`, now has the back pair and the side pair of the device in the correct order.
+
+- **Python has the E-AC-3 metadata, the variable bit rate and the output controls.** `eac3.FrameConfig` and `EncoderConfig` now have the mixing and informational metadata and the other settings of C++. The bit rate can be variable or average, and an access unit can have more programmes. `DecoderConfig` has the downmix, the operating modes, concealment, the programme choice and the other fields. The decoded frames give the metadata of the stream. New functions read and change the metadata of a complete AC-3 or E-AC-3 stream.
+
+  `eac3.AccessUnitEncoder` and `AtmosEncoder` now accept short frames.
+
+- **Python writes MLP and TrueHD Atmos, and edits TrueHD metadata.** `truehd.EncoderConfig` now has the kind of stream, the bit rate limit, the metadata of the major sync and the object layer (`truehd.AtmosConfig`). `Encoder.place_objects()` moves the objects. The decoder gives the positions in `object_metadata`. `truehd.edit_channel_meaning()` changes the metadata of a complete stream, and the audio stays the same.
+
+- **The Rust crate has all the E-AC-3 settings, containers, bursts and metadata edits.** `Eac3FrameConfig` has the mixing and informational metadata, a variable or average bit rate, short frames, and the other fields of the C structure. The module `containers` reads and writes Matroska, MP4, fragmented MP4 and MPEG-2 transport streams. The module `iec61937` packs and unpacks bursts. The module `metadata` changes and reads the metadata of a complete AC-3 or E-AC-3 stream. A status of `ICLFORGE_ERROR_UNSUPPORTED` is now `Error::Unsupported`, and not `Error::Other(4)`.
+
+- **`forge truehd-atmos` reads an IAB master.** The input can be a bare `.iab` file or an MXF Track File, as for `atmos-iab`. The LFE of the master goes first, and then its bed channels and objects with their movements. Before, the master had to be ADM. This needs a build with `-DICLFORGE_BUILD_ADM=ON`.
+
+- **Forge GUI, Hearth and Crucible have packages for Windows on Arm.** The arm64 installer and `.zip` now contain `forge-gui`, and the installer contains Hearth. `iclforge-hearth-*-win-arm64.zip` and `iclforge-crucible-*-win-arm64.zip` are new. CI builds, tests and starts these programs on an Arm64 Windows computer without a sound device. Nobody has run them on an Arm PC with sound. The silent device of Crucible is not in the package.
+
+### Changed
+
+- **The AC-4 encoder is faster, and its output is the same.** At the low rates that use advanced coupling (5.1 up to 128 kbit/s and 5.1.4 up to 256 kbit/s), an encode takes about half the time. An encode of 16 objects takes about 20 % less time, and one of 32 objects about 15 % less. The time was measured on one core of an x86-64 server.
+
+- **The experimental settings of the AC-4 encoder can change without a change to the size of its configuration.** `EncoderConfig::Experimental` and `iclforge_ac4_experimental_t` keep space for more flags. `SubstreamConfig::objects` is now an `iclforge::base::BoxedOptional`, which you use as you use `std::optional`. In C, the configurations of AC-4 and TrueHD now end in `reserved` words. A `_create()` function refuses a value that is not 0. A program that you compiled against an earlier version must be compiled again. The streams do not change.
+
+- **The AC-3, E-AC-3 and Atmos configurations of the C API have reserved words.** A later version can use them for new settings with no change to the size of the structure. Call the `_init()` function first: a configuration with a reserved word that is not 0 is now refused. The encoders also refuse an enumeration value that does not exist.
+
+- **IAB, IAMF, AC-4 and TrueHD become Public in `v1.0.0`.** The interfaces of `iclforge::iab`, `iclforge::containers::iamf`, `iclforge::ac4` and `iclforge::truehd` get the same promise as AC-3. The settings that no licensed or external decoder confirmed stay Experimental, and so does the renderer. [API stability](docs/library/api-stability.md#experimental-modules) has the list. Two outside programs now confirm our files: `libiamf` plays the objects of IAMF, and `truehdd` decodes the objects of TrueHD Atmos.
+
+- **The TrueHD encoder takes about a quarter less time, and its output is the same.** The search for each channel's prediction filter and coding now uses vector instructions in more places. The time was measured on 5.1 at 48 kHz, on one core of an x86-64 server.
+
+- **The experimental settings of `iclforge::truehd` are apart from the stable ones.** The `object_*` fields of `EncoderConfig` are now in `AtmosConfig`, in the optional `EncoderConfig::atmos`. `RateControl::mode` and `max_shape_bits` are there too, as `object_rate_mode` and `object_max_shape_bits`. `DecoderConfig::lab` and `readings` are in the optional `DecoderConfig::diagnostics`. The record of the object substream and of the block headers moved from `DecoderCounters` to `DecoderLabRecord`, which `Decoder::lab()` gives. `ExperimentalTools` is removed, because the encoder always refused its two flags, and the streams do not change.
+
+### Removed
+
+- **`iclforge/dsp/spectrum.hpp` is not installed.** It includes a header that was never installed, so a program that used the installed copy did not compile. It stays in the source for the ESP32 sink.
+
+### Fixed
+
+- **Forge writes the AC-4 settings that you changed into an opened project.** The window put the AC-4 options of the opened file back over the new ones when it saved the project, so a change to the frame rate, for example, was lost.
+
+- **Decoded sound in Hearth for Android stays in time.** The app read the play position of Android without the time that belongs to it. The position was thus tens of milliseconds old, and the app corrected the time of most bursts. The position now includes the time that passed. This is tested in an emulator only, and not on a TV box.
+
+- **The C API gives the correct length of a short E-AC-3 frame.** `iclforge_decoded_substream_samples_per_channel()` and `iclforge_decoded_access_unit_samples_per_channel()` always returned 1536. A frame of one, two or three blocks has 256, 512 or 768 samples, so a caller read after the end of the PCM.
+
+- **In Crucible, you can drag a marker from the room back to the bed.** The text in the bed told you to do this, but the bed did not accept the marker. It operates from the plan, the elevation and the 3D view, and the border of the bed changes colour when you can release the marker.
+
+- **`forge cut` reads a stream from standard input.** With `-` as the input, it stopped because it could not read the stream.
+
+- **The second programme of a dual mono stream gets its dynamic range words.** With a profile for the second programme only (`drc2` without `drc`), the AC-3 and E-AC-3 encoders calculated the words but did not write them.
+
+- **The ESP32-P4 plays an AC-4 file with too many objects without gaps.** The board decodes a maximum of 7 objects and channels in real time from a file or a URL. If a stream has more and has a bed, the board plays only the bed. If the stream has only objects, the board plays the fewer signals that contain them. The web page of the board and the console tell you what the board leaves out.
+
+- **The USB console of an ESP32 board does not stop its sound.** If a computer was connected to the console but did not read it, a play from a server could have a group of short dropouts. The player does not write its progress line to the console now. The main task writes it.
+
+- **On Windows, you can delete, move or rename a file while Hearth has it open.** Hearth opens a file for as long as it plays it, and Windows did not let other programs delete that file. This applied to TrueHD in earlier versions. Other systems always let you do this.
+
+- **Hearth does not play the codec delay of a Matroska track.** The priming of the encoder (256 samples in the AC-3 and E-AC-3 files that FFmpeg writes) played at the start of the item. `iclforge::containers::matroska::ReadTrack::codec_delay_ns` gives the stored value, and the TrueHD player in Forge also uses it.
+
+- **`hearth-player --run-for` now runs for the full time when standard input is closed.** Before, the program stopped immediately if a script or a service started it without an input.
+
+- **After a seek in a TrueHD item, a sink or a receiver that decodes the stream itself plays immediately.** Hearth sent the stream from the position of the seek. The decoder was then silent until the next restart header, for a maximum of 3.4 s. Hearth now starts at the last indexed major sync before the position, and all the sinks of the group start there. An output that gets PCM alone starts at the position, as before.
+
+- **A change of the volume in Hearth is heard at once.** Before, Hearth applied the volume before the queue of the output device, and a change was heard up to 1.8 seconds later. Now the volume applies to the audio as the device takes it from the queue. The same is available to programs that use the audio library, as `MonitorSink::set_gain()` and `PcmOutput::set_gain()`. A group of network players that get PCM hears a change after its buffer, as before.
+
+- **Hearth does not read a full AC-3, E-AC-3 or AC-4 track into memory.** This applies to the `.ac3`, `.ec3`, `.ac4`, Matroska and MP4 files. Hearth reads such a file one time to make an index, and then reads the data as it plays, as it did for TrueHD. Thus the memory does not increase with the size of the file. Hearth continues to read a Transport Stream fully into memory.
+
+- **`write_mxf_iab` writes titles with accents and other scripts correctly.** The text items of the MXF file are UTF-16, and the writer put each byte of the UTF-8 text in its own character. It now converts the text. `MxfWriteOptions::max_object_count` is new. Set it to `false`, together with `channel_sub_descriptors`, for a tool that knows only the 2021 edition of ST 2067-201.
+
+- **Hearth for Android and `hearth-player` keep time on an output with a long delay.** They gave the sound to the device a maximum of 150 ms before its time. If the delay of the output was longer, all the sound was late, and the player removed it and played silence. They now include the delay of the output, which `MonitorPosition::frames_in_device` gives. This applies to a TV that has no receiver, and to Bluetooth speakers.
+
+- **Hearth sends 5.1 and 7.1 PCM to standard Sendspin players in the correct channel order.** It sent the channels in its own order, so the centre and right channels were exchanged and the LFE channel went to a surround speaker. A player that lists 5.1 or 7.1 first now gets it when the computer has fewer speakers. A player with eight channels does not get height channels at its rear speakers.
+
+- **A damaged WAV file no longer stops a program for ever.** A chunk with a declared size of `0xFFFFFFF7` made `read_wav` and `WavStreamReader` examine the same chunk again and again, because the step to the next chunk was calculated in 32 bits. A file of 60 bytes was sufficient. The reader now goes past the end of the file, and refuses the file.
+
+### Security
+
+- **Hearth, Forge and Crucible show all names, titles and messages from outside as plain text.** Such text can come from a stream, a file, an audio device or a network device. `forge probe` prints the control characters in it as codes.
+
 ## [0.15.0-beta.1] - 2026-12-30
 
 Fifteenth tagged release. It corrects a security fault in Hearth: a device on your network could make Hearth's window load an address, and did not need to be paired. A web browser can now play in a Hearth group. AC-4 decodes faster, most of all on the ESP32-P4, which now also plays the objects of an AC-4 stream.

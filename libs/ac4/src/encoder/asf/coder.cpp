@@ -8,7 +8,7 @@
 #include "core/tables/huffman_tables.hpp"
 #include "core/tables/sfb_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr int kCodebooks = 12;          // 0, and Tables A.2 to A.12's 1 to 11

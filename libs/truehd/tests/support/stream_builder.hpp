@@ -18,7 +18,7 @@
 // anything but itself; the FFmpeg fixtures (testdata/truehd/) and tools/references/truehd_syntax.py
 // are.
 
-namespace iclforge::truehd::testing {
+namespace iclforge::inline v1::truehd::testing {
 
 constexpr int kBuiltBlockSize = 8;
 constexpr int kBuiltLsbs =

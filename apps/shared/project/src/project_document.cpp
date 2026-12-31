@@ -6,7 +6,7 @@
 #include <system_error>
 #include <utility>
 
-namespace iclforge::apps::project {
+namespace iclforge::inline v1::apps::project {
 
 namespace fs = std::filesystem;
 

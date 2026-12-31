@@ -15,7 +15,7 @@
 // leb128() values, null-terminated UTF-8 strings, and the MSB-first packed fields the position
 // parameters use. Internal to libs/containers/src/iamf.
 
-namespace iclforge::containers::iamf::detail {
+namespace iclforge::inline v1::containers::iamf::detail {
 
 // Appends fields to a byte vector. bits() packs MSB first; every byte-oriented call requires the
 // bit position to be byte aligned, which the syntax guarantees at those points.

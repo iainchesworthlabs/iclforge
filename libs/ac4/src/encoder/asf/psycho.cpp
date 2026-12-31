@@ -9,7 +9,7 @@
 #include "tiered/kbd.hpp"
 #include "tiered/mdct.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr double kSlopeUp = 15.0;            // dB per Bark, towards higher frequencies

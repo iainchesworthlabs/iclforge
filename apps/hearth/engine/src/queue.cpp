@@ -9,7 +9,7 @@
 // when the list changes underneath it, and each is a case in
 // apps/hearth/engine/tests/test_queue.cpp.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 void Queue::add(QueueItem item) {
     items_.push_back(std::move(item));

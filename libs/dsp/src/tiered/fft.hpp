@@ -26,7 +26,7 @@
 // Written against a scalar type; only double
 // is instantiated until the float and fixed-point tiers arrive.
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 template <typename Real>
 class Fft {

@@ -15,7 +15,7 @@
 // Table 7.33 values and an independent numpy evaluation. The custom Bessel
 // and sqrt routines exist because constexpr <cmath> lands only in C++26.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 inline constexpr int kTransformLength = 512;  // long-transform N
 

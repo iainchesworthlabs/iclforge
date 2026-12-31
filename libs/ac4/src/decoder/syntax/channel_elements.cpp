@@ -8,7 +8,7 @@
 
 #include "core/tables/sfb_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 namespace {
 

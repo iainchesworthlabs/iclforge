@@ -18,7 +18,7 @@
 #include "ac4_objects.hpp"
 #include "iclforge/ac4_sync_frame.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 namespace {
 

@@ -6,7 +6,7 @@
 #include "core/tables/huffman_codes.hpp"
 #include "core/tables/huffman_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // get_aspx_hcb(), Pseudocode 79: the codebook's codewords, for writing, and

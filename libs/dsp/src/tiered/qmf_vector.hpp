@@ -25,7 +25,7 @@
 // counted down from 63 - the values are gathered and scattered through the seam's
 // set() and lane accessors, which are a load or a store each and no arithmetic.
 
-namespace iclforge::dsp::tiered::qmf::vec {
+namespace iclforge::inline v1::dsp::tiered::qmf::vec {
 
 namespace arch = iclforge::internal::arch;
 

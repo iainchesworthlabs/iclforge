@@ -255,7 +255,7 @@ def main():
         f"//     peak stopband beyond pi/64        {peak:.2f} dB",
         f"//     single-band isolation             {isolation:.2f} dB",
         "",
-        "namespace iclforge::dsp {",
+        "namespace iclforge::inline v1::dsp {",
         "",
         "inline constexpr std::size_t kQmfPrototypeTaps = 640;",
         "",

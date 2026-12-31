@@ -7,7 +7,7 @@
 // One of three headers at this path; conversion/float/ and conversion/bits/ hold
 // the others, and interleave.hpp says what each computes.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct MinMaxConversion;
 using SlotConversion = MinMaxConversion;

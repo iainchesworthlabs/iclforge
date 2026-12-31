@@ -16,7 +16,7 @@
 // alternative gains and positions replace those of their objects' own metadata. libs/ac4/ERRATA.md,
 // "Alternative object properties", has the readings.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The device category an output plays on where the system names none: Table 17's column for the
 // layout `downmix` asks for, and for one that asks for the channels as coded, for the channel mode

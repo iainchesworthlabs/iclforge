@@ -41,7 +41,7 @@
 // no upper layer, so only the trim applies to it. What was not measured: the interior of the room,
 // height away from a centred front object, and everything of size, zone, snap and screen reference.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 inline constexpr int kBedPanRows = 8;
 inline constexpr int kBedPanMaxX = 62;

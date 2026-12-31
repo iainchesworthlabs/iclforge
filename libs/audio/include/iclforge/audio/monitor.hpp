@@ -22,7 +22,7 @@
 // tolerate. There is no format negotiation dance to speak of - shared mode
 // adapts to whatever the caller asks for.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 enum class MonitorError : std::uint8_t {
     kNoBackend,       // built without a platform monitor backend

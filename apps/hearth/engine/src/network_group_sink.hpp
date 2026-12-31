@@ -25,7 +25,7 @@
 // std::shared_ptr<Group>, never constructs or dereferences one, so the
 // incomplete type is enough here; network_group_sink.cpp includes the real
 // header where a Group is actually used.
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 class Group;
 }  // namespace iclforge::sendspin
 
@@ -47,7 +47,7 @@ class Group;
 // submit_pcm() and submit_burst() are unrelated calls, each with its own
 // backpressure.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 // What the open group's members that show what is playing (metadata@v1) are told of an item
 // (D7): the engine knows a title, and an artist and an album only from the item's lyrics file,

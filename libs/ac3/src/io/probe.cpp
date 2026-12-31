@@ -26,7 +26,7 @@
 #include "iclforge/ac3/signing/emdf_atmos_signer.hpp"
 #include "iclforge/objects/oamd.hpp"
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 namespace {
 

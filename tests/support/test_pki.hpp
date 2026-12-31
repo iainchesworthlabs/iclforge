@@ -22,7 +22,7 @@
 #include "iclforge/base/crypto/sha256.hpp"
 #include "iclforge/base/crypto/x509.hpp"
 
-namespace iclforge::test::pki {
+namespace iclforge::inline v1::test::pki {
 
 using Bytes = std::vector<std::byte>;
 

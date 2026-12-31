@@ -49,7 +49,7 @@
 // audio has passed through any of it, and no Mac has run the application
 // (ROADMAP.md DR9).
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 const AudioBackend& audio_backend() {
     static const AudioBackend kBackend = [] {

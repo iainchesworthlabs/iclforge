@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr double kMinusInfinity = -std::numeric_limits<double>::infinity();

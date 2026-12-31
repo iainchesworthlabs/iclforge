@@ -54,7 +54,7 @@ jobs:
     env:
       # The API freeze sets this to 'true' (tools/release/freeze_abi.py). Nothing else in this
       # job needs to change.
-      ABI_ENFORCE: 'false'
+      ABI_ENFORCE: 'true'
       LIBRARIES_ONLY: >-
         -DICLFORGE_BUILD_CLI=OFF -DICLFORGE_BUILD_TESTS=OFF -DICLFORGE_BUILD_EXAMPLES=OFF
         -DICLFORGE_BUILD_HEARTH=OFF -DICLFORGE_BUILD_GUI=OFF -DVCPKG_MANIFEST_FEATURES=

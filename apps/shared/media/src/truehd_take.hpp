@@ -23,7 +23,7 @@
 //
 // Compiled into each application that uses it, like the rest of apps/shared/media/src.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // The WAVE_FORMAT_EXTENSIBLE mask a device of `channels` channels is taken to have. Eight are
 // L R C LFE, the back pair and the side pair, as in every other take and in a WAV file; TrueHD has

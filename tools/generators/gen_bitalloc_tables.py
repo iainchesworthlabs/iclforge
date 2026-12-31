@@ -181,7 +181,7 @@ def main():
         "#include <array>",
         "#include <cstdint>",
         "",
-        "namespace iclforge::ac3::tables {",
+        "namespace iclforge::inline v1::ac3::tables {",
         "",
         "// Table 7.6 / 7.7: slow & fast decay.",
         _fmt("kSlowDec", t["slowdec"], CPP_INT32),

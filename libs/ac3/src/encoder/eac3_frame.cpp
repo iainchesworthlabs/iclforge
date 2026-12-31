@@ -46,7 +46,7 @@
 #include "scalar_transform.hpp"
 #include "snr_search.hpp"
 
-namespace iclforge::ac3::eac3 {
+namespace iclforge::inline v1::ac3::eac3 {
 
 namespace {
 

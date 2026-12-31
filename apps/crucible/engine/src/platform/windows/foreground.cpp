@@ -8,7 +8,7 @@
 // windows.h must precede shellapi.h.
 #include <shellapi.h>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

@@ -24,7 +24,7 @@
 // Compiled into each application that uses it, like the rest of apps/shared/media/src: it needs
 // iclforge::truehd and iclforge::ac3 (the WAV reader), which both applications link.
 
-namespace iclforge::apps::truehd_encode {
+namespace iclforge::inline v1::apps::truehd_encode {
 
 // How the WAV's channels go into the stream: the channel assignment (0 for the encoder's default
 // for the count) and, for stream channel k, the WAV channel that carries it.

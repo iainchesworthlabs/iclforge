@@ -17,7 +17,7 @@
 
 // See diagnostics_report.hpp.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

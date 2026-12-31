@@ -37,7 +37,7 @@
 // Every message is a code and its arguments, not a sentence: the window words it, and so
 // translates it, and `forge` words it for a terminal.
 
-namespace iclforge::apps::project {
+namespace iclforge::inline v1::apps::project {
 
 // An object that keeps its keys in the order they were written in. Numbers are read and written
 // without consulting the process's locale, which matters here: Qt sets the C locale from the

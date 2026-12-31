@@ -19,7 +19,7 @@
 #include "iclforge/truehd/core/syntax.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 namespace {
 

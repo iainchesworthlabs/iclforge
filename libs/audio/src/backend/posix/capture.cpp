@@ -9,7 +9,7 @@
 // wants to be a sentence rather than an error code; see
 // platform/posix/audio_backend.cpp for why there is no backend here.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(CaptureError error) {
     switch (error) {

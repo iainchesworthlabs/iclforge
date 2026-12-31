@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // Windows in one half of a split frame at transform length index `index`.

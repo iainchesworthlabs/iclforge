@@ -73,7 +73,7 @@
 // float (25/24's is 4,888 bytes and 15/16's 3,200), and a longer one is read where it is, in
 // flash (1001/960's, 188,376 bytes).
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 // What a filter's table holds a coefficient as: the scalar, but Q1.30 in an int32 at Fixed32.
 template <typename Coefficient>

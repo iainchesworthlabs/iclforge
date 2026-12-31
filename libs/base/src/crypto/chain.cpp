@@ -12,7 +12,7 @@
 #include "iclforge/base/crypto/ecdsa_p256.hpp"
 #include "iclforge/base/crypto/x509.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 ChainReport failure(ChainFailure kind, std::size_t index, std::string detail) {

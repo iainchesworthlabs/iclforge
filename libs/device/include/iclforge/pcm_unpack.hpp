@@ -27,7 +27,7 @@
 // Free of ESP-IDF, as the other headers in this directory are, so that the arithmetic runs on the
 // host.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // The float a signed `Bits`-bit sample is as a PCM value: sample / 2^(Bits - 1), so that full scale
 // negative is exactly -1.0. `sample` must be in [-2^(Bits-1), 2^(Bits-1) - 1].

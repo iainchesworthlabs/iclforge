@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

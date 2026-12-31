@@ -30,7 +30,7 @@
 // plays as coded and the compression starts with the next, which is why a decoder is brought to
 // the choice after each frame by follow_dynamic_range() and not made with it.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 using base::DynamicRange;
 

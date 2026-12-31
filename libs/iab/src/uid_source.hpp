@@ -8,7 +8,7 @@
 
 // UUIDs for the MXF writer and the IMF package writer.
 
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 class UidSource {
    public:

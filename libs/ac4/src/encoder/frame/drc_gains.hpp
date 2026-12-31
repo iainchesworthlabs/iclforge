@@ -31,7 +31,7 @@
 // on when it decodes frame f + d_ctrl: slots num_qmf_timeslots (f + d_ctrl) -
 // ts_offset_hfgen on, the synthesis working that far behind the analysis.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The compression curve drc_compression_curve()'s fields give, as Table 166
 // and clauses 4.3.13.4.15 to 4.3.13.4.21 give them, or Table 167's defaults.

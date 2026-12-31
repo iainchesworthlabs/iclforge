@@ -7,7 +7,7 @@
 #include "decoder/syntax/context.hpp"
 #include "oba/objects.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // Table 67: a category's bit in target_device_category, whose first bit sent, index 0, is the

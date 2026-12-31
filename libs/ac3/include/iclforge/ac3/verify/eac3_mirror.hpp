@@ -53,7 +53,7 @@
 // See ac3/verify/eac3_selfcheck.hpp for the encode-then-decode-then-compare
 // driver most callers actually want.
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 // One coded stream's state within one block. Streams are numbered the way
 // the ENCODER numbers them and the way ac3/verify/mirror.hpp already does:

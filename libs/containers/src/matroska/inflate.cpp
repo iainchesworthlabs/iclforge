@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-namespace iclforge::containers::matroska::detail {
+namespace iclforge::inline v1::containers::matroska::detail {
 
 namespace {
 

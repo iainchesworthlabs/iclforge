@@ -15,7 +15,7 @@
 // fields, parameter definition coding and the parameter index. Internal to
 // libs/containers/src/iamf.
 
-namespace iclforge::containers::iamf::detail {
+namespace iclforge::inline v1::containers::iamf::detail {
 
 // OBU Header: obu_type(5) obu_redundant_copy(1) <type dependent flag>(1) obu_extension_flag(1).
 // The type dependent flag is optional_fields_flag for a Mix Presentation, is_not_key_frame for a

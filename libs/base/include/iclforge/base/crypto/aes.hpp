@@ -17,7 +17,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 inline constexpr std::size_t kAesBlockBytes = 16;
 

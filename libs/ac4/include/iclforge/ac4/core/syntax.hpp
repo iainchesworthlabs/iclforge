@@ -31,7 +31,7 @@
 // byte_align, fill_bits and fill_area are not recorded. docs/verification.md
 // states the whole contract.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 using base::SyntaxRecord;
 using base::SyntaxSink;

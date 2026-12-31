@@ -58,7 +58,7 @@
 // that change, the grouping to walk on is the outermost .app bundle
 // (bundle_facts.hpp's app_bundle_path), not the executable name.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 // The executable behind a pid, or empty when it cannot be read: the process
 // has gone, or it belongs to another user. PROC_PIDPATHINFO_MAXSIZE is the

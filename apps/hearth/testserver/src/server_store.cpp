@@ -17,7 +17,7 @@
 #include "iclforge/sink/private_file.hpp"
 #include "iclforge/sink/store.hpp"
 
-namespace iclforge::hearth::testserver {
+namespace iclforge::inline v1::hearth::testserver {
 
 namespace {
 

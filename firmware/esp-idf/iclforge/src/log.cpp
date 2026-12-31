@@ -30,7 +30,7 @@
 #include "esp_vfs_ops.h"
 #include "freertos/FreeRTOS.h"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 constexpr const char* kDevice = "/dev/ac3log";

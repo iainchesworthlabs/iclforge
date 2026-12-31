@@ -35,7 +35,7 @@
 // pump() does the work; a thread calls it every few milliseconds, or a test calls it with a clock
 // of its own.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 struct PlayStats {
     // The newest and the largest difference between when a burst would be heard and when it was

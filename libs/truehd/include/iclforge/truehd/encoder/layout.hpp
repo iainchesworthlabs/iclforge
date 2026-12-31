@@ -18,7 +18,7 @@
 // metadata is cut into the access units' extra data. What the encoder writes and what the decoder
 // checks are written down here once, and audit_layout() holds a stream to them.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // --- restart intervals and the major sync cadence (TH spec §4, §6, §7.5)
 // ----------------------------

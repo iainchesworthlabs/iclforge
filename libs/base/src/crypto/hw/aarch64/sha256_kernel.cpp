@@ -15,7 +15,7 @@
 // Here the state stays a..h (abcd, efgh), and V[g] is the four schedule words for rounds 4g..4g+3:
 // V[g + 4] = su1(su0(V[g], V[g + 1]), V[g + 2], V[g + 3]).
 
-namespace iclforge::internal::crypto::hw {
+namespace iclforge::inline v1::internal::crypto::hw {
 
 void compress(std::uint32_t* state, const std::uint8_t* data, std::size_t blocks) noexcept {
     uint32x4_t abcd = vld1q_u32(state);

@@ -16,7 +16,7 @@
 // parse_ssf_data() (syntax/ssf.hpp), which the channel elements call in place
 // of parse_sf_data() for a track that selects it.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 inline constexpr int kMaxWindows = 16;       // 4.3.6.2.6: num_windows is at most 16
 inline constexpr int kMaxSfb = 64;           // max_sfb is at most 6 bits

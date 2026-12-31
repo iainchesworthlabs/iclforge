@@ -14,7 +14,7 @@
 // writer need of a stream, read off its parsed table of contents
 // (iclforge/ac4/core/toc.hpp), so that each stays codec-blind.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // --- Carriage (AC-4 bitstream inspector's separable slice) -------------------------------
 //

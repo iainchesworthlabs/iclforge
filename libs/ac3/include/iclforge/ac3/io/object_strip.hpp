@@ -61,7 +61,7 @@
 // forward recompute over the finished frame rather than anything that has to
 // be solved for.
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 enum class StripError : std::uint8_t {
     kEmpty,      // nothing to read

@@ -67,7 +67,7 @@
 // leaves the decoder, and the best case (the last sample of a frame) is
 // transform_samples + holdback_samples.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // The MDCT/IMDCT overlap, §7.9.4/§8.2.3.2: one audio block. Named separately
 // from kSamplesPerBlock because it is the transform's property, not the

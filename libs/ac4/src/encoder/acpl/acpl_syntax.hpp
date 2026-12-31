@@ -16,7 +16,7 @@
 // huff_decode_diff() returns for them (4.3.10.8.3), the codeword's index less
 // its codebook's cb_off, from acpl_param_band up.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // acpl_config_1ch(acpl_1ch_mode), Table 59: PARTIAL in ASPX_ACPL_1, FULL in
 // ASPX_ACPL_2.

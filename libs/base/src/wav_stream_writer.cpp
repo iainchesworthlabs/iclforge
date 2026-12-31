@@ -18,7 +18,7 @@
 // alive across many calls. Sharing a file made both concerns harder to read
 // without buying anything back.
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 namespace {
 

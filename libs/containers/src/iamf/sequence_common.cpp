@@ -12,7 +12,7 @@
 #include "iclforge/containers/iamf/sequence.hpp"
 #include "sequence_detail.hpp"
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 std::string_view describe(Error error) {
     switch (error) {
@@ -224,7 +224,7 @@ std::optional<LayoutInfo> expanded_layout_info(std::uint8_t expanded_loudspeaker
 
 }  // namespace iclforge::containers::iamf
 
-namespace iclforge::containers::iamf::detail {
+namespace iclforge::inline v1::containers::iamf::detail {
 
 std::map<std::uint32_t, ParamInfo> index_parameters(const Sequence& sequence) {
     std::map<std::uint32_t, ParamInfo> index;

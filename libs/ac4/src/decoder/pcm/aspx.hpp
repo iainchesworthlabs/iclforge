@@ -27,7 +27,7 @@
 // last slot waits for the next frame. libs/ac4/ERRATA.md records the
 // readings taken, under "A-SPX".
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The core's own complex type (in place of std::complex<double>): the
 // decoder's QMF-domain reconstruction (this file and its neighbours in

@@ -35,7 +35,7 @@
 // file (write_isobmff()), as a raw OBU stream (write_sequence()), or fragment by fragment
 // (FragmentedWriter). mux() and mux_objects() are the ISO-BMFF shortcut.
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 enum class MuxError : std::uint8_t {
     kNoFrames,             // frames is empty

@@ -5,7 +5,7 @@
 #include <cstdlib>
 #include <utility>
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 Scorer::Scorer(Contour reference, const ScoreOptions& options)
     : reference_(std::move(reference)), options_(options), sung_(reference_.hz.size(), kUnset) {}

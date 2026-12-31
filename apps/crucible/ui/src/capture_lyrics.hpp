@@ -11,7 +11,7 @@
 // Catch2 cases hold it (test_capture_lyrics.cpp): which part of the option is the application,
 // which the file and which the time, and the clock's start that lands the song on the time.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 struct CaptureLyrics {
     // The name the room lists the application by, matched without regard to case.

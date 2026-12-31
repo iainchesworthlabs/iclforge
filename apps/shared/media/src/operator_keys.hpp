@@ -11,7 +11,7 @@
 // container input (container_input.hpp, container_stream.hpp) asks here, so that no caller of it
 // has to carry keys, and none can forget to.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace detail {
 

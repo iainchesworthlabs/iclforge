@@ -5,7 +5,7 @@
 
 #include "iclforge/dsp/detail/complex.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr std::size_t kSubbands = dsp::tiered::kQmfSubbands;

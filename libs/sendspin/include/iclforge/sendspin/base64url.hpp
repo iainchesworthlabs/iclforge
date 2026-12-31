@@ -16,7 +16,7 @@
 // the bits a final character carries beyond the last whole byte must be zero. A
 // client_id compared as text then agrees with the key compared as bytes.
 
-namespace iclforge::sendspin::base64url {
+namespace iclforge::inline v1::sendspin::base64url {
 
 // Characters for `bytes` bytes: ceil(4n / 3).
 [[nodiscard]] constexpr std::size_t encoded_size(std::size_t bytes) {

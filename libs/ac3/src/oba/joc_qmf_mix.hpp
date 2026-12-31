@@ -13,7 +13,7 @@
 // expression it stands for, bit for bit on the doubles, which the decoded float samples
 // cannot do: a last-bit difference in a coefficient seldom survives the rounding to float.
 
-namespace iclforge::ac3::oba::joc::qmf_mix {
+namespace iclforge::inline v1::ac3::oba::joc::qmf_mix {
 
 // §6.6.5's rule for ONE object at ONE timeslot of the ordinary six-block frame. Which formula
 // applies depends only on the object's shape, on whether there is a previous frame to ramp

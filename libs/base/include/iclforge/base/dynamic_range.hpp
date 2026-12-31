@@ -16,7 +16,7 @@
 //
 // Nothing here is exported. The stored values are these numbers: never renumbered, never reused.
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 enum class DynamicRange : std::uint8_t {
     // What a decoder does without being asked: AC-3 and E-AC-3 as the build's operating mode and a

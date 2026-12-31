@@ -20,7 +20,7 @@
 #include "iclforge/truehd/io/elementary.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
 
-namespace iclforge::apps::truehd_probe {
+namespace iclforge::inline v1::apps::truehd_probe {
 
 namespace th = iclforge::truehd;
 

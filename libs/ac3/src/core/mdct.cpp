@@ -16,7 +16,7 @@
 #include "mdct_tables.hpp"
 #include "reference_transform.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 namespace {
 

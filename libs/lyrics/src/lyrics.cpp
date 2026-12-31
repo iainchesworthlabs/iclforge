@@ -8,7 +8,7 @@
 
 #include "text_detail.hpp"
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 namespace {
 

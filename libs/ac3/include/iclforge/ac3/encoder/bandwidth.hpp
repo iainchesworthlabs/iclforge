@@ -29,7 +29,7 @@
 // is not "is this band small" - it always is - but "is this band audible",
 // which is a question A/52's own psychoacoustic model already answers.
 
-namespace iclforge::ac3::encoder {
+namespace iclforge::inline v1::ac3::encoder {
 
 // §7.1.3: how many mantissas a chbwcod codes.
 [[nodiscard]] constexpr int endmant_for_chbwcod(int chbwcod) { return ((chbwcod + 12) * 3) + 37; }

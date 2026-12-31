@@ -14,7 +14,7 @@
 // ICLFORGE_SANITIZERS names any and as 0 when it does not, so that no test
 // asks the preprocessor which it is.
 
-namespace iclforge::test {
+namespace iclforge::inline v1::test {
 
 inline constexpr bool kSanitized = ICLFORGE_TEST_SANITIZED != 0;
 

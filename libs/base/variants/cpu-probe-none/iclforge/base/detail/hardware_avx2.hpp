@@ -15,7 +15,7 @@
 // rather than claim a capability nothing can act on.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::cpu {
+namespace iclforge::inline v1::internal::cpu {
 
 [[nodiscard]] inline bool cpuid_reports_avx2() noexcept { return false; }
 

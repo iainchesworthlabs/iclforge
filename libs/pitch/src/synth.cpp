@@ -7,7 +7,7 @@
 
 #include "iclforge/pitch/tracker.hpp"
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 namespace {
 

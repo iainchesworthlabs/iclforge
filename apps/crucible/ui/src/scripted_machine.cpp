@@ -17,7 +17,7 @@
 #include "fake_devices.hpp"
 #include "fake_services.hpp"
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 namespace {
 

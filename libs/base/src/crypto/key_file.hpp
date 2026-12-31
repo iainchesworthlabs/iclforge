@@ -9,7 +9,7 @@
 // Reading what an operator supplies - a key, a certificate, a list of keys - so that no copy is
 // left in freed memory. The caller wipes the bytes it is given (wipe.hpp).
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 enum class KeyFileError : std::uint8_t { kCannotOpen, kCannotRead, kTooLarge };
 

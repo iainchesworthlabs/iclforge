@@ -23,7 +23,7 @@
 // Not synchronised: a session seals from one thread at a time and opens from one thread at a
 // time, which may be different threads.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 class Channel {
    public:

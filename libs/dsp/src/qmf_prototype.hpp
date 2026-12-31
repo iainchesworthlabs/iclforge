@@ -17,7 +17,7 @@
 //     peak stopband beyond pi/64        -37.87 dB
 //     single-band isolation             34.83 dB
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 inline constexpr std::size_t kQmfPrototypeTaps = 640;
 

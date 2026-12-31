@@ -27,7 +27,7 @@
 // Fixed-size and allocation-free, so a sink on a board can hold one beside its
 // layout. Tested on the host in libs/render/tests/test_routing.cpp.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 class Routing {
    public:

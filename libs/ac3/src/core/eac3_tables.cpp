@@ -12,7 +12,7 @@
 // eac3_tables.hpp for what each piece is for; this file is where the
 // combinatorics that only make sense as ordinary (non-constexpr) code live.
 
-namespace iclforge::ac3::eac3::chanmap {
+namespace iclforge::inline v1::ac3::eac3::chanmap {
 
 namespace {
 

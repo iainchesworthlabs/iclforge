@@ -11,7 +11,7 @@
 // and proves nothing about who sent it. iclforge::base has a one-shot sha1(), which wants the whole
 // file in memory; a track file can be many gigabytes.
 
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 class Sha1Stream {
    public:

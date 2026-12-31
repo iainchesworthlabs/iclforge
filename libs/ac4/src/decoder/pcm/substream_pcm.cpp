@@ -20,7 +20,7 @@
 #include "decoder/pcm/stereo.hpp"
 #include "tiered/scalar_traits.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // Table 188, d_pcm by frame_rate_index: 23.976 to 120 fps, then index 13,

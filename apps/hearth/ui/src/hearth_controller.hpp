@@ -15,7 +15,7 @@
 
 #include "diagnostic_log.hpp"
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 class Engine;
 class MediaInspector;
 class OutputWatch;
@@ -25,7 +25,7 @@ class PairingStore;
 class DiagnosticsHttpServer;
 }
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 struct TestOutputs;  // test_outputs.hpp
 }
 
@@ -54,7 +54,7 @@ struct TestOutputs;  // test_outputs.hpp
 // setup today, not one per output device - SavedSpeakerSetup's own comment
 // says why.
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 class HearthController : public QObject {
     Q_OBJECT

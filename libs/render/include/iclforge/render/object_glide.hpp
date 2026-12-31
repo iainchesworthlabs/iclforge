@@ -13,7 +13,7 @@
 //
 // The block sizes that a caller mixes in do not change the samples that come out.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 class ObjectGlide {
    public:

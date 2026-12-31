@@ -29,7 +29,7 @@
 // agreement with Dolby's: the sections are read back by this library's reader and the arithmetic
 // mirrors this library's kernels.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 using ObjectPlane = std::vector<std::int32_t>;
 

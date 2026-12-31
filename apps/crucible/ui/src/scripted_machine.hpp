@@ -27,7 +27,7 @@
 // Qt-free, so that plain Catch2 cases hold it (test_scripted_machine.cpp): what an `--app` option
 // means, and what machine the applications are on.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 struct ScriptedApp {
     // The name the room lists it by ("Hearth", "Microsoft Edge"), which `--place` and `--lyrics`

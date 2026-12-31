@@ -38,7 +38,7 @@
 // d_pcm + 577 samples on, at index 13 c(s) = y(s + 929). The decoder's
 // analysis of c then sees the compressed slots on the same axis.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The core's own complex type: see pcm/aspx.hpp's QmfValue, the decoder's
 // identical seam.

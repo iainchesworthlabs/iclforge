@@ -7,7 +7,7 @@
 
 #include "iclforge/base/crypto/sha256.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 std::array<std::byte, 32> hmac_sha256(std::span<const std::byte> key,
                                       std::span<const std::byte> message) {

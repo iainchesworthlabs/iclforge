@@ -6,7 +6,7 @@
 
 #include "iclforge/base/crc16.hpp"
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // --- Annex G: AC-4 sync frame (G.4.2's CRC is iclforge/base/crc16.hpp) ----------------------
 

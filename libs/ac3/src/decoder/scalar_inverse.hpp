@@ -33,7 +33,7 @@
 // kNoReferenceTransform long before reaching here, and compiles none of this.
 // The fixed-point tier has one form and ignores `fast`.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 template <typename Scalar>
 void inverse_transform_into(const std::array<Scalar, 256>& coeffs, std::array<Scalar, 512>& x,

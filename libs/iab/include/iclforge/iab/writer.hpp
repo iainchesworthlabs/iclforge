@@ -25,7 +25,7 @@
 // The output is the elementary IABitstream of §7, which parse_iabitstream() reads. The ST 2067-201
 // MXF track-file wrapping is write_mxf_iab() in mxf.hpp.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 enum class WriteError : std::uint8_t {
     kCannotOpen,           // the output path could not be opened

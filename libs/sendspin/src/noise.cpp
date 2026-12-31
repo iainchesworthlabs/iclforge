@@ -13,7 +13,7 @@
 
 #include "iclforge/sendspin/crypto.hpp"
 
-namespace iclforge::sendspin::noise {
+namespace iclforge::inline v1::sendspin::noise {
 
 namespace {
 

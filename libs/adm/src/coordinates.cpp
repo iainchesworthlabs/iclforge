@@ -13,7 +13,7 @@
 #include <variant>
 #include <vector>
 
-namespace iclforge::adm {
+namespace iclforge::inline v1::adm {
 
 iclforge::adm::CartesianPosition polar_to_adm_cartesian(const iclforge::adm::PolarPosition& polar) {
     const double azimuth_rad = polar.azimuth_deg * std::numbers::pi / 180.0;

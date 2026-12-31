@@ -21,7 +21,7 @@
 // move, because it is always ALSA's own `default` PCM. And an endpoint has no
 // state to change: it is in the list or it is not.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

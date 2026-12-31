@@ -11,7 +11,7 @@
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "network_group_sink.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 class Group;
 }  // namespace iclforge::sendspin
 
@@ -39,7 +39,7 @@ class Group;
 // the engine's own thread, whenever the player opens its output - while the
 // GUI thread may be replacing the table under it.
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 class NetworkOutputStatus {
 public:

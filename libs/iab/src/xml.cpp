@@ -10,7 +10,7 @@
 
 #include "unicode.hpp"
 
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 namespace {
 

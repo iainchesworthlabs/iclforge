@@ -13,7 +13,7 @@
 // filter of TH spec §9 (analysis and quantisation). They are pure functions of the samples; the
 // stream layer (encoder.cpp) decides where their results go.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 // What a channel's block data is coded with (TH spec §8.3): the values of huff_type, huff_lsbs and
 // huff_offset. `lsbs` counts the raw bits plus the channel's quantiser step.

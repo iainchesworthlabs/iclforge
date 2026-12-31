@@ -19,7 +19,7 @@
 #include "bitalloc_internal.hpp"
 #include "iclforge/base/arithmetic/scalar_math.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 namespace {
 
@@ -630,7 +630,7 @@ DeltaSegments choose_delta_segments(std::span<const float> coefficients,
 
 }  // namespace iclforge::ac3
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 void compute_bit_allocation_traced(std::span<const std::uint8_t> exps, SampleRate sample_rate,
                                    const BitAllocCodes& codes, int csnroffst, int fsnroffst,

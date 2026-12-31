@@ -25,7 +25,7 @@
 //   blocks, applied with per-sample linear ramps (no zipper noise).
 // - The render path performs no allocation.
 
-namespace iclforge::spatial {
+namespace iclforge::inline v1::spatial {
 
 inline constexpr int kBedChannels = 5;  // AC-3 3/2 order: L, C, R, SL, SR
 inline constexpr int kBlockSamples = 256;

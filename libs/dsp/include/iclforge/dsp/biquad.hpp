@@ -31,7 +31,7 @@
 // process() once per frame in frame order for the run's whole life,
 // reset() only at a run boundary.
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 // A single second-order IIR section in Direct Form II Transposed (the
 // numerically well-behaved standard form - two state variables, no separate

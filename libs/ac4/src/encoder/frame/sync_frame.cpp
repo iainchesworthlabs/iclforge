@@ -10,7 +10,7 @@
 // frame_size, the raw frame and, after sync word 0xAC41, a CRC over frame_size
 // and the raw frame.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 namespace {
 
 void put(std::vector<std::byte>& out, std::uint32_t value, int bytes) {

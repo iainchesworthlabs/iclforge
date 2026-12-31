@@ -15,7 +15,7 @@
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/plain_text.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 namespace {
 

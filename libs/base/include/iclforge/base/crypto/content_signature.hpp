@@ -38,7 +38,7 @@
 #include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 // CS spec §1.1: the content signature UUID, which the sample carries as the signatureId of both
 // SignedInfoWire and SignatureDataWire.

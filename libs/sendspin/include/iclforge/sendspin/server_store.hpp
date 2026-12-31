@@ -17,7 +17,7 @@
 // MemoryServerStore keeps them for the life of the process, which is what the tests need; an
 // application persists them by implementing this with its own storage.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 class ServerStore : public handshake::ServerKeyring {
    public:

@@ -31,7 +31,7 @@
 // WavPcm16StreamWriter) - because those are the only two shapes this project
 // produces: decoded audio, and an IEC 61937 burst carrier.
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 enum class WavError : std::uint8_t {
     kCannotOpen,

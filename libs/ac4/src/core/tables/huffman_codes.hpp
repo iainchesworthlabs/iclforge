@@ -14,7 +14,7 @@
 // not edit by hand. The decoder reads through huffman_tables.hpp and does not
 // link these.
 
-namespace iclforge::ac4::detail::tables {
+namespace iclforge::inline v1::ac4::detail::tables {
 
 // A.1: ASF.
 extern const std::array<HuffCode, 121> kAsfHcbScalefacCodes;

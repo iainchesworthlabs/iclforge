@@ -13,7 +13,7 @@
 #include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/base/version.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace crypto = iclforge::base::crypto;
 

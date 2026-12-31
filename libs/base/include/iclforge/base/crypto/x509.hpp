@@ -20,7 +20,7 @@
 #include "iclforge/base/crypto/ecdsa_p256.hpp"
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 enum class X509Error : std::uint8_t {
     kMalformed,             // not DER, or not the structure RFC 5280 §4.1 gives

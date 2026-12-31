@@ -14,7 +14,7 @@
 // with real MSVC for exactly that reason.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::cpu {
+namespace iclforge::inline v1::internal::cpu {
 
 // __builtin_cpu_supports("avx2") already performs both halves of the real
 // question - the CPUID AVX2 leaf bit AND the OS's XSAVE/XGETBV support for

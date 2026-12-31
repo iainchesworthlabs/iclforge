@@ -21,7 +21,7 @@
 // different, equally valid bitstream: the same recipe with float rounding,
 // which moves a transient decision or a quantised coefficient now and then.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 using encode_scalar_t = double;
 

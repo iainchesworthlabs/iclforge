@@ -22,7 +22,7 @@
 // section of `section_samples`; an object that changes element is faded out of the old one and
 // into the new over `handover_samples` centred on the boundary, so no element's signal steps.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 // One authored moment of an object: where it is, how loud, from this sample on. Between two keys
 // the position and the gain move in a straight line; before the first and after the last they

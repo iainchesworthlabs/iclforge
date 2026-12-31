@@ -11,7 +11,7 @@
 // setting can then change, or get more fields, and the structure that holds it keeps its layout. A
 // program that does not set the value is not affected (docs/library/api-stability.md).
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 template <typename T>
 class BoxedOptional {

@@ -11,7 +11,7 @@
 //
 // A source holds a CdgFrames (cdg_frames.hpp) and answers from it; it owns the delay and any other
 // offset between the clock a view shows and the disc's, and takes it off before it asks.
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 class CdgFrameSource : public QObject {
     Q_OBJECT

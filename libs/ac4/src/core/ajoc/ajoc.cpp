@@ -7,7 +7,7 @@
 
 #include "decoder/pcm/lanes.hpp"
 
-namespace iclforge::ac4::detail::ajoc {
+namespace iclforge::inline v1::ac4::detail::ajoc {
 namespace {
 
 [[nodiscard]] constexpr std::size_t at(int index) noexcept {

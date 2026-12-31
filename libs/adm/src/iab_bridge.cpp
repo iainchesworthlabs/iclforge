@@ -19,7 +19,7 @@
 // See iab_bridge.hpp's own top comment for the overall two-pass design and what is and is not
 // mapped. This file is the implementation of that design.
 
-namespace iclforge::adm {
+namespace iclforge::inline v1::adm {
 
 namespace {
 

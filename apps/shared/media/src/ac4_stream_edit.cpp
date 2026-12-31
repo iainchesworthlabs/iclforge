@@ -25,7 +25,7 @@
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/base/crc16.hpp"
 
-namespace iclforge::apps::ac4_edit {
+namespace iclforge::inline v1::apps::ac4_edit {
 
 namespace ac4 = iclforge::ac4;
 

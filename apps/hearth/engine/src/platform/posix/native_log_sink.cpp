@@ -5,7 +5,7 @@
 // log sink on macOS or Linux, so this installs none rather than inventing
 // one.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 void install_native_log_sink() {}
 

@@ -1,1 +1,0 @@
-**`write_mxf_iab` writes titles with accents and other scripts correctly.** The text items of the MXF file are UTF-16, and the writer put each byte of the UTF-8 text in its own character. It now converts the text. `MxfWriteOptions::max_object_count` is new. Set it to `false`, together with `channel_sub_descriptors`, for a tool that knows only the 2021 edition of ST 2067-201.

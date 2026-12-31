@@ -8,7 +8,7 @@
 
 #include <iconv.h>
 
-namespace iclforge::apps::platform {
+namespace iclforge::inline v1::apps::platform {
 
 namespace {
 

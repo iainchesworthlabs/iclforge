@@ -74,7 +74,7 @@
 // it is. libs/ac3/tests/quality/test_perceptual.cpp pins the behaviour that matters
 // - tones score tonal, noise and clicks do not.
 
-namespace iclforge::ac3::quality {
+namespace iclforge::inline v1::ac3::quality {
 
 // The calibration between the encoder's coefficient domain and sound
 // pressure level, needed only by the absolute threshold.

@@ -11,7 +11,7 @@
 #include "iclforge/ac3/core/types.hpp"
 #include "iclforge/ac3/meta/drc.hpp"  // to_db
 
-namespace iclforge::ac3::meta {
+namespace iclforge::inline v1::ac3::meta {
 
 namespace {
 

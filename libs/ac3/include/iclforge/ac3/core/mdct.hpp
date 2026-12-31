@@ -42,7 +42,7 @@
 // oracle the fast path's tests validate against. DecoderConfig::fast_imdct
 // is what a decoder actually reads to decide.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // Multiply a raw 512-sample block by the analysis window (§8.2.3.1).
 ICLFORGE_AC3_EXPORT void apply_analysis_window(std::span<const double, 512> x,

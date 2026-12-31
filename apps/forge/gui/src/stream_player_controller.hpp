@@ -21,7 +21,7 @@
 #include "cdg_frames.hpp"
 #include "truehd_pcm_source.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 class MonitorSink;
 }
 

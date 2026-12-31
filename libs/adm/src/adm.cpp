@@ -38,7 +38,7 @@
 // translated into AdmError rather than letting an exception escape this
 // module's public API.
 
-namespace iclforge::adm {
+namespace iclforge::inline v1::adm {
 
 std::string_view describe(AdmError error) {
     switch (error) {

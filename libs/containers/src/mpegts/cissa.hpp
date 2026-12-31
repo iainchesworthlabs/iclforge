@@ -6,7 +6,7 @@
 
 #include "iclforge/base/crypto/aes.hpp"
 
-namespace iclforge::containers::mpegts::detail {
+namespace iclforge::inline v1::containers::mpegts::detail {
 
 // Descrambles in place one run of DVB-CISSA version 1 (ETSI TS 103 127 section 6.3): the payload of
 // a transport stream packet, or the part of a PES packet's payload that is in one. AES-128 in CBC

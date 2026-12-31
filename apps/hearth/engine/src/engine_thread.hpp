@@ -58,7 +58,7 @@
 // command as its thread carries it out, and anything the transport said
 // about it; the player notes what playback did in between.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 // A local output and a passthrough output, and where the endpoints each item
 // is decided against are read from: device_endpoints() for this machine's

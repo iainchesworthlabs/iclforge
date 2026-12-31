@@ -11,7 +11,7 @@
 #include "iclforge/truehd/decoder/decoder.hpp"
 #include "iclforge/truehd/io/access_unit.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 class JsonSink;
 }  // namespace iclforge::apps
 

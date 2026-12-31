@@ -8,7 +8,7 @@
 #include <span>
 #include <string>
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

@@ -9,7 +9,7 @@
 #include "iclforge/ac3/verify/eac3_mirror.hpp"
 #include "iclforge/ac3/verify/mirror.hpp"
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 namespace {
 

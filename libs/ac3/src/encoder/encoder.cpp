@@ -40,7 +40,7 @@
 #include "rematrix_bands.hpp"
 #include "snr_search.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 namespace {
 

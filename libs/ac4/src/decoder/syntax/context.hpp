@@ -13,7 +13,7 @@
 // What a substream's syntax needs from outside the substream, and the result
 // type every syntax function returns.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // A refusal or a failure, with the reason a report carries. `reason` is
 // always a string literal.

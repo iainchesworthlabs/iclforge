@@ -22,7 +22,7 @@
 //
 // Thread-safe: sessions on different threads look up PSKs while another stores a pairing.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 using sendspin::crypto::Key32;
 

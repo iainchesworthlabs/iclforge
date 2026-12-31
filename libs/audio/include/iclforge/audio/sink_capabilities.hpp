@@ -24,7 +24,7 @@
 // should fall back to enumerate_render_devices() rather than treat kNoBackend
 // as a hard failure - see 'forge play' (play/monitor follow mode) for that fallback.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 enum class EdidError : std::uint8_t {
     kNoBackend,    // this platform/backend has no EDID/ELD read path at all

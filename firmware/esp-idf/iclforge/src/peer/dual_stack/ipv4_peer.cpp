@@ -11,7 +11,7 @@
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 std::optional<Ipv4Peer> ipv4_peer(int fd) {
     sockaddr_storage peer{};

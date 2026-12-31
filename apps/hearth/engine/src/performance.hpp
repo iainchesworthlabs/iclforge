@@ -31,7 +31,7 @@
 // Nothing is scored while the item is not moving (paused, or held at the end), or before the first
 // anchor: the singer's frames are counted as unplaced, not as wrong.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 struct PerformanceOptions {
     // The rate of the samples fed.

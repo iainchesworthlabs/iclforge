@@ -21,7 +21,7 @@
 // exactly. pow(m, 4.0 / 3.0) is not that value: 4.0 / 3.0 is 4/3 less 7.4e-17,
 // which moves the result by up to 6.7e-16 relative at 8 191.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 inline constexpr std::size_t kMaxQuant = 8191;
 inline constexpr std::size_t kPow43Entries = kMaxQuant + 1;

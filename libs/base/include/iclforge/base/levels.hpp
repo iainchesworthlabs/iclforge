@@ -18,7 +18,7 @@
 // meter is codec-blind - a channel count and a rate - and AC-3's Acmod form of
 // it is iclforge::ac3::analysis's (iclforge/ac3/analysis/levels.hpp).
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 // Everything at or below this reports as this, so callers never meet
 // log10(0). Well under the -96 dBFS noise floor of 16-bit material.

@@ -34,7 +34,7 @@
 
 #include "lane_executor.hpp"
 
-namespace iclforge::ac4bridge {
+namespace iclforge::inline v1::ac4bridge {
 
 // Whether `bytes` opens with an AC-4 sync word, 0xAC40 or 0xAC41 (ETSI TS 103
 // 190-2 Annex G.4.1) where AC-3's and E-AC-3's is 0x0B77: how every front end

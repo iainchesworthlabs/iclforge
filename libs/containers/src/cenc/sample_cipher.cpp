@@ -7,7 +7,7 @@
 
 #include "iclforge/base/crypto/aes.hpp"
 
-namespace iclforge::containers::detail::cenc {
+namespace iclforge::inline v1::containers::detail::cenc {
 
 namespace {
 

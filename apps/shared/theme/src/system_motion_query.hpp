@@ -1,6 +1,6 @@
 #pragma once
 
-namespace iclforge::theme {
+namespace iclforge::inline v1::theme {
 
 // Whether the operating system has been asked to cut back animation. One
 // definition per platform, in platform/<os>/system_motion_query.cpp, chosen

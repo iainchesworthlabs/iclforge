@@ -13,7 +13,7 @@
 // Pseudocode 55's reset state lands (libs/ac4/ERRATA.md, "x = x++ in
 // Pseudocode 57").
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 struct RandGenState {
     // Pseudocode 54: every field is modulo 256.

@@ -14,7 +14,7 @@
 // stages of libs/ac3, the settings and the wire's converters, and a later AC-4 resolver. Nothing in
 // this header is exported, and iclforge::ac3 re-exports the names, so no caller changed.
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 // How a karaoke stream is reproduced. What the choices mean for AC-3 and E-AC-3 is Annex C's
 // (C.2.3.1 Table C.2.2, C.2.3.2 Table C.2.3), written out beside OutputConfig in

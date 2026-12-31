@@ -30,7 +30,7 @@
 // a frame of padding plus the 256-sample transform delay remains - and the
 // note this returns is where the app gets the sentence to show.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 enum class TransportState : std::uint8_t {
     kStopped,

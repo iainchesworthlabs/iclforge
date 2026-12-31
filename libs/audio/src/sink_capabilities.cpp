@@ -6,7 +6,7 @@
 // while PassthroughSink's delivery of it is not; read_sink_capabilities()
 // itself is implemented once per backend/<platform>/sink_capabilities.cpp.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(EdidError error) {
     switch (error) {

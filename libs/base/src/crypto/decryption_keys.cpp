@@ -16,7 +16,7 @@
 #include "iclforge/base/crypto/aes.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 // A list of keys is text of a few lines, at most some thousands.

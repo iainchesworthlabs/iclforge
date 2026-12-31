@@ -56,7 +56,7 @@
 // Not synchronised: the engine serialises every call on one session, receive() and tick()
 // included.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 struct ServerConfig {
     noise::KeyPair identity;

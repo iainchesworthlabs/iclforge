@@ -51,7 +51,7 @@
 //
 // A matrix of slots is laid out slot by slot: value [ts * 64 + sb].
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 
 inline constexpr int kQmfSubbands = 64;
 inline constexpr int kQmfWindowLength = 640;

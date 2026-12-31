@@ -33,7 +33,7 @@
 #include "signing_hook.hpp"
 #include "tap_pool.hpp"
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

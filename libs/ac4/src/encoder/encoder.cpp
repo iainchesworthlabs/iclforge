@@ -35,7 +35,7 @@
 #include "oamd/oamd_syntax.hpp"
 #include "core/tables/sfb_tables.hpp"
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 std::string_view describe(EncodeError error) {
     switch (error) {

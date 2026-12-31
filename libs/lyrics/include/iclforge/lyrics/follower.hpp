@@ -18,7 +18,7 @@
 // Not thread-safe: the owner keeps it behind its own lock, as a board must (the session's task sets
 // it and the poll reads it). Nothing here keeps a clock; the caller passes the time.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 class Follower {
 public:

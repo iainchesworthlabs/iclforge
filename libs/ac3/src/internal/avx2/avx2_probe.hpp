@@ -24,7 +24,7 @@
 // public ac3/ API, exactly like ac3/internal/profiling.hpp beside it.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::ac3::internal::avx2 {
+namespace iclforge::inline v1::ac3::internal::avx2 {
 
 // Computes a small, fixed result using real AVX2 intrinsics and compares it
 // against the same result computed by ordinary scalar arithmetic in the

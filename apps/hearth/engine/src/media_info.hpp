@@ -95,7 +95,7 @@
 // Members are only ever added within a version, and one that does not apply
 // is present and null, as iclforge.probe/1 promises for its own.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 enum class MediaCodec : std::uint8_t {
     kAc3,

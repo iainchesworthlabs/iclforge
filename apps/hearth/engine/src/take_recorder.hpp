@@ -28,7 +28,7 @@
 // Nothing here opens a microphone or decides when to record: the caller writes blocks and ends the
 // take. A take that is never finished is still a playable FLAC of what was written.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 struct TakeMetadata {
     std::string item_path;

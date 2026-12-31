@@ -25,7 +25,7 @@
 // what makes the file IAMF is the `iamf` brand, the `iamf` sample entry holding an `iacb` box of
 // configOBUs, and one IA Sample per Temporal Unit.
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 namespace {
 

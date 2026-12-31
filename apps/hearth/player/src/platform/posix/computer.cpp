@@ -7,7 +7,7 @@
 #include <filesystem>
 #include <string>
 
-namespace iclforge::hearth::player::platform {
+namespace iclforge::inline v1::hearth::player::platform {
 
 std::string computer_name() {
     std::array<char, 256> name{};

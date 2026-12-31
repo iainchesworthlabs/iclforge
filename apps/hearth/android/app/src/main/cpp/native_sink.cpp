@@ -28,7 +28,7 @@
 #include "iclforge/sink/sink.hpp"
 #include "iclforge/sink/status_json.hpp"
 
-namespace iclforge::hearth_android {
+namespace iclforge::inline v1::hearth_android {
 
 namespace {
 

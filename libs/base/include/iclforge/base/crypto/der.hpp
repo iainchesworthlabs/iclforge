@@ -13,7 +13,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto::der {
+namespace iclforge::inline v1::base::crypto::der {
 
 inline constexpr std::uint8_t kBoolean = 0x01;
 inline constexpr std::uint8_t kInteger = 0x02;

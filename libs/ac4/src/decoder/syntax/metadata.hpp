@@ -32,7 +32,7 @@
 // and dialogue enhancement parameters, and the values it carries from one
 // frame to the next. Meaning is for the phases that apply them.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // --- Part 2 clause 6.2.7.3 further_loudness_info ----------------------------
 

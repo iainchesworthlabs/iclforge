@@ -45,7 +45,7 @@
 // innermost would put a row called "Google Chrome Helper (Renderer)" in the
 // room, which is the machine's word for it and not a person's.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 inline constexpr std::string_view kAppBundleSuffix = ".app";
 

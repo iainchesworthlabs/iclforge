@@ -8,7 +8,7 @@
 
 // Field helpers the syntax readers and writers of this library share.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 // A two's-complement field of `bits` bits (1..32).
 [[nodiscard]] inline std::int32_t read_signed(BitReader& reader, int bits) noexcept {

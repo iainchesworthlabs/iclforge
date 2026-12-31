@@ -26,7 +26,7 @@
 // `hearth.exe "%1"`, cmake/Packaging.cmake), of `hearth song.ac3` and of an "open with".
 // Qt's own options (-platform, -style, ...) never reach here: QGuiApplication takes them and
 // their values out of QCoreApplication::arguments() before main() reads it.
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 struct CommandLine {
     // --shot <png> and --smoke-shot <png>: grab the window once it has settled and quit.

@@ -21,7 +21,7 @@
 // (libs/render/tests/test_output_stage.cpp). A caller must be the one thread that may use the
 // executor, at a time when no decoder does (base/executor.hpp).
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 // An output's peak and sum of squares over one block.
 struct OutputLevel {

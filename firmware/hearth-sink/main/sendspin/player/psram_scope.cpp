@@ -46,7 +46,7 @@ constexpr std::size_t kKeepInternalFree = 0;
 
 }  // namespace
 
-namespace iclforge::player {
+namespace iclforge::inline v1::player {
 
 PsramScope::PsramScope() : previous_(g_scoped_task.exchange(xTaskGetCurrentTaskHandle())) {}
 

@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 namespace {
 

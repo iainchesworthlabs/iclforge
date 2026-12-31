@@ -56,7 +56,7 @@
 // A word's text keeps the spacing written after it, so the words of a line
 // joined are the line's text.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 struct LyricWord {
     // Milliseconds from the start of the item, as the file says after its

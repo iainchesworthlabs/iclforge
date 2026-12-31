@@ -43,7 +43,7 @@
 // prompt to wait for. `action_status()` therefore never reports anything as
 // running.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

@@ -253,7 +253,7 @@ def render(rows: list[tuple[str, str]], version: str) -> str:
         "#include <cstddef>",
         "#include <cstdint>",
         "",
-        "namespace iclforge::wallclock::data {",
+        "namespace iclforge::inline v1::wallclock::data {",
         "",
         "struct ZoneRow {",
         "    const char* name;",

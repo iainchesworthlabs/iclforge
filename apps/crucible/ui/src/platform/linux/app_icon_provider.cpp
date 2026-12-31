@@ -80,7 +80,7 @@
 // variables a desktop theme reads and falls back to hicolor, which is also
 // what lets the test suite point XDG_DATA_DIRS at a fixture theme.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 namespace {
 

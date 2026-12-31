@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 constexpr std::uint32_t rotl(std::uint32_t v, unsigned n) {

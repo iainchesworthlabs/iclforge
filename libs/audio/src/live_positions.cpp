@@ -19,7 +19,7 @@
 #include "iclforge/objects/scene_osc.hpp"
 #include "net/udp_socket.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(PositionSourceError error) {
     switch (error) {

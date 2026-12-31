@@ -12,7 +12,7 @@
 
 // A ByteSource read a window at a time, for a stream whose units are taken one after the other.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // Where one unit lies in its stream.
 struct CodedUnit {

@@ -13,7 +13,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::test::platform {
+namespace iclforge::inline v1::test::platform {
 
 std::string process_id() { return std::to_string(::getpid()); }
 

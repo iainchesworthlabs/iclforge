@@ -12,7 +12,7 @@
 // How a decoded TrueHD or MLP presentation is laid out in a WAV: `forge decode` and the Forge
 // window's export write the same file.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // The WAVE_FORMAT_EXTENSIBLE speaker bit of a TrueHD channel, 0 for one the format has no bit for.
 [[nodiscard]] constexpr std::uint32_t truehd_speaker_bit(iclforge::truehd::Channel channel) {

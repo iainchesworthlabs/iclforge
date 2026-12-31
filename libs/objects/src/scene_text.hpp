@@ -22,7 +22,7 @@
 // plan.cpp and encoder/assignment.cpp already hand-roll for the identical
 // reason.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 // The whole of `token` as a double, or false: no leading/trailing spaces, no
 // trailing characters, no out-of-range magnitude. A leading '+' is accepted,

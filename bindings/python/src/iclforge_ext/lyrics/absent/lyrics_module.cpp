@@ -7,7 +7,7 @@
 // Registers nothing, deliberately: `iclforge.lyrics` is simply absent from the module, so a caller
 // reaching for it gets Python's own AttributeError, as for the other optional submodules.
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 void register_lyrics(pybind11::module_& /*m*/) {}
 

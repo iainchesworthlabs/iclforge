@@ -5,7 +5,7 @@
 #include <cmath>
 #include <limits>
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 namespace {
 

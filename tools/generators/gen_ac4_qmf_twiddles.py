@@ -85,7 +85,7 @@ def render(values: list[float]) -> str:
         "// transform is a multiple of pi / 256; dsp/qmf_constants.hpp builds them all from",
         "// this table by integer angle arithmetic, at compile time.",
         "",
-        "namespace iclforge::dsp::tiered::tables {",
+        "namespace iclforge::inline v1::dsp::tiered::tables {",
         "",
         f"inline constexpr std::array<double, {ENTRIES}> kCosQuadrant = {{",
     ]

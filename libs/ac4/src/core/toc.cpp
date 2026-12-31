@@ -11,7 +11,7 @@
 
 #include "iclforge/base/bitreader.hpp"
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 std::string_view describe(Error error) {
     switch (error) {

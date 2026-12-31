@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::ac3::plan {
+namespace iclforge::inline v1::ac3::plan {
 
 void Assignment::set(std::size_t source, std::size_t channel, Destination dest) {
     if (dest.kind == DestinationKind::kUnassigned) {

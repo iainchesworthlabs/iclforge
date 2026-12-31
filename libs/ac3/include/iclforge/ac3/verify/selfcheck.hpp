@@ -23,7 +23,7 @@
 // EncoderConfig now carries is null unless something like this class sets it,
 // and a null trace means one predictable branch per block and no allocation.
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 // One frame, plus what the check found out about it.
 struct CheckedFrame {

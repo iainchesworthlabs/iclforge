@@ -40,7 +40,7 @@
 #include "iclforge/sink/lyric_frame.hpp"
 #include "iclforge/sink/store.hpp"
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

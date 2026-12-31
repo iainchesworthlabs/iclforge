@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <span>
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 // CRC-16 with generator polynomial x^16 + x^15 + x^2 + 1 (0x8005), MSB-first bit order, initial
 // register 0, no reflection, no final XOR: in CRC-catalogue terms CRC-16/UMTS (check value 0xFEE8

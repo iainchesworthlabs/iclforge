@@ -21,7 +21,7 @@
 #include "iclforge/sendspin/state_roles.hpp"
 #include "iclforge/sendspin/stream_roles.hpp"
 
-namespace iclforge::sendspin::messages {
+namespace iclforge::inline v1::sendspin::messages {
 
 namespace {
 

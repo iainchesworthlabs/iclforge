@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <span>
 
-namespace iclforge::ac3::coupling {
+namespace iclforge::inline v1::ac3::coupling {
 
 namespace {
 

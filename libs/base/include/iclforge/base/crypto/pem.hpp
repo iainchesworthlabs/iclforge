@@ -12,7 +12,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 struct PemBlock {
     std::string label;           // "CERTIFICATE", "PRIVATE KEY", "EC PRIVATE KEY", ...

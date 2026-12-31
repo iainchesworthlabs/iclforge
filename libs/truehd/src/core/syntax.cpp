@@ -16,7 +16,7 @@
 #include "iclforge/truehd/core/error.hpp"
 #include "iclforge/truehd/core/format.hpp"
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 namespace {
 

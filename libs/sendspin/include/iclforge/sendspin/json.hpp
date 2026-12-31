@@ -78,7 +78,7 @@
 // The writer appends to a std::string, escaping as it goes, and writes doubles
 // with a fixed number of decimals for the same locale reason.
 
-namespace iclforge::sendspin::json {
+namespace iclforge::inline v1::sendspin::json {
 
 enum class Type : std::uint8_t {
     kNull,

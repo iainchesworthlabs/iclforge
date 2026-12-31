@@ -19,7 +19,7 @@
 // values, bytes past the syntax they know) and strict about anything that would make it read past
 // an OBU or allocate from an unchecked count.
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 namespace {
 

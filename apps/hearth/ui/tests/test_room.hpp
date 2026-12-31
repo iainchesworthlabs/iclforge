@@ -19,14 +19,14 @@
 // comment). test_room.cpp is where the real headers are; this file only
 // forward-declares what it passes through.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 class NetworkSinks;
 }
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 struct TestOutputs;
 }
 
-namespace iclforge::hearth::uitest {
+namespace iclforge::inline v1::hearth::uitest {
 
 struct FakeEndpoint {
     std::string id;

@@ -22,7 +22,7 @@
 // music, effects — the integrated programme loudness IS the anchor A/85 asks
 // for, so one measurement serves both cases.
 
-namespace iclforge::ac3::meta {
+namespace iclforge::inline v1::ac3::meta {
 
 // ITU-R BS.1770-5 (11/2023) Annex 3, "Extended loudness measurement algorithm
 // for loudspeaker configurations of advanced sound systems", Table 4: the

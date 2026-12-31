@@ -14,7 +14,7 @@
 
 #pragma comment(lib, "ws2_32.lib")
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(UdpSocketError error) {
     switch (error) {

@@ -8,7 +8,7 @@
 
 #include "iclforge/base/bitwriter.hpp"
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // --- Carriage (AC-4 bitstream inspector's separable slice) -------------------------------
 

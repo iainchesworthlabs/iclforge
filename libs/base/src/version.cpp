@@ -6,7 +6,7 @@
 
 #include "iclforge/base/detail/simd.hpp"
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 std::string version_details() {
     // The headline: the tag's version, plus the commits past it as build

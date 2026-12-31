@@ -31,7 +31,7 @@
 // separation, and its quality depends entirely on how well-separated the
 // objects were in the downmix.
 
-namespace iclforge::ac3::oba::joc {
+namespace iclforge::inline v1::ac3::oba::joc {
 
 // Table 47 / Table 48. This encoder only ever writes 5.X - 7.X needs Lb/Rb in
 // the downmix, which costs a dependent substream - but a decoder meets all

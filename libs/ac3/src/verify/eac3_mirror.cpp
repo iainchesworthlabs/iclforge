@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 namespace {
 

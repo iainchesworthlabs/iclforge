@@ -36,7 +36,7 @@
 // to it, and the minimum wins over a screen that is smaller than it, as it does when there is no
 // memory at all.
 
-namespace iclforge::window_memory {
+namespace iclforge::inline v1::window_memory {
 
 inline constexpr char kGeometryKey[] = "window/geometry";
 inline constexpr char kMaximisedKey[] = "window/maximised";

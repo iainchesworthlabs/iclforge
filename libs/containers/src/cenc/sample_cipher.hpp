@@ -16,7 +16,7 @@
 // GPAC, FFmpeg and Shaka Packager as programs. libs/containers/ERRATA.md, "Common Encryption",
 // records what each of them did.
 
-namespace iclforge::containers::detail::cenc {
+namespace iclforge::inline v1::containers::detail::cenc {
 
 enum class Scheme : std::uint8_t {
     kUnknown,

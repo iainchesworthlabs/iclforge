@@ -15,7 +15,7 @@
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/json.hpp"
 
-namespace iclforge::sendspin::player {
+namespace iclforge::inline v1::sendspin::player {
 
 namespace {
 

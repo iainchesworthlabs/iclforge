@@ -89,7 +89,7 @@
 // a real application would be. The Behaviour setting that hides background
 // applications simply has nothing to hide here.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

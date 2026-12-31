@@ -66,7 +66,7 @@
 // for a board, or for a person who asked for "never decode in Hearth", is
 // the first, and what a board is offered with a warning, the second.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 enum class SinkForm : std::uint8_t {
     // The stream's own bursts, over `_iclforge_player@v1`.

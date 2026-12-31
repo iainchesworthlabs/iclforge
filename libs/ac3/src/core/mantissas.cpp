@@ -10,7 +10,7 @@
 #include "iclforge/base/bitreader.hpp"
 #include "iclforge/base/detail/profiling.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 std::uint32_t quantize_mantissa(std::int32_t mantissa, int bap) {
     assert(bap >= 1 && bap <= 15);

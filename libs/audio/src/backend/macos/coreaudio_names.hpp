@@ -46,7 +46,7 @@
 // constants and a function. See capture.cpp's own "Loopback" section, and
 // process_tap.hpp, for what it is for.
 
-namespace iclforge::coreaudio {
+namespace iclforge::inline v1::coreaudio {
 
 // Mirrors platform/alsa/device_names.hpp's carrier_rate and
 // libs/audio/src/backend/android/android_support.hpp's copy of the same logic (the same

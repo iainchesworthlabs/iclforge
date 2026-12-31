@@ -10,7 +10,7 @@
 // board updated over its network usually has no cable on it, and its console
 // is where it says what went wrong.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // Starts keeping the console's last `bytes` bytes (CONFIG_ICLFORGE_LOG_BYTES),
 // in PSRAM where the board has it and in internal RAM otherwise. Call it first

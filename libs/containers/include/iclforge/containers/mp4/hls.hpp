@@ -20,7 +20,7 @@
 // AC-3/E-AC-3 semantics, the same boundary iclforge::containers::mp4::mux() itself draws around
 // 'dec3'/'dac3' (see AudioTrack::codec_config).
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 struct HlsOptions {
     std::string init_segment_uri{"init.mp4"};

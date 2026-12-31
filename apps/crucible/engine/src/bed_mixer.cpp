@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

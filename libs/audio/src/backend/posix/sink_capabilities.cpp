@@ -5,7 +5,7 @@
 // directory for the reasoning that applies here too. No sound backend means
 // no device to read a descriptor from either way.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::expected<SinkAudioCapabilities, EdidError> read_sink_capabilities(const std::string&) {
     return std::unexpected(EdidError::kNoBackend);

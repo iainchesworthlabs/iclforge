@@ -19,7 +19,7 @@
 #include <limits>
 #include <span>
 
-namespace iclforge::meters::draw {
+namespace iclforge::inline v1::meters::draw {
 
 [[nodiscard]] constexpr std::uint16_t pack565(std::uint32_t rgb) noexcept {
     return static_cast<std::uint16_t>(((rgb >> 8) & 0xF800U) | ((rgb >> 5) & 0x07E0U) | ((rgb >> 3) & 0x001FU));

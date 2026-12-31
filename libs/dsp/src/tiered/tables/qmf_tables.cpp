@@ -1,6 +1,6 @@
 #include "tiered/tables/qmf_tables.hpp"
 
-namespace iclforge::dsp::tiered::tables {
+namespace iclforge::inline v1::dsp::tiered::tables {
 
 const std::array<float, 640> kQwin = {
    0.0f, 1.990318758627504e-004f, 2.494762615491542e-004f, 3.021769445225078e-004f,

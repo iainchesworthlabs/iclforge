@@ -15,7 +15,7 @@
 #include "iclforge/meters_tap.hpp"
 #include "iclforge/meters_view.hpp"
 
-namespace iclforge::panelstats {
+namespace iclforge::inline v1::panelstats {
 
 // A duration that has been measured many times: the last one, the largest, and the mean since the count began.
 struct Timing {

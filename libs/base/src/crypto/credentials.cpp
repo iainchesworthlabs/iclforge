@@ -20,7 +20,7 @@
 #include "iclforge/base/crypto/pem.hpp"
 #include "iclforge/base/crypto/x509.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 using Unexpected = std::unexpected<CredentialError>;

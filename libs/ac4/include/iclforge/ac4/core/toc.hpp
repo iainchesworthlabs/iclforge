@@ -71,7 +71,7 @@
 // tools/references/ac4_parse.py, each built by an independent bit writer
 // in neither module - see libs/ac4/tests/core/test_toc.cpp. See docs/verification.md.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 enum class Error : std::uint8_t {
     kTruncated,

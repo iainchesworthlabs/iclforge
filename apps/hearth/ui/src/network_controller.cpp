@@ -46,7 +46,7 @@
 #include "sink_firmware.hpp"
 #include "sink_firmware_view.hpp"
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 namespace {
 

@@ -1,6 +1,6 @@
 #include "karaoke_parts.hpp"
 
-namespace iclforge::apps::project {
+namespace iclforge::inline v1::apps::project {
 
 const KaraokeMode* karaoke_mode(bool melody, int vocals) {
     // Table C.2.1's five modes, in coded order.

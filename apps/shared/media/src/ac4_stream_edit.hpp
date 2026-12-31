@@ -30,7 +30,7 @@
 //
 // Nothing here prints; a problem comes back as a sentence the caller says its own way.
 
-namespace iclforge::apps::ac4_edit {
+namespace iclforge::inline v1::apps::ac4_edit {
 
 // One sync frame of a stream, with what a cut and a join need of its table of contents.
 struct Frame {

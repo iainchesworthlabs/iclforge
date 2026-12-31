@@ -20,7 +20,7 @@
 // out of apps/forge/cli/src so a test can hold them without a render device - none
 // of those commands gets past opening one on a headless CI leg.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // One programme of an E-AC-3 stream, picked out for a player: the independent
 // substream's id (§E2.3.1.2's substreamid), every id the stream carries, and

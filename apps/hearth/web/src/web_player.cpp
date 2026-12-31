@@ -4,7 +4,7 @@
 
 #include "web_player_files.hpp"
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 std::vector<sendspin::transport::websocket::Page> web_player_pages() {
     const auto page = [](const char* path, const char* content_type, const auto& bytes) {

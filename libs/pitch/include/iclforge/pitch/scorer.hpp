@@ -16,7 +16,7 @@
 // so in `add()`; what the scorer adds is the arithmetic, and an estimate of how early or late the
 // singer is, so that a person can move the offset. Standard library only.
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 struct ScoreOptions {
     // The most a frame may be from the reference, in cents, to count as a hit. 100 is a semitone.

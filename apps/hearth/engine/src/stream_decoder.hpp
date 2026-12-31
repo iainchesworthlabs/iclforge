@@ -103,7 +103,7 @@
 // that fails, play as silence of the unit's length, so that the item's time passes as it should;
 // the decoder then waits for its next restart header, and what it counted is truehd_counters().
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 // What a unit is when its bytes cannot say so themselves. An AC-3, E-AC-3 or AC-4 unit starts with
 // a sync word; a TrueHD or MLP access unit starts with a check nibble and its length, which can

@@ -13,7 +13,7 @@
 // (pshufb, palignr) and SSE4.1 (pblendw), which every CPU with SHA-NI has, but the bits are asked
 // for anyway so the probe cannot say yes to a CPU the kernel would fault on.
 
-namespace iclforge::internal::crypto::hw {
+namespace iclforge::inline v1::internal::crypto::hw {
 
 bool cpu_reports_sha256() noexcept {
     std::array<int, 4> leaf{};

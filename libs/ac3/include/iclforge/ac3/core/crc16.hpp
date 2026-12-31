@@ -7,7 +7,7 @@
 
 #include "iclforge/base/crc16.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // CRC-16 as used by AC-3 (A/52 §7.10.1): iclforge::base::crc16 (iclforge/base/crc16.hpp),
 // generator polynomial x^16 + x^15 + x^2 + 1 (0x8005), MSB-first bit order, initial register 0,

@@ -19,7 +19,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 // A point on the curve in affine coordinates, each coordinate 32 bytes, big-endian. Never the
 // point at infinity: that has no affine form and is not a public key.

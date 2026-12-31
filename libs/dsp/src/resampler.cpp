@@ -11,7 +11,7 @@
 #include "tiered/resampler.hpp"
 #include "tiered/resampler_design.hpp"
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 namespace {
 

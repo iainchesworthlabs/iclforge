@@ -34,7 +34,7 @@
 // are independent the same way their engine-side objects are
 // (network_controller.hpp's own comment).
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 class QSettingsStore final : public iclforge::hearth::SettingsStore {
 public:

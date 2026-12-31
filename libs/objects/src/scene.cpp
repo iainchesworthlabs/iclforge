@@ -19,7 +19,7 @@
 #include "iclforge/objects/placement.hpp"
 #include "scene_text.hpp"
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 namespace {
 

@@ -427,7 +427,7 @@ void register_rate_types(py::module_& module) {
 
 }  // namespace
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 void register_metadata(py::module_& m) {
     // bindings.cpp adds the loudness meter to `meta`, and the encoders to `eac3`.

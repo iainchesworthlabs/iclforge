@@ -15,7 +15,7 @@
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
-namespace iclforge::sendspin::handshake {
+namespace iclforge::inline v1::sendspin::handshake {
 
 namespace {
 

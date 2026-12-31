@@ -14,7 +14,7 @@
 // on, and hands the newest one out once the clock - less the output path's
 // delay - has passed it.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 class UnitReports {
 public:

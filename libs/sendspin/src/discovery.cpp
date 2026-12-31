@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::sendspin::discovery {
+namespace iclforge::inline v1::sendspin::discovery {
 
 std::optional<std::string> Service::txt_value(std::string_view key) const {
     const auto found = std::find_if(txt.begin(), txt.end(), [key](const TxtEntry& entry) { return entry.key == key; });

@@ -23,7 +23,7 @@
 // judgement about WHAT should happen is transport.cpp's, and this file is
 // about doing it without losing or duplicating a frame.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

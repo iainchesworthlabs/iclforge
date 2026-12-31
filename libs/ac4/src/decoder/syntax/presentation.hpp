@@ -18,7 +18,7 @@
 // Syntax only, as in metadata.hpp: codes as sent, plus what the syntax itself
 // assigns (gain_t2b_code = 7 and the like) and carries between frames.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Everything ac4_presentation_substream() needs from the table of contents.
 // presentation_context_v1() below fills it; each field says how.

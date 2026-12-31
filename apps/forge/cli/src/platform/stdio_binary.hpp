@@ -18,7 +18,7 @@
 // own platform tree uses (libs/audio/CMakeLists.txt) scaled down to one
 // function, so main.cpp itself never has to ask which OS it is running on.
 
-namespace iclforge::cli::platform {
+namespace iclforge::inline v1::cli::platform {
 
 void set_stdio_binary();
 

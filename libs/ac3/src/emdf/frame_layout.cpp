@@ -15,7 +15,7 @@
 #include "iclforge/ac3/core/exponents.hpp"
 #include "iclforge/objects/emdf.hpp"
 
-namespace iclforge::ac3::emdf {
+namespace iclforge::inline v1::ac3::emdf {
 
 namespace {
 

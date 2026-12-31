@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::base::crypto::thrift {
+namespace iclforge::inline v1::base::crypto::thrift {
 namespace {
 
 void put_u16(std::vector<std::byte>& out, std::uint16_t v) {

@@ -14,7 +14,7 @@
 #include "iclforge/render/render.hpp"
 #include "wav_output.hpp"
 
-namespace iclforge::hearth::testsink {
+namespace iclforge::inline v1::hearth::testsink {
 
 // Each connection's outputs, files in the output directory named by the connection's number.
 class Sink::FileOutputs final : public sink::Outputs {

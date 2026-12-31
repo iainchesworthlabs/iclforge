@@ -6,7 +6,7 @@
 #include <QString>
 #include <QHash>
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 // image://appicon/<percent-encoded executable path>?icon=<icon-theme name>
 // &app=<application id>&name=<display name>: the platform's own icon for an

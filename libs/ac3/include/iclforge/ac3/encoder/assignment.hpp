@@ -27,7 +27,7 @@
 // reach it - and because most callers (a single WAV onto a named layout)
 // never need it: they stay on the automatic route().
 
-namespace iclforge::ac3::plan {
+namespace iclforge::inline v1::ac3::plan {
 
 // Where one source channel goes. A closed set: every assigned channel is
 // exactly one of these, and an unassigned channel is worth naming rather

@@ -26,7 +26,7 @@
 // declared peak rate: a stream within it never needs more than 75 ms of buffering at that rate, so
 // its average over any window of that length is at most the chosen bitrate.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // TH spec §3.4, §18.1.
 inline constexpr int kRateLatencyMs = 75;

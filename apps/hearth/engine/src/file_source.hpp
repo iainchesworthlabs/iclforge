@@ -6,7 +6,7 @@
 
 #include "byte_source.hpp"
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 // The file at `path`, read by offset as the player plays it, so that no more than a window of a
 // film's track is held in memory. `size` is the file's length, which the caller has asked for.

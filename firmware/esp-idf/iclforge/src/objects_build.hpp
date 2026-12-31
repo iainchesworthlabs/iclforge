@@ -5,7 +5,7 @@
 #include "iclforge/ac3/decoder/serving.hpp"
 #include "sdkconfig.h"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 [[nodiscard]] constexpr iclforge::ac3::render::ObjectsPolicy buildable_objects(
     iclforge::ac3::render::ObjectsPolicy wanted) {

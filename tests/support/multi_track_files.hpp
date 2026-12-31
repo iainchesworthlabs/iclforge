@@ -19,7 +19,7 @@
 // An access unit is handed over whole and comes back whole, so these files carry real streams
 // (the access units of an encoder's or FFmpeg's output) without knowing what is in them.
 
-namespace iclforge::test::multi_track {
+namespace iclforge::inline v1::test::multi_track {
 
 using Bytes = std::vector<std::byte>;
 

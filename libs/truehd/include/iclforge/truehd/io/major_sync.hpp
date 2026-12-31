@@ -17,7 +17,7 @@
 // often. It starts at the 0xF8726FBA / 0xF8726FBB word and ends with a CRC-16; 28 bytes without an
 // extension.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // TH spec §14.2: what a sixteen-channel (Atmos) stream adds to the channel meaning. Read as the
 // specification lays it out; no stream here carries one, so the layout has no oracle (ERRATA.md).

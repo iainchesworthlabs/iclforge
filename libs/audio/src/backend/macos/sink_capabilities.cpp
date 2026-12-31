@@ -10,7 +10,7 @@
 // back to enumerate_render_devices()'s device-property read here - see
 // docs/platforms/macos.md.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::expected<SinkAudioCapabilities, EdidError> read_sink_capabilities(const std::string&) {
     return std::unexpected(EdidError::kNoBackend);

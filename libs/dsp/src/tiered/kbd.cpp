@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <numbers>
 
-namespace iclforge::dsp::tiered {
+namespace iclforge::inline v1::dsp::tiered {
 namespace {
 
 struct AlphaRow {

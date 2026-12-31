@@ -10,7 +10,7 @@
 // ESP32-C6, and one of the others otherwise.
 // interleave.hpp says what the two compute and why they give the same integers.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct BitConversion;
 using SlotConversion = BitConversion;

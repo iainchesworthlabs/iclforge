@@ -19,7 +19,7 @@
 // sinks the stage creates and can look inside after the fact. Thread-safe
 // where the engine's frame thread and the test thread both touch it.
 
-namespace iclforge::crucible::testing {
+namespace iclforge::inline v1::crucible::testing {
 
 struct SinkRecord {
     std::mutex mutex;

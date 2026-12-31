@@ -33,7 +33,7 @@
 // libs/ac4/tests/decoder/test_multichannel.cpp holds the table's 300 printed
 // entries and checks every one against this.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 using Abcd = std::array<Real, 4>;
 

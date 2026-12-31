@@ -22,7 +22,7 @@
 #include "iclforge/base/crypto/thrift_binary.hpp"
 #include "iclforge/base/crypto/x509.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 namespace tb = thrift;

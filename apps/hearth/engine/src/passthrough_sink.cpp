@@ -9,7 +9,7 @@
 // Everything here is a translation between the two interfaces, as
 // device_sink.cpp is for the PCM side.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

@@ -16,7 +16,7 @@
 #include "iclforge/render/layout.hpp"
 #include "platform/computer.hpp"
 
-namespace iclforge::hearth::player {
+namespace iclforge::inline v1::hearth::player {
 
 std::expected<std::unique_ptr<Player>, std::string> Player::start(PlayerOptions options, PlayerLog& log,
                                                                   DeviceFactory device) {

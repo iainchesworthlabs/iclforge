@@ -14,7 +14,7 @@
 // coefficients the transform produces are widened to double on their way into
 // the rest of the encoder, which is unchanged by this variant.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 using encode_scalar_t = float;
 

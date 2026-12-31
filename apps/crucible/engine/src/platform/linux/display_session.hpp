@@ -31,7 +31,7 @@
 // Pure, so it is tested with facts built by hand rather than with a process
 // environment (apps/crucible/engine/tests/platform/linux/test_x11_foreground.cpp).
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 enum class DisplaySession { kWayland, kX11, kNone };
 

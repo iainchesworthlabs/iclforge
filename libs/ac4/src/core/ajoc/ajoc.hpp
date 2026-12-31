@@ -26,7 +26,7 @@
 // ramp's counter, its comparison, the decorrelation input matrix of objects of
 // different band counts, and the rest.
 
-namespace iclforge::ac4::detail::ajoc {
+namespace iclforge::inline v1::ac4::detail::ajoc {
 
 inline constexpr int kSubbands = acpl::kSubbands;
 inline constexpr int kMaxSlots = acpl::kMaxSlots;

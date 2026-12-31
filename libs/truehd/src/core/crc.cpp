@@ -6,7 +6,7 @@
 #include <cstring>
 #include <span>
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 namespace {
 

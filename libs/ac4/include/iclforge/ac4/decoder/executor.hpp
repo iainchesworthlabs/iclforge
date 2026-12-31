@@ -20,7 +20,7 @@
 // while this frame's reconstruction runs (Decoder::decode()'s `next`): run_async() starts it and
 // wait_async() joins it before decode() returns.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 using Executor = iclforge::base::Executor;
 

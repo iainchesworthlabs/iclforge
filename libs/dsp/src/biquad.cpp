@@ -6,7 +6,7 @@
 #include <numbers>
 #include <span>
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 void Biquad::set_coefficients(double b0, double b1, double b2, double a1, double a2) {
     b0_ = b0;

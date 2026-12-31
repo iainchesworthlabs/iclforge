@@ -20,7 +20,7 @@
 // mp4.hpp's own comment on fragment() for the overall shape; this file is
 // the box layout itself.
 
-namespace iclforge::containers::mp4 {
+namespace iclforge::inline v1::containers::mp4 {
 
 namespace {
 

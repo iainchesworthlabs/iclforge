@@ -21,7 +21,7 @@
 // streams disagree with the specification the layout here is the streams' (libs/truehd/ERRATA.md
 // says where).
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // TH spec §8.2: param_presence_flags. A block header sends a group of parameters only when its flag
 // is set; the flags are 0xFF after a restart and a block header can replace them. The bit for each

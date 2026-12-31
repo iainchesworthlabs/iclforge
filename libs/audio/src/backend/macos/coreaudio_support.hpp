@@ -58,7 +58,7 @@
 // allocation-free discipline (see its own header comment) is exactly what
 // makes touching it from that thread safe.
 
-namespace iclforge::coreaudio {
+namespace iclforge::inline v1::coreaudio {
 
 // A CFTypeRef owned by scope - CFStringRef (device UID/name) is the only one
 // this backend ever gets back from a property read, but the release call is

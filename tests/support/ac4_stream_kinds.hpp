@@ -33,7 +33,7 @@
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "sanitized.hpp"
 
-namespace iclforge::test {
+namespace iclforge::inline v1::test {
 
 // The frames of each stream the sanitizers play. The constructed streams have 4,
 // and the hand-built object streams send their second I-frame as their fifth.

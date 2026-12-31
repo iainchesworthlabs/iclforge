@@ -55,7 +55,7 @@ Use one of these methods:
 To build from source, see [Quick start](../quickstart.md). [Releasing](../releasing.md#what-gets-published)
 gives the publication status of each package.
 
-The library has its own packages: the `iclforge-dev-*` archives, and on Linux the `libiclforge0` runtime
+The library has its own packages: the `iclforge-dev-*` archives, and on Linux the `libiclforge1` runtime
 package. The development package on Linux is `libiclforge-dev` (DEB) or `iclforge-devel` (RPM).
 [What it is](../library/index.md) tells you how to use the library.
 

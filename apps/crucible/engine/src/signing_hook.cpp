@@ -5,7 +5,7 @@
 #include "iclforge/ac3/signing/emdf_atmos_signer.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct SigningHook::Impl {
     iclforge::base::crypto::SigningKey key;

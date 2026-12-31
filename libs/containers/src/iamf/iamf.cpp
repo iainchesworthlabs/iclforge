@@ -17,7 +17,7 @@
 #include "iclforge/containers/iamf/sequence.hpp"
 #include "sequence_detail.hpp"
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 namespace {
 

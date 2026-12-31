@@ -10,7 +10,7 @@
 
 #include "iclforge/base/bitwriter.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 using Complex = dsp::tiered::Complex<double>;

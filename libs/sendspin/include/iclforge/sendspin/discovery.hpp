@@ -13,7 +13,7 @@
 //
 // On a computer the backend is mjansson's mdns (mdns.hpp); a board brings espressif/mdns.
 
-namespace iclforge::sendspin::discovery {
+namespace iclforge::inline v1::sendspin::discovery {
 
 // The service types, without the .local domain.
 inline constexpr std::string_view kPlayerService = "_sendspin._tcp";

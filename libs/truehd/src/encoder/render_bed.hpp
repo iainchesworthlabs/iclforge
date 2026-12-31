@@ -20,7 +20,7 @@
 // alone; with the measured law (the default) its height only enters the trim, and with the two
 // older laws it plays at full level, the rule libs/render states for a target without an upper layer.
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 // What the metadata says about an element for a stretch of time: the place the render and the
 // object metadata writer share, and the gain the element's signal already carries (1.0 when the

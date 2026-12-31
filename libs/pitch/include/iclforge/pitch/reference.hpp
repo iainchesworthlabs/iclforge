@@ -12,7 +12,7 @@
 //
 // Standard library only.
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 // The pitch of a melody, one value every `hop_ms` from time 0: Hz, or 0 where nothing is sung or
 // played. The default grid is the tracker's own hop.

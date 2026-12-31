@@ -29,7 +29,7 @@
 //
 // Free of ESP-IDF, so libs/device/tests/test_unit_hold.cpp checks it on the host.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class UnitHold {
    public:

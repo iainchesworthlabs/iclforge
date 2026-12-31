@@ -13,7 +13,7 @@
 #include "iclforge/truehd/io/access_unit.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 namespace {
 

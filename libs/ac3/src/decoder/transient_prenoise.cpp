@@ -12,7 +12,7 @@
 #include "iclforge/ac3/detail/decode_scalar.hpp"
 #include "transient_prenoise_apply.hpp"
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 namespace {
 

@@ -79,11 +79,9 @@ The licence of Dolby Encoding Engine ended on 2026-11-06, and there is no renewa
 
 ### Library — API freeze → v1.0.0 (was AP1, L)
 
-The rules for versions are in [`docs/library/api-stability.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/api-stability.md), with the conditions for the release. These steps wait for v1.0.0:
+The rules for versions are in [`docs/library/api-stability.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/api-stability.md), with the conditions for the release. The interface is frozen in v1.0.0-rc.1. Two steps wait for v1.0.0:
 
-- Run `tools/release/freeze_abi.py --apply`. It adds `inline namespace v1` and makes the ABI gate mandatory. `SOVERSION` follows the major version automatically.
-- Make the lists of exported symbols again, because six of them are not up to date.
-- Change the package name `libiclforge0` to `libiclforge1`.
+- Correct the faults that the release candidate shows.
 - Publish the npm package for the first time, after the release.
 
 ### Library — TrueHD module (was IM5, Partial)

@@ -8,7 +8,7 @@
 // The McLeod Pitch Method over a window of samples. See
 // tracker.hpp for what it answers; this file is the arithmetic.
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 namespace {
 

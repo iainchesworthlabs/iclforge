@@ -25,7 +25,7 @@
 // the per-sample arithmetic uses. Moved out of LayoutRenderer unchanged, so the
 // crossover's arithmetic is what it was.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 struct FloatBiquad {
     float b0 = 1.0F, b1 = 0.0F, b2 = 0.0F, a1 = 0.0F, a2 = 0.0F;

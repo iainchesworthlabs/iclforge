@@ -9,7 +9,7 @@
 #include "iclforge/ac3/core/types.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 
-namespace iclforge::ac3::io {
+namespace iclforge::inline v1::ac3::io {
 
 namespace {
 

@@ -24,7 +24,7 @@
 // sample-format preference order (which two backends would otherwise each
 // carry a copy of).
 
-namespace iclforge::alsa {
+namespace iclforge::inline v1::alsa {
 
 // An alsa-lib info struct owned by scope.
 //

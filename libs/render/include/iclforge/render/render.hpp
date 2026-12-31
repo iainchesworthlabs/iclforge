@@ -84,7 +84,7 @@
 // rather than iclforge::dsp::Biquad. The corner is a setting (set_crossover_hz),
 // in the range an AVR's speaker setup offers.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 class LayoutRenderer {
    public:

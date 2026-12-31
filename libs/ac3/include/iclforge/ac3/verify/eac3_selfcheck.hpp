@@ -35,7 +35,7 @@
 // render that decode_access_unit adds on top is downstream of every field
 // the trace records.
 
-namespace iclforge::ac3::verify {
+namespace iclforge::inline v1::ac3::verify {
 
 // One access unit, plus what the check found out about it.
 struct CheckedAccessUnit {

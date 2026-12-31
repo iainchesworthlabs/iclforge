@@ -24,7 +24,7 @@
 // few seconds a fixture. The Android app's instrumented test runs it through JNI on the device
 // (apps/hearth/android), and the host tests over every fixture (libs/sink/tests).
 
-namespace iclforge::sink::harness {
+namespace iclforge::inline v1::sink::harness {
 
 // One IEC 61937 burst, and what the chunk that carries it says.
 struct HostBurst {

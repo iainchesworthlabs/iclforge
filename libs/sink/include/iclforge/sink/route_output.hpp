@@ -27,7 +27,7 @@
 // are still to be heard, which this class keeps for that, so what is lost is the time a device
 // takes to open. A route that takes the format again is used from the next stream on.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 class RouteOutput final : public BurstStreamOutput {
    public:

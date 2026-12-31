@@ -30,7 +30,7 @@
 // false makes unreachable in fact and not merely by contract.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::cpu {
+namespace iclforge::inline v1::internal::cpu {
 
 bool has_avx2() noexcept {
     return false;

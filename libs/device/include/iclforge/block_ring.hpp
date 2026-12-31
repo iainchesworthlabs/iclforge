@@ -27,7 +27,7 @@
 // consumer that finds it empty, does something else. That keeps it free of
 // ESP-IDF, so libs/device/tests/test_block_ring.cpp checks the arithmetic on the host.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class BlockRing {
    public:

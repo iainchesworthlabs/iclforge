@@ -17,7 +17,7 @@
 
 #include "iclforge/sendspin/discovery.hpp"
 
-namespace iclforge::sendspin::discovery::mdns_packets {
+namespace iclforge::inline v1::sendspin::discovery::mdns_packets {
 
 namespace {
 

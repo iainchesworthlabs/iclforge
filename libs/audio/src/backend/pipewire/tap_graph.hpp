@@ -21,7 +21,7 @@
 // stream - a player between two tracks - left the tap recording the
 // microphone. Both were seen with WirePlumber 0.4.17.
 
-namespace iclforge::pipewire {
+namespace iclforge::inline v1::pipewire {
 
 // Channel names (audio.channel) for the ports of a tap `channels` wide, in the
 // interleaved order every backend's tap delivers: WAVEFORMATEXTENSIBLE's.

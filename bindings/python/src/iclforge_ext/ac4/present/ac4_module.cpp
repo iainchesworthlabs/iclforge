@@ -236,7 +236,7 @@ iclforge::ac4::ObjectProperties make_properties(py::kwargs kwargs) {
 
 }  // namespace
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 namespace py = pybind11;
 using detail::KwargBinder;

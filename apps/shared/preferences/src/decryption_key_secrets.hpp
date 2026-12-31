@@ -10,7 +10,7 @@
 // (decryption_key_setting.hpp): the paths of the files that hold them, and the keys that the
 // environment holds. Read to be taken out of the text, and for nothing else.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 inline constexpr auto kDecryptionKeyFileSetting = "decryption/keyFile";
 

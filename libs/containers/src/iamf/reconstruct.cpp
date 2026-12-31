@@ -23,7 +23,7 @@
 // specification describes in Annex A2 (down-mix and recon gain generation) is informative; this is
 // the decoder side, which is normative, written from the section 7.2 formulas.
 
-namespace iclforge::containers::iamf::detail {
+namespace iclforge::inline v1::containers::iamf::detail {
 
 namespace {
 
@@ -161,7 +161,7 @@ std::expected<std::vector<std::vector<float>>, Error> decode_ipcm_frame(
 
 }  // namespace iclforge::containers::iamf::detail
 
-namespace iclforge::containers::iamf {
+namespace iclforge::inline v1::containers::iamf {
 
 namespace {
 

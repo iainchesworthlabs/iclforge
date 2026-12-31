@@ -14,7 +14,7 @@
 
 #include "ts_detail.hpp"
 
-namespace iclforge::containers::mpegts {
+namespace iclforge::inline v1::containers::mpegts {
 
 namespace {
 

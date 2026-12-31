@@ -10,7 +10,7 @@
 
 // Hex helpers for the Sendspin tests' byte-for-byte vectors.
 
-namespace iclforge::sendspin::test {
+namespace iclforge::inline v1::sendspin::test {
 
 inline std::vector<std::uint8_t> from_hex(std::string_view hex) {
     const auto nibble = [](char c) {

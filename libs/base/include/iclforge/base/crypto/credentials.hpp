@@ -19,7 +19,7 @@
 #include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 enum class CredentialErrorKind : std::uint8_t {
     kAbsent,      // no path and no environment variable offered anything: not an error unless asked

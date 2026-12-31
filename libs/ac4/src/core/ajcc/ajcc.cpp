@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace iclforge::ac4::detail::ajcc {
+namespace iclforge::inline v1::ac4::detail::ajcc {
 namespace {
 
 [[nodiscard]] std::size_t at(int index) noexcept {

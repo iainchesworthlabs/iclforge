@@ -11,7 +11,7 @@
 // handed to the receiver and a coded stream decoded here. During each stream the window is open, is
 // closed (cancel_pairing()) and is opened again (allow_pairing()). It is a few seconds a way.
 
-namespace iclforge::hearth_android::harness {
+namespace iclforge::inline v1::hearth_android::harness {
 
 // `ac3` is an AC-3 elementary stream at 48 kHz with sound in it, repeated for as long as is needed.
 //

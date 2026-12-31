@@ -24,7 +24,7 @@
 
 // The component's namespace is esphome::iclforge, so the library's is written ::iclforge:: here.
 namespace esphome {
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class IclForgeComponent : public Component {
  public:

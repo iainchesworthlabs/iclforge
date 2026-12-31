@@ -16,7 +16,7 @@
 // Opus for player@v1: one 20 ms packet a unit, no header, configured from the format's rate and
 // channels (roles/player/v1.md, Codec framing).
 
-namespace iclforge::sendspin::codec {
+namespace iclforge::inline v1::sendspin::codec {
 
 namespace {
 

@@ -12,7 +12,7 @@
 // this app say the same about one update. What the page does with a sink's
 // client at each poll is decided here too, for the same reason.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 struct FirmwarePanel {
     // The board answers GET /firmware now. While it does not - restarting,

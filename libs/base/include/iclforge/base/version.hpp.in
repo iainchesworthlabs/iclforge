@@ -9,7 +9,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base {
+namespace iclforge::inline v1::base {
 
 // Semantic version (https://semver.org).
 inline constexpr int version_major = @ICLFORGE_VERSION_MAJOR@;

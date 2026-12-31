@@ -43,7 +43,7 @@
 #include "iclforge/sendspin/transport.hpp"
 #include "iclforge/sendspin/websocket.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 namespace {
 

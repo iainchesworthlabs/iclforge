@@ -20,7 +20,7 @@
 // and 384 index 2 the whole frame and 0 a quarter. A frame of one block is a
 // long frame there too.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 struct FrameLayout {
     bool long_frame = true;

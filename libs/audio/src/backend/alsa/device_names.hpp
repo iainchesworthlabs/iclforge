@@ -31,7 +31,7 @@
 // "iec958:CARD=PCH,DEV=0,AES0=0x06,AES1=0x82,AES2=0x00,AES3=0x02" is that
 // device carrying a non-audio 48 kHz stream.
 
-namespace iclforge::alsa {
+namespace iclforge::inline v1::alsa {
 
 // The four consumer-format channel-status bytes alsa-lib takes as device-name
 // arguments. Named AES0..AES3 after the IEC 60958 / AES3 subframe bytes they

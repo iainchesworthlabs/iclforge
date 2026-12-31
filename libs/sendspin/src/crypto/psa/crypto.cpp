@@ -16,7 +16,7 @@
 // is built without MBEDTLS_PSA_CRYPTO_KEY_ID_ENCODES_OWNER, the default in both;
 // the static_assert below says so if a configuration differs.
 
-namespace iclforge::sendspin::crypto {
+namespace iclforge::inline v1::sendspin::crypto {
 
 namespace {
 

@@ -17,7 +17,7 @@
 //
 // Beside the objects, the arithmetic the roles require of a server: the controller's group volume and mute, and the colours' contrast.
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 // --- metadata@v1 -------------------------------------------------------------------------------
 

@@ -17,7 +17,7 @@
 #include <string>
 #include <string_view>
 
-namespace iclforge::wallclock {
+namespace iclforge::inline v1::wallclock {
 
 // --- the time zone ---------------------------------------------------------------------------------------
 

@@ -60,7 +60,7 @@
 // PLL locked to the shared bit clock whatever plays, and a data pin nobody
 // drives gives it no defined samples.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct SinkLinePlan {
     // The frame width this line is opened for - the TDM slot mask's size,

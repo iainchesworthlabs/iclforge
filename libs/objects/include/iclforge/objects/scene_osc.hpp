@@ -38,7 +38,7 @@
 // unboundedly on any input - see parse_osc_packet's own comment for the
 // specific bounds - and is covered by libs/objects/fuzz/fuzz_osc_parse.cpp accordingly.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 // One object's fields as one OSC message (or one bundle's worth of them)
 // carried them. Per-field optional, DELIBERATELY: SceneCursor::push replaces

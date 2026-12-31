@@ -25,7 +25,7 @@
 // the memo does not keep, so the traced form always recomputes and marks the
 // memo invalid.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 struct BitAllocMemo {
     std::vector<std::uint8_t> exps;

@@ -18,7 +18,7 @@
 #include "iclforge/base/crypto/sha256.hpp"
 #include "iclforge/base/crypto/x509.hpp"
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 namespace {
 
 std::unexpected<StreamSignatureError> failure(StreamSignatureErrorKind kind, std::string message) {

@@ -27,7 +27,7 @@
 // in a straight line over the next block that reaches the output, so a listener who steps a speaker's level
 // while a song plays hears the step and not a click.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 class TrimDelay {
    public:

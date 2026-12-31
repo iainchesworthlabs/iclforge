@@ -28,7 +28,7 @@
 // MonitorSink/PassthroughSink/SpatialObjectSink document, so the stage's
 // submit_with_patience() behaves identically over a fake and over WASAPI.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 // What a burst sink carries. The third argument of BurstSink::start was a
 // bool (E-AC-3 or not) while there were two; TrueHD's MAT bursts made it

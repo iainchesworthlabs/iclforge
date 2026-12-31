@@ -29,7 +29,7 @@
 // Sentinel PSK on a copy of the state (connection.md, Sentinel Fallback). A
 // Handshake is therefore an ordinary copyable value.
 
-namespace iclforge::sendspin::noise {
+namespace iclforge::inline v1::sendspin::noise {
 
 using crypto::Digest32;
 using crypto::Key32;

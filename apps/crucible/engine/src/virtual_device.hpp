@@ -34,7 +34,7 @@
 // application at the point they tap it, so `needed` is false, `present` is
 // meaningless, and the UI shows the tap's consent state instead.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 // The Windows silent device's name: the device description of the driver in
 // apps/crucible/windows/driver (IclForgeNullSink.inx, `DeviceDesc`), which Windows shows as

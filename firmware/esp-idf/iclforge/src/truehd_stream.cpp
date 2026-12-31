@@ -15,7 +15,7 @@
 #include "iclforge/truehd/decoder/decoder.hpp"
 #include "iclforge/truehd/io/access_unit.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 namespace {
 

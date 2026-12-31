@@ -27,7 +27,7 @@
 #include "iclforge/containers/mp4/reader.hpp"
 #include "iclforge/containers/mpegts/reader.hpp"
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 namespace {
 

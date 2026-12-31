@@ -234,7 +234,7 @@ Int32Array pcm_argument(const py::array& pcm, int channels) {
 
 }  // namespace
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 void register_truehd(py::module_& parent) {
     py::module_ m = parent.def_submodule(

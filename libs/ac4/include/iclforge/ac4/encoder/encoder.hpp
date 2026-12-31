@@ -73,7 +73,7 @@
 // libs/ac4/ERRATA.md records the readings the writer alone needs; where the
 // decoder depends on the same reading, libs/ac4/ERRATA.md has it.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 enum class EncodeError : std::uint8_t {
     kInvalidConfig,  // a configuration the encoder does not write: Encoder::refusal_reason() says why

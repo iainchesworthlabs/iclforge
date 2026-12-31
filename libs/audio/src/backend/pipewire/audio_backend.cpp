@@ -34,7 +34,7 @@
 // process_loopback_available() saying the same thing, which the backend
 // contract test requires of every platform.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 const AudioBackend& audio_backend() {
     static const AudioBackend kBackend = [] {

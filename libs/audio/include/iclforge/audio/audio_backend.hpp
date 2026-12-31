@@ -17,7 +17,7 @@
 // and refuses the live-audio commands before running them, without naming an
 // OS.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 struct Capability {
     bool available = false;

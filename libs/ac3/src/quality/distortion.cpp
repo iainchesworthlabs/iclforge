@@ -19,7 +19,7 @@
 // std::min cannot deduce one type from the two. See
 // src/encoder/bandwidth.cpp for where a bare-metal build of the encoder first
 // hit it.
-namespace iclforge::ac3::quality {
+namespace iclforge::inline v1::ac3::quality {
 
 namespace {
 

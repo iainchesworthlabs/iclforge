@@ -22,7 +22,7 @@
 #include <span>
 #include <string_view>
 
-namespace iclforge::meters {
+namespace iclforge::inline v1::meters {
 
 // --- the rule ---------------------------------------------------------------------------------------------------------
 

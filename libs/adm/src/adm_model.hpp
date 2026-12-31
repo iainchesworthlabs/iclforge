@@ -25,7 +25,7 @@ class AudioChannelFormat;
 class AudioPackFormat;
 }  // namespace adm
 
-namespace iclforge::adm::detail {
+namespace iclforge::inline v1::adm::detail {
 
 // Translates a fully-parsed libadm `::adm::Document` (see `::adm::parseXml()`)
 // into this module's own ADM object graph (iclforge::adm::AdmModel), per

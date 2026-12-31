@@ -13,7 +13,7 @@
 #include "iclforge/truehd/io/access_unit.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 std::expected<std::vector<std::byte>, Error> keep_substreams(std::span<const std::byte> unit,
                                                              int keep, int inherited_substreams) {

@@ -10,7 +10,7 @@
 // player links no iclforge::lyrics and so has none of its headers to find (the component links it
 // under CONFIG_ICLFORGE_SENDSPIN): including them here stopped every such image compiling. What reads
 // a document or a stage includes the library's headers itself.
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 struct Lyrics;
 struct Stage;
 struct StageOptions;

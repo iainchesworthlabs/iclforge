@@ -18,7 +18,7 @@
 // See optional_modules.hpp for the present/absent pair and bindings/python/CMakeLists.txt for the
 // selection.
 
-namespace iclforge::python {
+namespace iclforge::inline v1::python {
 
 namespace py = pybind11;
 using detail::to_bytes;

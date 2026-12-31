@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 namespace {
 

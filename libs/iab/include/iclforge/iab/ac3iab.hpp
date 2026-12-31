@@ -30,7 +30,7 @@
 // reader's output against a second, independent implementation - never as a source to
 // transcribe from.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 enum class IabError : std::uint8_t {
     kCannotOpen,          // path could not be opened for reading

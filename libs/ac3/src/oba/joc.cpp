@@ -26,7 +26,7 @@
 #include "iclforge/ac3/oba/joc_tables.hpp"
 #include "iclforge/objects/joc_domain.hpp"
 
-namespace iclforge::ac3::oba::joc {
+namespace iclforge::inline v1::ac3::oba::joc {
 
 namespace {
 

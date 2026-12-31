@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 CdgPicture::CdgPicture(QQuickItem* parent) : QQuickPaintedItem(parent) {
     // What is drawn is a black backdrop and the frame over it: nothing to blend under it.

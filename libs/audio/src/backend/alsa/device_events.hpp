@@ -27,7 +27,7 @@
 // arguments, so the whole of it is tested on a machine with no sound card
 // (libs/audio/tests/backend/alsa/test_alsa_device_events.cpp).
 
-namespace iclforge::alsa {
+namespace iclforge::inline v1::alsa {
 
 // The device ids enumerate_render_devices() and enumerate_devices() report.
 struct DeviceSet {

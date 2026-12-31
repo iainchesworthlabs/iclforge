@@ -4,7 +4,7 @@
 #include <objc/objc.h>
 #include <objc/runtime.h>
 
-namespace iclforge::theme {
+namespace iclforge::inline v1::theme {
 
 // System Settings > Accessibility > Display > Reduce motion, which AppKit
 // answers as -[NSWorkspace accessibilityDisplayShouldReduceMotion].

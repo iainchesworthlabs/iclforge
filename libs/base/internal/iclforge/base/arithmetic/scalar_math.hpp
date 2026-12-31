@@ -37,7 +37,7 @@
 // none of those by a visible amount; libs/ac3/tests/encoder/test_scalar_math.cpp pins
 // the bounds.
 
-namespace iclforge::internal {
+namespace iclforge::inline v1::internal {
 
 // --- log2 --------------------------------------------------------------------
 

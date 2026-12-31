@@ -57,7 +57,7 @@
 // the WIN32/else split, and tools/checks/check_platform_macros.ps1 for why an
 // #ifdef in main.cpp is not an option.
 
-namespace iclforge::cli::platform {
+namespace iclforge::inline v1::cli::platform {
 
 // Switches the attached console to UTF-8 for output, and returns the code
 // page that was in force so it can be put back. Returns 0 when there is

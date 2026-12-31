@@ -34,7 +34,7 @@
 
 #include "iclforge/dsp/detail/fft_stockham.hpp"
 
-namespace iclforge::dsp::spectrum {
+namespace iclforge::inline v1::dsp::spectrum {
 
 inline constexpr int kRate = 48000;
 inline constexpr int kBands = 31;

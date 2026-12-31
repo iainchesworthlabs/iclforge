@@ -12,7 +12,7 @@
 
 #include "iclforge/sendspin/messages.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 ClockSync::ClockSync() : filter_(std::make_unique<SendspinTimeFilter>()) {}
 ClockSync::~ClockSync() = default;

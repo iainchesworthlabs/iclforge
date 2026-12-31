@@ -27,7 +27,7 @@
 // only <alsa/asoundlib.h> for snd_pcm_stream_t, which for_each_pcm already
 // requires.
 
-namespace iclforge::alsa {
+namespace iclforge::inline v1::alsa {
 
 // A digital output found by walking the cards, before it has been probed for
 // passthrough support (that stays in passthrough.cpp - this file only finds

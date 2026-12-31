@@ -11,7 +11,7 @@
 
 #include "iclforge/base/syntax_trace.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // The MSB-first bit reader every bitstream in the tree is read through (A/52 §5.1, TS 103 190-1
 // clause 3.4, ST 2098-2 §5.1: the first bit is the most significant bit of the first byte), the

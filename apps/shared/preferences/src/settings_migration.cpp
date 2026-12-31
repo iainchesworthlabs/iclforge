@@ -8,7 +8,7 @@
 #include <QStringList>
 #include <QVariant>
 
-namespace iclforge::settings_migration {
+namespace iclforge::inline v1::settings_migration {
 
 namespace {
 

@@ -25,7 +25,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace iclforge::meters {
+namespace iclforge::inline v1::meters {
 
 inline constexpr std::int64_t kFastStepUs = 50'000;   // twenty a second
 inline constexpr std::int64_t kSlowStepUs = 100'000;  // ten a second

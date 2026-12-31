@@ -25,7 +25,7 @@
 // added mid-play are all decided here rather than in the transport, because
 // they are questions about a list rather than about playback.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 // What an item is coded in, as far as the player is concerned with it: the output decision names a
 // codec the item cannot be sent as (TrueHD, whose passthrough is not available), and the window

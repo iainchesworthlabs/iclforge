@@ -2,7 +2,7 @@
 
 #include "ac4_stream.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 struct Ac4Stream::Impl {
     Report report;

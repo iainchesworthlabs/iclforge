@@ -25,7 +25,7 @@
 // Internal to libs/ac3/src/encoder/ for the same reason snr_search.hpp is:
 // plumbing between the encoder's own translation units, not library surface.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 class BitReservoir {
    public:

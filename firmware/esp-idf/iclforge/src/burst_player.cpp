@@ -57,7 +57,7 @@
 #include "iclforge/pcm_unpack.hpp"
 #include "iclforge/stream_cuts.hpp"
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 namespace {
 
 namespace ss = iclforge::sendspin;

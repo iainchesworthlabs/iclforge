@@ -92,7 +92,7 @@
 #include "candidates.hpp"
 #include "device_names.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 

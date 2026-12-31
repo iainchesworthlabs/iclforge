@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // By frame_rate_index, 0 to 13, at 48 kHz: Table 83's frame length, Table

@@ -5,7 +5,7 @@
 
 #include "decoder/syntax/reset.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 namespace {
 

@@ -21,7 +21,7 @@
 // readers hand back literals (x11_foreground.hpp says so), and a literal
 // never goes away.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 X11Foreground::X11Foreground(std::unique_ptr<X11WindowReader> reader)
     : reader_(std::move(reader)) {}

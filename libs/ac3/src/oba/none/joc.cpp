@@ -13,7 +13,7 @@
 // comes with it, and the bed is what plays. It is the same output as
 // DecoderConfig::skip_object_reconstruction gives, whatever that is set to.
 
-namespace iclforge::ac3::oba::joc {
+namespace iclforge::inline v1::ac3::oba::joc {
 
 std::optional<FrameParameters> parse_payload(std::span<const std::byte> /*payload*/) {
     return std::nullopt;

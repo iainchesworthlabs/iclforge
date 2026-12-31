@@ -7,7 +7,7 @@
 
 #include "core/tables/sfb_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr std::array<Real, 4> kIdentity = {Real{1}, Real{0}, Real{0}, Real{1}};

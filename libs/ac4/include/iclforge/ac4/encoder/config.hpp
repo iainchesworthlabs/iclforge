@@ -14,7 +14,7 @@
 // and rate modes, the loudness, DRC, downmix and dialogue metadata it sends, the
 // objects, and the substreams and presentations it builds of them.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // The channel element's codec mode (Part 1 clause 4.3.6.1), or the immersive
 // element's (Part 2 clause 6.3.5.1, Table 73).

@@ -12,7 +12,7 @@
 
 #include "iclforge/base/layout.hpp"
 
-namespace iclforge::spatial {
+namespace iclforge::inline v1::spatial {
 
 namespace {
 

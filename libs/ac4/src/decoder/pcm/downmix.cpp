@@ -9,7 +9,7 @@
 
 #include "decoder/pcm/lanes.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr double kMinus3Db = 0.70794578438413791;  // 10^(-3/20), no mix gain sent

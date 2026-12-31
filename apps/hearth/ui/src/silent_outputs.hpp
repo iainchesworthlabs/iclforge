@@ -21,7 +21,7 @@
 // `name` is what the window shows as the output's. The machine's own would be one more thing of
 // the machine in a picture, and is no more true of a run that does not use it.
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 [[nodiscard]] inline std::shared_ptr<TestOutputs> make_silent_outputs(const std::string& name) {
     audio::RenderDeviceInfo device;

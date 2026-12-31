@@ -31,7 +31,7 @@
 // it needs iclforge::ac3, iclforge::ac4, which both applications
 // link.
 
-namespace iclforge::apps::probe_json {
+namespace iclforge::inline v1::apps::probe_json {
 
 // The document's vocabulary: fixed text for transmitted values.
 [[nodiscard]] std::string_view codec_token(ac3::io::StreamKind kind);

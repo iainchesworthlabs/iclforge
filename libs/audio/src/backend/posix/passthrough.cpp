@@ -10,7 +10,7 @@
 // platform/posix/audio_backend.cpp for why there is no backend here, and what
 // to reach for instead.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 PassthroughBackend passthrough_backend() {
     return PassthroughBackend::kNone;

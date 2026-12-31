@@ -26,7 +26,7 @@
 // The Composition Playlist, Packing List and Asset Map of an Interoperable Master Package. The
 // header names the standard behind each one; the comments here cite the clause of each choice.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

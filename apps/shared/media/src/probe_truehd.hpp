@@ -27,7 +27,7 @@
 // Compiled into each application that uses it, like the rest of apps/shared/media/src: it needs
 // iclforge::truehd, which Forge and Hearth link.
 
-namespace iclforge::apps::truehd_probe {
+namespace iclforge::inline v1::apps::truehd_probe {
 
 // The data rate of a stream against what it declares (TH spec §18, as libs/truehd/ERRATA.md entry
 // 99 records): the channel carries one unit at a time, and a unit takes duration = bytes x 8 x

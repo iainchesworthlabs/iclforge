@@ -10,7 +10,7 @@
 // public API this project found. 'forge play' falls back to
 // enumerate_render_devices()'s live probe here - see docs/platforms/windows.md.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::expected<SinkAudioCapabilities, EdidError> read_sink_capabilities(const std::string&) {
     return std::unexpected(EdidError::kNoBackend);

@@ -27,7 +27,7 @@
 
 #include "mdct_avx2.hpp"
 
-namespace iclforge::ac3::internal::avx2 {
+namespace iclforge::inline v1::ac3::internal::avx2 {
 
 // Declared but never callable here - see avx2_tier.cpp. The signature matches
 // src/internal/avx2/avx2_probe.hpp's exactly, so the present/ build and this
@@ -36,7 +36,7 @@ namespace iclforge::ac3::internal::avx2 {
 
 }  // namespace iclforge::ac3::internal::avx2
 
-namespace iclforge::test::avx2 {
+namespace iclforge::inline v1::test::avx2 {
 
 // False in this variant by construction - see the present/ copy for why the
 // test branches on this with a plain `if` rather than an #ifdef.

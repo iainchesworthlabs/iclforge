@@ -23,7 +23,7 @@
 // holds the matrix channels and then the two noise channels, TH spec §2.3), and a channel is a
 // column of them.
 
-namespace iclforge::truehd::kernels {
+namespace iclforge::inline v1::truehd::kernels {
 
 // How far back a filter looks, and so how many entries of history a channel carries in front of the
 // first sample of its block (TH spec §9.3).

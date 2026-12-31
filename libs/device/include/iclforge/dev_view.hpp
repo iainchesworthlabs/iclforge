@@ -28,7 +28,7 @@
 // field for either, and log_tail() hides a console line that names one (the console prints a token
 // when it is asked to, and the log ring keeps what the console printed).
 
-namespace iclforge::devview {
+namespace iclforge::inline v1::devview {
 
 // --- the triple tap ------------------------------------------------------------------------------
 

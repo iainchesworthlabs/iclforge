@@ -10,7 +10,7 @@
 // Constants and the fixed-point upsampler shared by the AudioDataDLC decoder (dlc.cpp) and
 // encoder (dlc_encoder.cpp). SMPTE ST 2098-2:2022 §10.7.9 and Annex B.
 
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 // §10.7.9 Table 30. The sub block count and the 48 kHz sub block size for one IAFrame rate; the
 // 96 kHz size is twice the 48 kHz one.

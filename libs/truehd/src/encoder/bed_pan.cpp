@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 namespace {
 

@@ -12,7 +12,7 @@
 // key groups, the scrambled packets), whose sizes and offsets are also the file's say-so. They are
 // test values and unlock nothing else.
 
-namespace iclforge::fuzz {
+namespace iclforge::inline v1::fuzz {
 
 inline std::shared_ptr<const base::crypto::DecryptionKeys> protected_keys() {
     static const auto keys = [] {

@@ -11,7 +11,7 @@
 
 #include "core/tables/huffman_codes.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 // The largest |alpha_q| written. a = +-1 predicts a source panned to one side,

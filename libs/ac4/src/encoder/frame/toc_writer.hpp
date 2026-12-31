@@ -18,7 +18,7 @@
 // decoder's tests build presentations of other encoders' substreams, and of
 // object audio substreams, with it (libs/ac4/tests/decoder/mux.hpp).
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // One ac4_substream_info_chan() (clause 6.2.1.8) of a group whose substreams
 // are in the stream, at 48 kHz or 44.1 kHz, with no bit rate indicator and a

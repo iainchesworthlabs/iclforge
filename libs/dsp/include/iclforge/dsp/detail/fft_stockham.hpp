@@ -43,7 +43,7 @@
 //   the same way and the same sum of them. A factor of 1 is not skipped: a product with
 //   it can change the sign of a zero, and so a bit of the output.
 
-namespace iclforge::dsp::tiered::fft_kernels {
+namespace iclforge::inline v1::dsp::tiered::fft_kernels {
 
 // One pass's description, as the plan lays it out (dsp/fft.hpp).
 struct Stage {
@@ -251,7 +251,7 @@ template <typename V, bool Inverse, typename W, typename First>
 
 }  // namespace iclforge::dsp::tiered::fft_kernels
 
-namespace iclforge::dsp::fft {
+namespace iclforge::inline v1::dsp::fft {
 
 using tiered::Complex;
 using tiered::fft_kernels::Stage;

@@ -23,7 +23,7 @@
 //
 // Standard library only.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 struct MelodyNote {
     std::int64_t start_ms = 0;

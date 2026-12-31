@@ -13,7 +13,7 @@
 
 // The in-memory transport: two queues and one shared closed flag.
 
-namespace iclforge::sendspin::transport {
+namespace iclforge::inline v1::sendspin::transport {
 
 namespace {
 

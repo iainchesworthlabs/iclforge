@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 namespace {
 
 // A key sits in freed heap after use unless scrubbed. std::fill on a soon-to-be

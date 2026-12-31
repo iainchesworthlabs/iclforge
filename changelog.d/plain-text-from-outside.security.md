@@ -1,1 +1,0 @@
-**Hearth, Forge and Crucible show all names, titles and messages from outside as plain text.** Such text can come from a stream, a file, an audio device or a network device. `forge probe` prints the control characters in it as codes.

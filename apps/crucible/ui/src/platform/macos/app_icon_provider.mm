@@ -106,7 +106,7 @@
 // call that outlives this wait writes into memory nobody reads any more. The
 // frame thread never touches any of it.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 namespace {
 

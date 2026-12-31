@@ -5,7 +5,7 @@
 #include <string_view>
 
 namespace esphome {
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 constexpr bool equals_ignoring_case(std::string_view a, std::string_view b) {
   const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };

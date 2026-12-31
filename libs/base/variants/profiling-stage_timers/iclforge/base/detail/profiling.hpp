@@ -30,7 +30,7 @@
 // subtract them. Cost when not selected: none, since tracy_disabled/ is then
 // the directory on the path and every macro below expands to nothing there.
 
-namespace iclforge::internal::profiling {
+namespace iclforge::inline v1::internal::profiling {
 
 // Supplied by the application. `name` is the string literal the zone was
 // declared with, so its address identifies the zone as well as its text;

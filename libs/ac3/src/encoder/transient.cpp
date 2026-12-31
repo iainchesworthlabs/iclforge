@@ -9,7 +9,7 @@
 #include "iclforge/ac3/export.hpp"
 #include <span>
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 namespace {
 

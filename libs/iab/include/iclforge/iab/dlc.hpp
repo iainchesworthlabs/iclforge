@@ -20,7 +20,7 @@
 // (B.9, B.10). All arithmetic is the integer arithmetic Annex B specifies, so the output is bit
 // exact.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 // One decoded AudioDataDLC element.
 struct DlcAudio {

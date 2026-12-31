@@ -17,7 +17,7 @@
 // by tools/hearth/ota.py and the device page without either guessing at it.
 // Every key is always present; a part that does not apply is null.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // One application slot.
 struct FirmwareSlot {

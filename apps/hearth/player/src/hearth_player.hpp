@@ -19,7 +19,7 @@
 // speakers' layout and play it. What is here is the program's: its options, its name and where it
 // keeps its identity.
 
-namespace iclforge::hearth::player {
+namespace iclforge::inline v1::hearth::player {
 
 using sink::CodeMethod;
 using sink::DeviceEntry;

@@ -30,7 +30,7 @@
 // Every free function here is `inline`: this header is included by more
 // than one .cpp in the same target, so ODR requires it.
 
-namespace iclforge::containers::mp4::detail {
+namespace iclforge::inline v1::containers::mp4::detail {
 
 // The box primitives are the containers' (isobmff_writer.hpp).
 using containers::detail::Bytes;

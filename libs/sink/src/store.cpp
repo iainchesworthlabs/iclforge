@@ -21,7 +21,7 @@
 #include "iclforge/sendspin/noise.hpp"
 #include "iclforge/sink/private_file.hpp"
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

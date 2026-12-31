@@ -24,7 +24,7 @@
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/session_driver.hpp"
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

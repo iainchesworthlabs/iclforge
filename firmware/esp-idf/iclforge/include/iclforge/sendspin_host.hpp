@@ -41,7 +41,7 @@
 // methods below that say they are safe from any task queue their work onto the
 // server's task.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class SendspinEvents {
    public:

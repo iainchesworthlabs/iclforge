@@ -21,7 +21,7 @@
 // keep the init texts exactly as they went over the wire: the prologue is those
 // bytes, never a re-encoding.
 
-namespace iclforge::sendspin::handshake {
+namespace iclforge::inline v1::sendspin::handshake {
 
 inline constexpr std::int64_t kCoreVersion = 1;
 

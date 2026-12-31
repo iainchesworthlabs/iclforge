@@ -24,7 +24,7 @@
 // No Qt and no platform header: the engine's thread writes here, and iclforge-hearth-tests
 // holds the rule on every CI leg.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 // Recent one-line notes: what changed and what refused, never anything per
 // block or per unit. Written from the engine thread and the window's, so

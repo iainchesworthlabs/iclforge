@@ -28,7 +28,7 @@
 // after) keep psd below the masking curve in every bin under the full §7.2
 // integer model as well. Either way, no mantissa data exists to write.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 struct SilentFrameConfig {
     SampleRate sample_rate = SampleRate::k48000;

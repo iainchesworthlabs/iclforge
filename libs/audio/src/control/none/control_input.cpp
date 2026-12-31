@@ -2,7 +2,7 @@
 
 // No MIDI or game-controller layer: a system that src/control/ has no directory for.
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 struct MidiDevice::Impl {};
 struct GamepadDevice::Impl {};

@@ -34,7 +34,7 @@
 // into forge and iclforge-app-media-tests, as stream_playback.cpp beside it is
 // (see recording_sink.hpp for why apps/shared/media/src has no library target).
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // The programme associated= names, and what the stream says it is.
 struct AssociatedChoice {

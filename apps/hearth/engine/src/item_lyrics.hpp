@@ -14,7 +14,7 @@
 // lyrics file beside the item (lyrics::find_lyrics_file) goes before these, because it is what a
 // person put there, and what the timing window writes.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 // The lyrics of the first text track in `path` that has some, or nothing: for a file of another
 // kind, a file without such a track, and one whose text cannot be read. `stop`, when set by another

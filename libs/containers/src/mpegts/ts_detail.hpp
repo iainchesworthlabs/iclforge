@@ -18,7 +18,7 @@
 // writer's, and the round-trip test would be the only thing that noticed -
 // and only for the cases it happens to cover.
 
-namespace iclforge::containers::mpegts::detail {
+namespace iclforge::inline v1::containers::mpegts::detail {
 
 inline constexpr std::size_t kTsPacketSize = 188;
 inline constexpr std::uint8_t kSyncByte = 0x47;

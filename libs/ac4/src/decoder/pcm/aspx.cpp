@@ -11,7 +11,7 @@
 #include "tiered/tables/qmf_tables_fixed.hpp"
 #include "tiered/tables/qmf_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 namespace {
 
 constexpr std::size_t kSubbands = 64;

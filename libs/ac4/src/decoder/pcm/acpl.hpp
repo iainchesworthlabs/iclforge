@@ -41,7 +41,7 @@
 // interpolation. libs/ac4/ERRATA.md records the readings taken, under
 // "A-CPL".
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // The scalar Pseudocode 109 runs at in this stage: float at the float tier, where the chip's FPU is
 // single precision and a double operation is a call into software (the interpolations were a fifth

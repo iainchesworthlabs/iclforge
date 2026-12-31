@@ -24,7 +24,7 @@
 // is: plumbing between the two encoder translation units, not library surface.
 // libs/ac3/tests/encoder/test_exp_strategy.cpp includes it directly.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 // §8.2.8: "when the variation exceeds a threshold, new exponents will be
 // sent".

@@ -29,7 +29,7 @@
 // date earlier than the bytes came, so a clock sample it dates can only look
 // slower than it was, which the clock's filter is built to leave out.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class ArrivalLog {
    public:

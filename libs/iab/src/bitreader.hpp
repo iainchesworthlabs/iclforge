@@ -30,7 +30,7 @@
 // bytes, so sibling elements inside a SubElementCount loop come out byte-aligned to each
 // other without this reader ever needing to track a position relative to anything but its
 // own current element.
-namespace iclforge::iab::detail {
+namespace iclforge::inline v1::iab::detail {
 
 class BitReader {
 public:

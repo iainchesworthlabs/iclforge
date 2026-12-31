@@ -21,7 +21,7 @@
 // HID), android/ (what the app passes on, iclforge/audio/android_controls.hpp) or none/ (any system
 // not named here), which finds nothing and opens nothing.
 
-namespace iclforge::audio::control {
+namespace iclforge::inline v1::audio::control {
 
 // The devices present now, in an order that holds while nothing is plugged in or removed.
 [[nodiscard]] std::vector<ControlInput> midi_devices();

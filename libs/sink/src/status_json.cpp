@@ -5,7 +5,7 @@
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sink/lyric_frame.hpp"
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 namespace {
 

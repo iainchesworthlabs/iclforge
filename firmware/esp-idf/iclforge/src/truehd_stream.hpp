@@ -26,7 +26,7 @@
 // objects, and a stream's presentation is the highest one the chunks hold (a server cuts the
 // substreams of a lower one for a board that states fewer channels).
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class TruehdStream {
    public:

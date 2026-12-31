@@ -323,7 +323,7 @@ elseif(UNIX)
         # forge package and ignores Debian's own libFOO/libFOO-dev naming
         # convention for the library halves.
         set(CPACK_DEBIAN_RUNTIME_PACKAGE_NAME "iclforge")
-        set(CPACK_DEBIAN_LIBRUNTIME_PACKAGE_NAME "libiclforge0")
+        set(CPACK_DEBIAN_LIBRUNTIME_PACKAGE_NAME "libiclforge1")
         set(CPACK_DEBIAN_LIBRARY_PACKAGE_NAME "libiclforge-dev")
         # Crucible (Crucible cross-platform promotion): its own package, since it is its
         # own download everywhere else. shlibdeps resolves libpipewire-0.3 and
@@ -364,16 +364,16 @@ a PipeWire node Crucible creates while it runs.")
         # matching runtime .so to actually link and load - and since this
         # project makes no ABI-compatibility promise pre-1.0 (see
         # libs/ac3/CMakeLists.txt's SOVERSION comment), the pin has to be
-        # exact, not a >= floor. libiclforge0 itself declares no such
+        # exact, not a >= floor. libiclforge1 itself declares no such
         # dependency the other way: it is a plain .so with no headers or
         # symlink of its own, valid to have installed alone.
         # PROJECT_VERSION, not CPACK_PACKAGE_VERSION: the latter is only
         # computed by include(CPack) itself, further down this file - read
         # here, before that point, it is still unset and silently renders
-        # this Depends line as "libiclforge0 (= )" with no version at all
+        # this Depends line as "libiclforge1 (= )" with no version at all
         # (confirmed empirically against a real dpkg-deb -I). See
         # CPACK_SYSTEM_NAME's identical trap, documented below.
-        set(CPACK_DEBIAN_LIBRARY_PACKAGE_DEPENDS "libiclforge0 (= ${PROJECT_VERSION})")
+        set(CPACK_DEBIAN_LIBRARY_PACKAGE_DEPENDS "libiclforge1 (= ${PROJECT_VERSION})")
 
         # hearth, the desktop reference player (Hearth phase A7): its own
         # package, since like Crucible it is its own download
@@ -500,9 +500,9 @@ It runs in a terminal and has no window.")
         set(CPACK_RPM_CRUCIBLE_PACKAGE_NAME "iclforge-crucible")
         set(CPACK_RPM_CRUCIBLE_FILE_NAME RPM-DEFAULT)
         set(CPACK_RPM_CRUCIBLE_PACKAGE_REQUIRES "pipewire, wireplumber")
-        set(CPACK_RPM_LIBRUNTIME_PACKAGE_NAME "libiclforge0")
+        set(CPACK_RPM_LIBRUNTIME_PACKAGE_NAME "libiclforge1")
         set(CPACK_RPM_LIBRARY_PACKAGE_NAME "iclforge-devel")
-        set(CPACK_RPM_LIBRARY_PACKAGE_REQUIRES "libiclforge0 = %{version}-%{release}")
+        set(CPACK_RPM_LIBRARY_PACKAGE_REQUIRES "libiclforge1 = %{version}-%{release}")
 
         # hearth's RPM, the DEB block's own reasoning above - no per-QML-
         # module Requires here, the same asymmetry CPACK_RPM_PACKAGE_AUTOREQPROV's
@@ -540,7 +540,7 @@ endif()
 # (cmake/CPackProjectConfig.cmake overrides the grouping back to IGNORE for
 # just those two generators) - that split is the entire point of shipping
 # them as .deb/.rpm at all: apt/dnf can then pull in "the .so a linked binary
-# needs" via libiclforge0 without the headers/static archives libiclforge-dev
+# needs" via libiclforge1 without the headers/static archives libiclforge-dev
 # carries, the same libFOO/libFOO-dev shape every other Linux C library uses.
 #
 # CPACK_ARCHIVE_COMPONENT_INSTALL is specifically the Archive generator

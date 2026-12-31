@@ -25,7 +25,7 @@
 // in either format - as PassthroughSink::position() counts them, so the
 // player's timeline is the same arithmetic whichever sink it is feeding.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 class BitstreamSink {
 public:

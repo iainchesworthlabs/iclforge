@@ -5,7 +5,7 @@
 
 // See media_inspector.hpp.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 MediaInspector::MediaInspector(ItemLoader loader, std::size_t cache_size)
     : loader_(std::move(loader)), cache_size_(std::max<std::size_t>(cache_size, 1)) {

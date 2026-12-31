@@ -28,7 +28,7 @@
 //
 // `forge probe`'s per-block dump is built on this; see ac3/io/probe.hpp.
 
-namespace iclforge::ac3 {
+namespace iclforge::inline v1::ac3 {
 
 // Stream slots in a syntax trace, matching the numbering both decoders
 // already use internally: the full-bandwidth channels first (0 ..

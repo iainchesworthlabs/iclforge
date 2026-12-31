@@ -11,7 +11,7 @@ process taps mute the applications that Crucible captures.
 Download `iclforge-crucible-<version>-win64.zip`, or `iclforge-crucible-<version>-win-arm64.zip` for a
 computer with an Arm processor, from the
 [releases page](https://github.com/iainchesworthlabs/iclforge/releases). Release `v0.11.0-beta.1` is the
-first one with the `win64` file. The first release after `v0.15.0-beta.1` has the `win-arm64` file. There is
+first one with the `win64` file. Releases since `v1.0.0-rc.1` have the `win-arm64` file. There is
 no test of that file on a computer with sound. Each file contains:
 
 - the window (`crucible.exe`) and the console runner

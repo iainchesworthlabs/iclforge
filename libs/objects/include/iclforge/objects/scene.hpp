@@ -41,7 +41,7 @@
 //     controller source is meant to land on that seam without the scene type
 //     itself changing shape.
 
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 // How the segment that STARTS at an automation point reaches the next one.
 // Stated per point rather than per object, so one object can hold a position,

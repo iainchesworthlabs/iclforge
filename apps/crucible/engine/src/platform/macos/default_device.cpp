@@ -93,7 +93,7 @@
 // Settings would be sending them to change something this application has just
 // said it does not need changed.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 namespace {
 

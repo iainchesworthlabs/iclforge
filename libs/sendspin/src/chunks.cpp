@@ -8,7 +8,7 @@
 
 #include "iclforge/sendspin/frames.hpp"
 
-namespace iclforge::sendspin {
+namespace iclforge::inline v1::sendspin {
 
 namespace {
 

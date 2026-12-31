@@ -20,7 +20,7 @@
 // meets something it cannot tokenize stops and returns what it found so far. Keys are the
 // element's ID attribute with ASCII letters upper-cased, which is how libadm prints an ID, so a
 // file that spells a hexadecimal digit in lower case still finds its block.
-namespace iclforge::adm::detail {
+namespace iclforge::inline v1::adm::detail {
 
 using ZonesByBlockId = std::unordered_map<std::string, std::vector<ExclusionZone>>;
 

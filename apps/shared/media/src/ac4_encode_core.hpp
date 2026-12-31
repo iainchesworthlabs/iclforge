@@ -21,7 +21,7 @@
 // as the rest of apps/shared/media/src is (recording_sink.hpp says why there is no
 // library target).
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // The encoder's input channels, in iclforge::ac4::Decoder's order, for a WAV file of
 // `count` channels, the 7.X element's additional pair, which seven or eight

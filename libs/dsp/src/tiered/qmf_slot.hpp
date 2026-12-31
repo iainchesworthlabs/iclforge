@@ -11,7 +11,7 @@
 // of TS 103 420 (libs/dsp/src/qmf.cpp), the one engine for
 // both. The fixed-point tier's slot is dsp/qmf_fixed.hpp's, QWIN's alone.
 
-namespace iclforge::dsp::tiered::qmf {
+namespace iclforge::inline v1::dsp::tiered::qmf {
 
 // Pseudocode 65 for the 64 samples at `pcm`, in time order: they become the newest block of
 // `filt` (ten blocks of 64, the newest at `head`, which moves), and their slot's 64 subband

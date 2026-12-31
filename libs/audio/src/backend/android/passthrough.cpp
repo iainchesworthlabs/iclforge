@@ -114,7 +114,7 @@
 #include "android_support.hpp"
 #include "passthrough_bridge.hpp"
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 namespace {
 
@@ -753,7 +753,7 @@ std::expected<void, PassthroughError> PassthroughSink::start(const std::string& 
 // passthrough_bridge.hpp has the contract. These are the app's to call, from its own JNI_OnLoad
 // and its own native method, so that no symbol here is named for a Java package.
 
-namespace iclforge::audio::android {
+namespace iclforge::inline v1::audio::android {
 
 void set_java_vm(JavaVM* vm) {
     g_vm = vm;

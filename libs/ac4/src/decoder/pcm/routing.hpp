@@ -59,7 +59,7 @@
 // two_channel_data() with its own stereo processing, and there is no step
 // between the pairs.
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 // Object audio's layouts, numbered past the channel modes, for the elements
 // that code object audio substreams (ETSI TS 103 190-2 V1.3.1 clause 6.2.3):

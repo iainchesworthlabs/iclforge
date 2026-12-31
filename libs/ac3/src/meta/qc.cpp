@@ -4,7 +4,7 @@
 #include <optional>
 #include <string_view>
 
-namespace iclforge::ac3::meta {
+namespace iclforge::inline v1::ac3::meta {
 
 bool parse_qc_preset(std::string_view name, QcPresetId& out) {
     if (name == "ebu-r128-s2") {

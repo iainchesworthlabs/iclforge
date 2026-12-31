@@ -16,7 +16,7 @@
 // console's writes under its own lock. libs/device/tests/test_log_ring.cpp runs it on a
 // laptop.
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 class LogRing {
    public:

@@ -32,7 +32,7 @@
 //      have established it is safe to act on if it is set.
 // ---------------------------------------------------------------------------
 
-namespace iclforge::internal::cpu {
+namespace iclforge::inline v1::internal::cpu {
 
 [[nodiscard]] inline bool cpuid_reports_avx2() noexcept {
     std::array<int, 4> leaf{};

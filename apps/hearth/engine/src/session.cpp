@@ -21,7 +21,7 @@
 
 // See session.hpp.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 namespace {
 

@@ -322,7 +322,7 @@ def main():
         "#include <array>",
         "#include <cstdint>",
         "",
-        "namespace iclforge::golden {",
+        "namespace iclforge::inline v1::golden {",
         "",
         "struct BitAllocCase {",
         "    const char* name;",

@@ -37,7 +37,7 @@
 // command is not 9 is a packet of another subcode channel and is skipped, and an instruction that is
 // not listed is skipped, so a file that has a few of those is still a picture.
 
-namespace iclforge::lyrics {
+namespace iclforge::inline v1::lyrics {
 
 inline constexpr int kCdgWidth = 300;
 inline constexpr int kCdgHeight = 216;

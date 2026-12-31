@@ -35,7 +35,7 @@
 // padding its end-of-stream marker counts (TH spec section 16.5), and that marker is in the
 // segments, so it is read by decoding the last restart interval once, when the index is made.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // A unit a decoder can start at: its number counted from the first unit, and where it begins.
 struct TruehdRestart {

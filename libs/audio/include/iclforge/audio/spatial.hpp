@@ -35,7 +35,7 @@
 // identity vocabulary throughout; the Windows backend privately maps
 // SPEAKER_FRONT_LEFT etc. to AudioObjectType_FrontLeft etc.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 enum class SpatialError : std::uint8_t {
     kNoBackend,        // built without a platform spatial backend

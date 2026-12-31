@@ -47,7 +47,7 @@
 // Several sinks run side by side in one process or several, with distinct names, ports and state
 // directories.
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 enum class CodeMethod : std::uint8_t {
     kNone,

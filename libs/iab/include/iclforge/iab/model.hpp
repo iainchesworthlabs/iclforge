@@ -27,7 +27,7 @@
 // rather than decoded - see that struct's own comment. AudioDataPCM (§9.7/§10.8) is this
 // phase's actual audio-essence target and is fully decoded.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 // §5.3 Table 1: an 8-bit code naming the Target Environment an element is Activated for. Kept
 // as a raw code rather than a closed enum: per §10.3.3/§10.4.1/§10.5.2, "UseCase codes other

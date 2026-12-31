@@ -6,7 +6,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace iclforge::sink {
+namespace iclforge::inline v1::sink {
 
 // A new file takes the access list of its directory, and a user's data directory lets in that user,
 // the system and the administrators only.

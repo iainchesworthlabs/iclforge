@@ -40,7 +40,7 @@
 // §7.2.2.1.1 defines as an all-zero bit allocation, so no mantissa data
 // exists and the frame is pure syntax.
 
-namespace iclforge::ac3::eac3 {
+namespace iclforge::inline v1::ac3::eac3 {
 
 // Table 5.18's last frmsizecod: 38 codes, 0 to 37, for each of the three rates.
 inline constexpr int kMaxAc3FrameSizeCode = 37;

@@ -19,7 +19,7 @@
 // transcribes. See bitreader.hpp's own header comment for why every element's payload can be
 // parsed from bit position 0 of its own freshly-scoped BitReader.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

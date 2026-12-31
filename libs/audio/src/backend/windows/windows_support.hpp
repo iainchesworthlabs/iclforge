@@ -29,7 +29,7 @@
 // render loop does not check for device loss at all today - see
 // stream_gone()'s own comment for the shape that would need.
 
-namespace iclforge::windows_audio {
+namespace iclforge::inline v1::windows_audio {
 
 // COM lifetime for one thread. WASAPI is apartment-sensitive, so every thread
 // that touches an interface initialises and uninitialises its own.

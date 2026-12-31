@@ -23,7 +23,7 @@
 #include <string>
 
 namespace esphome {
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // AC-3 and E-AC-3 over HTTP, for the speaker_source media player.
 //

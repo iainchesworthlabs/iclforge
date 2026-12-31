@@ -19,7 +19,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 // Owns the key bytes and zeroizes them on destruction, so a supplied key does
 // not linger in freed heap after signing finishes. Copyable/movable; every

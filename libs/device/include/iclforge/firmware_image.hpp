@@ -33,7 +33,7 @@
 // wrong image is refused before anything is erased, with a reply that says
 // which check it failed rather than a bare "image invalid".
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // esp_image_header_t, 24 bytes; esp_image_segment_header_t, 8; and
 // esp_app_desc_t, 256, which the build places at the start of the image's

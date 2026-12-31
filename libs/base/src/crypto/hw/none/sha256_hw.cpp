@@ -8,7 +8,7 @@
 // hw/ do not cover, or ICLFORGE_SIMD=generic. Nothing is reported as supported, so the portable
 // code runs; compress() is only here so the symbol exists, and computes the same result.
 
-namespace iclforge::internal::crypto::hw {
+namespace iclforge::inline v1::internal::crypto::hw {
 
 bool cpu_reports_sha256() noexcept {
     return false;

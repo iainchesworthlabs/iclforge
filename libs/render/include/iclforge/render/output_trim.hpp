@@ -41,7 +41,7 @@
 // Standard library only; the delay lines are the caller's storage (TrimDelay::storage_floats()), in PSRAM on a
 // board that has some. Tested on the host in libs/render/tests/test_output_trim.cpp.
 
-namespace iclforge::render {
+namespace iclforge::inline v1::render {
 
 class OutputTrim {
    public:

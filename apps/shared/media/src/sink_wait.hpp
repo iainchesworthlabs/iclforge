@@ -22,7 +22,7 @@
 // helpers against a sink that stops on cue: no command reaches its wait
 // without a render device, and no device can be pulled on a CI runner.
 
-namespace iclforge::apps {
+namespace iclforge::inline v1::apps {
 
 // Offers `payload` to sink.submit() until the sink takes it, sleeping `pause`
 // between offers. False, having queued nothing, once the sink is not running.

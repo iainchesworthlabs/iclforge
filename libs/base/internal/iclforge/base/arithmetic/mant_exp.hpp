@@ -27,7 +27,7 @@
 // It is not a general software float: no infinities, no NaN, no subnormals and no rounding
 // modes. A zero divisor gives the largest value of the dividend's sign.
 
-namespace iclforge::internal {
+namespace iclforge::inline v1::internal {
 
 struct MantExp {
     static constexpr int kMantissaBits = 30;

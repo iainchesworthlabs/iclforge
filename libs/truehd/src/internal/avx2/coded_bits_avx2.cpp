@@ -8,7 +8,7 @@
 // See coded_bits_avx2.hpp. Eight residuals a step in 32-bit lanes; the tail of fewer than eight is
 // the scalar body's own arithmetic in 64 bits.
 
-namespace iclforge::truehd::internal::avx2 {
+namespace iclforge::inline v1::truehd::internal::avx2 {
 
 namespace {
 

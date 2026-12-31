@@ -10,7 +10,7 @@
 // sample a channel for each bit given up, and the 7.1 bed of substreams 0 to 2 is untouched. Off
 // unless RateMode::kShape asks for it (ERRATA.md entry 71).
 
-namespace iclforge::truehd::detail {
+namespace iclforge::inline v1::truehd::detail {
 
 // The number of low bits every sample of `planes` leaves clear: 24 for silence, which has nothing
 // to give up.

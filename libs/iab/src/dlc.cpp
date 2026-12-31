@@ -15,7 +15,7 @@
 // implemented as 32-bit integers" is kept literally; the signed sums are accumulated in unsigned
 // types so that a corrupt stream wraps instead of hitting signed overflow.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace detail {
 

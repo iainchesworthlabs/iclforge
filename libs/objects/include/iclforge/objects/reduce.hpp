@@ -34,7 +34,7 @@
 // Audio is neither lost nor added: the output objects, each at its gain, sum to the sum of the
 // sources, each at its own. What is lost is separation: sources that share an object share its
 // position, extent and flags, and `mean_displacement` says how far they moved for it.
-namespace iclforge::objects::oba {
+namespace iclforge::inline v1::objects::oba {
 
 struct ReduceOptions {
     std::size_t max_objects = 15;

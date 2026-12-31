@@ -24,7 +24,7 @@
 //
 // `clock` is the steady clock's nanoseconds, and is the only thing a test replaces.
 
-namespace iclforge::hearth {
+namespace iclforge::inline v1::hearth {
 
 [[nodiscard]] std::unique_ptr<PcmSink> make_silent_sink(
     std::string device_name, std::function<std::int64_t()> clock = {});

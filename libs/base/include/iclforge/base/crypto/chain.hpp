@@ -33,7 +33,7 @@
 #include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 // The longest chain read from a signature, taken from an operator's files or validated: a root, a
 // few intermediates and the signer. Beyond it a chain is refused before any signature in it is

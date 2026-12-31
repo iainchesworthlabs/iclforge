@@ -74,7 +74,7 @@
 #include "settings_model.hpp"
 #include "transport.hpp"
 
-namespace iclforge::hearth::ui {
+namespace iclforge::inline v1::hearth::ui {
 
 namespace {
 

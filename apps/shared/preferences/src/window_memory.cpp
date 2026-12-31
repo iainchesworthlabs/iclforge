@@ -4,7 +4,7 @@
 #include <QScreen>
 #include <QSettings>
 
-namespace iclforge::window_memory {
+namespace iclforge::inline v1::window_memory {
 
 namespace {
 

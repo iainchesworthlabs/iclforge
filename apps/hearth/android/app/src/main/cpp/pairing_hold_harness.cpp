@@ -29,7 +29,7 @@
 #include "iclforge/sink/sink.hpp"
 #include "native_sink.hpp"
 
-namespace iclforge::hearth_android::harness {
+namespace iclforge::inline v1::hearth_android::harness {
 
 namespace {
 

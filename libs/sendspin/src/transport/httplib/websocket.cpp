@@ -31,7 +31,7 @@
 // The WebSocket transport over cpp-httplib 0.56. The macros that configure cpp-httplib come
 // from libs/sendspin/CMakeLists.txt.
 
-namespace iclforge::sendspin::transport::websocket {
+namespace iclforge::inline v1::sendspin::transport::websocket {
 
 namespace {
 

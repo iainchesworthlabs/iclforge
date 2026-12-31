@@ -109,7 +109,7 @@
 
 extern char** environ;
 
-namespace iclforge::fuzzdiff {
+namespace iclforge::inline v1::fuzzdiff {
 
 // Below this, two decoders' agreement on the SAME bitstream has stopped
 // looking like "two spec-correct implementations reconstructing a

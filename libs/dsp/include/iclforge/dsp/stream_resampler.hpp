@@ -25,7 +25,7 @@
 //
 // Each channel is converted alone; none influences another.
 
-namespace iclforge::dsp {
+namespace iclforge::inline v1::dsp {
 
 class ICLFORGE_DSP_EXPORT StreamResampler {
 public:

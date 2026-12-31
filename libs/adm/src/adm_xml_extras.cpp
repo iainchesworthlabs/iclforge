@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::adm::detail {
+namespace iclforge::inline v1::adm::detail {
 
 namespace {
 

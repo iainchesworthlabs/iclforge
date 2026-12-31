@@ -12,7 +12,7 @@
 // The constants, the sample rates and the channel vocabulary of a TrueHD / MLP stream. "TH spec" is
 // the owner's Dolby TrueHD (MLP) Reference Specification, v3.5.
 
-namespace iclforge::truehd {
+namespace iclforge::inline v1::truehd {
 
 // TH spec §4.2: 0xF8726FBA is TrueHD (Blu-ray, HD DVD), 0xF8726FBB is MLP (DVD-Audio).
 enum class StreamKind : std::uint8_t { kTrueHd, kMlp };

@@ -9,7 +9,7 @@
 // transform is a multiple of pi / 256; dsp/qmf_constants.hpp builds them all from
 // this table by integer angle arithmetic, at compile time.
 
-namespace iclforge::dsp::tiered::tables {
+namespace iclforge::inline v1::dsp::tiered::tables {
 
 inline constexpr std::array<double, 129> kCosQuadrant = {
     1.0, 0.9999247018391445, 0.9996988186962042, 0.9993223845883495, 0.9987954562051724,

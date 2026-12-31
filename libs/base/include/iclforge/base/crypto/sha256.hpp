@@ -14,7 +14,7 @@
 
 #include "iclforge/base/export.hpp"
 
-namespace iclforge::base::crypto {
+namespace iclforge::inline v1::base::crypto {
 
 // Incremental so HMAC can feed it ipad/opad and the message in separate
 // updates without first concatenating them into one buffer.

@@ -50,7 +50,7 @@
 // is the reason this file is worth reading; there is nothing else to it.
 // docs/crucible/design/promotion.md carries the measurements and the report.
 
-namespace iclforge::crucible::ui {
+namespace iclforge::inline v1::crucible::ui {
 
 bool tray_is_published() { return QSystemTrayIcon::isSystemTrayAvailable(); }
 

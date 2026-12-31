@@ -24,7 +24,7 @@
 // reporting "nothing is full-screen", which is a different claim and a wrong
 // one.
 
-namespace iclforge::crucible {
+namespace iclforge::inline v1::crucible {
 
 struct ForegroundSupport {
     bool available = false;

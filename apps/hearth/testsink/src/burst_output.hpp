@@ -21,7 +21,7 @@
 // The decode is libs/sink's (iclforge::sink::DecodingBurstOutput, which says how and what it is
 // held to); what is here is where its samples go.
 
-namespace iclforge::hearth::testsink {
+namespace iclforge::inline v1::hearth::testsink {
 
 // The test sink's PcmSink: a float WAV file and a play-time log per stream, named
 // `<prefix>-<stream number>.wav` and `.times.csv`. With no directory it takes nothing and keeps

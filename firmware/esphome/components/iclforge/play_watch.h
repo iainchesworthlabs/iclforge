@@ -6,7 +6,7 @@
 #include <cstdint>
 
 namespace esphome {
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // Whether the decode keeps up with the sound it makes.
 //

@@ -22,7 +22,7 @@
 // convention every other parse_* helper in that file follows). Confirmed against the oracle's
 // real byte layout, never consulted for its code, per CONTRIBUTING.md's clean-room rule.
 
-namespace iclforge::iab {
+namespace iclforge::inline v1::iab {
 
 namespace {
 

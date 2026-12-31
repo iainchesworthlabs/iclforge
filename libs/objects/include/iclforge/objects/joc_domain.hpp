@@ -6,7 +6,7 @@
 
 #include "iclforge/objects/aliases.hpp"
 
-namespace iclforge::objects::oba::joc {
+namespace iclforge::inline v1::objects::oba::joc {
 
 // Which domain reconstruct() applies the matrix in.
 enum class Domain : std::uint8_t {

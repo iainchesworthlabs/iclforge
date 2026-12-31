@@ -5,7 +5,7 @@
 // See the double variant under src/internal/scalar/float64/ for what this seam
 // is and why it is separate from ac3/internal/profile.hpp.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 // float. The targets the minimum-footprint profile serves have
 // single-precision hardware at best - the ESP32-S3's LX7 FPU is

@@ -20,7 +20,7 @@
 // requirement for a facility only the trace has any use for. See
 // CONTRIBUTING.md's ABI-gate note and tools/ci/abi-allowlist/.
 
-namespace iclforge::ac3::internal {
+namespace iclforge::inline v1::ac3::internal {
 
 // Same contract as iclforge::ac3::compute_bit_allocation, plus `mask` - always written
 // in full, on every path that function itself takes (including its two

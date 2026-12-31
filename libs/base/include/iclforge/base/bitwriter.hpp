@@ -11,7 +11,7 @@
 
 #include "iclforge/base/syntax_trace.hpp"
 
-namespace iclforge::base::detail {
+namespace iclforge::inline v1::base::detail {
 
 // variable_bits(n_bits)'s groups for a value (BitReader::variable_bits). A decoder reads a group,
 // and while the continuation bit that follows is set, shifts the value left by n_bits and adds
@@ -39,7 +39,7 @@ struct VariableBits {
 
 }  // namespace iclforge::base::detail
 
-namespace iclforge {
+namespace iclforge::inline v1 {
 
 // The number of bits variable_bits(n_bits) takes for `value`.
 [[nodiscard]] inline unsigned variable_bits_width(unsigned n_bits, std::uint64_t value) noexcept {

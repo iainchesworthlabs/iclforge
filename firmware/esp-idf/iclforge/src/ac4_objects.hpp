@@ -24,7 +24,7 @@
 // object and an LFE go to their speaker; an update takes effect at its sample and the gains move
 // to it in a straight line over its ramp.
 
-namespace iclforge::ac4bridge {
+namespace iclforge::inline v1::ac4bridge {
 
 // How many of a block's objects count against a limit: all but the LFEs, which cost no placement.
 [[nodiscard]] inline std::size_t placed_objects(const iclforge::ac4::PcmBlock& block) {

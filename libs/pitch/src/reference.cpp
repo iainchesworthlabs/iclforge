@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace iclforge::pitch {
+namespace iclforge::inline v1::pitch {
 
 std::size_t Contour::voiced_frames() const {
     return static_cast<std::size_t>(

@@ -7,7 +7,7 @@
 #include "decoder/huffman.hpp"
 #include "core/tables/huffman_tables.hpp"
 
-namespace iclforge::ac4::detail {
+namespace iclforge::inline v1::ac4::detail {
 
 namespace {
 

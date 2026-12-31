@@ -6,7 +6,7 @@
 // get told no instead of getting nothing. See platform/posix/passthrough.cpp
 // for the same convention.
 
-namespace iclforge::audio {
+namespace iclforge::inline v1::audio {
 
 std::string_view describe(MonitorError error) {
     switch (error) {

@@ -15,7 +15,7 @@
 // decodes: its members, and the loudness, DRC, dialogue enhancement and downmix
 // metadata the stream sends for it.
 
-namespace iclforge::ac4 {
+namespace iclforge::inline v1::ac4 {
 
 // --- What the decoder reports of a stream ---------------------------------------
 //
