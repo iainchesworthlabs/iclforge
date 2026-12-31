@@ -422,10 +422,11 @@ constexpr std::array<Command, 50> kCommands{{
      Needs::kNothing,
      [](const Args& x) { return run_truehd_encode(x.str(1), x.str(2), x.meta); }},
     {"truehd-atmos", 3,
-     "<objects.wav|master.adm.wav> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts> [paths.txt]",
+     "<objects.wav|master.adm.wav|master.iab|master.mxf> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts> [paths.txt]",
      "Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 "
-     "bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON). An "
-     "ADM master gives its LFE first, then its beds and objects, on their own paths. If there are "
+     "bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64) or IAB master (a bare .iab file "
+     "or an MXF Track File). The masters need -DICLFORGE_BUILD_ADM=ON. A "
+     "master gives its LFE first, then its beds and objects, on their own paths. If there are "
      "more than fit, the command mixes the nearest ones together. The two "
      "higher rates are provisional: there is no record that a Dolby tool read the object metadata "
      "there. At all three rates, the bed is 7.1 and the metadata frame is 1536 samples. The "
