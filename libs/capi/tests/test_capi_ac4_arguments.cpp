@@ -1056,8 +1056,12 @@ TEST_CASE("the AC-4 configurations refuse a reserved field that is not 0", "[cap
     iclforge_ac4_encoder_config_init(&config);
     REQUIRE(std::string_view(iclforge_ac4_encoder_refusal_reason(&config)).empty());
     iclforge_ac4_encoder_t* encoder = nullptr;
-    SECTION("the encoder") { config.reserved[ICLFORGE_CONFIG_RESERVED_WORDS - 1] = 1; }
-    SECTION("the experimental settings") { config.experimental.reserved[16] = 1; }
+    SECTION("the encoder") {
+        config.reserved[ICLFORGE_CONFIG_RESERVED_WORDS - 1] = 1;
+    }
+    SECTION("the experimental settings") {
+        config.experimental.reserved[16] = 1;
+    }
     CHECK(iclforge_ac4_encoder_create(&config, &encoder) == ICLFORGE_ERROR_INVALID_ARGUMENT);
     CHECK(encoder == nullptr);
     CHECK_FALSE(std::string_view(iclforge_ac4_encoder_refusal_reason(&config)).empty());

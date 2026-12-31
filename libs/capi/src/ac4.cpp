@@ -128,8 +128,7 @@ void iclforge_ac4_decoder_config_init(iclforge_ac4_decoder_config_t* config) {
 
 iclforge_status_t iclforge_ac4_decoder_create(const iclforge_ac4_decoder_config_t* config,
                                               iclforge_ac4_decoder_t** out_decoder) {
-    if (config == nullptr || out_decoder == nullptr ||
-        !iclforge_c::reserved_words_clear(*config)) {
+    if (config == nullptr || out_decoder == nullptr || !iclforge_c::reserved_words_clear(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&config, &out_decoder] {

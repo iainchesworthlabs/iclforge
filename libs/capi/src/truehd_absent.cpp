@@ -20,9 +20,8 @@ void iclforge_truehd_decoder_config_init(iclforge_truehd_decoder_config_t* confi
     if (config == nullptr) {
         return;
     }
-    *config = iclforge_truehd_decoder_config_t{.presentation = ICLFORGE_TRUEHD_PRESENTATION_BEST,
-                                               .lenient = 0,
-                                               .reserved = {}};
+    *config = iclforge_truehd_decoder_config_t{
+        .presentation = ICLFORGE_TRUEHD_PRESENTATION_BEST, .lenient = 0, .reserved = {}};
 }
 
 iclforge_status_t iclforge_truehd_probe(const uint8_t*, size_t, iclforge_truehd_stream_info_t*) {

@@ -1262,14 +1262,13 @@ std::expected<std::vector<EncodedAccessUnit>, EncodeError> Encoder::Impl::schedu
 
     for (std::size_t i = count; i-- > 0;) {
 
-        const std::int64_t deadline = i + 1 < count ? start[i + 1] : held[i].decode_time;
-
-        start[i] = std::min<std::int64_t>(held[i].decode_time - nominal, deadline - held[i].need);
-
-    }
-
-    // Forward again: nothing starts before the unit released last has arrived.
-
+        const std::int64_t deadline = i + 1 < count ? start[i + 1] : held[i].decode_time;
+
+        start[i] = std::min<std::int64_t>(held[i].decode_time - nominal, deadline - held[i].need);
+    }
+
+    // Forward again: nothing starts before the unit released last has arrived.
+
     std::int64_t channel_free = last_arrival_end;
 
     bool late = false;
@@ -1324,12 +1323,10 @@ std::expected<std::vector<EncodedAccessUnit>, EncodeError> Encoder::Impl::schedu
 
             input_timing, h.total);
 
-        if (!prefix || prefix->size() != h.prefix_bytes) {
-
-            return std::unexpected(
-
-                make_error(EncodeErrorKind::kInternal, "the access unit prefix does not write"));
-
+        if (!prefix || prefix->size() != h.prefix_bytes) {
+            return std::unexpected(
+
+                make_error(EncodeErrorKind::kInternal, "the access unit prefix does not write"));
         }
 
         std::copy(prefix->begin(), prefix->end(), h.unit.bytes.begin());
