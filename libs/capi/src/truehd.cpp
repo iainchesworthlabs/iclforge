@@ -20,6 +20,17 @@ std::span<const std::byte> bytes_of(const std::uint8_t* data, std::size_t size) 
     return std::as_bytes(std::span<const std::uint8_t>(data, size));
 }
 
+const iclforge_c::truehd_objects::Metadata* metadata_of(const iclforge_truehd_decoded_t* decoded) {
+    return decoded == nullptr || !decoded->metadata ? nullptr : &*decoded->metadata;
+}
+
+const iclforge_c::truehd_objects::Update* update_at(const iclforge_truehd_decoded_t* decoded,
+                                                    size_t index) {
+    const auto* metadata = metadata_of(decoded);
+    return metadata == nullptr || index >= metadata->updates.size() ? nullptr
+                                                                    : &metadata->updates[index];
+}
+
 }  // namespace
 
 extern "C" {
@@ -31,7 +42,8 @@ void iclforge_truehd_decoder_config_init(iclforge_truehd_decoder_config_t* confi
     const iclforge::truehd::DecoderConfig defaults{};
     *config = iclforge_truehd_decoder_config_t{
         .presentation = static_cast<iclforge_truehd_presentation_t>(defaults.presentation),
-        .lenient = defaults.strictness == iclforge::truehd::Strictness::kLenient ? 1 : 0};
+        .lenient = defaults.strictness == iclforge::truehd::Strictness::kLenient ? 1 : 0,
+        .reserved = {}};
 }
 
 iclforge_status_t iclforge_truehd_probe(const uint8_t* data, size_t size,
@@ -58,6 +70,9 @@ iclforge_status_t iclforge_truehd_probe(const uint8_t* data, size_t size,
         info->peak_data_rate_field = found.major_sync.peak_data_rate;
         info->has_object_substream = found.has_object_substream ? 1 : 0;
         info->first_unit_offset = found.first_unit_offset;
+        if (found.major_sync.kind == iclforge::truehd::StreamKind::kTrueHd) {
+            info->channel_meaning = from_cpp(found.major_sync.channel_meaning);
+        }
         return ICLFORGE_OK;
     });
 }
@@ -204,7 +219,8 @@ iclforge_status_t iclforge_truehd_scanned_stream_restart_for_sample(
 
 iclforge_status_t iclforge_truehd_decoder_create(const iclforge_truehd_decoder_config_t* config,
                                                  iclforge_truehd_decoder_t** out_decoder) {
-    if (config == nullptr || out_decoder == nullptr) {
+    if (config == nullptr || out_decoder == nullptr ||
+        !iclforge_c::reserved_words_clear(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     const int presentation = iclforge_c::stored_value(config->presentation);
@@ -271,6 +287,7 @@ iclforge_status_t iclforge_truehd_decoder_decode(iclforge_truehd_decoder_t* deco
         for (const std::byte b : unit.extra_data) {
             owned->extra_data.push_back(std::to_integer<std::uint8_t>(b));
         }
+        owned->metadata = iclforge_c::truehd_objects::read_metadata(unit.extra_data);
         *out_decoded = owned.release();
         return ICLFORGE_OK;
     });
@@ -341,6 +358,98 @@ const char* iclforge_truehd_decoded_channel_name(const iclforge_truehd_decoded_t
         return "";
     }
     return c_string(iclforge::truehd::channel_name(decoded->layout[index]));
+}
+
+int iclforge_truehd_decoded_has_object_metadata(const iclforge_truehd_decoded_t* decoded) {
+    return metadata_of(decoded) != nullptr ? 1 : 0;
+}
+
+int iclforge_truehd_decoded_object_bed_channels(const iclforge_truehd_decoded_t* decoded) {
+    const auto* metadata = metadata_of(decoded);
+    return metadata == nullptr ? 0 : metadata->bed_channels;
+}
+
+int iclforge_truehd_decoded_dynamic_object_count(const iclforge_truehd_decoded_t* decoded) {
+    const auto* metadata = metadata_of(decoded);
+    return metadata == nullptr ? 0 : metadata->dynamic_objects;
+}
+
+const char* iclforge_truehd_decoded_object_bed_name(const iclforge_truehd_decoded_t* decoded,
+                                                    size_t index) {
+    const auto* metadata = metadata_of(decoded);
+    return metadata == nullptr || index >= metadata->bed_labels.size()
+               ? ""
+               : c_string(iclforge::objects::oba::describe(metadata->bed_labels[index]));
+}
+
+size_t iclforge_truehd_decoded_object_update_count(const iclforge_truehd_decoded_t* decoded) {
+    const auto* metadata = metadata_of(decoded);
+    return metadata == nullptr ? 0 : metadata->updates.size();
+}
+
+uint64_t iclforge_truehd_decoded_object_update_sample(const iclforge_truehd_decoded_t* decoded,
+                                                      size_t update) {
+    const auto* found = update_at(decoded, update);
+    return found == nullptr ? 0 : found->sample;
+}
+
+int iclforge_truehd_decoded_object_update_ramp(const iclforge_truehd_decoded_t* decoded,
+                                               size_t update) {
+    const auto* found = update_at(decoded, update);
+    return found == nullptr ? 0 : found->ramp;
+}
+
+iclforge_truehd_object_state_t iclforge_truehd_decoded_object_state(
+    const iclforge_truehd_decoded_t* decoded, size_t update, size_t object) {
+    const auto* found = update_at(decoded, update);
+    if (found == nullptr || object >= found->objects.size()) {
+        return iclforge_truehd_object_state_t{};
+    }
+    const iclforge::objects::oba::DynamicObject& state = found->objects[object];
+    return iclforge_truehd_object_state_t{.active = state.active ? 1 : 0,
+                                          .x = state.position.x,
+                                          .y = state.position.y,
+                                          .z = state.position.z,
+                                          .gain_db = state.gain_db,
+                                          .width = state.size.width,
+                                          .depth = state.size.depth,
+                                          .height = state.size.height,
+                                          .snap = state.snap ? 1 : 0};
+}
+
+iclforge_status_t iclforge_truehd_edit_channel_meaning(
+    uint8_t* stream, size_t size, uint32_t fields, const iclforge_truehd_channel_meaning_t* values,
+    iclforge_truehd_edit_summary_t* summary) {
+    if (stream == nullptr || values == nullptr || (fields & ~iclforge_c::kAllMeaningFields) != 0) {
+        return ICLFORGE_ERROR_INVALID_ARGUMENT;
+    }
+    return guard([&]() -> iclforge_status_t {
+        const auto result = iclforge::truehd::edit_channel_meaning(
+            std::as_writable_bytes(std::span<std::uint8_t>(stream, size)),
+            iclforge_c::edit_of(fields, *values));
+        if (!result.has_value()) {
+            return from_cpp(result.error().kind);
+        }
+        if (summary != nullptr) {
+            *summary = iclforge_truehd_edit_summary_t{.units = result->units,
+                                                      .major_syncs = result->major_syncs,
+                                                      .changed = result->changed,
+                                                      .distinct_before = result->distinct_before,
+                                                      .skipped_bytes = result->skipped_bytes,
+                                                      .before = from_cpp(result->before),
+                                                      .after = from_cpp(result->after)};
+        }
+        return ICLFORGE_OK;
+    });
+}
+
+const char* iclforge_truehd_channel_meaning_problem(
+    uint32_t fields, const iclforge_truehd_channel_meaning_t* values) {
+    if (values == nullptr) {
+        return "";
+    }
+    iclforge::truehd::ChannelMeaning scratch;
+    return c_string(iclforge::truehd::apply_edit(iclforge_c::edit_of(fields, *values), scratch));
 }
 
 }  // extern "C"

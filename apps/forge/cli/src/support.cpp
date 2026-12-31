@@ -1180,6 +1180,12 @@ MetadataOptionResult parse_ac4_presentation_option(
 // something else in AC-4 or take values only AC-4 has; parse_options asks
 // here first for that command. The same three answers as
 // parse_programme_metadata_option.
+// The options of ac4-encode that `metadata` takes too: the values an AC-4 presentation sends in
+// fields of a fixed width (apps/shared/media/src/ac4_stream_edit.hpp).
+constexpr std::array<std::string_view, 12> kAc4MetadataKeys{
+    "dialnorm",    "drc",           "cmixlev", "lorocmixlev", "surmixlev",       "lorosurmixlev",
+    "ltrtcmixlev", "ltrtsurmixlev", "lfemix",  "dmixmod",     "loro-correction", "ltrt-correction"};
+
 MetadataOptionResult parse_ac4_encode_option(std::string_view key, std::string_view value,
                                              std::string_view token, Options& options) {
     Options::Ac4Encode& out = options.ac4enc;
@@ -1634,6 +1640,29 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
                 case MetadataOptionResult::kNotMetadata:
                     break;
             }
+        }
+        // `metadata` learns which codec it has after its options are read, so AC-4's values are
+        // read here beside A/52's: a dialnorm that is a whole number from 1 to 31 is both, and the
+        // rest are AC-4's alone (refuse_ac4_metadata() refuses them for another stream).
+        if (command == "metadata" &&
+            std::ranges::find(kAc4MetadataKeys, key) != kAc4MetadataKeys.end()) {
+            if (key == "lfemix" && value == "off") {
+                fmt::println(stderr,
+                             "error: metadata writes over the LFE gain an AC-4 stream sends and "
+                             "cannot take it out, so lfemix is +5.5 to -25.5 (got '{}')",
+                             token);
+                return false;
+            }
+            if (parse_ac4_encode_option(key, value, token, out) != MetadataOptionResult::kOk) {
+                return false;
+            }
+            if (key == "dialnorm" && out.ac4enc.dialnorm_db.has_value()) {
+                const double db = *out.ac4enc.dialnorm_db;
+                if (db >= 1.0 && db <= 31.0 && db == std::floor(db)) {
+                    out.p.dialnorm = static_cast<int>(db);
+                }
+            }
+            continue;
         }
         if (token == "quiet" || token == "verbose") {
             // Recorded on Options for a command that wants to reason about

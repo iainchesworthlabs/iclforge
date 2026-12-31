@@ -24,7 +24,7 @@
 // The run is off the GUI thread and can be stopped; cliLine is the command that does the same.
 // The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream
 // (.m2ts, .ts), whichever its name asks for: the same writers `forge truehd-encode in.wav out.mkv`
-// uses (apps/shared/media/src/truehd_wrap.hpp).
+// uses (apps/shared/media/src/truehd_wrap.hpp). A .mlp name makes it an MLP stream, of 1 to 6 channels.
 class TruehdEncodeController : public QObject {
     Q_OBJECT
     QML_ELEMENT

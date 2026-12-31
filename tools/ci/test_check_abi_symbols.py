@@ -52,6 +52,7 @@ NM = """\
 0000000000001030 W _ZNKSt10_Hashtable4findEv
 0000000000001040 V _ZTVSt9exception
 0000000000001050 W _ZN9__gnu_cxx13new_allocatorEv
+0000000000001055 u _ZZNSt19_Sp_make_shared_tag5_S_tiEvE5__tag
 0000000000001060 T iclforge_c_open
                  U malformed
 """

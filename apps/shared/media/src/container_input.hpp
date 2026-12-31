@@ -25,6 +25,10 @@
 // ac3/iec61937/iec61937.hpp) - since disambiguating a container from a bare elementary stream is
 // exactly where knowing both sides earns its keep (see ContainerKind's own comment).
 
+namespace iclforge::containers::matroska {
+struct ReadTrack;
+}  // namespace iclforge::containers::matroska
+
 namespace iclforge::containers::mp4 {
 struct ReadTrack;
 }  // namespace iclforge::containers::mp4
@@ -322,13 +326,15 @@ struct ElementaryStreamResult {
     CutEnds cut{};
     // From an MP4 track's edit list, when it has the shape an audio encoder
     // writes: any empty edits (a delay before the track, which is not audio),
-    // then one edit at normal speed. Decoding does not apply it; a player
+    // then one edit at normal speed. From a Matroska track's codec delay, as
+    // trim_from_codec_delay() has it. Decoding does not apply it; a player
     // does. Only the player does so far - forge and the GUI still decode
     // every sample.
     StreamTrim trim{};
     // Set, with `trim` left at its default, when the file has an edit list
     // of another shape: more than one edit with media in it, or one played
-    // at other than normal speed. A sentence for whoever shows the file.
+    // at other than normal speed; or a codec delay too long to be one. A
+    // sentence for whoever shows the file.
     std::string trim_note{};
     // What the container said about the track, when `file` is one.
     ContainerFacts container{};
@@ -362,5 +368,11 @@ CutEnds keep_whole_frames(std::vector<std::byte>& stream);
 // why, for any other shape.
 [[nodiscard]] StreamTrim trim_from_edit_list(const iclforge::containers::mp4::ReadTrack& track,
                                              std::string& note);
+
+// The trim a Matroska track's CodecDelay describes: its start, counted in samples at the track's
+// rate. Whole, with `note` empty, for a track that states none, and whole, with `note` saying why,
+// for one over a second, which is more than any encoder's delay and would leave out programme.
+[[nodiscard]] StreamTrim trim_from_codec_delay(
+    const iclforge::containers::matroska::ReadTrack& track, std::string& note);
 
 }  // namespace iclforge::apps

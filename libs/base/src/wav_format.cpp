@@ -73,7 +73,9 @@ std::optional<Chunk> find_chunk(std::span<const char> data, std::string_view tag
         }
         // RIFF chunks are word-aligned: an odd payload carries a pad byte
         // that is not counted in the size field.
-        at += 8 + declared + (declared & 1u);
+        // In std::size_t: in the 32 bits of `declared`, a size near 2^32 wraps, and one of
+        // 0xFFFFFFF7 is a step of 0 that never ends.
+        at += std::size_t{8} + declared + (declared & 1u);
     }
     // The pre-widening behaviour, kept as a fallback - see the header.
     const std::string_view view{data.data(), data.size()};

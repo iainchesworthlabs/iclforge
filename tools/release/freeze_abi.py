@@ -11,7 +11,7 @@ macros follow the version itself (cmake/IclforgeLibrary.cmake). This script does
   - the generators in tools/ that write such a block write the new one;
   - mangled names spelled out in build files and scripts get the namespace too;
   - the exported-symbol allowlists (tools/ci/abi-allowlist/) name the new symbols;
-  - the ABI gate enforces (ABI_ENFORCE in .github/workflows/_ci-core.yml).
+  - the ABI gate enforces (ABI_ENFORCE in .github/workflows/_abi.yml).
 
 Code that uses the libraries does not change: `iclforge::ac3::FrameEncoder` names the same class.
 
@@ -43,7 +43,7 @@ CXX_SUFFIXES = (".cpp", ".cc", ".hpp", ".h", ".inl", ".ipp", ".mm", ".hpp.in", "
 # such strings as examples and stay as they are.
 GENERATORS = ("tools/generators/", "tools/hearth/gen_", "tools/references/")
 ALLOWLISTS = "tools/ci/abi-allowlist/"
-GATE = ".github/workflows/_ci-core.yml"
+GATE = ".github/workflows/_abi.yml"
 # Its examples are the names before the freeze.
 NOT_MANGLED = ("tools/release/", "tools/checks/test_", "CHANGELOG.md")
 

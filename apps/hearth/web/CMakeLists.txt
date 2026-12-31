@@ -3,6 +3,7 @@
 set(files
     "kIndexHtml=${CMAKE_CURRENT_SOURCE_DIR}/page/index.html"
     "kPlayerCss=${CMAKE_CURRENT_SOURCE_DIR}/page/player.css"
+    "kLanguagesJs=${CMAKE_CURRENT_SOURCE_DIR}/page/languages.js"
     "kPlayerJs=${CMAKE_CURRENT_SOURCE_DIR}/page/player.js"
     "kSendspinJs=${PROJECT_SOURCE_DIR}/external/sendspin-js/sendspin.js")
 list(TRANSFORM files REPLACE "^[^=]+=" "" OUTPUT_VARIABLE paths)

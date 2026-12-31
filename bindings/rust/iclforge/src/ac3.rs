@@ -44,6 +44,16 @@ pub struct EncoderConfig {
 }
 
 impl EncoderConfig {
+    fn raw_default() -> sys::iclforge_encoder_config_t {
+        let mut raw: sys::iclforge_encoder_config_t = unsafe { std::mem::zeroed() };
+        // SAFETY: iclforge_encoder_config_init() unconditionally overwrites every field of
+        // `raw` via a full struct assignment - never read before being written. This is the
+        // one sanctioned way to obtain the real EncoderConfig{} defaults (dialnorm 31, etc.)
+        // rather than guessing at them Rust-side, per iclforge.h's own `_config_init` comment.
+        unsafe { sys::iclforge_encoder_config_init(&mut raw) };
+        raw
+    }
+
     pub(crate) fn to_raw(&self) -> sys::iclforge_encoder_config_t {
         sys::iclforge_encoder_config_t {
             sample_rate: self.sample_rate.to_raw(),
@@ -68,6 +78,8 @@ impl EncoderConfig {
             heavy2: self.heavy2.unwrap_or_default().to_raw(),
             cmixlev: self.cmixlev.to_raw(),
             surmixlev: self.surmixlev.to_raw(),
+            // The later fields of the structure, at the values its own _init() gives.
+            ..Self::raw_default()
         }
     }
 
@@ -105,13 +117,7 @@ impl EncoderConfig {
 
 impl Default for EncoderConfig {
     fn default() -> Self {
-        let mut raw = unsafe { std::mem::zeroed() };
-        // SAFETY: iclforge_encoder_config_init() unconditionally overwrites every field of
-        // `raw` via a full struct assignment - never read before being written. This is the
-        // one sanctioned way to obtain the real EncoderConfig{} defaults (dialnorm 31, etc.)
-        // rather than guessing at them Rust-side, per iclforge.h's own `_config_init` comment.
-        unsafe { sys::iclforge_encoder_config_init(&mut raw) };
-        EncoderConfig::from_raw(&raw)
+        EncoderConfig::from_raw(&Self::raw_default())
     }
 }
 

@@ -90,6 +90,8 @@ If a file stops in a cluster, the reader returns all the complete frames. This i
 - `demux` copies the frames into `Demuxed::storage`, with a limit of `ReadOptions::max_unpacked_bytes` (1 GiB by default).
 - `Reader::push_at` gives the position of the compressed bytes. The frame is not in the file.
 
+**Codec delay.** `ReadTrack::codec_delay_ns` is the `CodecDelay` of the track in nanoseconds, or 0 if the file has none. This time at the start of the decoded audio is the priming of the encoder. The reader does not apply it: you get all the frames, and your player must discard that audio. FFmpeg writes 5,333,333 ns (256 samples at 48 kHz) for the AC-3 and E-AC-3 that it encodes.
+
 The reader does not decompress bzip2, LZO or Zstandard, or a track with two compressions. If there is no other track, it returns `kCompressedTrack`.
 
 **Input that you do not trust.** `ReadOptions` sets the maximum for the size of an element, which is 16 MiB by default. It also limits the frames in a block, the number of tracks, and the depth of the structure. The reader ignores a larger element that it does not need. It does not use recursion, and thus a file cannot fill the stack. `libs/containers/fuzz/fuzz_matroska_demux.cpp` tests the two functions with random bytes under ASan and UBSan.
@@ -591,7 +593,7 @@ The tests write bursts with this project and with FFmpeg, and read them back to 
 | PipeWire | Raspberry Pi 4B | 2026-11-01 |
 | Android | NVIDIA Shield Pro, with Hearth | 2026-11-04 |
 
-WASAPI and CoreAudio also have the code, but there is no recorded run on a device. `forge spdif` writes the bursts to a file, and `forge play` does not send TrueHD. Refer to [Linux](../platforms/linux.md#truehd-mat).
+WASAPI and CoreAudio also have the code, but there is no recorded run on a device. `forge spdif` writes the bursts to a file. `forge play` sends them to an output that accepts TrueHD, and there is no recorded run of it with a receiver. Refer to [Linux](../platforms/linux.md#truehd-mat).
 
 **If the device goes away,** the sink stops itself. `running()` is then false, and `submit()`, `can_submit()`, `pause()` and `resume()` refuse. If you wait for space in the queue, also examine `running()`. You can call `start()` again without `stop()`. The hidden test `[passthrough-unplug]` in `iclforge-audio-tests` does this with a person and real hardware.
 

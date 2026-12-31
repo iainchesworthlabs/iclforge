@@ -7,7 +7,7 @@ This section has five parts and one build profile, `iclforge::ac3_minimal`. The 
 | Part | AC-4 decode |
 |---|---|
 | [Cortex-M3](cortex-m3.md#status) | A probe runs under QEMU |
-| [ESP32-P4](esp32-p4.md#ac-4) | 2.0 and 5.1 in real time on a board |
+| [ESP32-P4](esp32-p4.md#ac-4) | 2.0 and 5.1 in real time on a board. 5.1.4 in real time from a file or a URL, and not from a server |
 | [ESP32-S3](esp32-s3.md#ac-4) | On a board, with its state in PSRAM. 2.0 is in real time |
 | [ESP32-C6](esp32-c6.md#ac-4) | Builds, but does not fit in memory beside Wi-Fi. The player refuses it |
 | [ESP32-C3](esp32-c3.md) | Builds, but does not fit in memory |

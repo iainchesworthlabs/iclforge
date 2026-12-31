@@ -665,6 +665,7 @@ impl DecoderConfig {
                 presentation: *presentation,
                 level: self.level,
                 decoding: self.decoding.to_raw(),
+                reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
             };
             f(&raw)
         })
@@ -1390,6 +1391,7 @@ impl EncoderConfig {
                     .collect(),
             ),
             presentation_count: self.presentations.len(),
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
         };
         f(&raw)
     }

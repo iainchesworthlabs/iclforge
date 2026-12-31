@@ -1,4 +1,5 @@
-//! TrueHD and MLP decode, probe and scan, and TrueHD encode — `iclforge::truehd` via `iclforge_truehd_*`.
+//! TrueHD and MLP decode, probe, scan and encode, and TrueHD metadata edits —
+//! `iclforge::truehd` via `iclforge_truehd_*`.
 //!
 //! A lossless codec: the samples a decode returns are the samples the stream was made from, 24
 //! bits wide and sign-extended into an `i32`. A stream is read in three ways, each a type here:
@@ -9,12 +10,13 @@
 //!   granule: decode from the last restart at or before a sample);
 //! * [`Decoder`] takes one whole access unit at a time and keeps the state the next one continues.
 //!
-//! [`Encoder`] writes interleaved PCM as access units.
+//! [`Encoder`] writes interleaved PCM as access units, of TrueHD, of TrueHD Atmos
+//! ([`EncoderConfig::atmos`]) or of MLP. [`Decoded::object_metadata`] reads where the objects of an
+//! Atmos stream are, and [`edit_channel_meaning`] changes the metadata of a finished stream.
 //!
 //! The results of [`scan`] and [`ScannedStream::restart_for_sample`] are offsets into the CALLER's
 //! stream buffer, which Rust expresses as borrows of it, as [`crate::stream`] does for the AC-3
-//! family. The Atmos layer and the metadata edit of the C++ library are not wrapped
-//! (`bindings/rust/README.md`).
+//! family.
 //!
 //! Present only when the linked `iclforge_c` was built with `ICLFORGE_BUILD_TRUEHD` on (the
 //! default); a library built without it answers every function with an unsupported status.
@@ -24,6 +26,7 @@ use std::ffi::CStr;
 use std::ptr;
 use std::slice;
 
+use crate::atmos::ObjectPlacement;
 use crate::error::Error;
 
 /// Mirrors `iclforge::truehd::ErrorKind`, one for one, in the order of `ICLFORGE_ERROR_TRUEHD_*`.
@@ -185,6 +188,73 @@ impl Default for DecoderConfig {
     }
 }
 
+/// Mirrors `iclforge_truehd_channel_meaning_t` (TH spec section 14.1): what a stream tells a receiver
+/// about each of its presentations. The library carries the values and does not apply them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ChannelMeaning {
+    /// -32 to 31.
+    pub heavy_drc_start_up_gain: i32,
+    /// -64 to 63.
+    pub drc_start_up_gain: i32,
+    pub twoch_control_enabled: bool,
+    pub sixch_control_enabled: bool,
+    pub eightch_control_enabled: bool,
+    /// 0 to 63.
+    pub twoch_dialogue_norm: i32,
+    /// 0 to 63.
+    pub twoch_mix_level: i32,
+    /// 0 to 31.
+    pub sixch_dialogue_norm: i32,
+    /// 0 to 63.
+    pub sixch_mix_level: i32,
+    /// 0 to 31.
+    pub sixch_source_format: i32,
+    /// 0 to 31.
+    pub eightch_dialogue_norm: i32,
+    /// 0 to 63.
+    pub eightch_mix_level: i32,
+    /// 0 to 63.
+    pub eightch_source_format: i32,
+}
+
+impl ChannelMeaning {
+    fn to_raw(self) -> sys::iclforge_truehd_channel_meaning_t {
+        sys::iclforge_truehd_channel_meaning_t {
+            heavy_drc_start_up_gain: self.heavy_drc_start_up_gain,
+            drc_start_up_gain: self.drc_start_up_gain,
+            twoch_control_enabled: self.twoch_control_enabled as i32,
+            sixch_control_enabled: self.sixch_control_enabled as i32,
+            eightch_control_enabled: self.eightch_control_enabled as i32,
+            twoch_dialogue_norm: self.twoch_dialogue_norm,
+            twoch_mix_level: self.twoch_mix_level,
+            sixch_dialogue_norm: self.sixch_dialogue_norm,
+            sixch_mix_level: self.sixch_mix_level,
+            sixch_source_format: self.sixch_source_format,
+            eightch_dialogue_norm: self.eightch_dialogue_norm,
+            eightch_mix_level: self.eightch_mix_level,
+            eightch_source_format: self.eightch_source_format,
+        }
+    }
+
+    fn from_raw(raw: &sys::iclforge_truehd_channel_meaning_t) -> Self {
+        ChannelMeaning {
+            heavy_drc_start_up_gain: raw.heavy_drc_start_up_gain,
+            drc_start_up_gain: raw.drc_start_up_gain,
+            twoch_control_enabled: raw.twoch_control_enabled != 0,
+            sixch_control_enabled: raw.sixch_control_enabled != 0,
+            eightch_control_enabled: raw.eightch_control_enabled != 0,
+            twoch_dialogue_norm: raw.twoch_dialogue_norm,
+            twoch_mix_level: raw.twoch_mix_level,
+            sixch_dialogue_norm: raw.sixch_dialogue_norm,
+            sixch_mix_level: raw.sixch_mix_level,
+            sixch_source_format: raw.sixch_source_format,
+            eightch_dialogue_norm: raw.eightch_dialogue_norm,
+            eightch_mix_level: raw.eightch_mix_level,
+            eightch_source_format: raw.eightch_source_format,
+        }
+    }
+}
+
 /// What the first major sync and the restart headers after it say of a stream
 /// (`iclforge_truehd_stream_info_t`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +276,8 @@ pub struct StreamInfo {
     pub has_object_substream: bool,
     /// Where the first access unit's header starts in the data given.
     pub first_unit_offset: usize,
+    /// All zero for MLP.
+    pub channel_meaning: ChannelMeaning,
 }
 
 /// Reads the first major sync in `data` (it may start anywhere before it) and the restart headers
@@ -227,6 +299,7 @@ pub fn probe(data: &[u8]) -> Result<StreamInfo, Error> {
         peak_data_rate_field: raw.peak_data_rate_field as u32,
         has_object_substream: raw.has_object_substream != 0,
         first_unit_offset: raw.first_unit_offset,
+        channel_meaning: ChannelMeaning::from_raw(&raw.channel_meaning),
     })
 }
 
@@ -633,6 +706,99 @@ impl Decoded {
     }
 }
 
+/// One dynamic object at one update (`iclforge_truehd_object_state_t`). The position is the
+/// room-anchored one of [`ObjectPlacement`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ObjectState {
+    /// `false`: the object is silent, and the other fields can be ignored.
+    pub active: bool,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub gain_db: f64,
+    /// 0 to 1, as `depth` and `height`; all 0 is a point.
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    /// Play it from the nearest loudspeaker.
+    pub snap: bool,
+}
+
+/// A step of the objects to new states.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObjectUpdate {
+    /// Where it starts, in samples from the first sample of the unit that carries it. It can be past
+    /// the unit's end.
+    pub sample: u64,
+    /// The samples the objects take to get there.
+    pub ramp: u32,
+    /// One for each dynamic object.
+    pub objects: Vec<ObjectState>,
+}
+
+/// The object audio metadata of an access unit ([`Decoded::object_metadata`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObjectMetadata {
+    /// The channels of [`Presentation::All`] ahead of the first dynamic object, each with the
+    /// speaker it is for (`"LFE"`, `"L"`, ...) where the metadata names it.
+    pub bed: Vec<Option<String>>,
+    /// Dynamic object `i` is channel `bed.len() + i`.
+    pub dynamic_objects: usize,
+    pub updates: Vec<ObjectUpdate>,
+}
+
+impl Decoded {
+    /// Where the objects of a TrueHD Atmos stream are, for a unit that carries metadata (about one
+    /// in 38), whichever presentation is decoded. The objects hold their place, or finish their
+    /// move, until the next one.
+    pub fn object_metadata(&self) -> Option<ObjectMetadata> {
+        let raw = self.raw.as_ptr();
+        // SAFETY: every accessor takes a live handle, answers an index out of range, and returns
+        // values or static NUL-terminated strings.
+        unsafe {
+            if sys::iclforge_truehd_decoded_has_object_metadata(raw) == 0 {
+                return None;
+            }
+            let bed = (0..sys::iclforge_truehd_decoded_object_bed_channels(raw) as usize)
+                .map(|index| {
+                    let name =
+                        CStr::from_ptr(sys::iclforge_truehd_decoded_object_bed_name(raw, index));
+                    (!name.is_empty()).then(|| name.to_string_lossy().into_owned())
+                })
+                .collect();
+            let dynamic_objects = sys::iclforge_truehd_decoded_dynamic_object_count(raw) as usize;
+            let updates = (0..sys::iclforge_truehd_decoded_object_update_count(raw))
+                .map(|update| ObjectUpdate {
+                    sample: sys::iclforge_truehd_decoded_object_update_sample(raw, update),
+                    ramp: sys::iclforge_truehd_decoded_object_update_ramp(raw, update) as u32,
+                    objects: (0..dynamic_objects)
+                        .map(|object| {
+                            let state =
+                                sys::iclforge_truehd_decoded_object_state(raw, update, object);
+                            ObjectState {
+                                active: state.active != 0,
+                                x: state.x,
+                                y: state.y,
+                                z: state.z,
+                                gain_db: state.gain_db,
+                                width: state.width,
+                                depth: state.depth,
+                                height: state.height,
+                                snap: state.snap != 0,
+                            }
+                        })
+                        .collect(),
+                })
+                .collect();
+            Some(ObjectMetadata {
+                bed,
+                dynamic_objects,
+                updates,
+            })
+        }
+    }
+}
+
 impl Drop for Decoded {
     fn drop(&mut self) {
         // SAFETY: `self.raw` is owned exclusively by this handle.
@@ -724,13 +890,114 @@ impl Downmix {
     }
 }
 
+/// Mirrors `iclforge_truehd_stream_kind_t`: the stream to write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum StreamKind {
+    #[default]
+    TrueHd,
+    /// The format of DVD-Audio: 1 to 6 channels, with no downmix, stereo mode, channel meaning or
+    /// objects. It has no end-of-stream marker, so the zeros that fill its last unit stay in the
+    /// decoded samples.
+    Mlp,
+}
+
+impl StreamKind {
+    fn to_raw(self) -> sys::iclforge_truehd_stream_kind_t {
+        match self {
+            StreamKind::TrueHd => sys::iclforge_truehd_stream_kind_ICLFORGE_TRUEHD_STREAM_TRUEHD,
+            StreamKind::Mlp => sys::iclforge_truehd_stream_kind_ICLFORGE_TRUEHD_STREAM_MLP,
+        }
+    }
+}
+
+/// Mirrors `iclforge_truehd_object_layout_t`: how the object channels relate to the 7.1 bed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ObjectLayout {
+    /// [`Encoder::encode`] takes the bed and the objects: 8 + object channels values a frame.
+    #[default]
+    Independent,
+    /// [`Encoder::encode`] takes the objects alone, 9 to 16 of them, and the encoder makes the bed.
+    BedMatrices,
+}
+
+impl ObjectLayout {
+    fn to_raw(self) -> sys::iclforge_truehd_object_layout_t {
+        match self {
+            ObjectLayout::Independent => {
+                sys::iclforge_truehd_object_layout_ICLFORGE_TRUEHD_OBJECTS_INDEPENDENT
+            }
+            ObjectLayout::BedMatrices => {
+                sys::iclforge_truehd_object_layout_ICLFORGE_TRUEHD_OBJECTS_BED_MATRICES
+            }
+        }
+    }
+}
+
+/// Mirrors `iclforge_truehd_atmos_config_t`: the object channels of a TrueHD Atmos stream.
+/// Experimental: no decoder outside this project has been recorded to read the objects of a stream
+/// written here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AtmosConfig {
+    /// 1 to 16, the LFE included.
+    pub channels: usize,
+    /// The first object channel is the LFE, which has no position.
+    pub lfe: bool,
+    pub layout: ObjectLayout,
+    /// 0 to 31, of the object presentation.
+    pub dialogue_norm: i32,
+    /// 0 to 63.
+    pub mix_level: i32,
+    /// Write the placements of [`Encoder::place_objects`] into the stream.
+    pub emit_object_metadata: bool,
+    /// 0: the objects are lossless. 1 to 16: they give up low bits, at most this many, where the
+    /// stream does not fit its rate. The bed stays lossless.
+    pub max_shape_bits: i32,
+}
+
+impl AtmosConfig {
+    fn to_raw(self) -> sys::iclforge_truehd_atmos_config_t {
+        sys::iclforge_truehd_atmos_config_t {
+            channels: i32::try_from(self.channels).unwrap_or(i32::MAX),
+            lfe: self.lfe as i32,
+            layout: self.layout.to_raw(),
+            dialogue_norm: self.dialogue_norm,
+            mix_level: self.mix_level,
+            emit_object_metadata: self.emit_object_metadata as i32,
+            max_shape_bits: self.max_shape_bits,
+        }
+    }
+}
+
+impl Default for AtmosConfig {
+    fn default() -> Self {
+        let mut raw = unsafe { std::mem::zeroed() };
+        // SAFETY: iclforge_truehd_atmos_config_init() overwrites every field of `raw`.
+        unsafe { sys::iclforge_truehd_atmos_config_init(&mut raw) };
+        let raw: sys::iclforge_truehd_atmos_config_t = raw;
+        AtmosConfig {
+            channels: raw.channels as usize,
+            lfe: raw.lfe != 0,
+            layout: if raw.layout == ObjectLayout::BedMatrices.to_raw() {
+                ObjectLayout::BedMatrices
+            } else {
+                ObjectLayout::Independent
+            },
+            dialogue_norm: raw.dialogue_norm,
+            mix_level: raw.mix_level,
+            emit_object_metadata: raw.emit_object_metadata != 0,
+            max_shape_bits: raw.max_shape_bits,
+        }
+    }
+}
+
 /// Mirrors `iclforge_truehd_encoder_config_t`. [`EncoderConfig::default`] calls the raw
 /// `iclforge_truehd_encoder_config_init()`, as the other configs of this crate do.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EncoderConfig {
+    pub kind: StreamKind,
     /// 44100, 48000, 88200, 96000, 176400 or 192000.
     pub sample_rate: u32,
-    /// 1 to 8.
+    /// 1 to 8 (1 to 6 for MLP), without the object channels.
     pub channels: usize,
     /// The width of the PCM given to [`Encoder::encode`]: 16, 20 or 24. A sample is a signed integer
     /// of this many bits, not left-justified.
@@ -740,12 +1007,17 @@ pub struct EncoderConfig {
     pub channel_assignment: u32,
     /// Access units between restart headers: 1, or at least 8.
     pub restart_interval_units: i32,
+    /// Access units between major syncs: 0 puts one at every restart header, or a multiple of
+    /// `restart_interval_units`.
+    pub major_sync_interval_units: i32,
     /// The rate the stream is declared not to exceed (18 000 000 is Blu-ray's).
     pub peak_data_rate_bps: u32,
     /// `false`: a stream that cannot be sent within the peak rate and 75 ms is
     /// [`EncodeErrorKind::RateExceeded`]. `true`: it is written, and counted in
     /// [`EncoderStats::rate_violations`].
     pub allow_rate_violations: bool,
+    /// The bitrate the stream is held to over any 75 ms; 0 is the peak rate.
+    pub target_bitrate_bps: u32,
     pub downmix: Downmix,
     /// The gains the standard downmix folds in, linear (0.7071 is -3 dB): C into L and R.
     pub downmix_centre: f64,
@@ -757,6 +1029,11 @@ pub struct EncoderConfig {
     pub downmix_rear_to_surround: f64,
     /// The 2 channel mode the stream declares: 0 stereo, 1 Lt/Rt matrix encoded, 2 headphone.
     pub stereo_mode: u32,
+    /// Written into every major sync of a TrueHD stream.
+    pub channel_meaning: ChannelMeaning,
+    /// The object channels of a TrueHD Atmos stream. With them, `channels` is 8 (L R C LFE Ls Rs
+    /// Lrs Rrs) and the rate is 48, 96 or 192 kHz.
+    pub atmos: Option<AtmosConfig>,
     /// The largest FIR prediction order tried, 0 (prediction off) to 8.
     pub max_fir_order: i32,
     /// Decorrelate channel pairs with a primitive matrix where that makes the stream smaller.
@@ -767,26 +1044,35 @@ pub struct EncoderConfig {
 }
 
 impl EncoderConfig {
-    fn to_raw(self) -> sys::iclforge_truehd_encoder_config_t {
-        sys::iclforge_truehd_encoder_config_t {
+    /// Calls `body` with the raw configuration, which points at the raw object configuration and is
+    /// therefore good only inside the call.
+    fn with_raw<T>(self, body: impl FnOnce(&sys::iclforge_truehd_encoder_config_t) -> T) -> T {
+        let atmos = self.atmos.map(AtmosConfig::to_raw);
+        body(&sys::iclforge_truehd_encoder_config_t {
+            kind: self.kind.to_raw(),
             sample_rate: self.sample_rate,
             // A count past i32 is past the encoder's limit too, which it refuses.
             channels: i32::try_from(self.channels).unwrap_or(i32::MAX),
             bits: self.bits,
             channel_assignment: self.channel_assignment,
             restart_interval_units: self.restart_interval_units,
+            major_sync_interval_units: self.major_sync_interval_units,
             peak_data_rate_bps: self.peak_data_rate_bps,
             allow_rate_violations: self.allow_rate_violations as i32,
+            target_bitrate_bps: self.target_bitrate_bps,
             downmix: self.downmix.to_raw(),
             downmix_centre: self.downmix_centre,
             downmix_surround: self.downmix_surround,
             downmix_lfe: self.downmix_lfe,
             downmix_rear_to_surround: self.downmix_rear_to_surround,
             stereo_mode: self.stereo_mode,
+            channel_meaning: self.channel_meaning.to_raw(),
+            atmos: atmos.as_ref().map_or(ptr::null(), ptr::from_ref),
             max_fir_order: self.max_fir_order,
             matrix_search: self.matrix_search as i32,
             verify: self.verify as i32,
-        }
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
+        })
     }
 }
 
@@ -797,13 +1083,20 @@ impl Default for EncoderConfig {
         unsafe { sys::iclforge_truehd_encoder_config_init(&mut raw) };
         let raw: sys::iclforge_truehd_encoder_config_t = raw;
         EncoderConfig {
+            kind: if raw.kind == StreamKind::Mlp.to_raw() {
+                StreamKind::Mlp
+            } else {
+                StreamKind::TrueHd
+            },
             sample_rate: raw.sample_rate,
             channels: raw.channels as usize,
             bits: raw.bits,
             channel_assignment: raw.channel_assignment,
             restart_interval_units: raw.restart_interval_units,
+            major_sync_interval_units: raw.major_sync_interval_units,
             peak_data_rate_bps: raw.peak_data_rate_bps,
             allow_rate_violations: raw.allow_rate_violations != 0,
+            target_bitrate_bps: raw.target_bitrate_bps,
             downmix: if raw.downmix == Downmix::Standard.to_raw() {
                 Downmix::Standard
             } else {
@@ -814,6 +1107,8 @@ impl Default for EncoderConfig {
             downmix_lfe: raw.downmix_lfe,
             downmix_rear_to_surround: raw.downmix_rear_to_surround,
             stereo_mode: raw.stereo_mode,
+            channel_meaning: ChannelMeaning::from_raw(&raw.channel_meaning),
+            atmos: None,
             max_fir_order: raw.max_fir_order,
             matrix_search: raw.matrix_search != 0,
             verify: raw.verify != 0,
@@ -856,6 +1151,19 @@ pub struct EncoderStats {
     /// Intervals whose downmix gains were lowered to fit 24 bits.
     pub downmix_reduced_intervals: u64,
     pub verified_units: u64,
+    /// The least time to spare of any unit at the declared peak rate.
+    pub min_headroom_us: i64,
+}
+
+/// What an [`Encoder`] did to the objects (`iclforge_truehd_atmos_stats_t`); all zero without them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AtmosStats {
+    /// [`ObjectLayout::BedMatrices`]: intervals whose mix into the bed was lowered to fit.
+    pub mix_reduced_intervals: u64,
+    /// Intervals whose objects gave up bits ([`AtmosConfig::max_shape_bits`]).
+    pub shaped_intervals: u64,
+    /// The most bits any of them gave up.
+    pub shaped_bits: u32,
 }
 
 /// A TrueHD encoder (`iclforge_truehd_encoder_t`). It holds one restart interval of input before it
@@ -873,31 +1181,31 @@ impl Encoder {
     /// Fails with [`EncodeErrorKind::InvalidConfig`] or [`EncodeErrorKind::Unsupported`] for a
     /// configuration the encoder does not write; [`Encoder::refusal_reason`] says why.
     pub fn new(config: &EncoderConfig) -> Result<Self, Error> {
-        let raw_config = config.to_raw();
         let mut out: *mut sys::iclforge_truehd_encoder_t = ptr::null_mut();
         // SAFETY: `raw_config` is fully initialised; `out` is a valid out-parameter.
-        let status = unsafe { sys::iclforge_truehd_encoder_create(&raw_config, &mut out) };
+        let status = config.with_raw(|raw_config| unsafe {
+            sys::iclforge_truehd_encoder_create(raw_config, &mut out)
+        });
         Error::check(status)?;
         let raw = ptr::NonNull::new(out)
             .expect("iclforge_truehd_encoder_create returned OK with a null encoder");
-        Ok(Encoder {
-            raw,
-            channels: config.channels,
-        })
+        // SAFETY: `raw` is the encoder just made.
+        let channels =
+            unsafe { sys::iclforge_truehd_encoder_input_channels(raw.as_ptr()) as usize };
+        Ok(Encoder { raw, channels })
     }
 
     /// Why [`Encoder::new`] refuses `config`; empty where it does not.
     pub fn refusal_reason(config: &EncoderConfig) -> String {
-        let raw_config = config.to_raw();
         // SAFETY: `raw_config` is fully initialised; the result is a static NUL-terminated string.
-        unsafe {
-            CStr::from_ptr(sys::iclforge_truehd_encoder_refusal_reason(&raw_config))
+        config.with_raw(|raw_config| unsafe {
+            CStr::from_ptr(sys::iclforge_truehd_encoder_refusal_reason(raw_config))
                 .to_string_lossy()
                 .into_owned()
-        }
+        })
     }
 
-    /// Takes interleaved PCM, whole frames of [`EncoderConfig::channels`] values, and returns the
+    /// Takes interleaved PCM, whole frames of [`input_channels`](Self::input_channels) values, and returns the
     /// access units it completes. A sample outside the range of [`EncoderConfig::bits`] is
     /// [`EncodeErrorKind::BadInput`] and leaves the encoder as it was; after any other error, make
     /// another encoder.
@@ -967,7 +1275,45 @@ impl Encoder {
             matrices_used: raw.matrices_used,
             downmix_reduced_intervals: raw.downmix_reduced_intervals,
             verified_units: raw.verified_units,
+            min_headroom_us: raw.min_headroom_us,
         }
+    }
+
+    pub fn atmos_stats(&self) -> AtmosStats {
+        let mut raw = unsafe { std::mem::zeroed() };
+        // SAFETY: `raw` is a valid out-parameter.
+        unsafe { sys::iclforge_truehd_encoder_atmos_stats(self.raw.as_ptr(), &mut raw) };
+        let raw: sys::iclforge_truehd_atmos_stats_t = raw;
+        AtmosStats {
+            mix_reduced_intervals: raw.mix_reduced_intervals,
+            shaped_intervals: raw.shaped_intervals,
+            shaped_bits: raw.shaped_bits as u32,
+        }
+    }
+
+    /// The values in one frame of the PCM [`encode`](Self::encode) takes:
+    /// [`EncoderConfig::channels`], and for Atmos the object channels after them, or the object
+    /// channels alone with [`ObjectLayout::BedMatrices`].
+    pub fn input_channels(&self) -> usize {
+        self.channels
+    }
+
+    /// Where the dynamic objects are from the next sample given to [`encode`](Self::encode) on, one
+    /// placement for each object channel that is not the LFE. The stream has a step every 1536
+    /// samples; each takes the last placements given at or before its first sample, and the objects
+    /// move to them over those 1536 samples. Before the first call every object is where
+    /// [`ObjectPlacement::default`] puts it.
+    ///
+    /// [`Error::InvalidArgument`] for an encoder that writes no object metadata, another count, a
+    /// value that is not finite, a negative gain, or a non-zero `lfe_send` (the LFE of a TrueHD
+    /// stream is a channel of its own).
+    pub fn place_objects(&mut self, placements: &[ObjectPlacement]) -> Result<(), Error> {
+        let raw: Vec<_> = placements.iter().map(|p| p.to_raw()).collect();
+        // SAFETY: `raw` is valid for its length.
+        let status = unsafe {
+            sys::iclforge_truehd_encoder_place_objects(self.raw.as_ptr(), raw.as_ptr(), raw.len())
+        };
+        Error::check(status)
     }
 
     /// The units of a C list, copied out of it, and the list destroyed. NULL is none.
@@ -1002,4 +1348,174 @@ impl Drop for Encoder {
         // SAFETY: `self.raw` is owned exclusively by this handle.
         unsafe { sys::iclforge_truehd_encoder_destroy(self.raw.as_ptr()) };
     }
+}
+
+// --- metadata edits --------------------------------------------------------------------------
+
+/// The fields of a stream's [`ChannelMeaning`] to change; `None` leaves one as the stream has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ChannelMeaningEdit {
+    /// -32 to 31.
+    pub heavy_drc_start_up_gain: Option<i32>,
+    /// -64 to 63.
+    pub drc_start_up_gain: Option<i32>,
+    pub twoch_control_enabled: Option<bool>,
+    pub sixch_control_enabled: Option<bool>,
+    pub eightch_control_enabled: Option<bool>,
+    /// 0 to 63.
+    pub twoch_dialogue_norm: Option<i32>,
+    /// 0 to 63.
+    pub twoch_mix_level: Option<i32>,
+    /// 0 to 31.
+    pub sixch_dialogue_norm: Option<i32>,
+    /// 0 to 63.
+    pub sixch_mix_level: Option<i32>,
+    /// 0 to 31.
+    pub sixch_source_format: Option<i32>,
+    /// 0 to 31.
+    pub eightch_dialogue_norm: Option<i32>,
+    /// 0 to 63.
+    pub eightch_mix_level: Option<i32>,
+    /// 0 to 63.
+    pub eightch_source_format: Option<i32>,
+}
+
+impl ChannelMeaningEdit {
+    /// The bits of `iclforge_truehd_meaning_field_t` for the fields that are set, and their values.
+    // bindgen makes a C enum u32 on Unix and i32 on MSVC.
+    #[allow(clippy::unnecessary_cast)]
+    fn to_raw(self) -> (u32, sys::iclforge_truehd_channel_meaning_t) {
+        use sys::*;
+        let mut fields = 0;
+        let mut values = ChannelMeaning::default().to_raw();
+        if let Some(value) = self.heavy_drc_start_up_gain {
+            fields |= iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_HEAVY_DRC_START_UP_GAIN
+                as u32;
+            values.heavy_drc_start_up_gain = value;
+        }
+        if let Some(value) = self.drc_start_up_gain {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_DRC_START_UP_GAIN as u32;
+            values.drc_start_up_gain = value;
+        }
+        if let Some(value) = self.twoch_control_enabled {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_TWOCH_CONTROL_ENABLED as u32;
+            values.twoch_control_enabled = value as i32;
+        }
+        if let Some(value) = self.sixch_control_enabled {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_SIXCH_CONTROL_ENABLED as u32;
+            values.sixch_control_enabled = value as i32;
+        }
+        if let Some(value) = self.eightch_control_enabled {
+            fields |= iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_EIGHTCH_CONTROL_ENABLED
+                as u32;
+            values.eightch_control_enabled = value as i32;
+        }
+        if let Some(value) = self.twoch_dialogue_norm {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_TWOCH_DIALOGUE_NORM as u32;
+            values.twoch_dialogue_norm = value;
+        }
+        if let Some(value) = self.twoch_mix_level {
+            fields |= iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_TWOCH_MIX_LEVEL as u32;
+            values.twoch_mix_level = value;
+        }
+        if let Some(value) = self.sixch_dialogue_norm {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_SIXCH_DIALOGUE_NORM as u32;
+            values.sixch_dialogue_norm = value;
+        }
+        if let Some(value) = self.sixch_mix_level {
+            fields |= iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_SIXCH_MIX_LEVEL as u32;
+            values.sixch_mix_level = value;
+        }
+        if let Some(value) = self.sixch_source_format {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_SIXCH_SOURCE_FORMAT as u32;
+            values.sixch_source_format = value;
+        }
+        if let Some(value) = self.eightch_dialogue_norm {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_EIGHTCH_DIALOGUE_NORM as u32;
+            values.eightch_dialogue_norm = value;
+        }
+        if let Some(value) = self.eightch_mix_level {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_EIGHTCH_MIX_LEVEL as u32;
+            values.eightch_mix_level = value;
+        }
+        if let Some(value) = self.eightch_source_format {
+            fields |=
+                iclforge_truehd_meaning_field_ICLFORGE_TRUEHD_MEANING_EIGHTCH_SOURCE_FORMAT as u32;
+            values.eightch_source_format = value;
+        }
+        (fields, values)
+    }
+
+    /// A sentence that names the first field whose value it cannot hold, or `None` when all fit.
+    pub fn problem(&self) -> Option<String> {
+        let (fields, values) = self.to_raw();
+        // SAFETY: `values` is fully initialised; the result is a static NUL-terminated string.
+        let sentence = unsafe {
+            CStr::from_ptr(sys::iclforge_truehd_channel_meaning_problem(
+                fields, &values,
+            ))
+        };
+        (!sentence.is_empty()).then(|| sentence.to_string_lossy().into_owned())
+    }
+}
+
+/// What [`edit_channel_meaning`] did (`iclforge_truehd_edit_summary_t`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EditSummary {
+    /// Access units read.
+    pub units: usize,
+    /// ... that carry a major sync, each rewritten.
+    pub major_syncs: usize,
+    /// Major syncs whose bytes the edit changed.
+    pub changed: usize,
+    /// The different channel meanings the stream had.
+    pub distinct_before: usize,
+    /// Bytes that did not read as an access unit, left as they are.
+    pub skipped_bytes: usize,
+    /// Of the first major sync.
+    pub before: ChannelMeaning,
+    pub after: ChannelMeaning,
+}
+
+/// Changes the channel meaning of a finished TrueHD stream in place, in every major sync. No other
+/// byte changes than those and their CRCs, so a decoder gives the same samples.
+///
+/// Nothing is changed on an error: [`ErrorKind::BadParameter`] for a value its field cannot hold
+/// ([`ChannelMeaningEdit::problem`] names it), [`ErrorKind::BadSync`] for data with no TrueHD
+/// stream, and [`ErrorKind::Unsupported`] for MLP, which has no such fields.
+pub fn edit_channel_meaning(
+    stream: &mut [u8],
+    edit: &ChannelMeaningEdit,
+) -> Result<EditSummary, Error> {
+    let (fields, values) = edit.to_raw();
+    let mut raw = unsafe { std::mem::zeroed() };
+    // SAFETY: `stream` is valid for reads and writes of its length; `raw` is a valid out-parameter.
+    let status = unsafe {
+        sys::iclforge_truehd_edit_channel_meaning(
+            stream.as_mut_ptr(),
+            stream.len(),
+            fields,
+            &values,
+            &mut raw,
+        )
+    };
+    Error::check(status)?;
+    let raw: sys::iclforge_truehd_edit_summary_t = raw;
+    Ok(EditSummary {
+        units: raw.units,
+        major_syncs: raw.major_syncs,
+        changed: raw.changed,
+        distinct_before: raw.distinct_before,
+        skipped_bytes: raw.skipped_bytes,
+        before: ChannelMeaning::from_raw(&raw.before),
+        after: ChannelMeaning::from_raw(&raw.after),
+    })
 }

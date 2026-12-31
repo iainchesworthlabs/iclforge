@@ -1169,7 +1169,7 @@ TEST_CASE("C accessors take their documented defaults on null handles", "[capi]"
     CHECK(iclforge_decoded_substream_last_dependent(nullptr) == 0);
     CHECK(iclforge_decoded_substream_location_map(nullptr) == 0);
     CHECK(iclforge_decoded_substream_channel_count(nullptr) == 0);
-    CHECK(iclforge_decoded_substream_samples_per_channel(nullptr) == ICLFORGE_SAMPLES_PER_FRAME);
+    CHECK(iclforge_decoded_substream_samples_per_channel(nullptr) == 0);
     CHECK(iclforge_decoded_substream_channel_samples(nullptr, 0) == nullptr);
     CHECK(iclforge_decoded_substream_block_switched(nullptr, 0, 0) == 0);
     CHECK(iclforge_decoded_substream_has_object_metadata(nullptr) == 0);
@@ -1199,7 +1199,7 @@ TEST_CASE("C accessors take their documented defaults on null handles", "[capi]"
     CHECK(iclforge_decoded_access_unit_numblkscod(nullptr) == 0);
     CHECK(iclforge_decoded_access_unit_substream_count(nullptr) == 0);
     CHECK(iclforge_decoded_access_unit_channel_count(nullptr) == 0);
-    CHECK(iclforge_decoded_access_unit_samples_per_channel(nullptr) == ICLFORGE_SAMPLES_PER_FRAME);
+    CHECK(iclforge_decoded_access_unit_samples_per_channel(nullptr) == 0);
     CHECK(iclforge_decoded_access_unit_channel_samples(nullptr, 0) == nullptr);
     CHECK(iclforge_decoded_access_unit_layout_count(nullptr) == 0);
     CHECK(iclforge_decoded_access_unit_layout_location(nullptr, 0) == ICLFORGE_LOCATION_L);

@@ -30,8 +30,8 @@ namespace {
 // ICLFORGE_ERROR_INVALID_ARGUMENT instead of ICLFORGE_ERROR_AC4_ENCODE_INVALID_CONFIG.
 constexpr const char* kNoConfiguration = "a NULL configuration";
 constexpr const char* kNotAnArgument =
-    "an array pointer that is NULL where the array has entries, or an enumerator outside its "
-    "enumeration";
+    "an array pointer that is NULL where the array has entries, an enumerator outside its "
+    "enumeration, or a reserved field that is not 0";
 constexpr const char* kInternalError = "an exception reached the C boundary";
 
 // The objects of `in`, as iclforge::ac4::ObjectsConfig. Only as many entries are read as
@@ -345,7 +345,9 @@ std::expected<iclforge::ac4::EncoderConfig, iclforge_status_t> encoder_config_to
     const iclforge_ac4_encoder_config_t& config) {
     if ((config.iframe_count > 0 && config.iframes == nullptr) ||
         (config.fragment_start_count > 0 && config.fragment_starts == nullptr) ||
-        !iclforge_c::valid(config.experimental.seven_x)) {
+        !iclforge_c::valid(config.experimental.seven_x) ||
+        !iclforge_c::reserved_words_clear(config) ||
+        !iclforge_c::reserved_words_clear(config.experimental)) {
         return std::unexpected(ICLFORGE_ERROR_INVALID_ARGUMENT);
     }
     iclforge::ac4::EncoderConfig out;
@@ -641,7 +643,8 @@ void iclforge_ac4_encoder_config_init(iclforge_ac4_encoder_config_t* config) {
         .substreams = nullptr,
         .substream_count = 0,
         .presentations = nullptr,
-        .presentation_count = 0};
+        .presentation_count = 0,
+        .reserved = {}};
 }
 
 const char* iclforge_ac4_encoder_refusal_reason(const iclforge_ac4_encoder_config_t* config) {

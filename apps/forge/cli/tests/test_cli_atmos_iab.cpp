@@ -18,8 +18,12 @@
 
 #include "iclforge/ac3/core/tables.hpp"
 #include "iclforge/ac3/decoder/decoder.hpp"
+#include "iclforge/ac3/io/wav.hpp"
+#include "iclforge/adm/ac3adm.hpp"
+#include "iclforge/adm/bridge.hpp"
 #include "iclforge/iab/model.hpp"
 #include "iclforge/iab/writer.hpp"
+#include "iclforge/objects/motion.hpp"
 
 // forge's 'atmos-iab' command (IAB reader phase 3 of 3 - 's "IAB (SMPTE ST 2098-2)
 // reader" entry; apps/forge/cli/src/commands/atmos.cpp's run_atmos_iab). Real, subprocess-level
@@ -460,4 +464,85 @@ TEST_CASE("forge atmos-iab warns about IAB metadata the Atmos encode carries onl
     CHECK(log.find("object:5") != std::string::npos);
     CHECK(log.find("zone control (matches no Table 20 preset; carried as screen only)") !=
           std::string::npos);
+}
+
+TEST_CASE("forge truehd-atmos reads an IAB master: its LFE first, bit for bit, on its own paths",
+          "[cli][atmos-iab][truehd]") {
+    const auto dir = scratch_dir();
+    const auto quoted = [](const fs::path& path) { return "\"" + path.string() + "\""; };
+    const auto master = dir / "truehd_master.iab";
+    REQUIRE(write_fixture(master, /*with_lfe=*/true));
+    const auto stream = dir / "truehd_master.thd";
+    const auto log = dir / "truehd_master.log";
+    const auto encoded =
+        run_cli("truehd-atmos " + quoted(master) + " " + quoted(stream) + " verify", log);
+    INFO(read_log(log));
+    REQUIRE(encoded == 0);
+    CHECK(read_log(log).find("3 object channel(s)") != std::string::npos);
+
+    const auto objects = dir / "truehd_master_objects";
+    const auto adm = dir / "truehd_master_adm.wav";
+    fs::remove_all(objects);
+    REQUIRE(run_cli("decode " + quoted(stream) + " " + quoted(dir / "truehd_master_out.wav") + " " +
+                        quoted(objects) + " " + quoted(adm) + " truehd-presentation=all",
+                    log) == 0);
+    // The LFE, the bed's Center, then the object: the master's 16-bit samples as they were.
+    constexpr std::array<double, 3> kTones = {kLfeHz, 300.0, 800.0};
+    for (std::size_t c = 0; c < kTones.size(); ++c) {
+        INFO("channel " << c);
+        const auto wav = iclforge::ac3::io::read_wav(
+            (objects / ("object_0" + std::to_string(c) + ".wav")).string());
+        REQUIRE(wav.has_value());
+        REQUIRE(wav->frame_count() >= std::size_t{kTotalIabFrames} * kSamplesPerIabFrame);
+        std::size_t wrong = 0;
+        for (std::size_t i = 0; i < std::size_t{kTotalIabFrames} * kSamplesPerIabFrame; ++i) {
+            const auto sample = static_cast<std::int16_t>(
+                0.3 * 32767.0 *
+                std::sin(2.0 * std::numbers::pi * kTones[c] * static_cast<double>(i) / 48000.0));
+            wrong += wav->channels[0][i] != static_cast<float>(sample) / 32768.0F ? 1U : 0U;
+        }
+        CHECK(wrong == 0);
+    }
+
+    // The object goes from the right wall to the left one half way; the Center stays in the middle
+    // of the front wall.
+    const auto parsed = iclforge::adm::parse_bw64(adm.string());
+    REQUIRE(parsed.has_value());
+    const auto bridged = iclforge::adm::build(*parsed);
+    REQUIRE(bridged.has_value());
+    REQUIRE(bridged->channel_count() == 3);
+    CHECK(bridged->is_lfe[0]);
+    const auto start = iclforge::objects::oba::evaluate_placements(bridged->paths, 0.03);
+    const auto end = iclforge::objects::oba::evaluate_placements(bridged->paths, 0.16);
+    CHECK(std::abs(start[1].position.x - 0.5) < 0.02);
+    CHECK(std::abs(start[1].position.y - 0.0) < 0.02);
+    CHECK(std::abs(end[1].position.x - 0.5) < 0.02);
+    CHECK(start[2].position.x > 0.98);
+    CHECK(end[2].position.x < 0.02);
+}
+
+TEST_CASE("forge truehd-atmos refuses a scene file and a broken essence with an IAB master",
+          "[cli][atmos-iab][truehd]") {
+    const auto dir = scratch_dir();
+    const auto master = dir / "truehd_refused.iab";
+    REQUIRE(write_fixture(master));
+    const auto log = dir / "truehd_refused.log";
+    const std::string out = " \"" + (dir / "truehd_refused.thd").string() + "\"";
+    const auto scene = dir / "truehd_refused.txt";
+    std::ofstream{scene} << "0 0.0 0.5 0.5 0.0 1.0 0.0\n";
+    CHECK(run_cli("truehd-atmos \"" + master.string() + "\"" + out + " \"" + scene.string() + "\"",
+                  log) == 1);
+    CHECK(read_log(log).find("is an IAB master, which carries its own positions") !=
+          std::string::npos);
+
+    // An MXF file with no IAB in it is told from a WAV by its first key.
+    const auto mxf = dir / "truehd_refused.mxf";
+    {
+        std::ofstream file{mxf, std::ios::binary};
+        const std::array<char, 17> key = {0x06, 0x0E, 0x2B, 0x34, 0x02, 0x05, 0x01, 0x01, 0x0D,
+                                          0x01, 0x02, 0x01, 0x01, 0x02, 0x04, 0x00, 0x00};
+        file.write(key.data(), key.size());
+    }
+    CHECK(run_cli("truehd-atmos \"" + mxf.string() + "\"" + out, log) == 2);
+    CHECK(read_log(log).find("registered IAB Essence Element Key") != std::string::npos);
 }

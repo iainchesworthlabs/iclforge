@@ -32,6 +32,11 @@ Item {
     signal movedSide(int app, int side, double x, double y, double z)
     signal returned(int app)
     signal dropped(int app, double x, double y)
+    // Whether a point of an item is on the bed tray, which is outside this
+    // view, so the page answers it. A marker let go there returns to the bed.
+    property var bedHit: function(item, x, y) { return false; }
+    // A marker is held over the tray, for the page to light it.
+    property bool overBed: false
 
     implicitWidth: 400
     implicitHeight: elevation ? 170 + heading.implicitHeight + Theme.space2 : 400 + heading.implicitHeight + Theme.space2
@@ -309,6 +314,7 @@ Item {
                         border.width: marker.selected ? 2 : 1
                     }
                     MouseArea {
+                        id: markerMouse
                         x: -14; y: -14; width: 28; height: 28
                         cursorShape: Qt.SizeAllCursor
                         preventStealing: true
@@ -322,12 +328,24 @@ Item {
                         onPositionChanged: function(mouse) {
                             if (!marker.dragging) return;
                             const p = mapToItem(field, mouse.x, mouse.y);
+                            // Asked before the marker moves: the mouse is in
+                            // the coordinates of where it still is.
+                            root.overBed = root.bedHit(markerMouse, mouse.x, mouse.y);
                             marker.dragX = Math.max(0, Math.min(field.width, p.x));
                             marker.dragY = Math.max(0, Math.min(field.height, p.y));
-                            marker.emitMove();
+                            if (!root.overBed) marker.emitMove();
                         }
-                        onReleased: { if (marker.dragging) { marker.emitMove(); marker.settle(marker.dragX / field.width, marker.dragY / field.height); marker.dragging = false; } }
-                        onCanceled: marker.dragging = false
+                        onReleased: function(mouse) {
+                            root.overBed = false;
+                            if (!marker.dragging) return;
+                            // A position sent here would place it again.
+                            const toBed = root.bedHit(markerMouse, mouse.x, mouse.y);
+                            if (!toBed) marker.emitMove();
+                            marker.settle(marker.dragX / field.width, marker.dragY / field.height);
+                            marker.dragging = false;
+                            if (toBed) root.returned(marker.app.app);
+                        }
+                        onCanceled: { marker.dragging = false; root.overBed = false; }
                         // A double-click arrives as press, release, press,
                         // doubleClicked, release. The second press set
                         // dragging, so without clearing it here the final

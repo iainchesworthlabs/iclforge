@@ -21,7 +21,7 @@ Some of these types also have a name in `iclforge::ac3`. They are the same types
 | `iclforge/base/levels.hpp` | `LevelMeter` (peak and RMS) and `energy_vector` (the Gerzon energy vector) |
 | `iclforge/base/loudness.hpp` | `LoudnessMeter`: BS.1770 loudness, EBU Tech 3342 loudness range and true peak, for a list of speakers or weights |
 | `iclforge/base/executor.hpp` | `Executor`: a decoder uses it to divide the work of a frame between threads |
-| `iclforge/base/version.hpp` | The version of the package: `version_string`, `version_full`, `version_details()` and the `git_*` data. `iclforge/ac3/version.hpp` keeps the old names for one release. |
+| `iclforge/base/version.hpp` | The version of the package: `version_string`, `version_full`, `version_details()` and the `git_*` data. `iclforge/ac3/version.hpp` has the same names in `iclforge::ac3`. |
 | `iclforge/base/crypto/signing_key.hpp` | `SigningKey`, `load_signing_key`, `decode_signing_key`: your key, which the program loads when it runs and sets to zero at the end. `sha256.hpp` and `hmac_sha256.hpp` have the hash and the MAC. |
 | `iclforge/base/crypto/decryption_keys.hpp` | `DecryptionKeys`, `load_decryption_keys`, `parse_decryption_keys`: your keys for protected files, which the container readers take ([Protected files](../concepts/protected-files.md)). `aes.hpp` has AES-128 with the counter and CBC modes. |
 | `iclforge/base/crypto/content_signature.hpp`, `credentials.hpp`, `ecdsa_p256.hpp`, `x509.hpp`, `chain.hpp`, `thrift_binary.hpp`, `der.hpp`, `pem.hpp`, `sha1.hpp` | The parts of a content signature (`pace-ccjf1`) that do not know the codec: ECDSA P-256 with RFC 6979, X.509 chains, Thrift binary, DER and PEM. The functions are `sign_content_digest` and `verify_content_signature`. You supply the key and the chain ([AC-4 content signing](signing.md#ac-4-content-signing)). |
@@ -34,7 +34,7 @@ Some of these types also have a name in `iclforge::ac3`. They are the same types
 | `iclforge/dsp/biquad.hpp` | `Biquad` and `LfeLowpass`, the Butterworth filter of order 4 for a full-bandwidth channel that you assign to the LFE |
 | `iclforge/dsp/resampler.hpp` | `iclforge::dsp::resample` and `resample_planar`: the offline sample-rate converter. It converts a second source to the rate of the first. |
 | `iclforge/dsp/stream_resampler.hpp` | The same converter, for audio that arrives in blocks |
-| `iclforge/dsp/spectrum.hpp` | A third-octave spectrum with 31 bands, for a meter |
+| `iclforge/dsp/spectrum.hpp` | A third-octave spectrum with 31 bands, for a meter. It is not installed. |
 
 ## Objects: `iclforge::objects`
 

@@ -589,6 +589,22 @@ StreamTrim trim_from_edit_list(const iclforge::containers::mp4::ReadTrack& track
     return trim;
 }
 
+StreamTrim trim_from_codec_delay(const iclforge::containers::matroska::ReadTrack& track,
+                                 std::string& note) {
+    constexpr std::uint32_t kNanoseconds = 1'000'000'000;
+    note.clear();
+    if (track.codec_delay_ns > kNanoseconds) {
+        note = "The file states a codec delay of more than one second, so it is not applied and "
+               "every sample of the track plays.";
+        return {};
+    }
+    if (track.sample_rate == 0) {
+        return {};
+    }
+    // Rounded: 256 samples at 48 kHz are stored as 5,333,333 ns, a little under them.
+    return {.start = rescale(track.codec_delay_ns, track.sample_rate, kNanoseconds)};
+}
+
 bool looks_like_packed_audio(std::span<const std::byte> head) {
     std::size_t at = 0;
     while (const std::size_t tag = id3v2_tag_bytes(head.subspan(at))) {
@@ -778,8 +794,12 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
                 // The reader gives a named track whatever its codec.
                 return {.bytes = {}, .error = no_such_track("Matroska/WebM file", *track)};
             }
+            std::string note;
+            const StreamTrim trim = trim_from_codec_delay(demuxed->track, note);
             return {.bytes = concat_frames(demuxed->frames),
                     .error = {},
+                    .trim = trim,
+                    .trim_note = std::move(note),
                     .container = facts_of(*demuxed),
                     .codec = codec_of_matroska(demuxed->track.codec_id)};
         }
@@ -1050,6 +1070,7 @@ constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
         // The reader gives a named track whatever its codec.
         return failed(no_such_track("Matroska/WebM file", *options.track));
     }
+    out.trim = trim_from_codec_delay(reader.track(), out.trim_note);
     if (!mkv::stored_as_is(reader.track())) {
         out.unpacked = std::make_shared<MemoryByteSource>(std::move(unpacked));
     }

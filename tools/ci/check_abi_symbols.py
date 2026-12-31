@@ -80,6 +80,8 @@ from pathlib import Path
 # keep the two in step.
 _STDLIB_MANGLED_PREFIXES = (
     "_ZSt", "_ZNSt", "_ZNKSt",
+    # A static in a std:: member function, such as _Sp_make_shared_tag::_S_ti()'s tag.
+    "_ZZNSt", "_ZZNKSt", "_ZGVZNSt", "_ZGVZNKSt",
     "_ZN9__gnu_cxx", "_ZNK9__gnu_cxx",
     "_ZN11__cxxabiv1", "_ZNK11__cxxabiv1",
     "_ZTVSt", "_ZTISt", "_ZTSSt",

@@ -287,6 +287,36 @@ class QueueMode(unittest.TestCase):
         self.assertEqual((got["build"], got["gui"]), ("false", "false"))
 
 
+class Abi(unittest.TestCase):
+    """Whether a queue entry also runs the ABI gate."""
+
+    def test_the_libraries_and_what_sets_their_exports_ask_for_it(self):
+        for path in (
+            "libs/ac3/src/x.cpp",
+            "libs/capi/include/iclforge_c/iclforge.h",
+            "cmake/IclforgeLibrary.cmake",
+            "CMakePresets.json",
+            "tools/ci/abi-allowlist/libiclforge_ac3.so.txt",
+            "tools/ci/abi-suppressions.ini",
+            "tools/ci/abi_base.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(plan(path)["abi"], "true")
+
+    def test_other_changes_do_not(self):
+        for path in (
+            "libs/ac3/tests/core/test_x.cpp",
+            "apps/forge/cli/src/commands/decode.cpp",
+            "bindings/python/x.py",
+            "docs/library/api-stability.md",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(plan(path)["abi"], "false")
+
+    def test_a_change_to_the_gate_is_proven_by_the_workflow(self):
+        self.assertEqual(plan(".github/workflows/_abi.yml")["machinery"], "true")
+
+
 class Compare(unittest.TestCase):
     """Whether a queue entry also runs the performance and memory comparisons."""
 
@@ -441,6 +471,7 @@ class Cli(unittest.TestCase):
                 "docs_only",
                 "machinery",
                 "compare",
+                "abi",
                 "esp",
                 "esp_size",
                 "reason",

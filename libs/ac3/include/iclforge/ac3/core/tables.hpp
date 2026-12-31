@@ -9,7 +9,7 @@
 #include "iclforge/ac3/core/types.hpp"
 
 // A/52 Table 5.18, the bit rates and the syncframe sizes, transcribed from ATSC A/52:2018.
-// The types and base constants are core/types.hpp's, included here for a release.
+// The types and base constants are core/types.hpp's, included here too.
 
 namespace iclforge::ac3 {
 

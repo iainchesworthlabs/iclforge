@@ -340,7 +340,7 @@ TEST_CASE("truehd session: a seek far into the stream and one to the end", "[hea
     CHECK(rest == made.pcm);
 }
 
-TEST_CASE("truehd session: the restart a coded output would start at is the last indexed one at or before the place",
+TEST_CASE("truehd session: a seek for an output that is sent the units starts at the last indexed restart",
           "[hearth][truehd][seek]") {
     const MadeStream made = make_stream(2, 144000, 48000, 128, 17);
     auto session = Session::open("restart", loader_of(made.bytes));
@@ -351,16 +351,41 @@ TEST_CASE("truehd session: the restart a coded output would start at is the last
     // every other one.
     const TruehdRestart second = index.restarts[1];
     const auto at_ms = [&](std::uint64_t unit, std::int64_t extra_samples) {
-        return std::chrono::milliseconds{
-            static_cast<std::int64_t>((unit * 40 + static_cast<std::uint64_t>(extra_samples)) * 1000 / 48000)};
+        return std::chrono::milliseconds{static_cast<std::int64_t>(
+            (static_cast<std::int64_t>(unit * 40) + extra_samples) * 1000 / 48000)};
     };
-    // A place well inside the interval that starts at `second`.
-    const auto landed = session->restart_at_or_before(at_ms(second.unit, 1500));
-    CHECK(landed == at_ms(second.unit, 0));
-    // Before the first indexed restart that is not unit 0, the stream's start.
-    CHECK(session->restart_at_or_before(at_ms(second.unit, -200)) == std::chrono::milliseconds{0});
-    // A seek does not stop there: the audio starts in the unit that holds the place.
     StreamDecoder decoder(stereo_room(), made.sample_rate);
+    std::vector<std::int32_t> heard;
+    const StreamDecoder::BlockFn deliver = [&heard](std::span<const std::span<const float>> slots,
+                                                    std::size_t frames) {
+        for (std::size_t frame = 0; frame < frames; ++frame) {
+            for (const auto slot : slots) {
+                heard.push_back(static_cast<std::int32_t>(slot[frame] * 8388608.0F));
+            }
+        }
+    };
+    std::vector<std::uint64_t> starts;
+    const Session::SentFn sent = [&starts](std::span<const std::byte>, std::uint32_t,
+                                           std::uint64_t start) { starts.push_back(start); };
+
+    // A place well inside the interval that starts at `second`: the first unit sent is the restart,
+    // and what is decoded here begins with the same sample.
+    session->seek_to_restart(at_ms(second.unit, 1500), decoder);
+    CHECK(session->position_samples() == second.unit * 40);
+    REQUIRE(session->render(decoder, deliver, 400, {}, sent).has_value());
+    REQUIRE_FALSE(starts.empty());
+    CHECK(starts.front() == second.unit * 40);
+    REQUIRE(heard.size() >= 800);
+    CHECK(std::equal(heard.begin(), heard.begin() + 800,
+                     made.pcm.begin() + static_cast<std::ptrdiff_t>(second.unit * 40 * 2)));
+
+    // Before the first indexed restart that is not unit 0, the stream's start.
+    session->seek_to_restart(at_ms(second.unit, -200), decoder);
+    CHECK(session->position_samples() == 0);
+    // The end has nothing after it to start.
+    session->seek_to_restart(std::chrono::milliseconds{3000}, decoder);
+    CHECK(session->position_samples() == session->total_samples());
+    // seek() decodes from the restart too, but plays from the unit that holds the place.
     session->seek(at_ms(second.unit, 1500), decoder);
     CHECK(session->position_samples() > second.unit * 40 + 1000);
 }

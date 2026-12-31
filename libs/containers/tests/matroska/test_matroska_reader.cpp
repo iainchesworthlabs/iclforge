@@ -159,6 +159,8 @@ struct TrackSpec {
     Bytes comp_settings{};
     // ContentEncodingScope; the element is left out when 0, and its default is 1 (the frames).
     std::uint64_t encoding_scope = 1;
+    // CodecDelay, left out when it has no value.
+    std::optional<std::uint64_t> codec_delay_ns{};
 };
 
 Bytes track_entry(const TrackSpec& spec) {
@@ -176,6 +178,9 @@ Bytes track_entry(const TrackSpec& spec) {
     put_string_element(entry, kCodecId, spec.codec_id);
     put_string_element(entry, kLanguage, spec.language);
     put_element(entry, kAudio, audio);
+    if (spec.codec_delay_ns) {
+        put_uint_element(entry, 0x56AA, *spec.codec_delay_ns);
+    }
     if (spec.encrypted || spec.compressed > 0) {
         // ContentEncodings > ContentEncoding > ContentEncodingOrder, Scope, Type and then the
         // ContentEncryption (ContentEncAlgo 5 = AES, ContentEncKeyID) or ContentCompression
@@ -504,6 +509,34 @@ TEST_CASE("Matroska reads a BlockGroup-wrapped Block", "[matroska][reader]") {
     REQUIRE(out.has_value());
     REQUIRE(out->frames.size() == 1);
     CHECK(owned(out->frames)[0] == frame);
+}
+
+TEST_CASE("Matroska gives a track's codec delay as stored, and every frame", "[matroska][reader]") {
+    const Bytes frame = frame_of(256, 0x5A);
+    const auto file_with = [&](std::optional<std::uint64_t> delay) {
+        Bytes tracks;
+        put_bytes(tracks, track_entry(TrackSpec{.codec_delay_ns = delay}));
+        Bytes cluster;
+        put_uint_element(cluster, kClusterTimestamp, 0);
+        put_element(cluster, kSimpleBlock, block_payload(1, 0, 0x80, frame));
+        Bytes segment;
+        put_element(segment, kTracks, tracks);
+        put_element(segment, kCluster, cluster);
+        Bytes file = ebml_header();
+        put_element(file, kSegment, segment);
+        return file;
+    };
+
+    const Bytes delayed = file_with(5'333'333);
+    const auto out = iclforge::containers::matroska::demux(delayed);
+    REQUIRE(out.has_value());
+    CHECK(out->track.codec_delay_ns == 5'333'333);
+    CHECK(owned(out->frames) == std::vector<Bytes>{frame});
+
+    const Bytes plain = file_with(std::nullopt);
+    const auto none = iclforge::containers::matroska::demux(plain);
+    REQUIRE(none.has_value());
+    CHECK(none->track.codec_delay_ns == 0);
 }
 
 TEST_CASE("Matroska track selection picks the audio AC-3 track", "[matroska][reader]") {

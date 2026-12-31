@@ -1,8 +1,9 @@
-// `truehd-atmos`: object channels in a WAV, with the objects' positions, to a TrueHD Atmos stream:
-// a 7.1 bed in substreams 0 to 2, the object channels in substream 3 (iclforge::truehd::Encoder,
-// AtmosConfig::object_channels) and the object audio metadata in the evolution frames of the
-// access units' extra data. PROVISIONAL, OWNER TO CONFIRM (libs/truehd/ERRATA.md entries 61 to 64;
-// questions 61 to 64): nothing outside this repository reads the stream.
+// `truehd-atmos`: object channels in a WAV, with the objects' positions, or an ADM or IAB master,
+// to a TrueHD Atmos stream: a 7.1 bed in substreams 0 to 2, the object channels in substream 3
+// (iclforge::truehd::Encoder, AtmosConfig::object_channels) and the object audio metadata in the
+// evolution frames of the access units' extra data. PROVISIONAL, OWNER TO CONFIRM
+// (libs/truehd/ERRATA.md entries 61 to 64; questions 61 to 64): nothing outside this repository
+// reads the stream.
 
 #include <fmt/base.h>
 #include <algorithm>
@@ -23,6 +24,7 @@
 #include <vector>
 
 #include "../adm/atmos_adm.hpp"
+#include "../adm/atmos_iab.hpp"
 #include "../exit_codes.hpp"
 #include "../support.hpp"
 #include "iclforge/ac3/io/wav.hpp"
@@ -130,9 +132,6 @@ std::optional<oba::ObjectScene> read_scene_for(std::string_view path, std::size_
     return std::move(*scene);
 }
 
-// The evolution frame (TH spec §15.4, the EMDF reading) that holds one OAMD payload: the container
-// iclforge::objects builds for E-AC-3's skip field, without the 32 bits of sync word and length
-// that introduce it there.
 // Whether the file is an ADM master: a BW64 or RF64 container, or a RIFF one that has an `axml`
 // chunk (a master small enough for 32-bit sizes is written as RIFF, with a JUNK chunk where ds64
 // would be).
@@ -175,6 +174,89 @@ bool is_adm_master(std::string_view path) {
     return false;
 }
 
+// Whether the file is an IAB master, as `atmos-iab` reads: an MXF Track File, which opens with a
+// SMPTE universal label (ST 377-1), or a bare .iab, which opens with the PreambleTag 01h, the
+// preamble's 32-bit length and, after the preamble, the IAFrameTag 02h (ST 2098-2 §8.1). No WAV
+// opens with either.
+bool is_iab_master(std::string_view path) {
+    if (is_stdio_path(path)) {
+        return false;
+    }
+    std::ifstream in{std::string{path}, std::ios::binary};
+    std::array<char, 5> header{};
+    in.read(header.data(), 5);
+    if (in.gcount() != 5) {
+        return false;
+    }
+    const std::string_view tag{header.data(), 4};
+    if (tag == "\x06\x0E\x2B\x34") {
+        return true;
+    }
+    if (header[0] != 0x01) {
+        return false;
+    }
+    std::uint32_t preamble = 0;
+    for (std::size_t i = 1; i < 5; ++i) {
+        preamble = (preamble << 8U) | static_cast<unsigned char>(header[i]);
+    }
+    in.seekg(static_cast<std::streamoff>(preamble), std::ios::cur);
+    return in.get() == 0x02;
+}
+
+// The object channels of a master and the path of each, in the order substream 3 has them.
+struct MasterObjects {
+    iclforge::ac3::io::WavData wav;
+    std::vector<oba::ObjectPath> paths;  // of the channels after the LFE
+    bool lfe = false;
+};
+
+// An ADM or IAB master's channels: the LFE first, then every bed channel (pinned at its speaker)
+// and every dynamic object in the programme's order. Nothing, with the reason printed, when there
+// are more than substream 3 carries and they cannot be reduced.
+template <typename Source>
+std::optional<MasterObjects> objects_of_master(std::string_view path, const Source& source) {
+    for (const std::string& warning : source.warnings) {
+        fmt::println(stderr, "warning: {}", warning);
+    }
+    MasterObjects out;
+    out.wav.sample_rate = source.sample_rate;
+    std::vector<float> lfe_mix;
+    std::vector<std::span<const float>> object_pcm;
+    std::vector<bool> object_is_bed;
+    for (std::size_t i = 0; i < source.channel_count(); ++i) {
+        if (source.is_lfe[i]) {  // several LFE channels are summed into the one
+            lfe_mix.resize(std::max(lfe_mix.size(), source.pcm[i].size()), 0.0F);
+            for (std::size_t t = 0; t < source.pcm[i].size(); ++t) {
+                lfe_mix[t] += source.pcm[i][t];
+            }
+        } else {
+            object_pcm.push_back(source.pcm[i]);
+            object_is_bed.push_back(source.is_bed[i]);
+            out.paths.push_back(source.paths[i]);
+        }
+    }
+    out.lfe = !lfe_mix.empty();
+    if (out.lfe) {
+        out.wav.channels.push_back(std::move(lfe_mix));
+    }
+    // Substream 3 has 16 channels, the LFE among them.
+    std::vector<std::vector<float>> mixed;
+    if (!reduce_to_fit(path,
+                       {.max_objects = out.lfe ? kObjectChannels - 1 : kObjectChannels,
+                        .sample_rate = source.sample_rate,
+                        .block_samples = static_cast<std::size_t>(kFrameSamples)},
+                       object_is_bed, out.paths, object_pcm, mixed)) {
+        return std::nullopt;
+    }
+    for (const auto channel : object_pcm) {
+        out.wav.channels.emplace_back(channel.begin(), channel.end());
+    }
+    return out;
+}
+
+// The evolution frame (TH spec §15.4, the EMDF reading) that holds one OAMD payload: the container
+// iclforge::objects builds for E-AC-3's skip field, without the 32 bits of sync word and length
+// that introduce it there.
 std::vector<std::byte> evolution_frame_of(std::span<const std::byte> oamd) {
     return th::layout_evolution_frame(iclforge::objects::emdf::kPayloadIdOamd, oamd);
 }
@@ -231,69 +313,43 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         return refused;
     }
 
-    // An ADM master (BW64 or RF64, as `atmos-adm` reads) gives the channels and their paths itself:
-    // the LFE first, then every bed channel (pinned at its speaker) and every dynamic object in the
-    // programme's order, as objects. Anything else is a WAV of object channels.
+    // An ADM master (BW64 or RF64, as `atmos-adm` reads) or an IAB one (as `atmos-iab` reads) gives
+    // the channels and their paths itself. Anything else is a WAV of object channels.
     std::optional<iclforge::ac3::io::WavData> objects_wav_data;
-    std::vector<oba::ObjectPath> adm_paths;
-    bool adm_lfe = false;
-    if (is_adm_master(objects_path)) {
+    std::vector<oba::ObjectPath> master_paths;
+    bool master_lfe = false;
+    const bool adm = is_adm_master(objects_path);
+    if (adm || is_iab_master(objects_path)) {
         if (!paths_path.empty()) {
             fmt::println(stderr,
-                         "error: {} is an ADM master, which carries its own positions: leave out "
+                         "error: {} is an {} master, which carries its own positions: leave out "
                          "the scene file",
-                         objects_path);
+                         objects_path, adm ? "ADM" : "IAB");
             return kExitUsage;
         }
-        if (!adm_capability().available) {
+        if (!adm_capability().available) {  // the same build option gates both
             fmt::println(stderr, "error: {}", adm_capability().reason);
             return kExitInput;
         }
-        auto source = load_adm_atmos_source(objects_path, "");
-        if (!source) {
-            fmt::println(stderr, "error: {}: {}", objects_path, source.error());
+        std::optional<MasterObjects> master;
+        const auto take_master = [&](const auto& source) {
+            if (!source) {
+                fmt::println(stderr, "error: {}: {}", objects_path, source.error());
+                return;
+            }
+            master = objects_of_master(objects_path, *source);
+        };
+        if (adm) {
+            take_master(load_adm_atmos_source(objects_path, ""));
+        } else {
+            take_master(load_iab_atmos_source(objects_path));
+        }
+        if (!master) {
             return kExitInput;
         }
-        for (const std::string& warning : source->warnings) {
-            fmt::println(stderr, "warning: {}", warning);
-        }
-        iclforge::ac3::io::WavData wav;
-        wav.sample_rate = source->sample_rate;
-        std::vector<float> lfe_mix;
-        std::vector<std::span<const float>> object_pcm;
-        std::vector<bool> object_is_bed;
-        for (std::size_t i = 0; i < source->channel_count(); ++i) {
-            if (source->is_lfe[i]) {  // several LFE channels are summed into the one
-                lfe_mix.resize(std::max(lfe_mix.size(), source->pcm[i].size()), 0.0F);
-                for (std::size_t t = 0; t < source->pcm[i].size(); ++t) {
-                    lfe_mix[t] += source->pcm[i][t];
-                }
-            }
-        }
-        adm_lfe = !lfe_mix.empty();
-        if (adm_lfe) {
-            wav.channels.push_back(std::move(lfe_mix));
-        }
-        for (std::size_t i = 0; i < source->channel_count(); ++i) {
-            if (!source->is_lfe[i]) {
-                object_pcm.push_back(source->pcm[i]);
-                object_is_bed.push_back(source->is_bed[i]);
-                adm_paths.push_back(source->paths[i]);
-            }
-        }
-        // Substream 3 has 16 channels, the LFE among them.
-        std::vector<std::vector<float>> mixed;
-        if (!reduce_to_fit(objects_path,
-                           {.max_objects = adm_lfe ? kObjectChannels - 1 : kObjectChannels,
-                            .sample_rate = source->sample_rate,
-                            .block_samples = static_cast<std::size_t>(kFrameSamples)},
-                           object_is_bed, adm_paths, object_pcm, mixed)) {
-            return kExitInput;
-        }
-        for (const auto channel : object_pcm) {
-            wav.channels.emplace_back(channel.begin(), channel.end());
-        }
-        objects_wav_data = std::move(wav);
+        objects_wav_data = std::move(master->wav);
+        master_paths = std::move(master->paths);
+        master_lfe = master->lfe;
     } else {
         auto read = read_wav_arg(objects_path);
         if (!read) {
@@ -310,7 +366,7 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         fmt::println(stderr, "error: {}: no samples to encode", objects_path);
         return kExitInput;
     }
-    const bool lfe = adm_paths.empty() ? meta.thd_objects_lfe : adm_lfe;
+    const bool lfe = master_paths.empty() ? meta.thd_objects_lfe : master_lfe;
     const std::size_t dynamic = channels - (lfe ? 1U : 0U);
     if (channels < 2 || channels > kObjectChannels || dynamic < 1) {
         fmt::println(stderr,
@@ -383,9 +439,9 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         const double end_s = static_cast<double>((frame + 1) * kFrameSamples) /
                              static_cast<double>(objects_wav->sample_rate);
         const std::vector<oba::ObjectPlacement> placements =
-            !adm_paths.empty() ? oba::evaluate_placements(adm_paths, end_s)
-            : scene            ? scene->evaluate(end_s)
-                               : rest;
+            !master_paths.empty() ? oba::evaluate_placements(master_paths, end_s)
+            : scene               ? scene->evaluate(end_s)
+                                  : rest;
         std::vector<oba::DynamicObject> objects(dynamic);
         for (std::size_t i = 0; i < dynamic && i < placements.size(); ++i) {
             objects[i] = object_of(placements[i]);

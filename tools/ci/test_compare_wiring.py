@@ -70,6 +70,43 @@ class TheGateCallsTheComparisons(unittest.TestCase):
         self.assertIn('check compare "$R_COMPARE"', status)
 
 
+class TheGateRunsTheAbiGate(unittest.TestCase):
+    """pr-gate.yml calls _abi.yml for a queue entry that can change what the libraries export,
+    and `CI Status` reads its result, so an incompatible change cannot reach main."""
+
+    def test_the_abi_job_calls_the_reusable_workflow_only_when_the_plan_asks(self):
+        abi = job("pr-gate.yml", "abi")
+        self.assertIn("uses: ./.github/workflows/_abi.yml", abi)
+        self.assertIn("needs.plan.outputs.abi == 'true'", abi)
+
+    def test_the_plan_takes_the_planners_answer_for_a_queue_entry(self):
+        plan = job("pr-gate.yml", "plan")
+        self.assertIn("abi: ${{ steps.plan.outputs.abi }}", plan)
+        answer = "abi=\"$(sed -n 's/^abi=//p' plan.out)\""
+        self.assertIn(f'if [ "$EVENT_NAME" = merge_group ]; then {answer}; fi', plan)
+
+    def test_the_versions_it_needs_are_read_for_a_change_that_builds_nothing_else(self):
+        """A change to a symbol list alone builds nothing, and still runs the ABI gate."""
+        versions = job("pr-gate.yml", "toolchain-versions")
+        self.assertIn("|| needs.plan.outputs.abi == 'true'", versions)
+
+    def test_ci_status_reads_the_result_and_requires_it_when_planned(self):
+        status = job("pr-gate.yml", "ci-status")
+        self.assertRegex(status, r"needs: \[[^\]]*\babi\b[^\]]*\]")
+        self.assertIn("R_ABI: ${{ needs.abi.result }}", status)
+        self.assertIn("WANT_ABI: ${{ needs.plan.outputs.abi }}", status)
+        self.assertIn('check abi "$R_ABI"', status)
+
+    def test_the_nightly_run_uses_the_same_workflow(self):
+        self.assertIn("uses: ./.github/workflows/_abi.yml", job("_ci-core.yml", "abi-gate"))
+
+    def test_only_a_promised_release_can_fail_the_comparison(self):
+        self.assertIn(
+            'if [ "$ABI_ENFORCE" = "true" ] && [ "$PROMISED" = "true" ]; then',
+            job("_abi.yml", "abi"),
+        )
+
+
 class TheGateConfiguresTheEsp32Profiles(unittest.TestCase):
     """pr-gate.yml calls _profiles.yml when the plan marks `esp`, and `CI Status` reads it."""
 

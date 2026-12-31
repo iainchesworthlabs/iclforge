@@ -3,7 +3,7 @@
 #include "iclforge/base/version.hpp"
 
 // The family's version is iclforge::base's (iclforge/base/version.hpp); these
-// names are kept for a release.
+// names are its aliases, for a program that includes only the codec.
 
 namespace iclforge::ac3 {
 
