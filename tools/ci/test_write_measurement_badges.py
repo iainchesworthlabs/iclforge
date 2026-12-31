@@ -278,7 +278,8 @@ class SpeedBadgeTest(unittest.TestCase):
         """Each codec is held to its own rows, and the words say which one won."""
         rows = [
             perf("plain_51_fast_mdct", 4.0), perf("ac3_51_decode", 0.08),
-            perf("atmos_4obj_qmf_fast_mdct", 8.0), perf("eac3_51_auto", 0.42), perf("eac3_51_decode", 0.08),
+            perf("atmos_4obj_qmf_fast_mdct", 8.0), perf("eac3_51_auto", 0.42),
+            perf("eac3_51_decode", 0.08),
             perf("ac4_51_encode", 3.83, AC4_BUDGET), perf("ac4_stereo_encode", 2.2, AC4_BUDGET),
             perf("ac4_51_decode", 0.43, AC4_BUDGET),
         ]
@@ -309,7 +310,8 @@ class SpeedBadgeTest(unittest.TestCase):
     def test_one_codec_below_real_time_makes_the_badge_amber(self):
         """Worst case, not average: one workload below real time goes amber
         even when every other one is far above it, and 0.5x is not shown as 1x."""
-        b = badges.speed_badge([perf("plain_51_fast_mdct", 64.0), perf("ac4_51_encode", 1.0, AC4_BUDGET)])
+        b = badges.speed_badge(
+            [perf("plain_51_fast_mdct", 64.0), perf("ac4_51_encode", 1.0, AC4_BUDGET)])
         self.assertEqual(b["color"], badges.AMBER)
         self.assertTrue(b["message"].startswith("AC-3 5.1 encode: 0.50x |"))
         self.assertEqual(badges.format_multiple(0.96), "0.96")
@@ -668,12 +670,13 @@ class SiteScriptsRenderTest(unittest.TestCase):
         self.fixture()
         self.write("performance-main", [
             {**perf("plain_51_fast_mdct", 4.376), "cpu_model": "AMD EPYC 7763 64-Core Processor"},
-            {**perf("plain_51_fast_mdct", 3.248, leg="linux-gcc-arm64"), "cpu_model": "Neoverse-N2"},
+            {**perf("plain_51_fast_mdct", 3.248, leg="linux-gcc-arm64"),
+             "cpu_model": "Neoverse-N2"},
             {**perf("atmos_4obj_qmf_fast_mdct", 8.0), "cpu_model": "unknown"},
             perf("ac4_51_encode", 3.83, AC4_BUDGET)])
         whats = {line["codec"]: line["what"] for line in self.render("--page")["Speed"]["lines"]}
-        self.assertIn("5.1 encode (plain_51_fast_mdct) on linux-gcc, AMD EPYC 7763 64-Core Processor: "
-                      "4.376 ms/frame", whats["AC-3"])
+        self.assertIn("5.1 encode (plain_51_fast_mdct) on linux-gcc, "
+                      "AMD EPYC 7763 64-Core Processor: 4.376 ms/frame", whats["AC-3"])
         self.assertIn("(atmos_4obj_qmf_fast_mdct) on linux-gcc: 8.000 ms/frame", whats["E-AC-3"])
         self.assertIn("(ac4_51_encode) on linux-gcc: 3.830 ms/frame", whats["AC-4"])
         self.assertIn("a different CPU model from run to run",

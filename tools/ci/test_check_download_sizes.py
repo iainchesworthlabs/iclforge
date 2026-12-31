@@ -97,11 +97,11 @@ class WasmTest(unittest.TestCase):
                 return sizes.main(["wasm", "--dir", tmp]), out.getvalue()
 
     def test_modules_under_their_limits_pass(self):
-        code, _ = self.run_wasm({name: b"\0" * MIB for name in sizes.WASM_LIMITS_KIB})
+        code, _ = self.run_wasm(dict.fromkeys(sizes.WASM_LIMITS_KIB, b"\x00" * MIB))
         self.assertEqual(code, 0)
 
     def test_a_module_over_its_limit_fails(self):
-        contents = {name: b"\0" * 1000 for name in sizes.WASM_LIMITS_KIB}
+        contents = dict.fromkeys(sizes.WASM_LIMITS_KIB, b"\x00" * 1000)
         contents["wasm_truehd_demo/iclforge_truehd.wasm"] = os.urandom(MIB)
         code, out = self.run_wasm(contents)
         self.assertEqual(code, 1)
