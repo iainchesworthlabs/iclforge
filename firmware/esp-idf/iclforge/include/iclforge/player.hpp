@@ -273,6 +273,7 @@ struct PlayerStats {
     // paced sink, sink_us is mostly the wait for the DAC's clock.
     std::uint64_t decode_us = 0;
     std::uint64_t render_us = 0;
+    std::uint32_t worst_render_us = 0;  // of one block
     std::uint64_t sink_us = 0;
     std::uint64_t worst_frame_us = 0;
     std::uint64_t fetched_bytes = 0;    // taken from the source

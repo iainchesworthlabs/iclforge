@@ -250,6 +250,7 @@ struct Player::Impl {
     std::atomic<std::uint64_t> frames_held{0};
     std::atomic<std::uint64_t> decode_us{0};
     std::atomic<std::uint64_t> render_us{0};
+    std::atomic<std::uint32_t> worst_render_us{0};  // of one block; only the decode task writes it
     std::atomic<std::uint64_t> sink_us{0};
     std::atomic<std::uint64_t> worst_frame_us{0};
     std::atomic<std::uint64_t> fetched_bytes{0};
@@ -336,6 +337,7 @@ struct Player::Impl {
         s.frames_held = frames_held.load();
         s.decode_us = decode_us.load();
         s.render_us = render_us.load();
+        s.worst_render_us = worst_render_us.load();
         s.sink_us = sink_us.load();
         s.worst_frame_us = worst_frame_us.load();
         s.fetched_bytes = fetched_bytes.load();
@@ -546,6 +548,8 @@ struct Player::Impl {
             sink.write(block);
         }
         render_us.fetch_add(static_cast<std::uint64_t>(rendered - entered));
+        worst_render_us.store(
+            std::max(worst_render_us.load(), static_cast<std::uint32_t>(rendered - entered)));
         sink_us.fetch_add(static_cast<std::uint64_t>(esp_timer_get_time() - rendered));
     }
 

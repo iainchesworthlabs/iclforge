@@ -151,14 +151,16 @@ void pan_ring(double azimuth_deg, std::span<const double> ring_azimuth_deg,
     std::array<double, kMaxRing> sorted_storage{};
     const std::span<std::size_t> order(order_storage.data(), members);
     const std::span<double> sorted(sorted_storage.data(), members);
+    // Wrapped once each, and not in every comparison of the sort: a part whose doubles are software
+    // pays for each remainder.
+    std::array<double, kMaxRing> wrapped{};
     for (std::size_t i = 0; i < order.size(); ++i) {
         order[i] = i;
+        wrapped[i] = wrap360(ring_azimuth_deg[i]);
     }
-    std::ranges::sort(order, [&](std::size_t l, std::size_t r) {
-        return wrap360(ring_azimuth_deg[l]) < wrap360(ring_azimuth_deg[r]);
-    });
+    std::ranges::sort(order, [&](std::size_t l, std::size_t r) { return wrapped[l] < wrapped[r]; });
     for (std::size_t i = 0; i < order.size(); ++i) {
-        sorted[i] = wrap360(ring_azimuth_deg[order[i]]);
+        sorted[i] = wrapped[order[i]];
     }
 
     const auto pair = pan_sorted_ring(wrap360(azimuth_deg), sorted);
