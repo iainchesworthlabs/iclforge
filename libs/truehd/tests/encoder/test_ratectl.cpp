@@ -251,7 +251,7 @@ std::uint32_t tight_target(const MixedSignal& signal,
 
 EncoderConfig shaped_config(std::uint32_t target, int objects = 12) {
     EncoderConfig config = atmos_config(objects);
-    config.rate_control.mode = RateMode::kShape;
+    config.atmos->object_rate_mode = RateMode::kShape;
     config.rate_control.target_bitrate_bps = target;
     return config;
 }
@@ -293,7 +293,7 @@ TEST_CASE("RateMode::kShape fits the chosen bitrate and leaves the bed alone",
     CHECK(out.stats.shaped_intervals < out.stats.restart_intervals);
     CHECK(out.stats.shape_retries >= out.stats.shaped_intervals);
     CHECK(out.stats.max_shape_bits >= 1);
-    CHECK(out.stats.max_shape_bits <= config.rate_control.max_shape_bits);
+    CHECK(out.stats.max_shape_bits <= config.atmos->object_max_shape_bits);
     // The tries that were thrown away left nothing in the counters.
     CHECK(out.stats.rate_violations == 0);
     CHECK(out.stats.access_units == out.units.size());
@@ -362,11 +362,11 @@ TEST_CASE("shaping with the object matrices of the bed", "[truehd][rate][ratectl
     for (const bool bypass : {false, true}) {
         EncoderConfig config;
         config.channels = 8;
-        config.object_channels = 12;
-        config.object_layout = ObjectLayout::kBedMatrices;
-        config.object_lsb_bypass = bypass;
-        config.object_noise_shift = 1;
-        config.rate_control.mode = RateMode::kShape;
+        config.atmos.emplace().object_channels = 12;
+        config.atmos->object_layout = ObjectLayout::kBedMatrices;
+        config.atmos->object_lsb_bypass = bypass;
+        config.atmos->object_noise_shift = 1;
+        config.atmos->object_rate_mode = RateMode::kShape;
         const MixedSignal signal{.bed = 0, .objects = 12, .object_noise_bits = 15};
         EncoderConfig lossless = config;
         const std::uint32_t target = tight_target(signal, lossless);
@@ -398,7 +398,7 @@ TEST_CASE("the shaping stops where nothing more can be given up", "[truehd][rate
     EncoderConfig config = shaped_config(0);
     config.peak_data_rate_bps = 3'000'000;
     config.rate_control.target_bitrate_bps = 0;
-    config.rate_control.max_shape_bits = 3;
+    config.atmos->object_max_shape_bits = 3;
     const MixedSignal signal{.object_noise_bits = 22};
     auto encoder = Encoder::create(config);
     REQUIRE(encoder.has_value());
@@ -413,16 +413,16 @@ TEST_CASE("the shaping stops where nothing more can be given up", "[truehd][rate
 TEST_CASE("rate control refuses configurations it cannot honour",
           "[truehd][rate][ratectl][config]") {
     EncoderConfig stereo;
-    stereo.rate_control.mode = RateMode::kShape;
+    stereo.atmos.emplace().object_rate_mode = RateMode::kShape;
     CHECK_FALSE(Encoder::refusal_reason(stereo).empty());  // no object channels to shape
 
     EncoderConfig config = atmos_config(12);
     CHECK(Encoder::refusal_reason(config).empty());
-    config.rate_control.max_shape_bits = 17;
+    config.atmos->object_max_shape_bits = 17;
     CHECK_FALSE(Encoder::refusal_reason(config).empty());
-    config.rate_control.max_shape_bits = -1;
+    config.atmos->object_max_shape_bits = -1;
     CHECK_FALSE(Encoder::refusal_reason(config).empty());
-    config.rate_control.max_shape_bits = 16;
+    config.atmos->object_max_shape_bits = 16;
     CHECK(Encoder::refusal_reason(config).empty());
     config.rate_control.target_bitrate_bps = 999'999;
     CHECK_FALSE(Encoder::refusal_reason(config).empty());

@@ -11,7 +11,7 @@
 #include "iclforge/truehd/encoder/object_paths.hpp"
 #include "iclforge/truehd/encoder/ratectl.hpp"
 
-// Rate control with the moving objects of the object substream (EncoderConfig::object_paths,
+// Rate control with the moving objects of the object substream (AtmosConfig::object_paths,
 // ERRATA.md entries 69 and 70, ERRATA.md entry 71): the objects give up low bits before the
 // matrices that mix them into the bed are built, and the matrix sections that change from block to
 // block still decode, with the decoder's own slope rule where the stream has
@@ -30,11 +30,11 @@ constexpr std::int32_t kGain = 46341;  // 1/sqrt(2) in units of 2^-16
 EncoderConfig moving_config(ObjectExtension ramp) {
     EncoderConfig config;
     config.channels = kBed;
-    config.object_channels = kObjects;
-    config.object_layout = ObjectLayout::kBedMatrices;
-    config.object_noise_shift = 1;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
+    config.atmos.emplace().object_channels = kObjects;
+    config.atmos->object_layout = ObjectLayout::kBedMatrices;
+    config.atmos->object_noise_shift = 1;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
     config.restart_interval_units = 16;
     // Every object above the bed sits at its own row at -3 dB, and the first one moves from its row
     // to the next over two seconds.
@@ -51,9 +51,9 @@ EncoderConfig moving_config(ObjectExtension ramp) {
             end.gain[static_cast<std::size_t>(kRowOfObject[1])] = kGain;
             path.knots.push_back(end);
         }
-        config.object_paths.push_back(path);
+        config.atmos->object_paths.push_back(path);
     }
-    config.object_extension = ramp;
+    config.atmos->object_extension = ramp;
     return config;
 }
 
@@ -70,7 +70,7 @@ TEST_CASE("objects that move still decode when they give up bits to fit a bitrat
         const std::uint32_t target = most / 20 * 17;
 
         EncoderConfig config = moving_config(ramp);
-        config.rate_control.mode = RateMode::kShape;
+        config.atmos->object_rate_mode = RateMode::kShape;
         config.rate_control.target_bitrate_bps = target;
         config.verify =
             true;  // the encoder's own strict decode of every unit, slopes included

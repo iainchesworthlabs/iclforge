@@ -369,7 +369,7 @@ template <typename E>
 // A configuration's reserved words are 0 (ICLFORGE_CONFIG_RESERVED_WORDS).
 template <typename Config>
 [[nodiscard]] inline bool reserved_words_clear(const Config& config) {
-    for (const std::uint64_t word : config.reserved) {
+    for (const auto word : config.reserved) {
         if (word != 0) {
             return false;
         }

@@ -93,18 +93,19 @@ iclforge::truehd::EncoderConfig to_cpp(const iclforge_truehd_encoder_config_t& c
         iclforge_c::edit_of(iclforge_c::kAllMeaningFields, config.channel_meaning),
         out.channel_meaning));
     if (const iclforge_truehd_atmos_config_t* atmos = config.atmos) {
-        out.object_channels = atmos->channels;
-        out.object_layout =
+        iclforge::truehd::AtmosConfig& objects = out.atmos.emplace();
+        objects.object_channels = atmos->channels;
+        objects.object_layout =
             static_cast<iclforge::truehd::ObjectLayout>(iclforge_c::stored_value(atmos->layout));
         if (atmos->max_shape_bits != 0) {
-            out.rate_control.mode = iclforge::truehd::RateMode::kShape;
-            out.rate_control.max_shape_bits = atmos->max_shape_bits;
+            objects.object_rate_mode = iclforge::truehd::RateMode::kShape;
+            objects.object_max_shape_bits = atmos->max_shape_bits;
         }
-        out.object_meaning.dyn_object_only = true;
-        out.object_meaning.lfe_present = atmos->lfe != 0;
-        out.object_meaning.sixteench_dialogue_norm =
+        objects.object_meaning.dyn_object_only = true;
+        objects.object_meaning.lfe_present = atmos->lfe != 0;
+        objects.object_meaning.sixteench_dialogue_norm =
             static_cast<std::uint8_t>(atmos->dialogue_norm);
-        out.object_meaning.sixteench_mix_level = static_cast<std::uint8_t>(atmos->mix_level);
+        objects.object_meaning.sixteench_mix_level = static_cast<std::uint8_t>(atmos->mix_level);
     }
     out.max_fir_order = config.max_fir_order;
     out.matrix_search = config.matrix_search != 0;
@@ -221,10 +222,12 @@ iclforge_status_t iclforge_truehd_encoder_create(const iclforge_truehd_encoder_c
         if (!encoder.has_value()) {
             return from_cpp(encoder.error().kind);
         }
+        const iclforge::truehd::AtmosConfig atmos =
+            cpp.atmos ? *cpp.atmos : iclforge::truehd::AtmosConfig{};
         const int bed =
-            cpp.object_layout == iclforge::truehd::ObjectLayout::kBedMatrices ? 0 : cpp.channels;
+            atmos.object_layout == iclforge::truehd::ObjectLayout::kBedMatrices ? 0 : cpp.channels;
         auto owned = std::make_unique<iclforge_truehd_encoder>(
-            std::move(*encoder), bed + cpp.object_channels, std::move(timeline));
+            std::move(*encoder), bed + atmos.object_channels, std::move(timeline));
         *out_encoder = owned.release();
         return ICLFORGE_OK;
     });

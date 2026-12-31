@@ -1050,3 +1050,27 @@ TEST_CASE("the AC-4 encoder refuses an object with a depth exponent and no scree
     iclforge_ac4_encoded_frame_array_destroy(frames, count);
     iclforge_ac4_encoder_destroy(encoder);
 }
+
+TEST_CASE("the AC-4 configurations refuse a reserved field that is not 0", "[capi][ac4]") {
+    iclforge_ac4_encoder_config_t config;
+    iclforge_ac4_encoder_config_init(&config);
+    REQUIRE(std::string_view(iclforge_ac4_encoder_refusal_reason(&config)).empty());
+    iclforge_ac4_encoder_t* encoder = nullptr;
+    SECTION("the encoder") {
+        config.reserved[ICLFORGE_CONFIG_RESERVED_WORDS - 1] = 1;
+    }
+    SECTION("the experimental settings") {
+        config.experimental.reserved[16] = 1;
+    }
+    CHECK(iclforge_ac4_encoder_create(&config, &encoder) == ICLFORGE_ERROR_INVALID_ARGUMENT);
+    CHECK(encoder == nullptr);
+    CHECK_FALSE(std::string_view(iclforge_ac4_encoder_refusal_reason(&config)).empty());
+
+    iclforge_ac4_decoder_config_t decoder_config;
+    iclforge_ac4_decoder_config_init(&decoder_config);
+    decoder_config.reserved[0] = 1;
+    iclforge_ac4_decoder_t* decoder = nullptr;
+    CHECK(iclforge_ac4_decoder_create(&decoder_config, &decoder) ==
+          ICLFORGE_ERROR_INVALID_ARGUMENT);
+    CHECK(decoder == nullptr);
+}

@@ -12,6 +12,7 @@ Some of these types also have a name in `iclforge::ac3`. They are the same types
 |---|---|
 | `iclforge/base/bitreader.hpp`, `bitwriter.hpp` | Bit input and output, with the most significant bit first |
 | `iclforge/base/layout.hpp` | The names of the speaker positions, as in TS 103 420 and A/52 Table E2.5: `Location`, `Layout`, `kMaxChannels`, `name`. `iclforge::ac3::eac3::chanmap` has the same types. |
+| `iclforge/base/boxed_optional.hpp` | `BoxedOptional`: an optional value on the heap, for the experimental parts of a configuration |
 | `iclforge/base/speaker.hpp` | `Speaker`: the speaker names of TS 103 190, which AC-4 uses |
 | `iclforge/base/downmix_target.hpp` | `DownmixTarget`: the §7.8 downmix of the output stage (`kAsCoded`, `kLoRo`, `kLtRt`, `kMono`) |
 | `iclforge/base/dynamic_range.hpp` | The dynamic range that a listener selects, without a codec. `decoder/dynamic_range.hpp` of AC-3 and AC-4 apply it. |

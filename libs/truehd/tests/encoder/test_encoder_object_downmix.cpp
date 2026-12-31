@@ -20,7 +20,7 @@
 #include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/io/access_unit.hpp"
 
-// EncoderConfig::object_downmix: the bed of an object stream as a general downmix of the objects
+// AtmosConfig::object_downmix: the bed of an object stream as a general downmix of the objects
 // (TH spec 10.2.1d, "A chain for an arbitrary downmix"). The chain of primitive matrices has to
 // close in at most 15 primitives for four to seven bed rows that are one scaled object, and a bed
 // row of zeros is set to 0 by the matrices of the lower substreams. The audio is lossless: the
@@ -77,13 +77,13 @@ Rows case_rows(const std::set<int>& singles, const std::set<int>& zeros = {}) {
 EncoderConfig downmix_config(const Rows& rows, int noise_shift = 0) {
     EncoderConfig config;
     config.channels = kBed;
-    config.object_channels = kObjects;
-    config.object_layout = ObjectLayout::kBedMatrices;
-    config.object_noise_shift = noise_shift;
-    config.object_downmix = flatten(rows);
+    config.atmos.emplace().object_channels = kObjects;
+    config.atmos->object_layout = ObjectLayout::kBedMatrices;
+    config.atmos->object_noise_shift = noise_shift;
+    config.atmos->object_downmix = flatten(rows);
     config.restart_interval_units = kUnitsPerInterval;
-    config.object_meaning.dyn_object_only = true;
-    config.object_meaning.lfe_present = true;
+    config.atmos->object_meaning.dyn_object_only = true;
+    config.atmos->object_meaning.lfe_present = true;
     config.verify = true;  // the encoder's own decode of every unit, bed and objects
     return config;
 }
@@ -343,22 +343,22 @@ TEST_CASE("an object downmix that the chain cannot carry is refused by name",
     }
     SECTION("a downmix of the wrong size") {
         EncoderConfig config = downmix_config(case_rows({}));
-        config.object_downmix.pop_back();
+        config.atmos->object_downmix.pop_back();
         CHECK(refusal(config).find("8 rows") != std::string::npos);
     }
     SECTION("what a downmix replaces") {
         EncoderConfig config = downmix_config(case_rows({}));
-        config.object_lsb_bypass = true;
+        config.atmos->object_lsb_bypass = true;
         CAPTURE(refusal(config));
         CHECK(refusal(config).find("object_downmix") != std::string::npos);
         config = downmix_config(case_rows({}));
         ObjectPath path;
         path.object = 8;
         path.knots.push_back(ObjectGainKnot{});
-        config.object_paths.push_back(path);
+        config.atmos->object_paths.push_back(path);
         CHECK(refusal(config).find("object_downmix") != std::string::npos);
         config = downmix_config(case_rows({}));
-        config.object_layout = ObjectLayout::kIndependent;
+        config.atmos->object_layout = ObjectLayout::kIndependent;
         CHECK(refusal(config).find("kBedMatrices") != std::string::npos);
     }
 }

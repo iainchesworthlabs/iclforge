@@ -10,11 +10,11 @@
 #include "iclforge/truehd/decoder/decoder.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
 
-// DecoderConfig::readings: the other reading of a provisional point (ERRATA.md questions 5, 6, 18
-// and 101). A stream scores a reading when it decodes to its source with the library's reading and
-// to something else, or fails its own lossless check, with the alternative; a stream that does not
-// depend on the reading decodes the same either way. Each reading is tried on a stream that depends
-// on it and on one that does not.
+// DecoderDiagnostics::readings: the other reading of a provisional point (ERRATA.md questions 5, 6,
+// 18 and 101). A stream scores a reading when it decodes to its source with the library's reading
+// and to something else, or fails its own lossless check, with the alternative; a stream that does
+// not depend on the reading decodes the same either way. Each reading is tried on a stream that
+// depends on it and on one that does not.
 
 namespace {
 
@@ -40,7 +40,7 @@ Decoded decode_with(const std::string& path, const AlternativeReadings& readings
     const std::vector<std::byte> stream = read_file(path);
     DecoderConfig config;
     config.strictness = Strictness::kLenient;
-    config.readings = readings;
+    config.diagnostics = DecoderDiagnostics{.lab = {}, .readings = readings};
     Decoder decoder{config};
     ElementaryReader reader(stream);
     Decoded out;
@@ -85,7 +85,7 @@ TEST_CASE("the default is the library's reading in all four", "[truehd][readings
     CHECK_FALSE(none.output_shift_by_position);
     CHECK_FALSE(none.fold_by_position);
     const DecoderConfig config;
-    CHECK_FALSE(config.readings.seed_shr7_32_bit);
+    CHECK_FALSE(config.diagnostics.has_value());
 }
 
 TEST_CASE("a 32 bit shr7 changes a stream that draws on noise generator 0 and no other",

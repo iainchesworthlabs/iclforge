@@ -152,7 +152,7 @@ TEST_CASE("an MLP configuration the format has no place for is refused with a re
     refused([](EncoderConfig& c) { c.channel_meaning.twoch_dialogue_norm = 31; });
     refused([](EncoderConfig& c) {
         c.channels = 8;
-        c.object_channels = 12;
+        c.atmos.emplace().object_channels = 12;
     });
     refused([](EncoderConfig& c) {
         c.channels = 4;

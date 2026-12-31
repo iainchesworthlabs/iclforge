@@ -93,7 +93,7 @@ enum class PanLaw : std::uint8_t {
 // above 1 can clip.
 [[nodiscard]] std::int32_t quantise_mix_gain(double gain, int frac_bits) noexcept;
 
-// The plan as the encoder takes it (EncoderConfig::object_paths): one path for each free element k,
+// The plan as the encoder takes it (AtmosConfig::object_paths): one path for each free element k,
 // for the object 8 + k, with a knot at every section boundary holding round(gain * 2^16) into each
 // bed row. Straight lines between the knots, so the trajectory is the plan's. A gain beyond the
 // encoder's +-1.98 is held at it. Free elements the plan has no gain for (past its elements) get

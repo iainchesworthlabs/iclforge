@@ -61,11 +61,11 @@ The encoder keeps one restart interval of input before it writes it. With `verif
 
 ### Atmos
 
-`EncoderConfig::object_channels` (1 to 16) adds a fourth substream with object channels after the 7.1 bed. `encode()` then takes `channels` + `object_channels` values for each frame. The bed is byte-identical to the 7.1 stream, so FFmpeg can decode it. `Presentation::kAll` decodes the object channels.
+`AtmosConfig::object_channels` (1 to 16), in `EncoderConfig::atmos`, adds a fourth substream with object channels after the 7.1 bed. `encode()` then takes `channels` + `object_channels` values for each frame. The bed is byte-identical to the 7.1 stream, so FFmpeg can decode it. `Presentation::kAll` decodes the object channels.
 
 The library does not read or write the object metadata, because it links only `iclforge::base`. `forge` does this with `iclforge::objects` (`forge truehd-atmos`, `forge decode`). This is provisional: see entries 60 to 64 of ERRATA.md.
 
-`EncoderConfig::object_layout = ObjectLayout::kBedMatrices` writes substream 3 with the structure of commercial discs (ERRATA.md, entry 70). It codes only the channels from 8 up. Matrices then calculate all the `object_channels` (9 to 16) from the bed and these channels. The encoder makes the 7.1 bed from the objects, so `encode()` takes only the objects. They cannot move in a restart interval, and there are no downmix presentations.
+`AtmosConfig::object_layout = ObjectLayout::kBedMatrices` writes substream 3 with the structure of commercial discs (ERRATA.md, entry 70). It codes only the channels from 8 up. Matrices then calculate all the `object_channels` (9 to 16) from the bed and these channels. The encoder makes the 7.1 bed from the objects, so `encode()` takes only the objects. They cannot move in a restart interval, and there are no downmix presentations.
 
 ## Checks
 

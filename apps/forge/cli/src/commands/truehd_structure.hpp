@@ -107,6 +107,7 @@ class StructureSurvey {
     std::array<RestartTally, iclforge::truehd::kMaxSubstreams> restarts_{};
     bool decoded_ = false;
     iclforge::truehd::DecoderCounters counters_{};
+    iclforge::truehd::DecoderLabRecord lab_{};
     std::map<std::string, std::uint64_t> decode_errors_{};
     std::uint64_t samples_ = 0;
     std::uint64_t padding_samples_ = 0;

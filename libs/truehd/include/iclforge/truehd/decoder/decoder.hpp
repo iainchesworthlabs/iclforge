@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 
+#include "iclforge/base/boxed_optional.hpp"
 #include "iclforge/truehd/core/error.hpp"
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/export.hpp"
@@ -69,10 +70,10 @@ enum class Strictness : std::uint8_t {
 // Settings for the lab tool (iclforge-truehd-ss3-lab); the decoder does not use them otherwise.
 struct DecoderLab {
     // The output sample from which the lab keeps the first 51,200 samples of the object substream
-    // (DecoderCounters::object_first_out); 0 keeps the first ones.
+    // (DecoderLabRecord::object_first_out); 0 keeps the first ones.
     std::uint64_t record_from = 0;
     // Keep every block header that sends matrices or output shifts, in every substream and with no
-    // cap (DecoderCounters::block_header_log). Off by default: the log grows with the stream.
+    // cap (DecoderLabRecord::block_header_log). Off by default: the log grows with the stream.
     bool log_block_headers = false;
     friend bool operator==(const DecoderLab&, const DecoderLab&) = default;
 };
@@ -99,11 +100,18 @@ struct AlternativeReadings {
     bool fold_by_position = false;
 };
 
+// The settings that only the examination of a stream needs.
+struct DecoderDiagnostics {
+    DecoderLab lab{};
+    AlternativeReadings readings{};
+};
+
 struct DecoderConfig {
     Presentation presentation = Presentation::kBest;
     Strictness strictness = Strictness::kStrict;
-    DecoderLab lab = {};
-    AlternativeReadings readings{};
+    // For examination of a stream; a decode for its audio leaves it empty. EXPERIMENTAL:
+    // DecoderDiagnostics can change in any release.
+    base::BoxedOptional<DecoderDiagnostics> diagnostics{};
 };
 
 // One decoded access unit. The views point into the decoder and stay valid until its next decode()
@@ -149,16 +157,9 @@ struct SegmentTailCounters {
     std::uint64_t bits_max = 0;
 };
 
-struct DecoderCounters {
-    std::uint64_t units = 0;          // units decode() was given
-    std::uint64_t units_decoded = 0;  // ... that gave samples
-    std::uint64_t units_waiting = 0;  // ... that gave none because no restart header had come yet
-    std::uint64_t restarts = 0;
-    std::uint64_t lossless_checks_ok = 0;
-    std::uint64_t lossless_check_failures = 0;
-    // The same, by substream.
-    std::array<std::uint64_t, kMaxSubstreams> lossless_ok_by_substream{};
-    std::array<std::uint64_t, kMaxSubstreams> lossless_failed_by_substream{};
+// What the decoder keeps of the object substream and of the block headers, for the lab tool and
+// `forge probe` (Decoder::lab()). EXPERIMENTAL: it is not part of the stable interface.
+struct DecoderLabRecord {
     // The first checks of the object substream: the byte the restart header stored and the one the
     // decoder folded (ERRATA.md entry 69; for the trials of DecoderLab).
     static constexpr std::size_t kObjectChecksKept = 12;
@@ -279,6 +280,18 @@ struct DecoderCounters {
     // 12 values a sample, for the lab to find the samples that differ in a stream whose objects
     // are constant.
     std::vector<std::int32_t> object_first_out;
+};
+
+struct DecoderCounters {
+    std::uint64_t units = 0;          // units decode() was given
+    std::uint64_t units_decoded = 0;  // ... that gave samples
+    std::uint64_t units_waiting = 0;  // ... that gave none because no restart header had come yet
+    std::uint64_t restarts = 0;
+    std::uint64_t lossless_checks_ok = 0;
+    std::uint64_t lossless_check_failures = 0;
+    // The same, by substream.
+    std::array<std::uint64_t, kMaxSubstreams> lossless_ok_by_substream{};
+    std::array<std::uint64_t, kMaxSubstreams> lossless_failed_by_substream{};
     std::uint64_t check_failures =
         0;  // nibble, major sync CRC, restart CRC, parity and segment CRC together
     // Block headers that send matrices, and the matrices among them with lsb_bypass set (TH spec
@@ -318,6 +331,9 @@ class ICLFORGE_TRUEHD_EXPORT Decoder {
     [[nodiscard]] const std::optional<MajorSync>& major_sync() const noexcept;
 
     [[nodiscard]] const DecoderCounters& counters() const noexcept;
+
+    // EXPERIMENTAL, as DecoderLabRecord says.
+    [[nodiscard]] const DecoderLabRecord& lab() const noexcept;
 
     // Forgets the stream: the next unit has to carry a major sync. The decoder's buffers are kept
     // and cleared where they are, so this allocates nothing and cannot fail; a device restarts a

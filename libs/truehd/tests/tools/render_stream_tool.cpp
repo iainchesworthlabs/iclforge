@@ -1,8 +1,8 @@
 // iclforge-truehd-render-tool: writes the Atmos test streams of the render side (libs/truehd/notes/
 // feature-truehd-atmos-encoder-render.md) from deterministic synthetic masters: sine objects with
-// key tracks, clustered into 12, 14 or 16 elements, the bed rendered from them (PanLaw::kMeasured) and
-// the plan written through EncoderConfig::object_paths. For handing to a decoder as a black box; no
-// object metadata is written beyond what the encoder writes itself.
+// key tracks, clustered into 12, 14 or 16 elements, the bed rendered from them (PanLaw::kMeasured)
+// and the plan written through AtmosConfig::object_paths. For handing to a decoder as a black box;
+// no object metadata is written beyond what the encoder writes itself.
 //
 //   iclforge-truehd-render-tool OUT_DIR [CASE ...]
 //
@@ -185,12 +185,13 @@ int run(const Scene& scene, const std::string& dir) {
 
     EncoderConfig writer;
     writer.channels = 8;
-    writer.object_channels = scene.elements;
-    writer.object_layout = ObjectLayout::kBedMatrices;
-    writer.object_meaning.dyn_object_only = true;
-    writer.object_meaning.lfe_present = true;
-    writer.object_paths = object_paths_of(plan);
-    writer.object_extension = scene.slopes ? ObjectExtension::kSlopes : ObjectExtension::kNone;
+    writer.atmos.emplace().object_channels = scene.elements;
+    writer.atmos->object_layout = ObjectLayout::kBedMatrices;
+    writer.atmos->object_meaning.dyn_object_only = true;
+    writer.atmos->object_meaning.lfe_present = true;
+    writer.atmos->object_paths = object_paths_of(plan);
+    writer.atmos->object_extension =
+        scene.slopes ? ObjectExtension::kSlopes : ObjectExtension::kNone;
     writer.verify = true;
     auto encoder = Encoder::create(writer);
     if (!encoder) {

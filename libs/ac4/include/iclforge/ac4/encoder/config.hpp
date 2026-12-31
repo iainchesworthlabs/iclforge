@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -7,6 +8,7 @@
 
 #include "iclforge/ac4/core/syntax.hpp"
 #include "iclforge/ac4/core/toc.hpp"
+#include "iclforge/base/boxed_optional.hpp"
 
 // What an AC-4 Encoder (iclforge/ac4/encoder/encoder.hpp) is configured by: the codec
 // and rate modes, the loudness, DRC, downmix and dialogue metadata it sends, the
@@ -501,8 +503,10 @@ struct SubstreamConfig {
     // channel each in ObjectsConfig::objects' order; `channels` is then
     // ignored. The stream's one substream, at frame_rate_index 13, in
     // presentations of it alone; codec_mode kAuto, kSimple or kAspx for the
-    // downmix or the objects' elements, and no dialogue enhancement.
-    std::optional<ObjectsConfig> objects{};
+    // downmix or the objects' elements, and no dialogue enhancement. On the
+    // heap, so that ObjectsConfig, which is experimental, can change without a
+    // change to the layout of this structure.
+    base::BoxedOptional<ObjectsConfig> objects{};
 };
 
 // The associated audio's mixing values (Part 2 clause 6.2.2.3, Part 1 clauses
@@ -624,7 +628,10 @@ struct EncoderConfig {
     SyntaxTrace trace{};
     // Syntax only this project's readers have read from this encoder, off
     // unless asked for: each leaves the list when a reader outside the project
-    // agrees with the encoder's use of it.
+    // agrees with the encoder's use of it. The flags are not part of the
+    // stable interface, but the size of the structure is
+    // (docs/library/api-stability.md): a new flag takes its place from
+    // `reserved`, and a flag that goes gives its place back.
     struct Experimental {
         // In the ASPX mode, a pair coded as sum and balance (aspx_balance)
         // where the two channels share a framing and that takes fewer bits.
@@ -693,7 +700,10 @@ struct EncoderConfig {
         // project has seen. Without it 24 channels are refused, and with it
         // any other count is.
         bool twenty_two_two = false;
+        // Room for more flags. The encoder does not read it.
+        std::array<std::uint8_t, 43> reserved{};
     };
+    static_assert(sizeof(Experimental) == 64);
     Experimental experimental{};
 };
 
