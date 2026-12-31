@@ -59,7 +59,7 @@ A change applies from the next item. The Media page shows the other track of the
 
 Hearth decodes TrueHD and MLP to the channels and the rate of the stream: 44.1 to 192 kHz, and a maximum of 8 channels. It then puts them on the speaker layout. If the layout has the speaker of a channel, that speaker plays it with no change. If not, Hearth pans the channel between the speakers that are there.
 
-Hearth does not read a full `.thd`, `.mlp`, Matroska or MP4 file into memory. When it opens the file, it reads it one time to make an index, and then reads the data as it plays. Thus a film of tens of gigabytes does not need that memory, but the first read takes as long as the disk needs. Hearth reads a Transport Stream fully into memory, and refuses one of more than 1 GiB.
+Hearth does not read a full file into memory, with one exception: a Transport Stream. This is the same for AC-3, E-AC-3 and AC-4. When it opens the file, it reads it one time to make an index, and then reads the data as it plays. Thus a film of tens of gigabytes does not need that memory, but the first read takes as long as the disk needs. Do not change or remove a file while it plays. Hearth refuses a Transport Stream of more than 1 GiB.
 
 A damaged unit is silent until the next restart header. The **This frame** card shows the counts, and the diagnostics file also has them.
 

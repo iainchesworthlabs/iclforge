@@ -8,6 +8,7 @@ iclforge_add_test_binary(iclforge-audio-tests PROJECT audio SOURCES
     test_monitor_live.cpp
     test_passthrough_live.cpp
     test_pcm_output.cpp
+    test_output_gain.cpp
     test_playback_counter.cpp
     test_render_devices.cpp
     test_resampler.cpp

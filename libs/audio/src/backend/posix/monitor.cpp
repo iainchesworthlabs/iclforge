@@ -32,6 +32,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string&, std::ui
 
 bool MonitorSink::submit(std::span<const float>) { return false; }
 bool MonitorSink::can_submit() const { return false; }
+void MonitorSink::set_gain(float) {}
 void MonitorSink::stop() {}
 bool MonitorSink::running() const { return false; }
 MonitorStats MonitorSink::stats() const { return {}; }

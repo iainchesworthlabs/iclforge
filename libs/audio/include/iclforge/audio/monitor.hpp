@@ -105,6 +105,12 @@ public:
     // False while not running().
     [[nodiscard]] bool can_submit() const;
 
+    // The linear gain on what is played, 1 until set. It is applied as the device takes the samples
+    // from the queue, so a change is heard at once and not after what is queued already; it moves
+    // there over one render period. Kept across stop() and start(), and may be set while nothing is
+    // running. A platform with no backend ignores it.
+    void set_gain(float gain);
+
     // Stops and closes the device. Harmless when nothing is running, and
     // what lets go of a stream that ended with its device.
     void stop();

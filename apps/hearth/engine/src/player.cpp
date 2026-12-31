@@ -1129,6 +1129,9 @@ bool Player::set_volume_db(double db) {
     }
     volume_db_ = db;
     volume_gain_ = static_cast<float>(std::pow(10.0, db / 20.0));
+    if (sink_) {
+        sink_has_gain_ = sink_->set_gain(volume_gain_);
+    }
     return true;
 }
 
@@ -2023,7 +2026,7 @@ void Player::take_block(std::span<const std::span<const float>> rendered, std::s
         // is unconditional rather than gated on active().
         trim_delay_.process(slot_view);
     }
-    if (volume_gain_ != 1.0F) {
+    if (volume_gain_ != 1.0F && !(sink_has_gain_ && mode_ == OutputMode::kLocalPcm)) {
         // The master volume, last: after render and after the per-speaker
         // trim/delay above, the same way and for the same reason - unity
         // costs nothing per block, so this is gated on the gain rather than

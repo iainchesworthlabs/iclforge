@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "iclforge/ac4/core/toc.hpp"
+#include "stream_window.hpp"
 
 // An AC-4 elementary stream as a session plays it: its
 // sync frames, the samples each one decodes to, and which of them a decoder
@@ -34,8 +35,8 @@ namespace iclforge::hearth {
 struct Ac4Units {
     // Each sync frame whole - syncword, frame_size, raw_ac4_frame and, with
     // syncword 0xAC41, the CRC word - which is what the extension role's
-    // bursts carry; views of the bytes read.
-    std::vector<std::span<const std::byte>> frames;
+    // bursts carry.
+    std::vector<apps::CodedUnit> frames;
     // The samples each decodes to at `sample_rate`.
     std::vector<std::uint32_t> samples;
     // Sized with the frames and set by index: whether each is an I-frame.
@@ -51,8 +52,9 @@ struct Ac4Units {
     std::size_t unread = 0;
 };
 
-// The sync frames of `bytes`, or a sentence saying why there are none to play.
-[[nodiscard]] std::expected<Ac4Units, std::string> read_ac4_units(std::span<const std::byte> bytes);
+// The sync frames of `stream`, read once a window at a time, or a sentence saying why there are
+// none to play.
+[[nodiscard]] std::expected<Ac4Units, std::string> read_ac4_units(apps::StreamWindow& stream);
 
 // Whether `bytes` starts with an AC-4 sync word, 0xAC40 or 0xAC41.
 [[nodiscard]] bool starts_ac4(std::span<const std::byte> bytes);

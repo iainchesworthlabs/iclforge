@@ -56,6 +56,11 @@ public:
 
     bool resume() override { return output_.resume().has_value(); }
 
+    bool set_gain(float gain) override {
+        output_.set_gain(gain);
+        return true;
+    }
+
     bool set_routing(const render::Routing& routing) override { return output_.set_routing(routing); }
 
     [[nodiscard]] render::Routing routing() const override { return output_.routing(); }

@@ -21,6 +21,7 @@
 #include <thread>
 #include <vector>
 
+#include "iclforge/audio/output_gain.hpp"
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
 
@@ -106,6 +107,7 @@ std::string_view describe(MonitorError error) {
 struct MonitorSink::Impl {
     AAudioStream* stream = nullptr;
     std::unique_ptr<RingBuffer> queue;
+    OutputGain gain;
     // std::thread + a manual stop flag, not std::jthread/std::stop_token:
     // NDK r26's bundled libc++ does not implement <stop_token> at all (see
     // docs/platforms/android.md) - the Windows/ALSA backends use jthread
@@ -215,6 +217,10 @@ bool MonitorSink::paused() const {
     return running() && impl_->paused.load(std::memory_order_acquire);
 }
 
+void MonitorSink::set_gain(float gain) {
+    impl_->gain.set(gain);
+}
+
 bool MonitorSink::can_submit() const {
     if (!running() || !impl_->queue || impl_->channels == 0) {
         return false;
@@ -310,6 +316,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
     // Windows/ALSA backends.
     impl_->queue =
         std::make_unique<RingBuffer>(static_cast<std::size_t>(channels) * sample_rate);
+    impl_->gain.settle();
     impl_->stream = stream;
     impl_->channels = channels;
     impl_->submitted.store(0, std::memory_order_relaxed);
@@ -406,6 +413,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
                 std::fill(chunk.begin() + static_cast<std::ptrdiff_t>(got), chunk.end(), 0.0f);
                 impl_->underruns.fetch_add(1, std::memory_order_relaxed);
             }
+            impl_->gain.apply(chunk, channels);
             if (wide) {
                 std::ranges::transform(chunk, chunk16.begin(), [](float sample) {
                     return static_cast<std::int16_t>(

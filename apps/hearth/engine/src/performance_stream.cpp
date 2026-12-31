@@ -178,7 +178,8 @@ using PartsFn = std::function<std::expected<void, std::string>(
 [[nodiscard]] std::expected<void, std::string> walk_as_coded(const LoadedItem& item,
                                                              const std::atomic<bool>* cancel,
                                                              const PartsFn& take) {
-    const auto frames = ac3::split_frames(item.bytes);
+    const std::vector<std::byte> stream = read_item_bytes(item);
+    const auto frames = ac3::split_frames(stream);
     if (!frames || frames->empty()) {
         return std::unexpected(std::string{"The song has no AC-3 frames that can be read."});
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <span>
@@ -15,6 +16,7 @@
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
 #include "iclforge/ac4/io/content_signature.hpp"
+#include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "container_input.hpp"
@@ -92,6 +94,26 @@ struct Ac4Summary {
 };
 
 [[nodiscard]] Ac4Summary summarize_ac4(std::span<const std::byte> data);
+
+// The same for a caller that walks the stream's sync frames itself (walk_ac4), as one that does not
+// hold the stream does: each frame in turn, then the end.
+class Ac4Summarizer {
+   public:
+    // `frame`'s views need not outlive the call.
+    void add(const iclforge::ac4::SyncFrame& frame);
+    // `stopped_at` is what ended the walk before the end of the stream, if anything did
+    // (iclforge::ac4::ScanResult), and `tail` the stream from its last whole frame on, where a
+    // content signature is.
+    [[nodiscard]] Ac4Summary finish(std::optional<iclforge::ac4::Error> stopped_at,
+                                    std::span<const std::byte> tail);
+
+   private:
+    Ac4Summary summary_;
+    iclforge::ac4::Decoder decoder_;
+    std::uint64_t raw_bytes_ = 0;
+    std::optional<int> previous_counter_;
+    std::optional<std::size_t> last_iframe_;
+};
 [[nodiscard]] std::string_view ac4_error_token(iclforge::ac4::Error error);
 [[nodiscard]] std::string_view object_kind_token(iclforge::ac4::ObjectKind kind);
 // One line for a §6.2.1.6 substream, for a human-readable listing.
