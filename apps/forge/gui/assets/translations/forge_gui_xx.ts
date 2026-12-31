@@ -3958,6 +3958,50 @@
             <translation>[Àll fîlés (*) ~~~~~]</translation>
         </message>
         <message>
+            <source>Choose a certificate or public key that you trust</source>
+            <translation>[Chõõsé à cértîfîcàté õr pûblîc kéy thàt yõû trûst ~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Certificates and public keys (*.pem *.crt *.cer *.der *.pub)</source>
+            <translation>[Cértîfîcàtés ànd pûblîc kéys (*.pém *.crt *.cér *.dér *.pûb) ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Valid, by a signer that you trust</source>
+            <translation>[Vàlîd, by à sîgnér thàt yõû trûst ~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The file agrees with its signature, but nothing that you trust identifies the signer</source>
+            <translation>[Thé fîlé àgréés wîth îts sîgnàtûré, bût nõthîng thàt yõû trûst îdéntîfîés thé sîgnér ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The file has no signature</source>
+            <translation>[Thé fîlé hàs nõ sîgnàtûré ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signature cannot be read</source>
+            <translation>[Nõt vàlîd: thé sîgnàtûré cànnõt bé réàd ~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the certificates are not acceptable</source>
+            <translation>[Nõt vàlîd: thé cértîfîcàtés àré nõt àccéptàblé ~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signature is not from the certificate's key</source>
+            <translation>[Nõt vàlîd: thé sîgnàtûré îs nõt frõm thé cértîfîcàté's kéy ~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the audio stream was changed after signing</source>
+            <translation>[Nõt vàlîd: thé àûdîõ stréàm wàs chàngéd àftér sîgnîng ~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signer's information was changed after signing</source>
+            <translation>[Nõt vàlîd: thé sîgnér's înfõrmàtîõn wàs chàngéd àftér sîgnîng ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Not valid: the signer's information is not acceptable</source>
+            <translation>[Nõt vàlîd: thé sîgnér's înfõrmàtîõn îs nõt àccéptàblé ~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Save the QC report</source>
             <translation>[Sàvé thé QC répõrt ~~~~~~~]</translation>
         </message>
@@ -4008,6 +4052,34 @@
         <message>
             <source>The decoder's choice</source>
             <translation>[Thé décõdér's chõîcé ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>CONTENT SIGNATURE</source>
+            <translation>[CÕNTÉNT SÎGNÀTÛRÉ ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Signed by %1 on %2 (UTC)</source>
+            <translation>[Sîgnéd by %1 õn %2 (ÛTC) ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Trust a certificate or key…</source>
+            <translation>[Trûst à cértîfîcàté õr kéy… ~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Nothing is trusted yet</source>
+            <translation>[Nõthîng îs trûstéd yét ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Clear</source>
+            <translation>[Cléàr ~~]</translation>
+        </message>
+        <message>
+            <source>Trust nothing</source>
+            <translation>[Trûst nõthîng ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Judge at the date of signing</source>
+            <translation>[Jûdgé àt thé dàté õf sîgnîng ~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose a file above to measure it against these gates.</source>

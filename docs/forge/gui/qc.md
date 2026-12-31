@@ -87,6 +87,26 @@ For an AC-4 file, there is a **Presentation** list. The first item is the select
 `forge qc`. The other items are the presentations from the table of contents, with their channels, language and `presentation_id`. To
 measure a presentation, select it. This is the same as `forge qc presentation=<n>`.
 
+### Content signature
+
+For a raw `.ac4` file, the dialog also examines the [content signature](../../concepts/object-signing.md#sibling-ac-4), as
+`forge ac4-verify` does. It shows the signer, the date of the signature and one of these results:
+
+- **Valid**: the stream did not change after the signer signed it, and you trust the signer.
+- **The file agrees with its signature, but nothing that you trust identifies the signer.** The stream did not change, but you do not
+  know who signed it.
+- **Not valid**, with the reason. The dialog shows this result also if the stream does not decode.
+- **The file has no signature.**
+
+To trust a signer, click **Trust a certificate or key…** and select a certificate (`trust-anchor=`) or a P-256 public key
+(`trust-key=`). Forge keeps your selection until you close the window or click **Clear**. It does not write it to a project or to its
+settings.
+
+The certificates must be valid now. For a signature with certificates that are now too old, select **Judge at the date of signing**
+(`verify-time=signed`). Then the result is only as reliable as the date that the signer wrote.
+
+The options `pin=` and `expect-publisher-uuid=` are only on the command line. The saved report does not contain the signature.
+
 ## What it does not do
 
 The dialog does not use or change the encode in the workbench. To measure the file of a completed run directly, use **More… > QC this

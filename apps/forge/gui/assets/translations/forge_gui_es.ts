@@ -5082,197 +5082,288 @@
     </message>
     <message>
         <location filename="../qml/QcDialog.qml" line="47"/>
+        <location filename="../qml/QcDialog.qml" line="57"/>
         <source>All files (*)</source>
         <translation>Todos los archivos (*)</translation>
     </message>
     <message>
         <location filename="../qml/QcDialog.qml" line="55"/>
+        <source>Choose a certificate or public key that you trust</source>
+        <translation>Elija un certificado o una clave pública de su confianza</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="56"/>
+        <source>Certificates and public keys (*.pem *.crt *.cer *.der *.pub)</source>
+        <translation>Certificados y claves públicas (*.pem *.crt *.cer *.der *.pub)</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="72"/>
+        <source>Valid, by a signer that you trust</source>
+        <translation>Válida, de un firmante de su confianza</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="73"/>
+        <source>The file agrees with its signature, but nothing that you trust identifies the signer</source>
+        <translation>El archivo concuerda con su firma, pero nada de lo que usted confía identifica al firmante</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="74"/>
+        <source>The file has no signature</source>
+        <translation>El archivo no tiene firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="75"/>
+        <source>Not valid: the signature cannot be read</source>
+        <translation>No válida: no se puede leer la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="76"/>
+        <source>Not valid: the certificates are not acceptable</source>
+        <translation>No válida: los certificados no son aceptables</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="77"/>
+        <source>Not valid: the signature is not from the certificate&apos;s key</source>
+        <translation>No válida: la firma no procede de la clave del certificado</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="78"/>
+        <source>Not valid: the audio stream was changed after signing</source>
+        <translation>No válida: el flujo de audio cambió después de la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="79"/>
+        <source>Not valid: the signer&apos;s information was changed after signing</source>
+        <translation>No válida: la información del firmante cambió después de la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="80"/>
+        <source>Not valid: the signer&apos;s information is not acceptable</source>
+        <translation>No válida: la información del firmante no es aceptable</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="89"/>
         <source>Save the QC report</source>
         <translation>Guardar el informe de QC</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="58"/>
+        <location filename="../qml/QcDialog.qml" line="92"/>
         <source>Web page (*.html)</source>
         <translation>Página web (*.html)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="58"/>
+        <location filename="../qml/QcDialog.qml" line="92"/>
         <source>JSON (*.json)</source>
         <translation>JSON (*.json)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="72"/>
-        <location filename="../qml/QcDialog.qml" line="78"/>
+        <location filename="../qml/QcDialog.qml" line="106"/>
+        <location filename="../qml/QcDialog.qml" line="112"/>
         <source>QC a stream</source>
         <translation>QC de un flujo</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="86"/>
+        <location filename="../qml/QcDialog.qml" line="120"/>
         <source>Save report…</source>
         <translation>Guardar informe…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="92"/>
+        <location filename="../qml/QcDialog.qml" line="126"/>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="99"/>
+        <location filename="../qml/QcDialog.qml" line="133"/>
         <source>Decodes an encoded file and measures it in the same way as “forge qc”. It compares the values that the stream gives with its real contents, not with the source.</source>
         <translation>Decodifica un archivo ya codificado y lo mide igual que lo hace “forge qc” — lo que el propio flujo afirma, contrastado con lo que hay realmente en él, no con la fuente que lo creó.</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="112"/>
+        <location filename="../qml/QcDialog.qml" line="146"/>
         <source>Choose file…</source>
         <translation>Elegir archivo…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="119"/>
+        <location filename="../qml/QcDialog.qml" line="153"/>
         <source>No file chosen yet</source>
         <translation>Todavía no hay ningún archivo elegido</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="131"/>
+        <location filename="../qml/QcDialog.qml" line="165"/>
         <source>Measuring…</source>
         <translation>Midiendo…</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="139"/>
-        <location filename="../qml/QcDialog.qml" line="164"/>
+        <location filename="../qml/QcDialog.qml" line="173"/>
+        <location filename="../qml/QcDialog.qml" line="198"/>
         <source>DELIVERY PRESET</source>
         <translation>PREAJUSTE DE ENTREGA</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="181"/>
+        <location filename="../qml/QcDialog.qml" line="215"/>
         <source>PRESENTATION</source>
         <translation>PRESENTACIÓN</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="191"/>
+        <location filename="../qml/QcDialog.qml" line="225"/>
         <source>The decoder&apos;s choice</source>
         <translation>La elección del decodificador</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="224"/>
+        <location filename="../qml/QcDialog.qml" line="246"/>
+        <source>CONTENT SIGNATURE</source>
+        <translation>FIRMA DE CONTENIDO</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="268"/>
+        <source>Signed by %1 on %2 (UTC)</source>
+        <translation>Firmado por %1 el %2 (UTC)</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="288"/>
+        <source>Trust a certificate or key…</source>
+        <translation>Confiar en un certificado o una clave…</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="296"/>
+        <source>Nothing is trusted yet</source>
+        <translation>Aún no se confía en nada</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="302"/>
+        <source>Clear</source>
+        <translation>Borrar</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="304"/>
+        <source>Trust nothing</source>
+        <translation>No confiar en nada</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="309"/>
+        <source>Judge at the date of signing</source>
+        <translation>Evaluar en la fecha de la firma</translation>
+    </message>
+    <message>
+        <location filename="../qml/QcDialog.qml" line="349"/>
         <source>Choose a file above to measure it against these gates.</source>
         <translation>Elige arriba un archivo para medirlo contra estos límites.</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="258"/>
+        <location filename="../qml/QcDialog.qml" line="383"/>
         <source>Integrity: PASS</source>
         <translation>Integridad: APROBADO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="258"/>
+        <location filename="../qml/QcDialog.qml" line="383"/>
         <source>Integrity: FAIL</source>
         <translation>Integridad: FALLÓ</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="274"/>
+        <location filename="../qml/QcDialog.qml" line="399"/>
         <source>Programme %1</source>
         <translation>Programa %1</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="275"/>
+        <location filename="../qml/QcDialog.qml" line="400"/>
         <source>Programme</source>
         <translation>Programa</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="283"/>
+        <location filename="../qml/QcDialog.qml" line="408"/>
         <source>Integrated loudness</source>
         <translation>Sonoridad integrada</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="309"/>
+        <location filename="../qml/QcDialog.qml" line="434"/>
         <source>Loudness range</source>
         <translation>Rango de sonoridad</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="319"/>
+        <location filename="../qml/QcDialog.qml" line="444"/>
         <source>True peak</source>
         <translation>Pico real</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="338"/>
+        <location filename="../qml/QcDialog.qml" line="463"/>
         <source>dialnorm %1  (claims dialogue at %2 LKFS)</source>
         <translation>dialnorm %1  (afirma diálogo a %2 LKFS)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="348"/>
+        <location filename="../qml/QcDialog.qml" line="473"/>
         <source>delta %1 dB  (measured − claimed; derived dialnorm would be %2%3)</source>
         <translation>delta %1 dB  (medido − afirmado; el dialnorm derivado sería %2%3)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="351"/>
+        <location filename="../qml/QcDialog.qml" line="476"/>
         <source> — matches</source>
         <translation> — coincide</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="361"/>
+        <location filename="../qml/QcDialog.qml" line="486"/>
         <source>stated loudness %1 LKFS (further loudness information)</source>
         <translation>sonoridad declarada %1 LKFS (información adicional de sonoridad)</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="351"/>
+        <location filename="../qml/QcDialog.qml" line="476"/>
         <source></source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="370"/>
+        <location filename="../qml/QcDialog.qml" line="495"/>
         <source>compr present, %1 dB</source>
         <translation>compr presente, %1 dB</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="371"/>
+        <location filename="../qml/QcDialog.qml" line="496"/>
         <source>compr absent</source>
         <translation>compr ausente</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="404"/>
+        <location filename="../qml/QcDialog.qml" line="529"/>
         <source>loudness %1, true peak %2, overall %3</source>
         <translation>sonoridad %1, pico real %2, total %3</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="405"/>
-        <location filename="../qml/QcDialog.qml" line="406"/>
-        <location filename="../qml/QcDialog.qml" line="407"/>
+        <location filename="../qml/QcDialog.qml" line="530"/>
+        <location filename="../qml/QcDialog.qml" line="531"/>
+        <location filename="../qml/QcDialog.qml" line="532"/>
         <source>pass</source>
         <translation>apto</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="405"/>
-        <location filename="../qml/QcDialog.qml" line="406"/>
-        <location filename="../qml/QcDialog.qml" line="407"/>
+        <location filename="../qml/QcDialog.qml" line="530"/>
+        <location filename="../qml/QcDialog.qml" line="531"/>
+        <location filename="../qml/QcDialog.qml" line="532"/>
         <source>fail</source>
         <translation>no apto</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="418"/>
+        <location filename="../qml/QcDialog.qml" line="543"/>
         <source>loudness PASS</source>
         <translation>sonoridad APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="418"/>
+        <location filename="../qml/QcDialog.qml" line="543"/>
         <source>loudness FAIL</source>
         <translation>sonoridad NO APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="425"/>
+        <location filename="../qml/QcDialog.qml" line="550"/>
         <source>true peak PASS</source>
         <translation>pico real APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="425"/>
+        <location filename="../qml/QcDialog.qml" line="550"/>
         <source>true peak FAIL</source>
         <translation>pico real NO APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="437"/>
+        <location filename="../qml/QcDialog.qml" line="562"/>
         <source>PASS</source>
         <translation>APTO</translation>
     </message>
     <message>
-        <location filename="../qml/QcDialog.qml" line="437"/>
+        <location filename="../qml/QcDialog.qml" line="562"/>
         <source>FAIL</source>
         <translation>NO APTO</translation>
     </message>
