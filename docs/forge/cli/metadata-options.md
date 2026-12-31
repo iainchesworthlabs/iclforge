@@ -1267,7 +1267,7 @@ truehd-encode (after the positional arguments):
 `truehd-atmos` has the same options and these:
 
 ```text
-truehd-atmos (after the positional arguments; provisional; the input is a WAV of object channels or an ADM master):
+truehd-atmos (after the positional arguments; provisional; the input is a WAV of object channels, or an ADM or IAB master):
   truehd-bed=FILE   the 7.1 bed as a WAV, with the length and rate of the objects. The
                     channel mask gives the speakers. Without a mask, the order is
                     L R C LFE Ls Rs Lrs Rrs. Without this option, the renderer puts
