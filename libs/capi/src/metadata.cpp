@@ -99,9 +99,9 @@ meta::SpeechEnhancement speech_to_cpp(const iclforge_speech_enhancement_t& speec
         additional.spchdat1 = speech.spchdat1;
         additional.spchan1att = speech.spchan1att;
         if (speech.has_more != 0) {
-            auto& more = additional.more.emplace();
-            more.spchdat2 = speech.spchdat2;
-            more.spchan2att = speech.spchan2att;
+            // Not emplace(): Clang says that More has no default constructor here.
+            additional.more = meta::SpeechEnhancement::Additional::More{
+                .spchdat2 = speech.spchdat2, .spchan2att = speech.spchan2att};
         }
     }
     return out;
