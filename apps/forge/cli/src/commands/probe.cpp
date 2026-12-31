@@ -38,6 +38,7 @@
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/ac3/version.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
+#include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
 #include "container_input.hpp"
 #include "probe_json.hpp"
@@ -64,6 +65,7 @@ enum class Detail : std::uint8_t {
 // two tools here name one stream two ways (apps/shared/media/src/probe_json.hpp). The
 // table uses the same names.
 
+using iclforge::base::crypto::escape_text;  // for each string that the file itself gives
 using iclforge::apps::probe_json::Ac4Summary;
 using iclforge::apps::probe_json::bed_label;
 using iclforge::apps::probe_json::bsmod_label;
@@ -506,7 +508,7 @@ void print_container(const iclforge::apps::ContainerFacts& facts) {
             : std::string{};
     fmt::println("{:<16}{}, track {}, '{}', {} {}, {} Hz{}, {} channel(s){}", "container",
                  facts.kind == ContainerKind::kMp4 ? "MP4" : "Matroska", facts.track,
-                 facts.codec_id, facts.samples,
+                 escape_text(facts.codec_id), facts.samples,
                  facts.kind == ContainerKind::kMp4 ? "samples" : "frames", facts.sample_rate,
                  timescale, facts.channels, box);
     print_protection();
@@ -517,8 +519,8 @@ void print_container(const iclforge::apps::ContainerFacts& facts) {
             if (!others.empty()) {
                 others += ", ";
             }
-            others += fmt::format("{} track {} '{}' ({})", other.kind, other.id, other.codec_id,
-                                  other.language);
+            others += fmt::format("{} track {} '{}' ({})", other.kind, other.id,
+                                  escape_text(other.codec_id), escape_text(other.language));
             if (other.protection.has_value()) {
                 others += fmt::format(", protected{} ({})", other.has_key ? "" : ", not read",
                                       other.protection->description);
@@ -604,7 +606,7 @@ void print_ac4_table(std::string_view path, const Ac4Summary& summary,
             roles += roles.empty() ? "" : ", ";
             roles += iclforge::ac4::describe(m.role);
             if (!m.language.empty()) {
-                roles += " (" + m.language + ")";
+                roles += " (" + escape_text(m.language) + ")";
             }
         }
         // Copies of the two optionals, checked and read as locals:
@@ -620,9 +622,9 @@ void print_ac4_table(std::string_view path, const Ac4Summary& summary,
         }
         fmt::println(
             "{:<16}{}{}{}{}; {}; {}{}{}", fmt::format("presentation {}", p.index), id,
-            p.name.empty() ? std::string{} : fmt::format("\"{}\", ", p.name), md_compat,
-            channels.empty() ? "not decoded" : channels, roles, p.enabled ? "" : "disabled, ",
-            p.pre_virtualized ? "pre-virtualized, " : "",
+            p.name.empty() ? std::string{} : fmt::format("\"{}\", ", escape_text(p.name)),
+            md_compat, channels.empty() ? "not decoded" : channels, roles,
+            p.enabled ? "" : "disabled, ", p.pre_virtualized ? "pre-virtualized, " : "",
             selected == p.index ? "selected" : (p.selectable ? "selectable" : "not selectable"));
     }
     if (!summary.metadata) {

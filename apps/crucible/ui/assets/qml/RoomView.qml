@@ -47,8 +47,8 @@ Item {
         RowLayout {
             id: heading
             Layout.fillWidth: true
-            Text { text: root.caption; color: Theme.textMuted; font.pixelSize: Theme.fontMono; font.letterSpacing: 1; font.capitalization: Font.AllUppercase; elide: Text.ElideRight; Layout.fillWidth: true }
-            Text { text: root.hint; color: Theme.textMuted; font.pixelSize: Theme.fontMono }
+            PlainText { text: root.caption; color: Theme.textMuted; font.pixelSize: Theme.fontMono; font.letterSpacing: 1; font.capitalization: Font.AllUppercase; elide: Text.ElideRight; Layout.fillWidth: true }
+            PlainText { text: root.hint; color: Theme.textMuted; font.pixelSize: Theme.fontMono }
         }
         Rectangle {
             id: field
@@ -103,7 +103,7 @@ Item {
                     Accessible.role: Accessible.StaticText
                     Accessible.name: qsTr("%1 speaker").arg(speaker.modelData.label)
                     Rectangle { x: -5; y: -5; width: 10; height: 10; color: "transparent"; border.color: Theme.neutral500; border.width: 1 }
-                    Text { anchors.horizontalCenter: parent.left; y: 8; text: speaker.modelData.label; color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMicro; Accessible.ignored: true }
+                    PlainText { anchors.horizontalCenter: parent.left; y: 8; text: speaker.modelData.label; color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMicro; Accessible.ignored: true }
                 }
             }
             // The listener.
@@ -292,7 +292,7 @@ Item {
                         }
                     }
                     AppIcon { x: -13; y: -13; name: marker.app.name; imagePath: marker.app.imagePath; iconName: marker.app.iconName; appId: marker.app.appId; size: 26; fill: marker.selected ? Theme.accent600 : Theme.neutral700; dimmed: marker.app.silent }
-                    Text {
+                    PlainText {
                         id: markerLabel
                         // Right of the icon, or left of it when that would run
                         // off the field's right edge.

@@ -68,7 +68,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space3
-            Text {
+            PlainText {
                 text: step.ordinal
                 font.pixelSize: Theme.fontMono
                 font.family: Theme.monoFamily
@@ -79,12 +79,12 @@ Dialog {
                 id: extra
                 Layout.fillWidth: true
                 spacing: 2
-                Text { Layout.fillWidth: true; text: step.heading; wrapMode: Text.WordWrap; font.pixelSize: Theme.fontHeading; font.weight: Font.DemiBold; color: Theme.text }
-                Text { Layout.fillWidth: true; text: step.body; wrapMode: Text.WordWrap; font.pixelSize: Theme.fontSmall; color: Theme.neutral700 }
+                PlainText { Layout.fillWidth: true; text: step.heading; wrapMode: Text.WordWrap; font.pixelSize: Theme.fontHeading; font.weight: Font.DemiBold; color: Theme.text }
+                PlainText { Layout.fillWidth: true; text: step.body; wrapMode: Text.WordWrap; font.pixelSize: Theme.fontSmall; color: Theme.neutral700 }
             }
         }
     }
-    component Detail: Text {
+    component Detail: PlainText {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.fontSmall

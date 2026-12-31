@@ -47,13 +47,13 @@ Dialog {
         border.width: 2
     }
 
-    component AboutKicker: Text {
+    component AboutKicker: PlainText {
         Layout.topMargin: Theme.space2
         font.pixelSize: Theme.fontMicro
         font.letterSpacing: 1.2
         color: Theme.textMuted
     }
-    component AboutBody: Text {
+    component AboutBody: PlainText {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.fontMono
@@ -93,7 +93,7 @@ Dialog {
                     font.weight: Font.ExtraBold
                     color: Theme.text
                 }
-                Text {
+                PlainText {
                     // The member's name above, the family and the version
                     // beneath it (docs/family/recasting.md, "The name"):
                     // "ICL Forge" is the family in prose and "Forge" is the
@@ -117,7 +117,7 @@ Dialog {
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: Theme.divider }
 
         AboutKicker { text: qsTr("VERSION") }
-        Text {
+        PlainText {
             objectName: "aboutVersionText"
             Layout.fillWidth: true
             text: appVersionDetails

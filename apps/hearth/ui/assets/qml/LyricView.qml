@@ -245,7 +245,7 @@ Item {
                     required property int modelData
                     width: pastColumn.width
                     spacing: 0
-                    Text {
+                    PlainText {
                         objectName: "lyricPastSinger"
                         visible: text.length > 0
                         x: root.indentOf(pastRow.modelData)
@@ -255,7 +255,7 @@ Item {
                         font.pixelSize: Math.round(root.unit * 0.7)
                         font.bold: true
                     }
-                    Text {
+                    PlainText {
                         objectName: "lyricPast"
                         x: root.indentOf(pastRow.modelData)
                         width: pastColumn.width - x
@@ -297,7 +297,7 @@ Item {
             height: root.currentRow < 0 ? 0
                     : tagHeight + (root.currentWordTimed ? wordFlow.implicitHeight : wholeLine.implicitHeight)
 
-            Text {
+            PlainText {
                 id: currentTag
                 objectName: "lyricCurrentSinger"
                 visible: root.currentRow >= 0 && text.length > 0
@@ -309,7 +309,7 @@ Item {
             }
 
             // A line with times and no word times: the whole line, emphasised.
-            Text {
+            PlainText {
                 id: wholeLine
                 objectName: "lyricCurrentLine"
                 visible: root.currentRow >= 0 && !root.currentWordTimed
@@ -357,7 +357,7 @@ Item {
                         implicitWidth: label.implicitWidth + (word.modelData.gap ? spaceMetrics.advanceWidth : 0)
                         implicitHeight: label.implicitHeight
 
-                        Text {
+                        PlainText {
                             id: label
                             objectName: "lyricWordText"
                             x: word.labelX
@@ -375,7 +375,7 @@ Item {
                             width: label.implicitWidth * word.fill
                             height: word.height
                             clip: true
-                            Text {
+                            PlainText {
                                 x: word.labelX - parent.x
                                 text: word.modelData.text
                                 color: root.sungColor
@@ -410,7 +410,7 @@ Item {
                     required property int modelData
                     width: nextColumn.width
                     spacing: 0
-                    Text {
+                    PlainText {
                         objectName: "lyricNextSinger"
                         visible: text.length > 0
                         x: root.indentOf(nextRow.modelData)
@@ -419,7 +419,7 @@ Item {
                         font.pixelSize: Math.round(root.unit * 0.7)
                         font.bold: true
                     }
-                    Text {
+                    PlainText {
                         objectName: "lyricNext"
                         x: root.indentOf(nextRow.modelData)
                         width: nextColumn.width - x
@@ -445,7 +445,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { }
 
-        Text {
+        PlainText {
             id: plainText
             objectName: "lyricPlainText"
             width: plain.width - 12
@@ -473,7 +473,7 @@ Item {
     }
 
     // --- no file, or one that could not be read ------------------------------
-    Text {
+    PlainText {
         id: message
         objectName: "lyricMessage"
         anchors.centerIn: parent

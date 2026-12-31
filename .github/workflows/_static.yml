@@ -82,6 +82,13 @@ jobs:
         shell: bash
         run: python3 tools/checks/check_no_std_format.py
 
+      # A Qt Quick Text reads a string with a tag in it as HTML, and gets the images that the HTML
+      # names. This fails a QML file that gives Qt text from a device, a stream or a file that way.
+      - name: Check the windows show outside text as plain text
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python3 tools/checks/check_qml_plain_text.py
+
       # Internal consistency of packaging/ (vcpkg port, Homebrew, winget, Conan), plus a
       # latest-tag advisory (manifest bump automation) - see the script's own header for the split
       # between the two and why only the first one fails the job. fetch-depth: 0, unlike

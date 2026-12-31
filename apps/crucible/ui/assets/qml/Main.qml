@@ -166,7 +166,7 @@ ApplicationWindow {
                     Rectangle { width: 8; height: 8; color: CrucibleController.modeKey === "none" ? Theme.neutral500 : Theme.accent }
                     // The path in one line: where applications play (a warning
                     // when that is a real device), then what is heard, where.
-                    Text {
+                    PlainText {
                         // One sentence per state, so a translator sees the
                         // whole line and can order it as the language does.
                         text: (CrucibleController.defaultIsNullSink
@@ -385,7 +385,7 @@ ApplicationWindow {
                     (CrucibleController.lowLatency ? qsTr("1-block frames") : qsTr("6-block frames")) + " · E-AC-3" + (CrucibleController.objectsEnabled ? " JOC" : " 5.1"),
                     qsTr("15 objects · %1 placed · %2 in the bed · 5 bed slots · %3-channel taps").arg(CrucibleController.placedCount).arg(CrucibleController.bedCount).arg(CrucibleController.tapChannels)
                 ]
-                delegate: Text {
+                delegate: PlainText {
                     required property string modelData
                     text: modelData
                     color: Theme.textMuted
@@ -394,7 +394,7 @@ ApplicationWindow {
                 }
             }
             Item { Layout.fillWidth: true }
-            Text {
+            PlainText {
                 id: engineStatus
                 objectName: "engineStatus"
                 text: CrucibleController.lastError.length ? CrucibleController.lastError : (CrucibleController.running ? qsTr("engine running") : qsTr("engine stopped"))
@@ -428,7 +428,7 @@ ApplicationWindow {
         objectName: "tray"
         visible: CrucibleController.trayAvailable
         icon.source: "qrc:/qt/qml/Crucible/tray.svg"
-        tooltip: qsTr("Crucible · %1").arg(window.hearing)
+        tooltip: qsTr("Crucible · %1").arg(Theme.plain(window.hearing))
         onActivated: function(reason) {
             if (reason === Platform.SystemTrayIcon.Trigger || reason === Platform.SystemTrayIcon.DoubleClick) {
                 window.show();

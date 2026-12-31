@@ -143,7 +143,7 @@ ScrollView {
                     Component.onCompleted: cutSlider.value = published
                     onMoved: root.set("drcCut", value)
                 }
-                Text {
+                PlainText {
                     text: qsTr("%1%").arg(Math.round((root.settings.drcCut ?? 1.0) * 100))
                     color: Theme.textMuted
                     font.family: Theme.monoFamily
@@ -169,7 +169,7 @@ ScrollView {
                     Component.onCompleted: boostSlider.value = published
                     onMoved: root.set("drcBoost", value)
                 }
-                Text {
+                PlainText {
                     text: qsTr("%1%").arg(Math.round((root.settings.drcBoost ?? 1.0) * 100))
                     color: Theme.textMuted
                     font.family: Theme.monoFamily
@@ -193,7 +193,7 @@ ScrollView {
             rule: false
             title: qsTr("Stereo")
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 // The ✓ the mockup puts on this line, the same marker the
@@ -259,7 +259,7 @@ ScrollView {
                     onSelected: function(value) { root.set("objects", value); }
                 }
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 text: qsTr("Auto places the objects when the layout has heights. %1 has none, so this "
                           + "sink plays the stream's downmix.")

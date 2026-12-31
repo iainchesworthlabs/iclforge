@@ -297,7 +297,7 @@ Item {
                                 // it.
                                 color: modelData.current ? Theme.accentFill : Theme.neutral800
                                 radius: 2
-                                Text {
+                                PlainText {
                                     id: badgeLabel
                                     anchors.centerIn: parent
                                     text: row.badge
@@ -306,7 +306,7 @@ Item {
                                     font.pixelSize: Theme.fontMicro
                                 }
                             }
-                            Text {
+                            PlainText {
                                 id: label
                                 Layout.fillWidth: true
                                 text: (modelData.current && HearthController.playing ? "▶ " : "") + modelData.title
@@ -376,7 +376,7 @@ Item {
                                 }
                             }
                         }
-                        Text {
+                        PlainText {
                             id: note
                             Layout.fillWidth: true
                             visible: text.length > 0
@@ -491,7 +491,7 @@ Item {
                     title: qsTr("Now playing")
                     flat: true
 
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         text: HearthController.currentIndex >= 0
                               ? HearthController.queue[HearthController.currentIndex].title
@@ -501,7 +501,7 @@ Item {
                         font.bold: true
                         elide: Text.ElideRight
                     }
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         visible: text.length > 0
                         // The richer line once currentMedia has read the
@@ -571,7 +571,7 @@ Item {
                                 readonly property bool hot: levelRow.modelData.clipped
                                                             || levelRow.modelData.peakDb > -6.0
 
-                                Text {
+                                PlainText {
                                     Layout.preferredWidth: 28
                                     text: HearthController.speakerLabels[levelRow.index] ?? ""
                                     color: Theme.text
@@ -638,7 +638,7 @@ Item {
                                     }
                                 }
 
-                                Text {
+                                PlainText {
                                     Layout.preferredWidth: 68
                                     // "1 FL" - the output's own number and
                                     // the name the device gives it, the same

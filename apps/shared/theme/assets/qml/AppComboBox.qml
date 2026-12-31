@@ -61,7 +61,7 @@ QQC.ComboBox {
     }
 
     // The padding swaps with the chevron under right-to-left mirroring.
-    contentItem: Text {
+    contentItem: PlainText {
         id: contentText
         leftPadding: control.mirrored ? 26 : Theme.space3
         rightPadding: control.mirrored ? Theme.space3 : 26
@@ -93,7 +93,7 @@ QQC.ComboBox {
         required property int index
         width: control.width
         highlighted: control.highlightedIndex === index
-        contentItem: Text {
+        contentItem: PlainText {
             text: control.textRole.length > 0 && typeof modelData === "object"
                   ? modelData[control.textRole] : modelData
             color: Theme.text

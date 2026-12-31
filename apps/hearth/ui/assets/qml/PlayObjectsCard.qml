@@ -66,7 +66,7 @@ Card {
                 x: marker.modelData.x * room.width - width / 2
                 y: marker.modelData.y * room.height - height / 2
 
-                Text {
+                PlainText {
                     visible: marker.isSpeaker
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.top

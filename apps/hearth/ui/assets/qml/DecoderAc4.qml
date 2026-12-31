@@ -211,18 +211,18 @@ ScrollView {
                                 Layout.fillWidth: true
                                 spacing: Theme.gap
                                 readonly property bool playing: modelData.index === root.playingIndex
-                                Text { text: modelData.index + 1; color: Theme.text; font.bold: parent.playing
+                                PlainText { text: modelData.index + 1; color: Theme.text; font.bold: parent.playing
                                        Layout.preferredWidth: 24 }
-                                Text { text: modelData.language.length > 0 ? modelData.language : "—"
+                                PlainText { text: modelData.language.length > 0 ? modelData.language : "—"
                                        color: Theme.text; font.bold: parent.playing; font.family: Theme.monoFamily
                                        Layout.preferredWidth: 72; elide: Text.ElideRight }
-                                Text { text: modelData.channels; color: Theme.text; font.bold: parent.playing
+                                PlainText { text: modelData.channels; color: Theme.text; font.bold: parent.playing
                                        Layout.preferredWidth: 64 }
-                                Text { text: root.contentLabel(modelData.contents)
+                                PlainText { text: root.contentLabel(modelData.contents)
                                              + (modelData.name.length > 0 ? " · " + modelData.name : "")
                                        color: modelData.decodable ? Theme.text : Theme.textMuted
                                        font.bold: parent.playing; Layout.fillWidth: true; elide: Text.ElideRight }
-                                Text { text: (modelData.groups ?? []).join(", ")
+                                PlainText { text: (modelData.groups ?? []).join(", ")
                                        color: Theme.text; font.bold: parent.playing; Layout.preferredWidth: 56 }
                             }
                         }
@@ -257,7 +257,7 @@ ScrollView {
                                 }
                             }
                         }
-                        Text { text: qsTr("%1 dB").arg(Number(root.settings.ac4DialogueEnhancementDb ?? 0).toFixed(0))
+                        PlainText { text: qsTr("%1 dB").arg(Number(root.settings.ac4DialogueEnhancementDb ?? 0).toFixed(0))
                                color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontNormal }
                         Item { Layout.fillWidth: true }
                     }
@@ -292,7 +292,7 @@ ScrollView {
                                 }
                             }
                         }
-                        Text { text: qsTr("%1 dB").arg(root.signedDb(root.settings.ac4DialogueDb))
+                        PlainText { text: qsTr("%1 dB").arg(root.signedDb(root.settings.ac4DialogueDb))
                                color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontNormal }
                         Item { Layout.fillWidth: true }
                     }
@@ -338,7 +338,7 @@ ScrollView {
                                 }
                             }
                         }
-                        Text { text: qsTr("%1 dB").arg(root.signedDb(root.settings.ac4AssociatedDb))
+                        PlainText { text: qsTr("%1 dB").arg(root.signedDb(root.settings.ac4AssociatedDb))
                                color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontNormal }
                         Item { Layout.fillWidth: true }
                     }
@@ -377,7 +377,7 @@ ScrollView {
                         }
                         Item { Layout.fillWidth: true }
                     }
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         text: Theme.ltrNumbers(qsTr("AC-4 carries a compression curve for each kind of device; this picks which "
                                   + "one applies. Automatic takes the one for the output level: home theatre "
@@ -406,7 +406,7 @@ ScrollView {
                                 }
                             }
                         }
-                        Text { text: qsTr("%1 dBFS").arg(root.signedDb(root.settings.ac4OutputLevelDbfs ?? -31))
+                        PlainText { text: qsTr("%1 dBFS").arg(root.signedDb(root.settings.ac4OutputLevelDbfs ?? -31))
                                color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontNormal }
                         Item { Layout.fillWidth: true }
                     }
@@ -423,7 +423,7 @@ ScrollView {
                             onToggled: function(on) { root.set("ac4Normalise", on); }
                         }
                     }
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         visible: root.metadata.dialnormDbfs !== undefined || root.metadata.drcModes !== undefined
                         text: (root.metadata.dialnormDbfs !== undefined

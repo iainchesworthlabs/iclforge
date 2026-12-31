@@ -17,7 +17,7 @@ Rectangle {
     width: size
     height: size
     color: fill
-    Text {
+    PlainText {
         id: label
         anchors.centerIn: parent
         text: {

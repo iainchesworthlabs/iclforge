@@ -130,7 +130,7 @@ Dialog {
                 enabled: !StreamPlayerController.busy
                 onClicked: spFileDialog.open()
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: StreamPlayerController.filePath.length > 0
@@ -164,7 +164,7 @@ Dialog {
                 font.letterSpacing: 1.2
                 color: Theme.textMuted
             }
-            ComboBox {
+            PlainComboBox {
                 objectName: "spPresentation"
                 Accessible.name: spPresentationLabel.text
                 Layout.fillWidth: true
@@ -178,7 +178,7 @@ Dialog {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "spErrorText"
             Layout.fillWidth: true
             visible: StreamPlayerController.error.length > 0
@@ -210,7 +210,7 @@ Dialog {
                 width: parent ? parent.width : 0
                 spacing: Theme.space4
 
-                Text {
+                PlainText {
                     objectName: "spSummaryText"
                     Layout.fillWidth: true
                     text: StreamPlayerController.summaryLine
@@ -295,7 +295,7 @@ Dialog {
                     Accessible.name: qsTr("CD+G picture")
                     Accessible.description: StreamPlayerController.pictureFileName
                 }
-                Text {
+                PlainText {
                     objectName: "spPictureCaption"
                     Layout.fillWidth: true
                     visible: StreamPlayerController.hasPicture
@@ -305,7 +305,7 @@ Dialog {
                     font.pixelSize: Theme.fontSmall
                     color: Theme.neutral700
                 }
-                Text {
+                PlainText {
                     objectName: "spPictureError"
                     Layout.fillWidth: true
                     visible: StreamPlayerController.pictureError.length > 0
@@ -346,7 +346,7 @@ Dialog {
                     }
                     Item { Layout.fillWidth: true }
                 }
-                Text {
+                PlainText {
                     objectName: "spExportError"
                     Layout.fillWidth: true
                     visible: StreamPlayerController.exportError.length > 0

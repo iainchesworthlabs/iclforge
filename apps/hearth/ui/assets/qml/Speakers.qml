@@ -183,7 +183,7 @@ ScrollView {
         implicitWidth: root.availableWidth
         spacing: Theme.gap * 2
 
-        Text {
+        PlainText {
             Layout.fillWidth: true
             Layout.topMargin: Theme.pad
             Layout.leftMargin: Theme.pad
@@ -305,7 +305,7 @@ ScrollView {
                 spacing: Theme.gap
                 Text { text: qsTr("Objects"); color: Theme.text; font.pixelSize: Theme.fontNormal
                        elide: Text.ElideRight; Layout.preferredWidth: root.labelWidth }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     text: root.objectsStatusText()
                     color: Theme.textMuted
@@ -413,7 +413,7 @@ ScrollView {
                                 border.color: Theme.text
                                 border.width: entry.modelData.height ? 1.5 : 0
                             }
-                            Text {
+                            PlainText {
                                 text: entry.modelData.label
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontMicro
@@ -449,7 +449,7 @@ ScrollView {
                                     width: 10; height: 10; color: Theme.text
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
-                                Text {
+                                PlainText {
                                     text: lfeRow.modelData
                                     color: Theme.textMuted
                                     font.pixelSize: Theme.fontMicro
@@ -585,7 +585,7 @@ ScrollView {
                     Item { width: grid.labelWidth; height: grid.headerHeight }
                     Repeater {
                         model: root.outputs
-                        delegate: Text {
+                        delegate: PlainText {
                             required property int index
                             width: grid.cellSize
                             height: grid.headerHeight
@@ -620,7 +620,7 @@ ScrollView {
                         property alias outputsRepeater: cellsRepeater
                         property alias noneOutputCell: noneCell
 
-                        Text {
+                        PlainText {
                             width: grid.labelWidth
                             height: grid.cellSize
                             verticalAlignment: Text.AlignVCenter
@@ -844,7 +844,7 @@ ScrollView {
                             required property string modelData
                             spacing: Theme.gap / 2
 
-                            Text {
+                            PlainText {
                                 width: levels.labelWidth
                                 height: trimField.implicitHeight
                                 verticalAlignment: Text.AlignVCenter
@@ -1124,7 +1124,7 @@ ScrollView {
                         }
                     }
 
-                    Text {
+                    PlainText {
                         objectName: "speakersIdentifyStatus"
                         Layout.fillWidth: true
                         text: root.identifyStatusText()
