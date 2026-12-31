@@ -22,6 +22,10 @@ Item {
     property string caption: ""
     signal select(int app)
     signal moved(int app, double x, double y, double z)
+    signal returned(int app)
+    // As RoomView's: the page says whether a point is on the bed tray.
+    property var bedHit: function(item, x, y) { return false; }
+    property bool overBed: false
 
     readonly property real roomWidth: 400
     readonly property real roomDepth: 400
@@ -631,7 +635,10 @@ Item {
                     return;
                 }
                 if (dragApp) {
-                    if (dragHeight) {
+                    root.overBed = root.bedHit(mouse, event.x, event.y);
+                    if (root.overBed) {
+                        // Held over the bed tray: the room keeps it where it was.
+                    } else if (dragHeight) {
                         const p = verticalHit(event.x, event.y, root.sceneX(dragApp.x), root.sceneZ(dragApp.y));
                         if (p) root.moved(dragApp.app, dragApp.x, dragApp.y, Math.max(-1, Math.min(1, root.roomZ(p.y) + dragOffsetZ)));
                     } else {
@@ -648,8 +655,13 @@ Item {
                 }
                 lastX = event.x; lastY = event.y;
             }
-            onReleased: dragApp = null
-            onCanceled: dragApp = null
+            onReleased: function(event) {
+                const app = dragApp;
+                dragApp = null;
+                root.overBed = false;
+                if (app && root.bedHit(mouse, event.x, event.y)) root.returned(app.app);
+            }
+            onCanceled: { dragApp = null; root.overBed = false; }
             onWheel: function(wheel) {
                 camera.position.z = Math.max(240, Math.min(2000, camera.position.z - wheel.angleDelta.y * 0.6));
             }

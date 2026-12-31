@@ -106,6 +106,7 @@ A headless session never shows the menu, so each entry is fired through its
 | 46 | Drag a marker in the plan (clamped at the walls) | None | UI | roomworkflow::test_aMarkerDraggedInThePlanMovesAndADoubleClickReturnsIt |
 | 47 | Double-click a marker returns it to the bed | None | UI | roomworkflow::test_aMarkerDraggedInThePlanMovesAndADoubleClickReturnsIt (regression for defect 1, fixed). |
 | 48 | Drag in the elevation (depth + height) | None | UI | roomworkflow::test_theElevationDragMovesDepthAndHeight |
+| 48a | Drag a marker to the bed tray returns it to the bed (plan, elevation, 3D) | None | UI | roomworkflow::test_aMarkerDraggedToTheBedReturnsIt, roomworkflow::test_aMarkerHeldOverTheBedAndTakenBackStaysInTheRoom (plan and elevation). The 3D view uses the same page function and has no test. |
 | 49 | Drag a bed chip into the plan: placed where it lands and selected | None | UI | roomworkflow::test_aBedChipDraggedIntoThePlanIsPlacedWhereItLands |
 | 50 | Enter / Space on a bed chip places it and hands keys to the room | Logic (fake entry, signal only) | UI | roomworkflow::test_enterOnABedChipPlacesItAndHandsTheKeysToTheRoom; keyboard::test_bedChipPlacesOnEnter |
 | 51 | Split / Mono button | Logic (`setSplit`) | UI | roomworkflow::test_splitPairSidesDragOnTheirOwnAndStandardStereoResetsThem |

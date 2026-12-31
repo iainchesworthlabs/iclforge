@@ -368,6 +368,73 @@ TestCase {
         fuzzyCompare(entry(900).x, 0.5, 0.02);  // the elevation leaves x alone
     }
 
+    function test_aMarkerDraggedToTheBedReturnsIt_data() {
+        return [{ tag: "plan", elevation: false }, { tag: "elevation", elevation: true }];
+    }
+
+    function test_aMarkerDraggedToTheBedReturnsIt(data) {
+        scripted([chrome, steam]);
+        const page = makePage();
+        placeFromTheCard(page, 900);
+        const view = data.elevation ? elevationOf(page) : findChild(page, "roomPlan");
+        const marker = findChild(view, "marker-900");
+        const tray = findChild(page, "bedTray");
+        const to = overTheTray(page, view, marker, tray);
+        const from = marker.mapToItem(page, 0, 0);
+        const returned = createTemporaryObject(spyComponent, testCase, { target: view, signalName: "returned" });
+
+        mousePress(page, from.x, from.y);
+        mouseMove(page, from.x + 6, from.y + 6);
+        mouseMove(page, to.x, to.y);
+        verify(tray.target, "the tray lights while the marker is over it");
+        compare(returned.count, 0, "nothing is returned before the release");
+        const moved = createTemporaryObject(spyComponent, testCase, { target: view, signalName: "moved" });
+        mouseRelease(page, to.x, to.y);
+        compare(returned.count, 1, "the release over the bed asks for it back");
+        compare(moved.count, 0, "and sends no position, which would place it again");
+        verify(!tray.target, "the tray is dark again");
+        tryVerify(function() { return entry(900).slot < 0; }, 5000, "returned to the bed");
+        tryVerify(function() { return findChild(page, "chip-900").visible; }, 3000, "with its chip");
+    }
+
+    function test_aMarkerHeldOverTheBedAndTakenBackStaysInTheRoom() {
+        scripted([chrome]);
+        const page = makePage();
+        placeFromTheCard(page, 900);
+        const plan = findChild(page, "roomPlan");
+        const marker = findChild(plan, "marker-900");
+        const tray = findChild(page, "bedTray");
+        const over = overTheTray(page, plan, marker, tray);
+        const field = fieldOf(plan);
+        const from = marker.mapToItem(page, 0, 0);
+        const back = field.mapToItem(page, field.width * 0.5, field.height * 0.9);
+        mousePress(page, from.x, from.y);
+        mouseMove(page, over.x, over.y);
+        verify(tray.target);
+        mouseMove(page, back.x, back.y);
+        verify(!tray.target, "dark once the marker leaves it");
+        mouseRelease(page, back.x, back.y);
+        tryVerify(function() { return Math.abs(entry(900).y - 0.9) < 0.03; }, 5000, "placed where it was let go");
+        verify(entry(900).slot >= 0, "and still in the room");
+    }
+
+    // Scrolled so the marker and the tray are both on screen, the tray's
+    // centre in the page's coordinates.
+    function overTheTray(page, view, marker, tray) {
+        tryVerify(function() { return marker.visible; }, 3000, "the marker shows");
+        for (const item of [view, tray]) for (let up = item; up; up = up.parent) waitForItemPolished(up);
+        let flick = tray.parent;
+        while (flick && flick.contentY === undefined) flick = flick.parent;
+        const wanted = Math.max(0, tray.mapToItem(flick.contentItem, 0, tray.height).y - flick.height);
+        if (Math.abs(flick.contentY - wanted) > 0.5) {
+            flick.contentY = wanted;
+            waitForRendering(tray);
+        }
+        const m = marker.mapToItem(flick, 0, 0);
+        verify(m.y > 0 && m.y < flick.height, "the marker is on screen with the tray: " + m.y + " of " + flick.height);
+        return tray.mapToItem(page, tray.width / 2, tray.height / 2);
+    }
+
     // --- split pairs and size ---------------------------------------------------
 
     function test_splitPairSidesDragOnTheirOwnAndStandardStereoResetsThem() {
