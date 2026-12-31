@@ -384,11 +384,27 @@ Three readers examine the output of `write_mxf_iab()`:
 
 Photon found two errors, which are corrected (`libs/iab/ERRATA.md`): the material type in the Package UID, and the text format of `RFC5646SpokenLanguage`. Now, `IMPAnalyzer` and `IMFTrackFileReader` give no error. Without the optional MCA labels, Photon gives a warning, which is correct. `IMFTrackFileCPLBuilder` makes a playlist with the correct frame rate, number of frames and ID.
 
-Photon examined only the track file. This project writes no Composition Playlist, Packing List or Asset Map, and thus the checks for a full IMP did not run. We used Photon 5.1.0-rc.3, and compiled it from its source.
+For these checks, we used Photon 5.1.0-rc.3, and compiled it from its source.
 
 ```
 java -cp "<photon>/build/libs/*" com.netflix.imflibrary.app.IMPAnalyzer track.mxf
 java -cp "<photon>/build/libs/*" com.netflix.imflibrary.app.IMFTrackFileReader track.mxf <empty working dir>
+```
+
+### IMF packages
+
+Three references examined the output of `write_imf_package()` and `forge imf-package` on 2026-12-31:
+
+- **The XML schemas of SMPTE** for the CPL, the PKL and the Asset Map, with `xmllint`. All the documents were correct.
+- **Netflix Photon 5.0.1**, as Netflix supplies it. `IMPAnalyzer` found no error in a package of `forge imf-package`. It gave three warnings about optional MCA labels.
+- **`regxmllib` 1.2.0.** For the same file, its RegXML fragment and ours are the same. `libs/iab/tests/test_imf_package.cpp` has this fragment.
+
+**The edition of ST 2067-201.** Photon 5.0.1 knows only the 2021 edition. It gives errors for the Channel SubDescriptors and the IAB Maximum Object Count of the 2026 edition. The library writes these items by default. `forge imf-package` does not write them.
+
+**What nobody examined.** No commercial IMF tool read a package. We had no real package with pictures, and thus the test of `base_cpl` used a composition that we made. Photon then found errors only in the descriptor of the pictures in that composition.
+
+```
+java -cp "<photon jars>/*" com.netflix.imflibrary.app.IMPAnalyzer <package directory>
 ```
 
 ## Dolby's Online Delivery Kit tools

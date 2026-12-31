@@ -7,7 +7,6 @@
 #include <fstream>
 #include <map>
 #include <optional>
-#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,6 +15,8 @@
 
 #include "iclforge/iab/mxf.hpp"
 #include "iclforge/iab/writer.hpp"
+#include "unicode.hpp"
+#include "uid_source.hpp"
 
 // The IMF IAB Track File of SMPTE ST 2067-201, laid out as SMPTE ST 2067-5 lays out an Essence
 // Component and encoded per SMPTE ST 377-1 (file format), ST 379-1 and ST 379-2 (Generic
@@ -73,11 +74,17 @@ public:
     }
     void raw(std::span<const std::byte> v) { bytes_.insert(bytes_.end(), v.begin(), v.end()); }
     void zeros(std::size_t n) { bytes_.insert(bytes_.end(), n, std::byte{0}); }
-    // ST 377-1 4.3 String: UTF-16, big endian, no terminator. The text is ASCII in practice; a
-    // byte above 0x7F is written as the Latin-1 code point of the same value.
+    // ST 377-1 4.3 String: UTF-16, big endian, no terminator, from UTF-8. A byte that is not part
+    // of a UTF-8 character is written as U+FFFD.
     void utf16(std::string_view text) {
-        for (const char c : text) {
-            u16(static_cast<std::uint8_t>(c));
+        while (!text.empty()) {
+            const auto c = detail::take_utf8(text).value_or(detail::kReplacementCharacter);
+            if (c >= 0x10000) {
+                u16(static_cast<std::uint16_t>(0xD800 + ((c - 0x10000) >> 10)));
+                u16(static_cast<std::uint16_t>(0xDC00 + ((c - 0x10000) & 0x3FF)));
+            } else {
+                u16(static_cast<std::uint16_t>(c));
+            }
         }
     }
     // ISO 7-bit character string (the register's ISO7 type): one byte a character, no terminator. A
@@ -392,35 +399,7 @@ private:
 
 // --- Identifiers ------------------------------------------------------------------------------
 
-class UidSource {
-public:
-    explicit UidSource(std::uint64_t seed) : state_(seed) {}
-
-    // RFC 4122 version 4: random, with the version and variant bits set.
-    Uuid uuid() {
-        Uuid id{};
-        for (std::size_t i = 0; i < 16; i += 8) {
-            const auto v = next();
-            for (std::size_t j = 0; j < 8; ++j) {
-                id[i + j] = static_cast<std::uint8_t>(v >> (8 * j));
-            }
-        }
-        id[6] = static_cast<std::uint8_t>((id[6] & 0x0F) | 0x40);
-        id[8] = static_cast<std::uint8_t>((id[8] & 0x3F) | 0x80);
-        return id;
-    }
-
-private:
-    // SplitMix64.
-    std::uint64_t next() {
-        state_ += 0x9E3779B97F4A7C15ULL;
-        auto z = state_;
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-        return z ^ (z >> 31);
-    }
-    std::uint64_t state_;
-};
+using detail::UidSource;
 
 // ST 330 6.2: a Basic UMID, 12-byte label, length 13h, three-byte instance number (zero for a new
 // material, 6.2.4), and the 16-byte Material Number. A.2 maps a UUID into the Material Number in
@@ -805,7 +784,7 @@ std::expected<Bytes, MxfWriteError> build_header_metadata(const Analysis& a, con
         set.add_u32(kChannelCount, static_cast<std::uint32_t>(a.pcm_assets));
         set.add_u32(kQuantizationBits, a.first.bit_depth);
         set.add_ul(kSoundEssenceCoding, kSoundCodingLabel);
-        if (a.max_objects <= 0xFFFF) {
+        if (options.max_object_count && a.max_objects <= 0xFFFF) {
             set.add(kIabMaxObjectCount, [&](Out& o) { o.u16(static_cast<std::uint16_t>(a.max_objects)); });
         }
         const auto image_rate = options.reference_image_edit_rate
@@ -1027,7 +1006,7 @@ std::expected<std::vector<std::byte>, MxfWriteError> write_mxf_iab(std::span<con
     layout.sample_rate = analysis->first.sample_rate;
     layout.time = options.timestamp.value_or(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
 
-    UidSource uids(options.uid_seed.value_or(std::random_device{}()));
+    UidSource uids(UidSource::seed_or_random(options.uid_seed));
     const auto file_umid = make_umid(uids.uuid());
 
     TagTable tags;

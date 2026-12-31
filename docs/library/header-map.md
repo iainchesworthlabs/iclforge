@@ -188,6 +188,7 @@ These parts do not know the codecs ([Muxing & sinks](muxing-and-sinks.md)).
 | `iclforge/iab/dlc.hpp` | `decode_dlc`, `decode_audio`, `DlcAudio`: the lossless audio of IAB |
 | `iclforge/iab/writer.hpp` | `write_iaframe`, `write_iabitstream`, `encode_dlc`, `WriteError` |
 | `iclforge/iab/mxf.hpp` | `write_mxf_iab`, `MxfWriteOptions`, `MxfWriteError`: the IMF Track File |
+| `iclforge/iab/imf_package.hpp` | `write_imf_package`, `read_iab_track_file_info`, `PackageOptions`, `PackageError`: the CPL, PKL and Asset Map of an IMF package |
 
 ## Audio devices: `iclforge::audio`
 

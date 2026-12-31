@@ -105,6 +105,15 @@ else()
                                   src/adm/disabled/atmos_iab.cpp)
 endif()
 
+# 'imf-package' writes an IMF package with iclforge::iab alone, so it has that library's own switch
+# (ICLFORGE_BUILD_IAB, default ON) and the same choice of one file.
+if(ICLFORGE_BUILD_IAB)
+    target_sources(forge PRIVATE src/imf/enabled/imf_package.cpp)
+    target_link_libraries(forge PRIVATE iclforge::iab)
+else()
+    target_sources(forge PRIVATE src/imf/disabled/imf_package.cpp)
+endif()
+
 # iclforge::coverage (coverage floors) instruments this target's OWN sources. Linking
 # an instrumented library is not enough and never was: --coverage is
 # target-scoped, so before this line every .cpp under apps/forge/cli/src compiled

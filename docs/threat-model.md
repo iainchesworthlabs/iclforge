@@ -25,7 +25,7 @@ This page is not a promise that there are no defects. It gives the trust boundar
 | OAMD object metadata (TS 103 420 §5.5) | `iclforge::objects::oba::parse_payload` | `fuzz_oamd_parse`, and the E-AC-3 harnesses |
 | JOC payloads (TS 103 420 §6) | `iclforge::ac3::oba::joc::parse_payload` | `fuzz_joc_parse`, and the E-AC-3 harnesses |
 | WAV and RIFF headers, and PCM | `iclforge::ac3::io::read_wav`, `iclforge::ac3::io::WavStreamReader` | `fuzz_wav_read` |
-| IAB (SMPTE ST 2098-2) streams and MXF track files | `iclforge::iab::parse_iabitstream`, `iclforge::iab::parse_mxf_iab`, `iclforge::iab::parse_iaframe` | `fuzz_iab_parse` |
+| IAB (SMPTE ST 2098-2) streams, MXF track files and their Header Metadata, and the CPL that `imf-base=` names | `iclforge::iab::parse_iabitstream`, `iclforge::iab::parse_mxf_iab`, `iclforge::iab::parse_iaframe`, `iclforge::iab::read_iab_track_file_info`, `iclforge::iab::detail::scan_xml` | `fuzz_iab_parse` |
 | IEC 61937 bursts from S/PDIF or HDMI, and the AC-4 sync frames that the packer reads | `iclforge::containers::iec61937::BurstReader`, `iclforge::containers::iec61937::read_ac4_sync_frame` | `fuzz_iec61937_unwrap` |
 | ADM XML with BW64 or RF64 (an optional build) | `iclforge::adm::parse_bw64`, with libadm and libbw64 | `fuzz_adm_parse`, only with `ICLFORGE_BUILD_ADM`. See [ADM](#adm-xml-and-bw64). |
 | The removal of an object layer. It finds the fields with the frame walk or the decoder, and then writes the frame. | `iclforge::ac3::io::strip_objects` | `fuzz_scan`, with the same seeds |

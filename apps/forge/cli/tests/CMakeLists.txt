@@ -91,6 +91,13 @@ if(ICLFORGE_BUILD_ADM)
     endif()
 endif()
 
+# test_cli_imf_package.cpp makes its IAB files with the library, and the command is in forge only when
+# that library is.
+if(ICLFORGE_BUILD_IAB)
+    target_sources(iclforge-forge-cli-tests PRIVATE test_cli_imf_package.cpp)
+    target_link_libraries(iclforge-forge-cli-tests PRIVATE iclforge::iab)
+endif()
+
 target_link_libraries(iclforge-forge-cli-tests
     PRIVATE
         iclforge::ac3

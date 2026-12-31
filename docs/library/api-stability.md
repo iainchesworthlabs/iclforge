@@ -52,7 +52,7 @@ The [header map](header-map.md) lists the headers that you usually use. This pag
 | The headers of `matroska/`, `mp4/` and `mpegts/` | Public. |
 | `iclforge/adm/ac3adm.hpp`, `model.hpp` | Public, in a module that you must turn on (`-DICLFORGE_BUILD_ADM=ON`). |
 | `iclforge/adm/bridge.hpp`, `iab_bridge.hpp`, `coordinates.hpp` | Public, in the same module. |
-| `iclforge/iab/ac3iab.hpp`, `model.hpp`, `mxf.hpp` | **Experimental**, but installed and on by default. |
+| `iclforge/iab/ac3iab.hpp`, `model.hpp`, `mxf.hpp`, `imf_package.hpp` | **Experimental**, but installed and on by default. |
 | `iclforge/containers/iamf/iamf.hpp` | **Experimental**, because the module is new. It is installed and on by default. |
 | `iclforge/ac4/core/toc.hpp`, `iclforge/ac4/decoder/decoder.hpp`, `iclforge/ac4/encoder/encoder.hpp` | **Experimental**, but installed and on by default. |
 | `iclforge/ac4/core/syntax.hpp` | Diagnostic. This is the syntax trace of AC-4. |
@@ -127,7 +127,7 @@ We examined a `struct_size` field, as in Vulkan, and did not select it. It adds 
 
 An installed module that is on by default can be outside the promise of `v1.0.0`. A new module starts as Experimental, and a decision on this page is necessary to change that. These modules are Experimental now:
 
-- **`iclforge::iab`** (`ICLFORGE_BUILD_IAB`), the reader for SMPTE ST 2098-2. `forge atmos-iab` uses it through `iclforge::adm`, and the GUI does not. We continue to add to its model. For example, it reads MXF and does not write it ([Header map](header-map.md)).
+- **`iclforge::iab`** (`ICLFORGE_BUILD_IAB`), the reader for SMPTE ST 2098-2. `forge atmos-iab` uses it through `iclforge::adm`, and the GUI does not. We continue to add to its model. For example, the writer of IMF packages is new ([Header map](header-map.md)).
 - **`iclforge::truehd`** (`ICLFORGE_BUILD_TRUEHD`), and the `iclforge_truehd_*` functions of the C API. For the full interoperability tests (`IM6`), we need MLP and FBA material that is not public.
 - **`iclforge::ac4`**, with its inspector, decoder and encoder ([AC-4](ac4.md)). We made its interface for channels, and then added fields for the immersive layouts, core decoding and objects. The code that the decoder and the encoder share has private headers, and thus no tier.
 - **`iclforge::render`**, which started in the ESP32 player, and is now also in the desktop player. Its speaker management is new.
