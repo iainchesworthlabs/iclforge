@@ -591,7 +591,7 @@ The tests write bursts with this project and with FFmpeg, and read them back to 
 | PipeWire | Raspberry Pi 4B | 2026-11-01 |
 | Android | NVIDIA Shield Pro, with Hearth | 2026-11-04 |
 
-WASAPI and CoreAudio also have the code, but there is no recorded run on a device. `forge spdif` writes the bursts to a file, and `forge play` does not send TrueHD. Refer to [Linux](../platforms/linux.md#truehd-mat).
+WASAPI and CoreAudio also have the code, but there is no recorded run on a device. `forge spdif` writes the bursts to a file. `forge play` sends them to an output that accepts TrueHD, and there is no recorded run of it with a receiver. Refer to [Linux](../platforms/linux.md#truehd-mat).
 
 **If the device goes away,** the sink stops itself. `running()` is then false, and `submit()`, `can_submit()`, `pause()` and `resume()` refuse. If you wait for space in the queue, also examine `running()`. You can call `start()` again without `stop()`. The hidden test `[passthrough-unplug]` in `iclforge-audio-tests` does this with a person and real hardware.
 
