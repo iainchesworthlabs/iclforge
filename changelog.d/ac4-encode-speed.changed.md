@@ -1,0 +1,1 @@
+**The AC-4 encoder is faster, and its output is the same.** At the low rates that use advanced coupling (5.1 up to 128 kbit/s and 5.1.4 up to 256 kbit/s), an encode takes about half the time. An encode of 16 objects takes about 20 % less time, and one of 32 objects about 15 % less. The time was measured on one core of an x86-64 server.
