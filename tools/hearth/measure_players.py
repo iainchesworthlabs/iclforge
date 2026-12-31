@@ -276,6 +276,16 @@ def wait_for(found: Callable[[], Any], seconds: float, what: str) -> Any:
     raise TimeoutError(what)
 
 
+def printed(output: Reader, pattern: str) -> str:
+    """The first group of `pattern` in a line that the program prints in its first 10 s."""
+
+    def look() -> str | None:
+        found = (re.search(pattern, line) for _, line in list(output.lines))
+        return next((one[1] for one in found if one), None)
+
+    return str(wait_for(look, 10, f"no line with {pattern}"))
+
+
 def measure_player(args: argparse.Namespace, stream: Path) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as scratch:
         # Standard input stays open: hearth-player reads the end of it as "quit".
@@ -291,9 +301,6 @@ def measure_player(args: argparse.Namespace, stream: Path) -> dict[str, Any]:
                 "--port",
                 "0",
                 "--no-mdns",
-                "--pair",
-                "none",
-                "--unpaired-access",
                 "--status",
                 "1",
                 "--state",
@@ -308,24 +315,16 @@ def measure_player(args: argparse.Namespace, stream: Path) -> dict[str, Any]:
         output = Reader(player.stdout, time.monotonic())
         server = None
         try:
-            port = wait_for(
-                lambda: next(
-                    (
-                        m[1]
-                        for _, line in list(output.lines)
-                        if (m := re.search(r"listening on \S+:(\d+)", line))
-                    ),
-                    None,
-                ),
-                10,
-                "hearth-player did not start to listen",
-            )
+            port = printed(output, r"listening on \S+:(\d+)")
+            token = printed(output, r"pairing token (SP:\S+)")
             idle = watch(player, 3)
             server = subprocess.Popen(
                 [
                     args.testserver,
                     "--player",
                     f"ws://127.0.0.1:{port}/sendspin",
+                    "--token",
+                    token,
                     "--play",
                     str(stream),
                     "--seconds",
