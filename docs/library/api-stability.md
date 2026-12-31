@@ -137,7 +137,7 @@ At the end of these structures there are 8 words of 64 bits for later use (`ICLF
 - A `1.x` version can use a reserved word for a new field. The value 0 of the new field always has the same effect as before.
 - The `_init()` functions set the words to 0. A library that does not know a new field refuses a configuration that uses it, with `ICLFORGE_ERROR_INVALID_ARGUMENT`.
 
-The other structures do not have reserved words. After `v1.0.0`, a new field in one of them needs one of these:
+The other structures do not have these words. After `v1.0.0`, a new field in one of them needs one of these:
 
 - a new major version
 - a second structure and function, for example `iclforge_encoder_config_v2_t` with a `_v2` function.
