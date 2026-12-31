@@ -11,7 +11,6 @@ jobs:
       matrix:
         include:
           - { name: overflow, on: { group: ci-aws-overflow, labels: ["self-hosted","Windows","X64"] } }
-          - { name: hosted, on: windows-2025-vs2026 }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 50
@@ -43,10 +42,10 @@ jobs:
           vcpkg-commit: 386d7c478221b7ee0c97bfe6ea61dcf65121d564
       - shell: bash
         run: command -v ninja || choco install ninja -y --no-progress --requirechecksums
-      - shell: powershell
+      - shell: bash
         run: |
+          set -e
           cmake --preset config-windows-msvc -DICLFORGE_BUILD_GUI=OFF -DICLFORGE_BUILD_HEARTH=OFF
-          if ($LASTEXITCODE) { exit 1 }
           cmake --build build/config-windows-msvc --target iclforge-app-media-tests -- -d keeprsp
-      - shell: powershell
+      - shell: bash
         run: python -X utf8 tmp-diag/run.py
