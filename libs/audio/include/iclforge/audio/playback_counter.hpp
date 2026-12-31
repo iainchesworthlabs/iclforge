@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <mutex>
 
 #include "iclforge/audio/monitor.hpp"
 
@@ -69,6 +70,92 @@ public:
 private:
     std::atomic<std::uint64_t> played_{0};
     std::atomic<std::uint64_t> unplayed_{0};
+};
+
+// PlaybackCounter for a device that says when its count was true: AAudio's
+// presentation timestamp is a frame and the time that frame was heard, which
+// can be a mixer period or more in the past. Read as if it were now, the count
+// is behind by a varying amount, and so is every time worked out from it.
+//
+// So the frame and its time are kept, and a caller is told where the device is
+// at the time of the question. The device plays at its rate from the last
+// report on, and never past what it was given.
+//
+// The lock is held for a few loads and stores, and the device thread here
+// blocks on its writes in any case: this is not for a render callback.
+class TimedPlaybackCounter {
+   public:
+    explicit TimedPlaybackCounter(std::uint32_t rate = 0) : rate_(rate) {}
+
+    // A start at `rate`, or a flush that dropped everything.
+    void restart(std::uint32_t rate) {
+        const std::lock_guard lock(mutex_);
+        rate_ = rate;
+        handed_over_ = 0;
+        in_hand_ = 0;
+        frame_ = 0;
+        moving_ = false;
+        played_ = 0;
+    }
+    void restart() { restart(rate_); }
+
+    // The device thread has taken `frames` from the queue, and is handing them
+    // over. They are neither in the queue nor in the device until report().
+    void taking(std::uint64_t frames) {
+        const std::lock_guard lock(mutex_);
+        in_hand_ = frames;
+    }
+
+    // All that was taken has been handed over, `handed_over` frames so far, and
+    // `frame` was heard at `at_ns`.
+    void report(std::uint64_t handed_over, std::int64_t frame, std::int64_t at_ns) {
+        const std::lock_guard lock(mutex_);
+        handed_over_ = handed_over;
+        in_hand_ = 0;
+        frame_ = frame;
+        at_ns_ = at_ns;
+        moving_ = true;
+    }
+
+    // The device was paused at `now_ns`, and stands still until the next report().
+    void hold(std::int64_t now_ns) {
+        const std::lock_guard lock(mutex_);
+        frame_ = static_cast<std::int64_t>(played_at(now_ns));
+        moving_ = false;
+    }
+
+    // `queued` is what the sink itself still holds.
+    [[nodiscard]] MonitorPosition position(std::uint64_t queued, std::int64_t now_ns) const {
+        const std::lock_guard lock(mutex_);
+        const std::uint64_t played = played_at(now_ns);
+        return MonitorPosition{.frames_played = played,
+                               .frames_queued = queued + in_hand_ + (handed_over_ - played),
+                               .latency_frames = 0,
+                               .frames_in_device = handed_over_ - played};
+    }
+
+   private:
+    // Never backwards: a report can put the device a little behind where the
+    // time since the one before had it.
+    std::uint64_t played_at(std::int64_t now_ns) const {
+        constexpr std::int64_t kMostElapsedNs = 10'000'000'000;
+        const std::int64_t elapsed =
+            moving_ ? std::clamp(now_ns - at_ns_, -kMostElapsedNs, kMostElapsedNs) : 0;
+        const std::int64_t frame =
+            frame_ + (elapsed * static_cast<std::int64_t>(rate_) / 1'000'000'000);
+        played_ = std::clamp(static_cast<std::uint64_t>(std::max<std::int64_t>(0, frame)), played_,
+                             std::max(played_, handed_over_));
+        return played_;
+    }
+
+    mutable std::mutex mutex_;
+    std::uint32_t rate_ = 0;
+    std::uint64_t handed_over_ = 0;
+    std::uint64_t in_hand_ = 0;
+    std::int64_t frame_ = 0;
+    std::int64_t at_ns_ = 0;
+    bool moving_ = false;
+    mutable std::uint64_t played_ = 0;
 };
 
 // A device's 32-bit play-head count, widened, and kept moving forward through

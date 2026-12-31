@@ -132,6 +132,21 @@ class RouteDevice final : public sink::FrameDevice {
     mutable std::uint64_t delay_ms_ = 0;
 };
 
+// How a decoded stream kept its time.
+void log_played(const sink::PlayStats& stats) {
+    __android_log_print(
+        ANDROID_LOG_INFO, "HearthOutput",
+        "decoded stream ended: %llu bursts, %llu corrected, last error %lld us, worst "
+        "error %lld us, %llu frames dropped, %llu of silence, %llu trimmed",
+        static_cast<unsigned long long>(stats.measured),
+        static_cast<unsigned long long>(stats.corrected),
+        static_cast<long long>(stats.sync_error_us),
+        static_cast<long long>(stats.worst_sync_error_us),
+        static_cast<unsigned long long>(stats.dropped_frames),
+        static_cast<unsigned long long>(stats.silence_frames),
+        static_cast<unsigned long long>(stats.trimmed_frames));
+}
+
 // The box's own devices, which share its one route.
 [[nodiscard]] AudioDevices box_devices() {
     auto audio = std::make_shared<SharedAudio>();
@@ -154,7 +169,8 @@ class AppOutputs final : public sink::Outputs {
         : devices_(std::move(devices)),
           playing_({.device = devices_.device,
                     .layout = render::OutputLayout::stereo(),
-                    .hold = &hold()}) {}
+                    .hold = &hold(),
+                    .ended = log_played}) {}
 
     [[nodiscard]] std::unique_ptr<sink::StreamOutput> stream(std::uint64_t connection) override {
         return playing_.stream(connection);

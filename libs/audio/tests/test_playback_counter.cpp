@@ -171,6 +171,86 @@ TEST_CASE("playback counter: a reader sees a consistent position while the devic
     CHECK(counter.position(0, 0).frames_played == 480'000);
 }
 
+TEST_CASE("timed playback counter: an old timestamp is carried to the time of the question",
+          "[audio-backend][playback-counter]") {
+    // An Android output as a television's emulator had it: a mixer period of 1088 frames, a stage
+    // of 4360, writes of 480 that wait for room, and a timestamp that is a period old or more.
+    constexpr std::uint32_t kRate = 48'000;
+    constexpr std::int64_t kStepNs = 1'000'000;
+    constexpr std::uint64_t kPeriod = 1'088;
+    constexpr std::uint64_t kStage = 4'360;
+    constexpr std::uint64_t kWrite = 480;
+    iclforge::audio::TimedPlaybackCounter counter;
+    counter.restart(kRate);
+
+    std::uint64_t handed_over = 0;
+    std::uint64_t taken_by_mixer = 0;
+    std::uint64_t last_played = 0;
+    std::uint64_t worst = 0;
+    std::uint64_t worst_untimed = 0;
+    std::uint64_t untimed = 0;
+    counter.taking(kWrite);
+    for (std::int64_t now = 0; now < 2'000'000'000; now += kStepNs) {
+        // What the speaker has played by now, 60 ms after the mixer took it.
+        const auto heard = [&](std::int64_t at) {
+            return static_cast<std::int64_t>((at - 60'000'000) * kRate / 1'000'000'000);
+        };
+        const auto periods = static_cast<std::uint64_t>(now * kRate / 1'000'000'000) / kPeriod;
+        taken_by_mixer = std::min(handed_over, periods * kPeriod);
+        while (handed_over - taken_by_mixer + kWrite <= kStage) {
+            handed_over += kWrite;
+            // The timestamp is of the mixer's last period but one.
+            const std::int64_t at =
+                static_cast<std::int64_t>((periods == 0 ? 0 : periods - 1) * kPeriod) *
+                1'000'000'000 / kRate;
+            counter.report(handed_over, heard(at), at);
+            untimed =
+                handed_over - static_cast<std::uint64_t>(std::max<std::int64_t>(0, heard(at)));
+            counter.taking(kWrite);
+        }
+        const auto position = counter.position(0, now);
+        CHECK(position.frames_played >= last_played);
+        last_played = position.frames_played;
+        CHECK(position.frames_played <= handed_over);
+        CHECK(position.frames_queued == position.frames_in_device + kWrite);
+        if (now > 500'000'000) {
+            const auto played = static_cast<std::uint64_t>(heard(now));
+            const std::uint64_t held = handed_over - played;
+            const auto off = [held](std::uint64_t said) {
+                return said > held ? said - held : held - said;
+            };
+            worst = std::max(worst, off(position.frames_in_device));
+            worst_untimed = std::max(worst_untimed, off(untimed));
+        }
+    }
+    // Two frames is the rounding. Without the timestamp's age it is over the 25 ms that a network
+    // sink takes for a fault.
+    CHECK(worst <= 2);
+    CHECK(worst_untimed > 25 * kRate / 1000);
+}
+
+TEST_CASE("timed playback counter: a paused device stands still, and a flush counts from zero",
+          "[audio-backend][playback-counter]") {
+    iclforge::audio::TimedPlaybackCounter counter;
+    counter.restart(48'000);
+    counter.report(4'800, 0, 0);
+    CHECK(counter.position(100, 50'000'000).frames_played == 2'400);
+    CHECK(counter.position(100, 50'000'000).frames_queued == 2'500);
+    counter.hold(50'000'000);
+    CHECK(counter.position(0, 900'000'000).frames_played == 2'400);
+    counter.report(5'280, 2'400, 1'000'000'000);
+    CHECK(counter.position(0, 1'010'000'000).frames_played == 2'880);
+    // Never past what it was given, however long the wait.
+    CHECK(counter.position(0, 9'000'000'000).frames_played == 5'280);
+    CHECK(counter.position(0, 9'000'000'000).frames_in_device == 0);
+    counter.restart();
+    CHECK(counter.position(7, 9'000'000'000).frames_played == 0);
+    CHECK(counter.position(7, 9'000'000'000).frames_queued == 7);
+    // A frame before the flush is not a negative count.
+    counter.report(480, -4'800, 0);
+    CHECK(counter.position(0, 0).frames_played == 0);
+}
+
 TEST_CASE("play head: a 32-bit count is widened past its wrap", "[audio-backend][playback-counter]") {
     iclforge::audio::PlayHead head;
     CHECK(head.read(0) == 0);
