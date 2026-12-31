@@ -83,7 +83,7 @@ result is incorrect. FFmpeg's `truehd` and `mlp` encoders and its decoder are th
 | MP4 | An `mlpa` sample entry with a `dmlp` box, in both directions |
 | Matroska | An `A_TRUEHD` track, in both directions |
 | MPEG-2 transport stream | Blu-ray's `stream_type` `0x83`, in both directions |
-| HDMI and S/PDIF | **MAT** (Metadata-enhanced Audio Transport): one burst of IEC 61937 data type 22 holds 24 access units. The library packs and unpacks the bursts. There is no test with a receiver at this time |
+| HDMI and S/PDIF | **MAT** (Metadata-enhanced Audio Transport): one burst of IEC 61937 data type 22 holds 24 access units. The library packs and unpacks the bursts. One receiver, an Onkyo TX-RZ740, played them from a Raspberry Pi and from a Shield. There is no recorded run on Windows or macOS |
 
 The specification gives no byte layout for these containers. The library writes the same layout as
 FFmpeg's muxer, so each container has one external reference.
