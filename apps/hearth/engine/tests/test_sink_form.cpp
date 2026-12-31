@@ -34,6 +34,7 @@ using iclforge::hearth::PairState;
 using iclforge::hearth::PcmCodec;
 using iclforge::hearth::PcmFormat;
 using iclforge::hearth::plan_group_forms;
+using iclforge::hearth::player_order;
 using iclforge::hearth::SinkFacts;
 using iclforge::hearth::SinkForm;
 using iclforge::hearth::SinkFormPolicy;
@@ -322,6 +323,62 @@ TEST_CASE(
     CHECK(slots_for({2, 6}) == 6);
     // It lists stereo only: the fold below the player's layout, not the layout itself.
     CHECK(slots_for({2}) == 2);
+}
+
+TEST_CASE("sink form: a player with no layout takes channels in a WAVE file's order",
+          "[hearth][sink_form]") {
+    const auto order = [](std::string_view text) {
+        const auto layout = iclforge::render::OutputLayout::parse(text);
+        REQUIRE(layout.has_value());
+        return player_order(*layout);
+    };
+    using Order = std::vector<std::uint8_t>;
+    CHECK(order("2.0") == Order{0, 1});
+    // Slots L C R Ls Rs LFE, to L R C LFE Ls Rs.
+    CHECK(order("5.1") == Order{0, 2, 1, 5, 3, 4});
+    // Slots L C R Ls Rs Lrs Rrs LFE, to L R C LFE Lrs Rrs Ls Rs.
+    CHECK(order("7.1") == Order{0, 2, 1, 7, 5, 6, 3, 4});
+    CHECK(order("L,R,C,LFE,Ls,Rs") == Order{0, 1, 2, 3, 4, 5});
+    // Eight channels that are not 7.1's, and six that are not 5.1's.
+    CHECK_FALSE(order("5.1.2").has_value());
+    CHECK_FALSE(order("L,C,R,Ls,Rs,Cs").has_value());
+}
+
+TEST_CASE(
+    "sink form: a standard player that prefers surround is sent it, and never heights as rears",
+    "[hearth][sink_form][plan]") {
+    const auto player = [](std::vector<std::uint16_t> widths) {
+        SinkFacts facts;
+        facts.kind = SinkKind::kStandardPlayer;
+        for (const std::uint16_t channels : widths) {
+            facts.pcm_formats.push_back(
+                {.channels = channels, .sample_rate = k48k, .bit_depth = 16});
+        }
+        return facts;
+    };
+    const auto label = [](std::string_view master, const SinkFacts& sink) {
+        const auto plan = plan_group_forms(
+            ac3(6), iclforge::render::OutputLayout::parse(master).value(), std::vector{sink});
+        const auto& member = plan.members.at(0);
+        // What it is sent, and that the group renders it.
+        CHECK((member.action != MemberAction::kPcm || member.choice.layout->text() == master ||
+               (plan.variants.size() == 1 &&
+                plan.variants.front().text() == member.choice.layout->text())));
+        return member.label;
+    };
+    // This computer has two loudspeakers, and the player has eight.
+    CHECK(label("2.0", player({8, 6, 2})) == "PCM · 7.1");
+    CHECK(label("2.0", player({6, 2})) == "PCM · 5.1");
+    // It takes surround but prefers stereo: this computer's own layout.
+    CHECK(label("2.0", player({2, 6, 8})) == "PCM · 2.0");
+    CHECK(label("5.1", player({2, 6, 8})) == "PCM · 5.1");
+    // The group's eight channels have heights, and a group has one render of each width.
+    CHECK(label("5.1.2", player({8, 6, 2})) == "PCM · 5.1");
+    CHECK(label("5.1.2", player({8, 2})) == "PCM · 2.0");
+    CHECK(label("5.1.2", player({8})) == "Nothing · held back");
+    CHECK(label("7.1.4", player({8, 6, 2})) == "PCM · 7.1");
+    // The same six loudspeakers in another order are one render.
+    CHECK(label("L,R,C,LFE,Ls,Rs", player({6, 2})) == "PCM · L,R,C,LFE,Ls,Rs");
 }
 
 TEST_CASE("sink form: a group's plan sends each member its own form and one render of each width",

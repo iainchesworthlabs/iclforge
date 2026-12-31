@@ -1857,6 +1857,140 @@ TEST_CASE("group: one programme at two widths goes to each sink at the width ask
     matches("narrowed", 2, fold);
 }
 
+// A player without the extension role says nothing of its speakers: it is sent the channels in the
+// order the programme gives for such players, and none of a variant that has no order for them.
+TEST_CASE("group: a player without the extension role takes channels in the order given for it",
+          "[hearth][group][websocket]") {
+    namespace ss = iclforge::sendspin;
+    const fs::path scratch =
+        fs::path{ICLFORGE_TEST_SCRATCH_DIR} / ("hearth_group_order_" + scratch_pid_suffix());
+    fs::remove_all(scratch);
+    QuietLog log;
+    const auto make_sink = [&](const std::string& name, std::vector<std::int32_t> widths,
+                               bool extension) {
+        testsink::SinkOptions options;
+        options.name = name;
+        options.address = "127.0.0.1";
+        options.port = 0;
+        options.state_directory = scratch / name / "state";
+        options.output_directory = scratch / name / "out";
+        options.advertise = false;
+        options.unpaired_access = false;
+        options.extension_role = extension;
+        options.codecs = {m::Codec::kPcm};
+        options.pcm_channels = std::move(widths);
+        auto started = testsink::Sink::start(options, log);
+        REQUIRE(started.has_value());
+        return std::move(*started);
+    };
+    const std::unique_ptr<testsink::Sink> hearth = make_sink("hearth", {6}, true);
+    const std::unique_ptr<testsink::Sink> standard = make_sink("standard", {6}, false);
+    // Lists the eight channels first, which are not for it, and stereo after them.
+    const std::unique_ptr<testsink::Sink> wide = make_sink("wide", {8, 2}, false);
+    const std::array<const testsink::Sink*, 3> sinks{hearth.get(), standard.get(), wide.get()};
+
+    std::optional<ss::noise::KeyPair> identity = ss::noise::KeyPair::generate();
+    REQUIRE(identity.has_value());
+    ss::MemoryServerStore store;
+    HostEvents events;
+    auto host = ss::ServerHost::start({.identity = *identity,
+                                       .name = "Test host",
+                                       .languages = {"en"},
+                                       .address = "127.0.0.1",
+                                       .port = std::nullopt,
+                                       .advertise = false,
+                                       .browse = false,
+                                       .mdns_interfaces = {}},
+                                      store, events);
+    REQUIRE(host.has_value());
+    for (const testsink::Sink* sink : sinks) {
+        REQUIRE((*host)->enter_pairing_token(sink->pairing_token()));
+        (*host)->dial("ws://127.0.0.1:" + std::to_string(sink->port()) + "/sendspin");
+    }
+    const auto all = [&](const auto& ready) {
+        return events.wait(
+            [&](const auto& clients) {
+                return std::ranges::all_of(sinks, [&](const testsink::Sink* sink) {
+                    const auto found = clients.find(sink->client_id());
+                    return found != clients.end() && found->second.available &&
+                           ready(found->second);
+                });
+            },
+            30s);
+    };
+    REQUIRE(all([](const ss::ClientView&) { return true; }));
+    REQUIRE((*host)->use_pcm(hearth->client_id(), true));
+    REQUIRE(all([](const ss::ClientView& client) {
+        return client.playing && !client.bursts && client.player_state.has_value();
+    }));
+
+    constexpr std::size_t kFrames = 4800;
+    const std::array<std::int32_t, 3> widths{6, 8, 2};
+    std::array<std::vector<std::int32_t>, 3> blocks;
+    for (std::size_t variant = 0; variant < widths.size(); ++variant) {
+        for (std::size_t sample = 0; sample < kFrames * static_cast<std::size_t>(widths[variant]);
+             ++sample) {
+            blocks[variant].push_back(static_cast<std::int32_t>(
+                (variant * 10000) + ((sample % static_cast<std::size_t>(widths[variant])) * 1000) +
+                1));
+        }
+    }
+    const m::AudioFormat six{
+        .codec = m::Codec::kPcm, .channels = 6, .sample_rate = 48000, .bit_depth = 16};
+    m::AudioFormat eight = six;
+    eight.channels = 8;
+    m::AudioFormat two = six;
+    two.channels = 2;
+    const std::vector<std::uint8_t> order{0, 2, 1, 5, 3, 4};
+
+    std::shared_ptr<ss::Group> group = (*host)->make_group("Orders");
+    for (const testsink::Sink* sink : sinks) {
+        group->add(sink->client_id());
+    }
+    // An order that does not fit its variant is refused.
+    CHECK_FALSE(group->start({.pcm = six, .player_orders = {{{0, 1}}}, .bursts = std::nullopt}));
+    CHECK_FALSE(group->start(
+        {.pcm = six, .player_orders = {{{0, 1, 2, 3, 4, 6}}}, .bursts = std::nullopt}));
+    REQUIRE(group->start({.pcm = six,
+                          .more_pcm = {eight, two},
+                          .player_orders = {order, std::nullopt},
+                          .bursts = std::nullopt,
+                          .buffered = true}));
+    const std::array<std::span<const std::int32_t>, 3> variants{blocks[0], blocks[1], blocks[2]};
+    const auto deadline = std::chrono::steady_clock::now() + 30s;
+    std::size_t taken = 0;
+    while (taken == 0 && std::chrono::steady_clock::now() < deadline) {
+        taken = group->push_variants(variants);
+        std::this_thread::sleep_for(5ms);
+    }
+    REQUIRE(taken == kFrames);
+    group->stop();
+    taken_by_sink(
+        [&] {
+            return std::ranges::all_of(
+                sinks, [](const testsink::Sink* sink) { return sink->totals().frames >= kFrames; });
+        },
+        {hearth.get(), standard.get(), wide.get()});
+    group.reset();
+    host->reset();
+
+    // The first frame that each sink wrote.
+    const auto first_frame = [&](const char* name) {
+        const auto wav = iclforge::ac3::io::read_wav(
+            only_file(scratch / name / "out", "stream-", ".wav").string());
+        REQUIRE(wav.has_value());
+        REQUIRE(wav->frame_count() > 0);
+        std::vector<int> values;
+        for (const auto& channel : wav->channels) {
+            values.push_back(static_cast<int>(std::lround(channel[0] * 32768.0F)));
+        }
+        return values;
+    };
+    CHECK(first_frame("hearth") == std::vector{1, 1001, 2001, 3001, 4001, 5001});
+    CHECK(first_frame("standard") == std::vector{1, 2001, 1001, 5001, 3001, 4001});
+    CHECK(first_frame("wide") == std::vector{20001, 21001});
+}
+
 // A sink the host has asked to play PCM is on the extension role until the role moves, which takes
 // a moment on the live connection. A programme that has bursts as well as PCM, as one for a mixed
 // group does, must not start that sink's burst stream in the meantime.

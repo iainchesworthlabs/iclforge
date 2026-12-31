@@ -121,10 +121,18 @@ public:
          // and burst frames counted at the stream's rate would not fit a timeline run at this one.
          bursts.reset();
      }
+     std::vector<std::optional<std::vector<std::uint8_t>>> player_orders{
+         player_order(format.layout)};
+     for (const render::OutputLayout& layout : variants) {
+         player_orders.push_back(player_order(layout));
+     }
      m::AudioFormat group_pcm = pcm;
      group_pcm.sample_rate = static_cast<std::int32_t>(group_rate);
-     if (!group->start(
-             {.pcm = group_pcm, .more_pcm = more_pcm, .bursts = bursts, .buffered = true})) {
+     if (!group->start({.pcm = group_pcm,
+                        .more_pcm = more_pcm,
+                        .player_orders = std::move(player_orders),
+                        .bursts = bursts,
+                        .buffered = true})) {
          return std::unexpected(fmt::format("The group \"{}\" would not start.", group_name));
      }
      group_ = std::move(group);

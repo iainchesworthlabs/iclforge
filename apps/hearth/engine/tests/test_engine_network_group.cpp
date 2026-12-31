@@ -699,7 +699,9 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
     // Each wrote the layout it was sent, and that layout's own render of the programme: the board's
     // stereo is what a stereo decoder of the stream makes (its fold), and the player's 5.1 what a
     // 5.1 decoder makes. 16-bit samples, so within a sample's step of the float reference.
-    const auto matches = [&](const char* name, const iclforge::render::OutputLayout& layout) {
+    // `order` is the slot in each of the sink's channels.
+    const auto matches = [&](const char* name, const iclforge::render::OutputLayout& layout,
+                             const std::vector<std::size_t>& order) {
         iclforge::hearth::StreamDecoder reference{layout, 48000};
         std::vector<std::vector<float>> want(layout.slots());
         const auto deliver = [&want](std::span<const std::span<const float>> slots,
@@ -720,10 +722,12 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
         REQUIRE(wav->frame_count() == want[0].size());
         double worst = 0.0;
         double energy = 0.0;
-        for (std::size_t slot = 0; slot < layout.slots(); ++slot) {
+        for (std::size_t channel = 0; channel < order.size(); ++channel) {
+            const std::size_t slot = order[channel];
             for (std::size_t frame = 0; frame < want[slot].size(); ++frame) {
-                worst = std::max(worst, std::abs(static_cast<double>(wav->channels[slot][frame]) -
-                                                 static_cast<double>(want[slot][frame])));
+                worst =
+                    std::max(worst, std::abs(static_cast<double>(wav->channels[channel][frame]) -
+                                             static_cast<double>(want[slot][frame])));
                 energy +=
                     static_cast<double>(want[slot][frame]) * static_cast<double>(want[slot][frame]);
             }
@@ -732,8 +736,9 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
         // Something was played, not two silences that agree.
         CHECK(energy > 1.0);
     };
-    matches("stereo", *fold);
-    matches("wide", *master);
+    matches("stereo", *fold, {0, 1});
+    // It has no extension role, so its six channels are a WAVE file's: L R C LFE Ls Rs.
+    matches("wide", *master, {0, 2, 1, 5, 3, 4});
 }
 
 // The app's own planner (NetworkSinks::plan_group) against real connections: two Hearth test sinks

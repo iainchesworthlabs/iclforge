@@ -13,7 +13,8 @@ build does not need Node.
 To update:
 
 1. Change the version in `package.json`, and run `npm install`.
-2. Run `npm run bundle`.
+2. Run `npm run bundle`. Then examine `widen()` in `apps/hearth/web/page/speakers.js`, which uses
+   parts of the player that are not in its interface.
 3. Change the versions in this file. The notices of Hearth read them from `package-lock.json`.
 
 CI runs `npm ci` and `npm run check`, which fails if `sendspin.js` is not what these packages make.

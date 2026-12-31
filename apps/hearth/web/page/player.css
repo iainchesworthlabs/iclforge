@@ -23,7 +23,7 @@ h1 { font-size: 1.4rem; margin: 0; }
 .lede, .hint { color: var(--muted); }
 .lede { margin-top: 4px; }
 .hint { font-size: 0.875rem; }
-form, section {
+form, section, #output {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -66,6 +66,8 @@ button {
   cursor: pointer;
 }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-#stop { background: transparent; color: inherit; border: 1px solid var(--border); }
+.quiet { background: transparent; color: inherit; border: 1px solid var(--border); }
+#output { padding: 0; border: 0; }
+#speaker { min-height: 1.5em; font-weight: 600; }
 #code { font-size: 2.2rem; font-weight: 700; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
 [hidden] { display: none !important; }
