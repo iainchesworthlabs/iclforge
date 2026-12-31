@@ -12,7 +12,7 @@
 
 find_package(pybind11 CONFIG REQUIRED)
 
-pybind11_add_module(_iclforge src/iclforge_ext/bindings.cpp)
+pybind11_add_module(_iclforge src/iclforge_ext/bindings.cpp src/iclforge_ext/metadata.cpp)
 
 # Deliberately not iclforge::warnings, unlike every other in-tree consumer of
 # iclforge::ac3 (examples/, tests/, apps/forge/cli/src, apps/forge/gui) - that target makes this

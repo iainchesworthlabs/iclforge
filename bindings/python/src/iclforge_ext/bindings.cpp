@@ -31,6 +31,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <optional>
@@ -423,6 +424,83 @@ struct PyDecodedFrame : iclforge::ac3::DecodedFrame {
     iclforge::ac3::OutputMode output{iclforge::ac3::Acmod::k2_0, false};
     bool karaoke = false;
     bool reproduced = false;
+};
+
+// The samples of each channel in one syncframe with this numblkscod (§E2.3.1.4).
+std::size_t frame_samples(int numblkscod) {
+    return static_cast<std::size_t>(iclforge::ac3::eac3::blocks_per_syncframe(numblkscod)) *
+           static_cast<std::size_t>(iclforge::ac3::kSamplesPerBlock);
+}
+
+// The Atmos encoder with the length of its frames, which its configuration sets.
+struct PyAtmosEncoder : iclforge::ac3::oba::AtmosEncoder {
+    PyAtmosEncoder(const iclforge::ac3::oba::AtmosConfig& config, int objects)
+        : iclforge::ac3::oba::AtmosEncoder(config, objects),
+          samples_per_frame(frame_samples(config.numblkscod)) {}
+    std::size_t samples_per_frame;
+};
+
+// Whether the output stage replaced the rendered layout by one of its own: a downmix, or Annex C's
+// karaoke reproduction. Dual mono has no downmix.
+bool replaces_layout(const iclforge::ac3::OutputConfig& config, iclforge::ac3::Acmod acmod,
+                     bool karaoke) {
+    return karaoke || (config.target != iclforge::ac3::DownmixTarget::kAsCoded &&
+                       acmod != iclforge::ac3::Acmod::kDualMono);
+}
+
+// The Annex E twins of PyDecodedFrame. `output` has a value only if the output stage replaced the
+// layout of the stream.
+struct PyDecodedAccessUnit : iclforge::ac3::DecodedAccessUnit {
+    PyDecodedAccessUnit(iclforge::ac3::DecodedAccessUnit&& unit,
+                        const iclforge::ac3::OutputConfig& config)
+        : iclforge::ac3::DecodedAccessUnit(std::move(unit)) {
+        const bool lfe_out = layout.index_of(iclforge::ac3::eac3::chanmap::Location::kLfe) >= 0;
+        const bool karaoke = config.karaoke != iclforge::ac3::KaraokeReproduction::kOff &&
+                             iclforge::ac3::is_karaoke_programme(*this);
+        if (replaces_layout(config, acmod, karaoke)) {
+            output = iclforge::ac3::output_mode(config, acmod, lfe_out, karaoke);
+        }
+    }
+    std::optional<iclforge::ac3::OutputMode> output;
+};
+
+struct PyDecodedSubstream : iclforge::ac3::DecodedSubstream {
+    explicit PyDecodedSubstream(iclforge::ac3::DecodedSubstream&& substream)
+        : iclforge::ac3::DecodedSubstream(std::move(substream)) {}
+    std::optional<iclforge::ac3::OutputMode> output;
+};
+
+// decode_substream() gives the channels of the stream. flush() applies the output stage to each
+// substream as a programme of its own, and a dependent among them means that no programme is
+// karaoke (Eac3Decoder::flush()).
+std::vector<PyDecodedSubstream> flushed_substreams(
+    std::vector<iclforge::ac3::DecodedSubstream>&& substreams,
+    const iclforge::ac3::OutputConfig& config) {
+    const bool dependent =
+        std::ranges::any_of(substreams, [](const iclforge::ac3::DecodedSubstream& s) {
+            return s.strmtyp == iclforge::ac3::eac3::StreamType::kDependent;
+        });
+    std::vector<PyDecodedSubstream> out;
+    out.reserve(substreams.size());
+    for (auto& substream : substreams) {
+        auto& added = out.emplace_back(std::move(substream));
+        const bool karaoke = config.karaoke != iclforge::ac3::KaraokeReproduction::kOff &&
+                             !dependent &&
+                             iclforge::ac3::is_karaoke_programme(added.info, added.acmod, 1,
+                                                                 added.object_metadata.has_value());
+        if (replaces_layout(config, added.acmod, karaoke)) {
+            added.output = iclforge::ac3::output_mode(config, added.acmod, added.lfe, karaoke);
+        }
+    }
+    return out;
+}
+
+// The E-AC-3 decoder with its output configuration beside it, as PyFrameDecoder.
+struct PyEac3Decoder : iclforge::ac3::Eac3Decoder {
+    PyEac3Decoder() = default;
+    explicit PyEac3Decoder(const iclforge::ac3::DecoderConfig& config)
+        : iclforge::ac3::Eac3Decoder(config), output(config.output) {}
+    iclforge::ac3::OutputConfig output{};
 };
 
 // A karaoke part's linear gain as the dB the setter took it from (iclforge::ac3::karaoke_gain_from_db):
@@ -1017,6 +1095,9 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readonly("program", &iclforge::objects::oba::DecodedProgram::program)
         .def_readonly("objects", &iclforge::objects::oba::DecodedProgram::objects);
 
+    // The types that the configurations and the decoded frames below have members of.
+    iclforge::python::register_metadata(m);
+
     // --- encoder -------------------------------------------------------------
     py::class_<iclforge::ac3::EncoderConfig>(m, "EncoderConfig")
         .def(py::init([](py::kwargs kwargs) {
@@ -1038,6 +1119,12 @@ PYBIND11_MODULE(_iclforge, m) {
                 .field("heavy2", &iclforge::ac3::EncoderConfig::heavy2)
                 .field("cmixlev", &iclforge::ac3::EncoderConfig::cmixlev)
                 .field("surmixlev", &iclforge::ac3::EncoderConfig::surmixlev)
+                .field("fgaincod", &iclforge::ac3::EncoderConfig::fgaincod)
+                .field("dither", &iclforge::ac3::EncoderConfig::dither)
+                .field("delta_allocation", &iclforge::ac3::EncoderConfig::delta_allocation)
+                .field("info", &iclforge::ac3::EncoderConfig::info)
+                .field("alternate_bsi", &iclforge::ac3::EncoderConfig::alternate_bsi)
+                .field("search", &iclforge::ac3::EncoderConfig::search)
                 .finish();
         }))
         .def_readwrite("sample_rate", &iclforge::ac3::EncoderConfig::sample_rate)
@@ -1056,7 +1143,13 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readwrite("drc2", &iclforge::ac3::EncoderConfig::drc2)
         .def_readwrite("heavy2", &iclforge::ac3::EncoderConfig::heavy2)
         .def_readwrite("cmixlev", &iclforge::ac3::EncoderConfig::cmixlev)
-        .def_readwrite("surmixlev", &iclforge::ac3::EncoderConfig::surmixlev);
+        .def_readwrite("surmixlev", &iclforge::ac3::EncoderConfig::surmixlev)
+        .def_readwrite("fgaincod", &iclforge::ac3::EncoderConfig::fgaincod)
+        .def_readwrite("dither", &iclforge::ac3::EncoderConfig::dither)
+        .def_readwrite("delta_allocation", &iclforge::ac3::EncoderConfig::delta_allocation)
+        .def_readwrite("info", &iclforge::ac3::EncoderConfig::info)
+        .def_readwrite("alternate_bsi", &iclforge::ac3::EncoderConfig::alternate_bsi)
+        .def_readwrite("search", &iclforge::ac3::EncoderConfig::search);
 
     py::class_<iclforge::ac3::FrameEncoder>(m, "FrameEncoder")
         .def(py::init<const iclforge::ac3::EncoderConfig&>(), py::arg("config"))
@@ -1187,6 +1280,17 @@ PYBIND11_MODULE(_iclforge, m) {
                 KwargBinder<iclforge::ac3::DecoderConfig>(std::move(kwargs))
                     .field("drc_scale", &iclforge::ac3::DecoderConfig::drc_scale)
                     .field("heavy_compression", &iclforge::ac3::DecoderConfig::heavy_compression)
+                    .field("output", &iclforge::ac3::DecoderConfig::output)
+                    .field("drc_boost_scale", &iclforge::ac3::DecoderConfig::drc_boost_scale)
+                    .field("fast_imdct", &iclforge::ac3::DecoderConfig::fast_imdct)
+                    .field("fast_mdct", &iclforge::ac3::DecoderConfig::fast_mdct)
+                    .field("concealment", &iclforge::ac3::DecoderConfig::concealment)
+                    .field("joc_domain", &iclforge::ac3::DecoderConfig::joc_domain)
+                    .field("programme", &iclforge::ac3::DecoderConfig::programme)
+                    .field("skip_reconstruction",
+                           &iclforge::ac3::DecoderConfig::skip_reconstruction)
+                    .field("skip_object_reconstruction",
+                           &iclforge::ac3::DecoderConfig::skip_object_reconstruction)
                     .finish();
             if (!karaoke_obj.is_none()) {
                 config.output.karaoke = karaoke_obj.cast<iclforge::ac3::KaraokeReproduction>();
@@ -1217,16 +1321,28 @@ PYBIND11_MODULE(_iclforge, m) {
         }))
         .def_readwrite("drc_scale", &iclforge::ac3::DecoderConfig::drc_scale)
         .def_readwrite("heavy_compression", &iclforge::ac3::DecoderConfig::heavy_compression)
+        .def_readwrite("output", &iclforge::ac3::DecoderConfig::output,
+                       "The downmix, the operating mode and the dialogue level (OutputConfig). "
+                       "The five karaoke fields below are also a part of it, so set them after "
+                       "this one.")
+        .def_readwrite("drc_boost_scale", &iclforge::ac3::DecoderConfig::drc_boost_scale)
+        .def_readwrite("fast_imdct", &iclforge::ac3::DecoderConfig::fast_imdct)
+        .def_readwrite("fast_mdct", &iclforge::ac3::DecoderConfig::fast_mdct)
+        .def_readwrite("concealment", &iclforge::ac3::DecoderConfig::concealment)
+        .def_readwrite("joc_domain", &iclforge::ac3::DecoderConfig::joc_domain)
+        .def_readwrite("programme", &iclforge::ac3::DecoderConfig::programme)
+        .def_readwrite("skip_reconstruction", &iclforge::ac3::DecoderConfig::skip_reconstruction)
+        .def_readwrite("skip_object_reconstruction",
+                       &iclforge::ac3::DecoderConfig::skip_object_reconstruction)
         .def_property(
-            "karaoke",
-            [](const iclforge::ac3::DecoderConfig& c) { return c.output.karaoke; },
+            "karaoke", [](const iclforge::ac3::DecoderConfig& c) { return c.output.karaoke; },
             [](iclforge::ac3::DecoderConfig& c, iclforge::ac3::KaraokeReproduction value) {
                 c.output.karaoke = value;
             },
             "Annex C's karaoke reproduction (KaraokeReproduction): kOff plays the coded "
             "channels, kAware the karaoke-aware decoder's L, C, R and kCapable the capable "
             "decoder's, with karaoke_vocals and the levels. Ignored for a frame that is not "
-            "karaoke, and by Eac3Decoder.")
+            "karaoke. Eac3Decoder applies it to a programme of one substream without objects.")
         .def_property(
             "karaoke_vocals",
             [](const iclforge::ac3::DecoderConfig& c) { return c.output.karaoke_vocals; },
@@ -1277,30 +1393,39 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readonly("compr", &iclforge::ac3::DecodedFrame::compr)
         .def_readonly("dialnorm2", &iclforge::ac3::DecodedFrame::dialnorm2)
         .def_readonly("compr2", &iclforge::ac3::DecodedFrame::compr2)
+        .def_readonly("bsid", &iclforge::ac3::DecodedFrame::bsid)
+        .def_readonly("info", &iclforge::ac3::DecodedFrame::info)
+        .def_readonly("alternate_bsi", &iclforge::ac3::DecodedFrame::alternate_bsi)
+        .def_readonly("cmixlev", &iclforge::ac3::DecodedFrame::cmixlev)
+        .def_readonly("surmixlev", &iclforge::ac3::DecodedFrame::surmixlev)
+        .def_readonly("concealed", &iclforge::ac3::DecodedFrame::concealed)
         .def_readonly("is_karaoke", &PyDecodedFrame::karaoke,
                       "Whether the frame is Annex C's karaoke main service (bsmod 7 above 1/0), "
                       "however the decoder was configured")
         .def_property_readonly(
             "output_acmod", [](const PyDecodedFrame& f) { return f.output.acmod; },
-            "The layout `channels` are in: `acmod` for everything the decoder left alone, k3_0 "
-            "(L, C, R, then the LFE) for a karaoke frame it reproduced")
+            "The layout `channels` are in: `acmod` for everything the decoder left alone, that of "
+            "the downmix after one, k3_0 (L, C, R, then the LFE) for a karaoke frame it "
+            "reproduced")
         .def_property_readonly("output_lfe", [](const PyDecodedFrame& f) { return f.output.lfe; })
         .def_readonly("karaoke_reproduced", &PyDecodedFrame::reproduced,
                       "Whether the decoder replaced the coded layout with a karaoke reproduction "
                       "for this frame")
         .def_property_readonly("dynrng", [](const PyDecodedFrame& f) { return to_vec(f.dynrng); })
         .def_property_readonly("dynrng2", [](const PyDecodedFrame& f) { return to_vec(f.dynrng2); })
-        .def_property_readonly("blksw", [](const PyDecodedFrame& f) { return blksw_to_list(f.blksw); })
+        .def_property_readonly("blksw",
+                               [](const PyDecodedFrame& f) { return blksw_to_list(f.blksw); })
         .def_property_readonly("channels",
-                                [](py::object self) {
-                                    return channel_views(self.cast<const PyDecodedFrame&>().channels, self);
-                                })
+                               [](py::object self) {
+                                   return channel_views(self.cast<const PyDecodedFrame&>().channels,
+                                                        self);
+                               })
         .def_property_readonly("channel_labels", [](const PyDecodedFrame& f) {
             // The channels are what the output stage left, not what the frame coded.
             return ac3_channel_labels(f.output.acmod, f.output.lfe);
         });
 
-    py::class_<iclforge::ac3::DecodedSubstream>(m, "DecodedSubstream")
+    py::class_<PyDecodedSubstream>(m, "DecodedSubstream")
         .def_readonly("strmtyp", &iclforge::ac3::DecodedSubstream::strmtyp)
         .def_readonly("substreamid", &iclforge::ac3::DecodedSubstream::substreamid)
         .def_readonly("sample_rate", &iclforge::ac3::DecodedSubstream::sample_rate)
@@ -1314,30 +1439,37 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readonly("chanmap", &iclforge::ac3::DecodedSubstream::chanmap)
         .def_readonly("last_dependent", &iclforge::ac3::DecodedSubstream::last_dependent)
         .def_readonly("object_metadata", &iclforge::ac3::DecodedSubstream::object_metadata)
-        .def_property_readonly(
-            "dynrng", [](const iclforge::ac3::DecodedSubstream& s) { return to_vec(s.dynrng); })
-        .def_property_readonly(
-            "dynrng2", [](const iclforge::ac3::DecodedSubstream& s) { return to_vec(s.dynrng2); })
-        .def_property_readonly(
-            "blksw",
-            [](const iclforge::ac3::DecodedSubstream& s) { return blksw_to_list(s.blksw); })
+        .def_readonly("bsid", &iclforge::ac3::DecodedSubstream::bsid)
+        .def_readonly("bsmod", &iclforge::ac3::DecodedSubstream::bsmod)
+        .def_readonly("mixing", &iclforge::ac3::DecodedSubstream::mixing)
+        .def_readonly("info", &iclforge::ac3::DecodedSubstream::info)
+        .def_readonly("alternate_bsi", &iclforge::ac3::DecodedSubstream::alternate_bsi)
+        .def_readonly("cmixlev", &iclforge::ac3::DecodedSubstream::cmixlev)
+        .def_readonly("surmixlev", &iclforge::ac3::DecodedSubstream::surmixlev)
+        .def_readonly("concealed", &iclforge::ac3::DecodedSubstream::concealed)
+        .def_readonly("object_indices", &iclforge::ac3::DecodedSubstream::object_indices)
+        .def_property_readonly("dynrng",
+                               [](const PyDecodedSubstream& s) { return to_vec(s.dynrng); })
+        .def_property_readonly("dynrng2",
+                               [](const PyDecodedSubstream& s) { return to_vec(s.dynrng2); })
+        .def_property_readonly("blksw",
+                               [](const PyDecodedSubstream& s) { return blksw_to_list(s.blksw); })
         .def_property_readonly("channels",
                                [](py::object self) {
                                    return channel_views(
-                                       self.cast<const iclforge::ac3::DecodedSubstream&>().channels,
-                                       self);
+                                       self.cast<const PyDecodedSubstream&>().channels, self);
                                })
-        .def_property_readonly(
-            "object_audio",
-            [](py::object self) {
-                return channel_views(
-                    self.cast<const iclforge::ac3::DecodedSubstream&>().object_audio, self);
-            })
-        .def_property_readonly("channel_labels", [](const iclforge::ac3::DecodedSubstream& s) {
-            return chanmap_labels(s.location_map());
+        .def_property_readonly("object_audio",
+                               [](py::object self) {
+                                   return channel_views(
+                                       self.cast<const PyDecodedSubstream&>().object_audio, self);
+                               })
+        .def_property_readonly("channel_labels", [](const PyDecodedSubstream& s) {
+            return s.output ? ac3_channel_labels(s.output->acmod, s.output->lfe)
+                            : chanmap_labels(s.location_map());
         });
 
-    py::class_<iclforge::ac3::DecodedAccessUnit>(m, "DecodedAccessUnit")
+    py::class_<PyDecodedAccessUnit>(m, "DecodedAccessUnit")
         .def_readonly("sample_rate", &iclforge::ac3::DecodedAccessUnit::sample_rate)
         .def_readonly("acmod", &iclforge::ac3::DecodedAccessUnit::acmod)
         .def_readonly("dialnorm", &iclforge::ac3::DecodedAccessUnit::dialnorm)
@@ -1346,21 +1478,32 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readonly("numblkscod", &iclforge::ac3::DecodedAccessUnit::numblkscod)
         .def_readonly("object_metadata", &iclforge::ac3::DecodedAccessUnit::object_metadata)
         .def_readonly("substream_count", &iclforge::ac3::DecodedAccessUnit::substream_count)
-        .def_property_readonly(
-            "dynrng", [](const iclforge::ac3::DecodedAccessUnit& u) { return to_vec(u.dynrng); })
-        .def_property_readonly(
-            "object_audio",
-            [](py::object self) {
-                return channel_views(
-                    self.cast<const iclforge::ac3::DecodedAccessUnit&>().object_audio, self);
-            })
-        .def_property_readonly(
-            "channels",
-            [](py::object self) {
-                return channel_views(self.cast<const iclforge::ac3::DecodedAccessUnit&>().channels,
-                                     self);
-            })
-        .def_property_readonly("channel_labels", [](const iclforge::ac3::DecodedAccessUnit& u) {
+        .def_readonly("programme", &iclforge::ac3::DecodedAccessUnit::programme)
+        .def_readonly("bsid", &iclforge::ac3::DecodedAccessUnit::bsid)
+        .def_readonly("mixing", &iclforge::ac3::DecodedAccessUnit::mixing)
+        .def_readonly("info", &iclforge::ac3::DecodedAccessUnit::info)
+        .def_readonly("alternate_bsi", &iclforge::ac3::DecodedAccessUnit::alternate_bsi)
+        .def_readonly("cmixlev", &iclforge::ac3::DecodedAccessUnit::cmixlev)
+        .def_readonly("surmixlev", &iclforge::ac3::DecodedAccessUnit::surmixlev)
+        .def_readonly("concealed", &iclforge::ac3::DecodedAccessUnit::concealed)
+        .def_readonly("object_indices", &iclforge::ac3::DecodedAccessUnit::object_indices)
+        .def_property_readonly("dynrng",
+                               [](const PyDecodedAccessUnit& u) { return to_vec(u.dynrng); })
+        .def_property_readonly("object_audio",
+                               [](py::object self) {
+                                   return channel_views(
+                                       self.cast<const PyDecodedAccessUnit&>().object_audio, self);
+                               })
+        .def_property_readonly("channels",
+                               [](py::object self) {
+                                   return channel_views(
+                                       self.cast<const PyDecodedAccessUnit&>().channels, self);
+                               })
+        .def_property_readonly("channel_labels", [](const PyDecodedAccessUnit& u) {
+            // A downmix or a karaoke reproduction is not in the layout of the stream.
+            if (u.output) {
+                return ac3_channel_labels(u.output->acmod, u.output->lfe);
+            }
             // Dual mono has no Table E2.5 layout at all (DecodedAccessUnit::layout's own
             // comment) - fall back to the plain AC-3 acmod labels, same as
             // apps/demos/wasm/decoder_bindings.cpp's apply_layout() does.
@@ -1420,14 +1563,17 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_property_readonly(
             "latency_samples",
             [](const PyFrameDecoder&) { return iclforge::ac3::FrameDecoder::latency_samples(); },
-            "The delay this decoder adds on top of the encoder's budget: always 0 for AC-3.");
+            "The delay this decoder adds on top of the encoder's budget: always 0 for AC-3.")
+        .def_property_readonly(
+            "output_latency_samples", &iclforge::ac3::FrameDecoder::output_latency_samples,
+            "The delay that the output stage adds: the phase shift of an Lt/Rt downmix.");
 
-    py::class_<iclforge::ac3::Eac3Decoder>(m, "Eac3Decoder")
+    py::class_<PyEac3Decoder>(m, "Eac3Decoder")
         .def(py::init<>())
         .def(py::init<const iclforge::ac3::DecoderConfig&>(), py::arg("config"))
         .def(
             "decode_substream",
-            [](iclforge::ac3::Eac3Decoder& self, const py::buffer& frame) -> py::object {
+            [](PyEac3Decoder& self, const py::buffer& frame) -> py::object {
                 const auto bytes = to_bytes(frame);
                 std::optional<iclforge::ac3::DecodedSubstream> result;
                 {
@@ -1438,14 +1584,14 @@ PYBIND11_MODULE(_iclforge, m) {
                     }
                     result = std::move(*decoded);
                 }
-                return result ? py::cast(*result) : py::none();
+                return result ? py::cast(PyDecodedSubstream{std::move(*result)}) : py::none();
             },
             py::arg("frame"),
             "Decode one E-AC-3 syncframe. None means the frame's PCM is held back pending "
             "transient pre-noise processing (§3.7) - see flush().")
         .def(
             "decode_access_unit",
-            [](iclforge::ac3::Eac3Decoder& self, const py::buffer& unit) -> py::object {
+            [](PyEac3Decoder& self, const py::buffer& unit) -> py::object {
                 const auto bytes = to_bytes(unit);
                 std::optional<iclforge::ac3::DecodedAccessUnit> result;
                 {
@@ -1456,15 +1602,15 @@ PYBIND11_MODULE(_iclforge, m) {
                     }
                     result = std::move(*decoded);
                 }
-                return result ? py::cast(*result) : py::none();
+                return result ? py::cast(PyDecodedAccessUnit{std::move(*result), self.output})
+                              : py::none();
             },
             py::arg("unit"),
             "Decode one access unit (independent substream + dependents, as split_access_units "
             "delimits them). Same None convention as decode_substream, for the same reason.")
         .def(
             "decode_access_unit_into",
-            [](iclforge::ac3::Eac3Decoder& self, const py::buffer& unit,
-               const py::object& out) -> py::object {
+            [](PyEac3Decoder& self, const py::buffer& unit, const py::object& out) -> py::object {
                 const auto bytes = to_bytes(unit);
                 auto views =
                     extract_out_views(out, kMaxEac3RenderChannels,
@@ -1478,7 +1624,8 @@ PYBIND11_MODULE(_iclforge, m) {
                     }
                     result = std::move(*decoded);
                 }
-                return result ? py::cast(*result) : py::none();
+                return result ? py::cast(PyDecodedAccessUnit{std::move(*result), self.output})
+                              : py::none();
             },
             py::arg("unit"), py::arg("out"),
             "As decode_access_unit, but the rendered programme's PCM lands in `out` (a (n, "
@@ -1489,18 +1636,21 @@ PYBIND11_MODULE(_iclforge, m) {
             "Same None convention as decode_access_unit; on that outcome `out` is left "
             "untouched. Don't touch `out` from another thread until this call returns.")
         .def("flush",
-             [](iclforge::ac3::Eac3Decoder& self) {
+             [](PyEac3Decoder& self) {
                  std::vector<iclforge::ac3::DecodedSubstream> out;
                  {
                      py::gil_scoped_release release;
                      out = self.flush();
                  }
-                 return out;
+                 return flushed_substreams(std::move(out), self.output);
              })
         .def_property_readonly(
             "latency_samples", &iclforge::ac3::Eac3Decoder::latency_samples,
             "The delay this decoder adds on top of the encoder's budget: 0 until some "
             "substream's frame sets transproce, SAMPLES_PER_FRAME from then on.")
+        .def_property_readonly(
+            "output_latency_samples", &iclforge::ac3::Eac3Decoder::output_latency_samples,
+            "The delay that the output stage adds: the phase shift of an Lt/Rt downmix.")
         // Context-manager support (Python bindings completeness): `with ac3.eac3.Eac3Decoder() as
         // d:` drains the decoder's transproce hold-back on scope exit, so a stream that engaged
         // transient pre-noise processing never leaves its final frame silently buffered in a
@@ -1508,13 +1658,11 @@ PYBIND11_MODULE(_iclforge, m) {
         // caller that wants the held-back PCM calls flush() itself, which is why exit's
         // drain is deliberately not returned anywhere.
         .def(
-            "__enter__",
-            [](iclforge::ac3::Eac3Decoder& self) -> iclforge::ac3::Eac3Decoder& { return self; },
+            "__enter__", [](PyEac3Decoder& self) -> PyEac3Decoder& { return self; },
             py::return_value_policy::reference_internal)
         .def(
             "__exit__",
-            [](iclforge::ac3::Eac3Decoder& self, const py::object&, const py::object&,
-               const py::object&) {
+            [](PyEac3Decoder& self, const py::object&, const py::object&, const py::object&) {
                 {
                     py::gil_scoped_release release;
                     (void)self.flush();
@@ -1535,6 +1683,8 @@ PYBIND11_MODULE(_iclforge, m) {
                 .field("emit_object_metadata",
                        &iclforge::ac3::oba::AtmosConfig::emit_object_metadata)
                 .field("fast_mdct", &iclforge::ac3::oba::AtmosConfig::fast_mdct)
+                .field("joc_domain", &iclforge::ac3::oba::AtmosConfig::joc_domain)
+                .field("numblkscod", &iclforge::ac3::oba::AtmosConfig::numblkscod)
                 .finish();
         }))
         .def_readwrite("sample_rate", &iclforge::ac3::oba::AtmosConfig::sample_rate)
@@ -1544,17 +1694,18 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readwrite("fine_quant", &iclforge::ac3::oba::AtmosConfig::fine_quant)
         .def_readwrite("emit_object_metadata",
                        &iclforge::ac3::oba::AtmosConfig::emit_object_metadata)
-        .def_readwrite("fast_mdct", &iclforge::ac3::oba::AtmosConfig::fast_mdct);
+        .def_readwrite("fast_mdct", &iclforge::ac3::oba::AtmosConfig::fast_mdct)
+        .def_readwrite("joc_domain", &iclforge::ac3::oba::AtmosConfig::joc_domain)
+        .def_readwrite("numblkscod", &iclforge::ac3::oba::AtmosConfig::numblkscod);
 
-    py::class_<iclforge::ac3::oba::AtmosEncoder>(m, "AtmosEncoder")
+    py::class_<PyAtmosEncoder>(m, "AtmosEncoder")
         .def(py::init<const iclforge::ac3::oba::AtmosConfig&, int>(), py::arg("config"),
              py::arg("objects"))
         .def(
             "encode_frame",
-            [](iclforge::ac3::oba::AtmosEncoder& self, const py::object& objects,
+            [](PyAtmosEncoder& self, const py::object& objects,
                std::vector<iclforge::objects::oba::ObjectPlacement> placement) {
-                auto views = extract_channel_views(
-                    objects, static_cast<std::size_t>(iclforge::ac3::kSamplesPerFrame));
+                auto views = extract_channel_views(objects, self.samples_per_frame);
                 if (views.spans.size() != static_cast<std::size_t>(self.dynamic_object_count())) {
                     throw py::value_error("expected " + std::to_string(self.dynamic_object_count()) +
                                           " objects (self.dynamic_object_count), got " +
@@ -1572,11 +1723,12 @@ PYBIND11_MODULE(_iclforge, m) {
                 return py::bytes(reinterpret_cast<const char*>(bytes.data()), bytes.size());
             },
             py::arg("objects"), py::arg("placement"),
-            "objects: a 2-D (n_objects, ac3.SAMPLES_PER_FRAME) array, or a sequence of that many "
+            "objects: a 2-D (n_objects, self.samples_per_frame) array, or a sequence of that many "
             "mono 1-D arrays of that length, in construction order. placement: one "
             "ac3.ObjectPlacement per object. Returns one E-AC-3 access unit as bytes.")
         .def_property_readonly("dynamic_object_count",
                                &iclforge::ac3::oba::AtmosEncoder::dynamic_object_count)
+        .def_readonly("samples_per_frame", &PyAtmosEncoder::samples_per_frame)
         .def_property_readonly("program", &iclforge::ac3::oba::AtmosEncoder::program)
         .def_property_readonly(
             "latency", &iclforge::ac3::oba::AtmosEncoder::latency,
@@ -1596,10 +1748,7 @@ PYBIND11_MODULE(_iclforge, m) {
     // what keeps that collision out of the binding surface. pybind11-direct on
     // iclforge::ac3::eac3::FrameEncoder/AccessUnitEncoder, same policy as every other class here
     // (see this file's own header comment) - not layered on the C API.
-    py::module_ eac3 = m.def_submodule(
-        "eac3",
-        "iclforge::ac3::eac3::FrameEncoder/AccessUnitEncoder - E-AC-3 encoding, including wide "
-        "layouts past 5.1 via dependent substreams.");
+    auto eac3 = m.attr("eac3").cast<py::module_>();  // register_metadata() makes it
 
     // Eac3Decoder.decode_access_unit_into's own `out` sizing floor - see extract_out_views above.
     eac3.attr("MAX_RENDER_CHANNELS") = kMaxEac3RenderChannels;
@@ -1622,15 +1771,13 @@ PYBIND11_MODULE(_iclforge, m) {
         .value("k514", iclforge::ac3::plan::LayoutId::k514, "5.1.4 (one dependent)")
         .value("k714", iclforge::ac3::plan::LayoutId::k714, "7.1.4 (two dependents)");
 
-    // Not mirrored on ac3.eac3.FrameConfig: the mixmdate/infomdat metadata groups and vbr/ABR
-    // are a real gap, not a stable design decision the way the C API's trim is documented to
-    // be; and the internal self-check `trace` hook, which is never exposed anywhere in this
-    // binding layer.
+    // Not mirrored on ac3.eac3.FrameConfig: the internal self-check `trace` hook, which is never
+    // exposed for an encoder anywhere in this binding layer.
     py::class_<iclforge::ac3::eac3::FrameConfig>(
         eac3, "FrameConfig",
         "One substream's config (iclforge::ac3::eac3::FrameConfig) - sample rate (including the "
-        "fscod2 "
-        "reduced rates), bitrate, acmod/lfe, the Annex E tools, and substream identity.")
+        "fscod2 reduced rates), bitrate or vbr, acmod/lfe, the Annex E tools, the mixing and info "
+        "metadata, and substream identity.")
         .def(py::init([](py::kwargs kwargs) {
             return KwargBinder<iclforge::ac3::eac3::FrameConfig>(std::move(kwargs))
                 .field("sample_rate", &iclforge::ac3::eac3::FrameConfig::sample_rate)
@@ -1664,6 +1811,13 @@ PYBIND11_MODULE(_iclforge, m) {
                 .field("dither", &iclforge::ac3::eac3::FrameConfig::dither)
                 .field("oba_complexity_index",
                        &iclforge::ac3::eac3::FrameConfig::oba_complexity_index)
+                .field("vbr", &iclforge::ac3::eac3::FrameConfig::vbr)
+                .field("fgaincod", &iclforge::ac3::eac3::FrameConfig::fgaincod)
+                .field("ac3_frmsizecod", &iclforge::ac3::eac3::FrameConfig::ac3_frmsizecod)
+                .field("mixing", &iclforge::ac3::eac3::FrameConfig::mixing)
+                .field("info", &iclforge::ac3::eac3::FrameConfig::info)
+                .field("search", &iclforge::ac3::eac3::FrameConfig::search)
+                .field("delta_allocation", &iclforge::ac3::eac3::FrameConfig::delta_allocation)
                 .finish();
         }))
         .def_readwrite("sample_rate", &iclforge::ac3::eac3::FrameConfig::sample_rate)
@@ -1696,7 +1850,14 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readwrite("fast_mdct", &iclforge::ac3::eac3::FrameConfig::fast_mdct)
         .def_readwrite("dither", &iclforge::ac3::eac3::FrameConfig::dither)
         .def_readwrite("oba_complexity_index",
-                       &iclforge::ac3::eac3::FrameConfig::oba_complexity_index);
+                       &iclforge::ac3::eac3::FrameConfig::oba_complexity_index)
+        .def_readwrite("vbr", &iclforge::ac3::eac3::FrameConfig::vbr)
+        .def_readwrite("fgaincod", &iclforge::ac3::eac3::FrameConfig::fgaincod)
+        .def_readwrite("ac3_frmsizecod", &iclforge::ac3::eac3::FrameConfig::ac3_frmsizecod)
+        .def_readwrite("mixing", &iclforge::ac3::eac3::FrameConfig::mixing)
+        .def_readwrite("info", &iclforge::ac3::eac3::FrameConfig::info)
+        .def_readwrite("search", &iclforge::ac3::eac3::FrameConfig::search)
+        .def_readwrite("delta_allocation", &iclforge::ac3::eac3::FrameConfig::delta_allocation);
 
     py::class_<iclforge::ac3::eac3::FrameMetadata>(eac3, "FrameMetadata",
                                                    "The §7.7 words for one frame")
@@ -1755,20 +1916,30 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_property_readonly("latency_samples",
                                &iclforge::ac3::eac3::FrameEncoder::latency_samples);
 
+    iclforge::python::detail::bind_config<iclforge::ac3::eac3::ProgrammeConfig>(
+        eac3, "ProgrammeConfig",
+        "One more independent programme (I1 to I7) of an access unit, and its dependents.",
+        iclforge::python::detail::ConfigField{"independent",
+                                              &iclforge::ac3::eac3::ProgrammeConfig::independent},
+        iclforge::python::detail::ConfigField{"dependents",
+                                              &iclforge::ac3::eac3::ProgrammeConfig::dependents});
+
     // dependents/additional are std::vector<FrameConfig>/std::vector<ProgrammeConfig> on the C++
-    // side; pybind11/stl.h converts a Python list of eac3.FrameConfig directly. `additional`
-    // (further independent programmes, I1-I7) is not mirrored - see docs/library/python-api.md.
+    // side; pybind11/stl.h converts a Python list directly.
     py::class_<iclforge::ac3::eac3::AccessUnitConfig>(
         eac3, "AccessUnitConfig",
-        "The independent substream's config plus its dependents', in transmission order.")
+        "The independent substream's config plus its dependents', in transmission order, and "
+        "the additional programmes.")
         .def(py::init([](py::kwargs kwargs) {
             return KwargBinder<iclforge::ac3::eac3::AccessUnitConfig>(std::move(kwargs))
                 .field("independent", &iclforge::ac3::eac3::AccessUnitConfig::independent)
                 .field("dependents", &iclforge::ac3::eac3::AccessUnitConfig::dependents)
+                .field("additional", &iclforge::ac3::eac3::AccessUnitConfig::additional)
                 .finish();
         }))
         .def_readwrite("independent", &iclforge::ac3::eac3::AccessUnitConfig::independent)
-        .def_readwrite("dependents", &iclforge::ac3::eac3::AccessUnitConfig::dependents);
+        .def_readwrite("dependents", &iclforge::ac3::eac3::AccessUnitConfig::dependents)
+        .def_readwrite("additional", &iclforge::ac3::eac3::AccessUnitConfig::additional);
 
     py::class_<iclforge::ac3::eac3::AccessUnit>(
         eac3, "AccessUnit", "One encoded access unit: every substream's bytes, concatenated.")
@@ -1791,8 +1962,8 @@ PYBIND11_MODULE(_iclforge, m) {
             "encode_access_unit",
             [](iclforge::ac3::eac3::AccessUnitEncoder& self, const py::object& channels,
                const py::buffer& aux) {
-                auto views =
-                    extract_channel_views(channels, static_cast<std::size_t>(iclforge::ac3::kSamplesPerFrame));
+                auto views = extract_channel_views(
+                    channels, frame_samples(self.config().independent.numblkscod));
                 if (views.spans.size() != static_cast<std::size_t>(self.channel_count())) {
                     throw py::value_error("expected " + std::to_string(self.channel_count()) +
                                           " channels (self.channel_count), got " +
@@ -1814,10 +1985,14 @@ PYBIND11_MODULE(_iclforge, m) {
             "channels: every channel of the access unit grouped by substream in transmission "
             "order - the independent's first (AC-3 order, LFE last), then each dependent's in the "
             "order its chanmap names them - self.channel_count spans total, "
-            "ac3.SAMPLES_PER_FRAME samples each. aux: a pre-built EMDF container.")
+            "self.samples_per_frame samples each. aux: a pre-built EMDF container.")
         .def_property_readonly("config", &iclforge::ac3::eac3::AccessUnitEncoder::config)
         .def_property_readonly("channel_count",
                                &iclforge::ac3::eac3::AccessUnitEncoder::channel_count)
+        .def_property_readonly("samples_per_frame",
+                               [](const iclforge::ac3::eac3::AccessUnitEncoder& self) {
+                                   return frame_samples(self.config().independent.numblkscod);
+                               })
         .def_property_readonly("latency", &iclforge::ac3::eac3::AccessUnitEncoder::latency)
         .def_property_readonly("latency_samples",
                                &iclforge::ac3::eac3::AccessUnitEncoder::latency_samples);
@@ -1836,7 +2011,7 @@ PYBIND11_MODULE(_iclforge, m) {
     // everything above. The meter takes the same planar float32 input shape
     // the encoders do (a 2-D numpy array or a sequence of 1-D arrays), any
     // length per push - a meter runs over a programme, not a frame.
-    auto meta = m.def_submodule("meta", "Loudness metering (BS.1770) and delivery-spec QC.");
+    auto meta = m.attr("meta").cast<py::module_>();  // register_metadata() makes it
 
     py::class_<iclforge::ac3::meta::LoudnessMeter>(
         meta, "LoudnessMeter",
