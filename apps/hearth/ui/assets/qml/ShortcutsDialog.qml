@@ -34,19 +34,19 @@ Dialog {
         border.width: 2
     }
 
-    component Kicker: Text {
+    component Kicker: PlainText {
         Layout.topMargin: Theme.space3
         font.pixelSize: Theme.fontMicro
         font.letterSpacing: 1.2
         font.capitalization: Font.AllUppercase
         color: Theme.textMuted
     }
-    component Key: Text {
+    component Key: PlainText {
         color: Theme.text
         font.family: Theme.monoFamily
         font.pixelSize: Theme.fontSmall
     }
-    component Action: Text {
+    component Action: PlainText {
         Layout.fillWidth: true
         color: Theme.textMuted
         font.pixelSize: Theme.fontSmall

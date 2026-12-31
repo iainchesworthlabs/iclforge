@@ -50,7 +50,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: Math.max(label.implicitHeight, value.implicitHeight)
 
-                    Text {
+                    PlainText {
                         id: label
                         anchors.left: parent.left
                         anchors.top: parent.top
@@ -59,7 +59,7 @@ ColumnLayout {
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
-                    Text {
+                    PlainText {
                         id: value
                         anchors.left: parent.left
                         anchors.leftMargin: 88

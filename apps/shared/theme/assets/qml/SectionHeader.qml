@@ -31,7 +31,7 @@ RowLayout {
     spacing: Theme.gap
     visible: labelText.text.length > 0
 
-    Text {
+    PlainText {
         id: ordinalText
         visible: root.ordinal.length > 0
         text: root.ordinal
@@ -45,7 +45,7 @@ RowLayout {
     // it heads, whatever the language or the text size, so it elides before
     // it overflows. It asks for its own width and no more; the caption beside
     // it is elided the same way.
-    Text {
+    PlainText {
         id: labelText
         color: Theme.text
         font.pixelSize: Theme.fontSmall
@@ -73,7 +73,7 @@ RowLayout {
     // its least unless it is told otherwise, so minimumWidth: 0 is what lets
     // it go (the rule beside it asks for none, so it is this that gives way
     // first, after the title and its number have what they need).
-    Text {
+    PlainText {
         id: summaryText
         visible: text.length > 0
         color: Theme.textMuted

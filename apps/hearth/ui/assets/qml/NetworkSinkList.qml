@@ -128,7 +128,7 @@ ColumnLayout {
                             implicitWidth: 32
                             implicitHeight: 32
                             color: groupRow.current ? Theme.accent : Theme.neutral700
-                            Text {
+                            PlainText {
                                 anchors.centerIn: parent
                                 text: groupRow.modelData.icon
                                 color: Theme.bg
@@ -141,7 +141,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
 
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 text: groupRow.modelData.name
@@ -150,7 +150,7 @@ ColumnLayout {
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 text: groupRow.modelData.subtitle
@@ -166,7 +166,7 @@ ColumnLayout {
                             color: "transparent"
                             border.color: Theme.divider
                             border.width: 1
-                            Text {
+                            PlainText {
                                 id: groupBadgeText
                                 anchors.centerIn: parent
                                 text: groupRow.modelData.badgeText
@@ -229,7 +229,7 @@ ColumnLayout {
                             implicitWidth: 32
                             implicitHeight: 32
                             color: row.current ? Theme.accent : Theme.neutral700
-                            Text {
+                            PlainText {
                                 anchors.centerIn: parent
                                 text: row.modelData.icon
                                 color: Theme.bg
@@ -242,7 +242,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
 
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 text: row.modelData.name
@@ -251,7 +251,7 @@ ColumnLayout {
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 text: row.modelData.subtitle
@@ -259,7 +259,7 @@ ColumnLayout {
                                 font.pixelSize: Theme.fontSmall
                                 elide: Text.ElideRight
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 visible: text.length > 0
@@ -268,7 +268,7 @@ ColumnLayout {
                                 font.pixelSize: Theme.fontSmall
                                 elide: Text.ElideRight
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 visible: row.modelData.notice.length > 0
@@ -286,7 +286,7 @@ ColumnLayout {
                             color: "transparent"
                             border.color: Theme.divider
                             border.width: 1
-                            Text {
+                            PlainText {
                                 id: badgeText
                                 anchors.centerIn: parent
                                 text: row.modelData.badgeText

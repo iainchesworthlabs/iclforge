@@ -111,7 +111,7 @@ Row {
             Accessible.checked: seg.active
             Accessible.onPressAction: root.selected(seg.modelData.value)
 
-            Text {
+            PlainText {
                 id: label
                 objectName: "segLabel"
                 anchors.centerIn: parent

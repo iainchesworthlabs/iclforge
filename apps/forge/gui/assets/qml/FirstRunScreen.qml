@@ -78,7 +78,7 @@ RowLayout {
                     else root.openTestSignal();
                 }
 
-                Text {
+                PlainText {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.left: parent.left
                     anchors.leftMargin: Theme.space4
@@ -141,7 +141,7 @@ RowLayout {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.space3
-                        Text {
+                        PlainText {
                             text: modelData.n
                             font.pixelSize: Theme.fontMono
                             font.family: Theme.monoFamily
@@ -150,13 +150,13 @@ RowLayout {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            Text {
+                            PlainText {
                                 text: modelData.title
                                 font.pixelSize: Theme.fontHeading
                                 font.weight: Font.DemiBold
                                 color: Theme.text
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: modelData.body
                                 wrapMode: Text.WordWrap
