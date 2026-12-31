@@ -9,7 +9,7 @@
 
 // See ac4_stream.hpp.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

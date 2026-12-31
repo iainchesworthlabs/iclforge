@@ -19,7 +19,7 @@
 // The input opens nothing until start() is called, which is the person's own action
 // (MI2: a microphone is never on because something kept a preference).
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 struct InputDevice {
     std::string id;

@@ -115,7 +115,7 @@ From `v1.0.0`, each symbol is in `inline namespace v1`. The linker sees `iclforg
 
 The namespace is in the source from `v1.0.0-rc.1`. It changed the names of all the symbols, so a program that you compiled against a `0.x` version must be compiled again. `tools/release/freeze_abi.py` added it, and a second run changes nothing. The script did these steps:
 
-1. It put each `namespace iclforge` block in the inline namespace, also in the programs, the firmware and the generators. If one block stays outside, the compiler finds two possible names and stops. Thus write `namespace iclforge::inline v1` in a new file.
+1. It put each `namespace iclforge` block in the inline namespace, also in the programs, the firmware and the generators. If one block stays outside, the compiler finds two possible names and stops. The one exception is `iclforge::hearth`, the namespace of a program: Qt finds its translations by the full names of the classes. In all other places, write `namespace iclforge::inline v1` in a new file.
 2. It changed the symbol names in the build files and the scripts.
 3. It changed the lists of symbols in `tools/ci/abi-allowlist/`.
 4. It set `ABI_ENFORCE` to `'true'` in `_abi.yml`, and thus the ABI gate became mandatory. The gate runs in the merge queue and each night. It fails if the exported symbols do not agree with the lists. It also fails for an incompatible change against the last release, but only from `v1.0.0`. A `0.x` release and a release candidate make no promise.

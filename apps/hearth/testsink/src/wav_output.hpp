@@ -22,7 +22,7 @@
 //
 // Not thread-safe: the sink calls it from the session's callbacks, under the session's lock.
 
-namespace iclforge::inline v1::hearth::testsink {
+namespace iclforge::hearth::testsink {
 
 class WavOutput final : public sink::StreamOutput {
    public:

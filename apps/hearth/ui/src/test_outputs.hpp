@@ -28,7 +28,7 @@
 // reason that header gives for every iclforge::hearth type: pcm_sink.hpp reaches
 // iclforge::render::OutputLayout, whose slots() collides with Qt's `slots` macro.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 struct TestOutputs {
     // Builds the engine's PCM sink - called once, from start().

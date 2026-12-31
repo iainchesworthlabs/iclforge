@@ -4,7 +4,7 @@
 
 // See unit_reports.hpp.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 void UnitReports::add(const UnitReport& report, std::uint64_t output_frame) {
     if (count_ == ring_.size()) {

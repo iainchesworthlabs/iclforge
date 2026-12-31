@@ -18,7 +18,7 @@
 // Records). The pairing PSKs entered from tokens and the approvals of unpaired access last the run.
 // One text file of hex, written readable by its owner only.
 
-namespace iclforge::inline v1::hearth::testserver {
+namespace iclforge::hearth::testserver {
 
 using sendspin::crypto::Key32;
 

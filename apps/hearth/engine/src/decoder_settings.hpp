@@ -30,7 +30,7 @@
 // keeps apart from E-AC-3's operating mode, dialogue enhancement, and the
 // dialogue and associated audio levels.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // AC-4's own controls, each a field of iclforge::ac4::DecoderConfig (iclforge/ac4/decoder/decoder.hpp)
 // once decoder_setup() has made one of them.

@@ -8,7 +8,7 @@
 #include "iclforge/ac3/decoder/decoder.hpp"
 #include "iclforge/ac3/meta/bsi.hpp"
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

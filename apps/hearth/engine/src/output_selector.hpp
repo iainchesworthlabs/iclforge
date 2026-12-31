@@ -45,7 +45,7 @@
 //
 // One thread's: the engine's.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // The Output screen's choices.
 struct OutputPreferences {

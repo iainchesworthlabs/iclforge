@@ -13,7 +13,7 @@
 #include "iclforge/lyrics/lyrics.hpp"
 #include "iclforge/lyrics/stage.hpp"
 
-namespace iclforge::inline v1::hearth::player {
+namespace iclforge::hearth::player {
 
 namespace {
 

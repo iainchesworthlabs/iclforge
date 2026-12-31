@@ -15,7 +15,7 @@
 
 // See single_instance.hpp.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 namespace {
 

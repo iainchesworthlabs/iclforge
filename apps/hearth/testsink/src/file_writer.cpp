@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::inline v1::hearth::testsink {
+namespace iclforge::hearth::testsink {
 
 namespace {
 

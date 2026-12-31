@@ -7,7 +7,7 @@
 
 // See output_selector.hpp.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

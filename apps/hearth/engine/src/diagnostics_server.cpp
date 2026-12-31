@@ -8,7 +8,7 @@
 // carries the identical rule, and httplib.h pulls windows.h in there.
 #include <httplib.h>
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 struct DiagnosticsHttpServer::Impl {
     httplib::Server server;

@@ -102,7 +102,7 @@
 // device's is: NetworkGroupSink::flush() cannot recall bytes already sent
 // over the wire, only reset what this player itself still holds.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // Each item's output, from its facts and the output the player holds open
 // while asking (OutputSelector::choose()).

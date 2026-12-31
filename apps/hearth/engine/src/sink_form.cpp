@@ -17,7 +17,7 @@
 // order of the rules below is the order they are applied, and each one is a
 // case in apps/hearth/engine/tests/test_sink_form.cpp.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

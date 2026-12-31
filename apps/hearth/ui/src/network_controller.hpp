@@ -25,7 +25,7 @@
 // outside this class, so both are unique_ptr here too, constructed in
 // network_controller.cpp where the real headers - and that file's own
 // #undef slots - already are.
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 class NetworkSinks;
 class PairingStore;
 class SinkFirmware;
@@ -48,7 +48,7 @@ struct NetworkStatus;
 // the network settings are read through this class's own QSettings, under the
 // same "iclforge"/"Hearth" identity HearthController's own settings file uses.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 class QSettingsStore;
 

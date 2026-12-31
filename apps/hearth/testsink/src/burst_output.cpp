@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::inline v1::hearth::testsink {
+namespace iclforge::hearth::testsink {
 
 WavPcmSink::WavPcmSink(std::filesystem::path directory, std::string prefix)
     : directory_(std::move(directory)), prefix_(std::move(prefix)) {}

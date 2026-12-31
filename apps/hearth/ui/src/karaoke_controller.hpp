@@ -25,7 +25,7 @@
 // than HearthController's poll, and asks cursor() with its reading each frame.
 // load() is told which item is playing by whoever shows lyrics (LyricView.qml),
 // and is a no-op for an item it already has.
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 class KaraokeController : public iclforge::apps::CdgFrameSource {
     Q_OBJECT

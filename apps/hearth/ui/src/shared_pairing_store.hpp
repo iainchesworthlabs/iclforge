@@ -32,7 +32,7 @@
 // lives while a controller holds it, so it is made and destroyed while Qt is
 // up rather than by static destruction after it has gone.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 [[nodiscard]] inline std::shared_ptr<iclforge::hearth::PairingStore> shared_pairing_store() {
     struct Shared {

@@ -23,7 +23,7 @@
 // that records the run. A test pins the table, so
 // that a platform cannot become "run" without someone reading this.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 enum class MatRun : std::uint8_t {
     // The code exists (or does not) and no run on a receiver has shown it to work.

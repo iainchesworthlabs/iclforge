@@ -40,7 +40,7 @@
 #include "test_outputs.hpp"
 #include "transport.hpp"
 
-namespace iclforge::inline v1::hearth::uitest {
+namespace iclforge::hearth::uitest {
 
 // The room: its endpoints, and the one device the engine has open among them
 // - a PcmSink is one open stream at a time, whichever endpoint it names, the

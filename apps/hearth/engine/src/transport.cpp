@@ -8,7 +8,7 @@
 // apps/hearth/engine/tests/test_transport.cpp; the comments say what a person would
 // expect of the transport rather than restating the code.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

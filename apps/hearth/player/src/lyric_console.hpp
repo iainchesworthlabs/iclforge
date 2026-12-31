@@ -11,7 +11,7 @@
 // frame the sink works out for a screen (iclforge/sink/lyric_frame.hpp), either each line as it is
 // sung, for a log, or a few rows drawn over themselves, for a person singing from them.
 
-namespace iclforge::inline v1::hearth::player {
+namespace iclforge::hearth::player {
 
 // Each line once, when it begins.
 class LyricLines {

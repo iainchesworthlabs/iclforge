@@ -15,7 +15,7 @@
 #include "iclforge/sendspin/codec.hpp"
 #include "iclforge/sendspin/messages.hpp"
 
-namespace iclforge::inline v1::hearth::testsink {
+namespace iclforge::hearth::testsink {
 
 WavOutput::WavOutput(std::filesystem::path directory, std::string prefix)
     : directory_(std::move(directory)), prefix_(std::move(prefix)) {}

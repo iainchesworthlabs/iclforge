@@ -28,7 +28,7 @@
 //   * the score is withheld unless the person has said they wear headphones (SC5, until a check
 //     that the microphone is not just the speakers exists): bleed reads as perfect singing.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 struct MicrophoneSnapshot {
     bool open = false;

@@ -94,7 +94,7 @@
 // the presentation it would choose with no preferences; ac4_presentation()
 // says which the listener's choice would play, for the player to compare.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // What an ItemLoader hands over: the item's elementary stream, and the part
 // of it to play.

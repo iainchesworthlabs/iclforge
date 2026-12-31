@@ -47,7 +47,7 @@ class Group;
 // submit_pcm() and submit_burst() are unrelated calls, each with its own
 // backpressure.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // What the open group's members that show what is playing (metadata@v1) are told of an item
 // (D7): the engine knows a title, and an artist and an album only from the item's lyrics file,

@@ -39,7 +39,7 @@ class Group;
 // the engine's own thread, whenever the player opens its output - while the
 // GUI thread may be replacing the table under it.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 class NetworkOutputStatus {
 public:

@@ -26,7 +26,7 @@
 // manifest (tools/generators/gen_truehd_ffmpeg.py), the digest the manifest states, and the output
 // layout that has exactly a stream's channels.
 
-namespace iclforge::inline v1::hearth::testing {
+namespace iclforge::hearth::testing {
 
 inline std::string truehd_dir() { return std::string(ICLFORGE_GOLDEN_TRUEHD_DIR); }
 

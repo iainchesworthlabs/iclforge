@@ -20,7 +20,7 @@
 #include "file_source.hpp"
 #include "stream_window.hpp"
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 namespace {
 

@@ -20,7 +20,7 @@
 // diagnostics file withholds everything under "identity/"
 // (diagnostics_report.hpp).
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 inline constexpr std::string_view kServerIdentityKey = "identity/server";
 

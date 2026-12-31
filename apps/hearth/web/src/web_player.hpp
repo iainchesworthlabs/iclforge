@@ -7,7 +7,7 @@
 
 #include "iclforge/sendspin/websocket.hpp"
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // What ServerHost::listen() serves: "/" and the files it asks for.
 [[nodiscard]] std::vector<sendspin::transport::websocket::Page> web_player_pages();

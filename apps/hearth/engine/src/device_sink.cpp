@@ -10,7 +10,7 @@
 // device's speakers. Everything here is a translation between the two
 // interfaces; the decisions are PcmOutput's.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

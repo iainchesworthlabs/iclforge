@@ -45,7 +45,7 @@
 //     because "your receiver is off" and "this machine cannot read EDID" are
 //     different problems for whoever is holding the phone.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 enum class OutputMode : std::uint8_t {
     // IEC 61937 to a sink that takes the stream as it is: no decode, no

@@ -22,7 +22,7 @@
 // offered) rather than the all-or-nothing bool PcmSink::submit() is -
 // Player's own drain_group() (player.cpp) is what retries the remainder.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

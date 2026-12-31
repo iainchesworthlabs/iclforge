@@ -30,7 +30,7 @@
 // send the configuration every other frame reuses. A decoder started anywhere
 // else waits for one, putting out nothing.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 struct Ac4Units {
     // Each sync frame whole - syncword, frame_size, raw_ac4_frame and, with

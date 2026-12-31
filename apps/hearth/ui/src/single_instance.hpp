@@ -18,7 +18,7 @@
 // and `page` is optional. Nothing here starts a window or reads a setting: main.cpp decides
 // which launches take part (those that play, and every one of them listens - a capture does
 // neither), and what the files do once they arrive.
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 class SingleInstance final : public QObject {
     Q_OBJECT

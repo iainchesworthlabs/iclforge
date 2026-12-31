@@ -7,7 +7,8 @@ macros follow the version itself (cmake/IclforgeLibrary.cmake). This script does
 
   - every `namespace iclforge...` block becomes `namespace iclforge::inline v1...`, in the
     libraries, the programs and the firmware alike. A block that was missed would declare a second
-    `iclforge::ac3` beside `iclforge::v1::ac3`, and every use of the name would be ambiguous;
+    `iclforge::ac3` beside `iclforge::v1::ac3`, and every use of the name would be ambiguous.
+    Hearth's own namespace is the one exception (see _BLOCK);
   - the generators in tools/ that write such a block write the new one;
   - mangled names spelled out in build files and scripts get the namespace too;
   - the exported-symbol allowlists (tools/ci/abi-allowlist/) name the new symbols;
@@ -48,8 +49,11 @@ GATE = ".github/workflows/_abi.yml"
 NOT_MANGLED = ("tools/release/", "tools/checks/test_", "CHANGELOG.md")
 
 # `using namespace` and an alias (`namespace x = iclforge::y;`) use a name and declare nothing.
+# `iclforge::hearth` stays as it is. It is a program, and no library declares anything in it. Qt finds
+# a translation by the full name of its class, and its lupdate does not read `inline v1::hearth`.
 _BLOCK = re.compile(
-    r"(?<!using )(?<!using\n)\bnamespace\s+iclforge\b(?=(?:\s*::\s*(?!inline\b)\w+)*\s*\{)"
+    r"(?<!using )(?<!using\n)\bnamespace\s+iclforge\b(?!\s*::\s*hearth\b)"
+    r"(?=(?:\s*::\s*(?!inline\b)\w+)*\s*\{)"
 )
 _MANGLED = re.compile(rf"(?<=8iclforge)(?=\d)(?!{len(NAMESPACE)}{NAMESPACE})")
 _SYMBOL = re.compile(rf"\biclforge::(?!{NAMESPACE}::)")

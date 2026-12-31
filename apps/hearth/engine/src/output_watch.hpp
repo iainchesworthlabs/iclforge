@@ -28,7 +28,7 @@
 // a timer, opens every output on ALSA each time, and an output opened by that at the moment the
 // player wants it reads as busy. Enumerating is the caller's, once, when told of a change.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 class OutputWatch {
 public:

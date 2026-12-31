@@ -17,7 +17,7 @@
 // lock held, and a file can take many seconds to open or write on a busy disk. In that time the
 // sink would read nothing, and the server would end the connection.
 
-namespace iclforge::inline v1::hearth::testsink {
+namespace iclforge::hearth::testsink {
 
 class FileWriter {
    public:

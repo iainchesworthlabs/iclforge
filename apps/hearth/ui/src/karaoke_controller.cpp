@@ -24,7 +24,7 @@
 #include "iclforge/lyrics/lyrics.hpp"
 #include "iclforge/lyrics/timing.hpp"
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 // The reader and the cursor are libs/lyrics', which Hearth's
 // window shares with the other programs that read lyrics.

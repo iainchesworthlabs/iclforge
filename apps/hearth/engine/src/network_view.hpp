@@ -32,7 +32,7 @@
 // roles, the codecs and data types a sink accepts, its output slot count and
 // width, its required lead time, and whether its time filter has converged.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 enum class SinkKind : std::uint8_t {
     // Offers `_iclforge_player@v1`: takes the bitstream itself, rendered on

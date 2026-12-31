@@ -91,7 +91,7 @@
 // the-fact half - held_elsewhere, from the goodbye reasons ServerHost passes on
 // (ServerHostEvents::on_client_goodbye()).
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 struct NetworkStatus {
     std::uint64_t generation = 0;

@@ -13,7 +13,7 @@
 // Here, with no QObject of its own, as sink_lyrics_text.hpp is, so that a test reads what each state
 // says.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 // Empty while the sink has no stream open (the page shows its dash), "not reported" for a stream the
 // sink did not say how it plays, which is every sink from before the key.

@@ -8,7 +8,7 @@
 // TrueHD cursor speak the same one; the engine has no file I/O of its own, and the application
 // supplies the file-backed source (apps/hearth/ui/src/item_loader.cpp).
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 using ByteSource = iclforge::apps::ByteSource;
 using MemoryByteSource = iclforge::apps::MemoryByteSource;

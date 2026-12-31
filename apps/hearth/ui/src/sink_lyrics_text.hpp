@@ -14,7 +14,7 @@
 //
 // Here, with no QObject of its own, so that a test reads what each state says.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 [[nodiscard]] inline QString sink_lyrics_text(const iclforge::hearth::SinkFacts& facts) {
     if (!facts.iclforge_support || facts.iclforge_support->lyrics_max_bytes == 0) {

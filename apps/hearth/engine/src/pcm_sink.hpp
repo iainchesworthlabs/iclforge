@@ -28,7 +28,7 @@
 // each has a seam of its own, rather than a single interface with a payload
 // that means different things depending on the mode.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 class PcmSink {
 public:

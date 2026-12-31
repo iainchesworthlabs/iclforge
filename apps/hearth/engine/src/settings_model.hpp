@@ -41,7 +41,7 @@
 // holds nothing a person typed (numbers and a layout/routing description), so
 // it is not withheld.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 class SettingsStore {
 public:

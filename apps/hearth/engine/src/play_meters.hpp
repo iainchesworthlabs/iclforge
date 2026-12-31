@@ -39,7 +39,7 @@
 // programme at each read, at a cost that grows with the programme's length, so
 // they are read once a second of audio and each snapshot carries the latest.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 struct MeterSnapshot {
     // The output frame the audio this describes ends on, counted since the

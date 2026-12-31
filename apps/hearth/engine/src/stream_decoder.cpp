@@ -24,7 +24,7 @@
 // burst_output.cpp's, which a player needs as much as a test sink does; the
 // end-of-stream path is the part only a player needs.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

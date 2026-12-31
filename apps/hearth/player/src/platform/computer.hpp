@@ -7,7 +7,7 @@
 // platform/<os>/computer.cpp each for Windows, macOS and the other POSIX systems, which the build
 // chooses.
 
-namespace iclforge::inline v1::hearth::player::platform {
+namespace iclforge::hearth::player::platform {
 
 // The computer's name on its network without a domain; empty when it has none.
 [[nodiscard]] std::string computer_name();

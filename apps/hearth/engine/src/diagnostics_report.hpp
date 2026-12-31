@@ -32,7 +32,7 @@
 // Pairing and the network (A4's sinks, found and paired) join the file when
 // the engine drives them; their records belong under "pairing/".
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // The settings the pairing records, the server identity they are bound to
 // (server_identity.hpp) and the saved queue live under: keys, codes and paths.

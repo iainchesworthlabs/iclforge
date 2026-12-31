@@ -16,7 +16,7 @@
 #include "iclforge/sendspin/crypto.hpp"
 #include "iclforge/sendspin/json.hpp"
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

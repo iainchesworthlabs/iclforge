@@ -11,7 +11,7 @@
 // Last, as in native_log_sink.cpp.
 #include <windows.h>
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 

@@ -36,7 +36,7 @@
 // forgets records. The settings store is used only under this object's lock,
 // so it must be one that nothing else uses.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 // Where a paired player listens, as mDNS last gave it: what Hearth connects to while it does not
 // look for players.

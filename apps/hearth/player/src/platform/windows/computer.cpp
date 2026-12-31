@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <string>
 
-namespace iclforge::inline v1::hearth::player::platform {
+namespace iclforge::hearth::player::platform {
 
 std::string computer_name() {
     const char* const name = std::getenv("COMPUTERNAME");

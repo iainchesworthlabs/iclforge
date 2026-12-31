@@ -17,7 +17,7 @@
 // Several sinks run side by side in one process or several, with distinct names, ports and state
 // directories.
 
-namespace iclforge::inline v1::hearth::testsink {
+namespace iclforge::hearth::testsink {
 
 using sink::CodeMethod;
 using SinkLog = sink::Log;

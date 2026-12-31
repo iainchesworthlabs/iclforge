@@ -24,7 +24,7 @@
 // turns into the item's unplayable reason, so the queue lists the file and says
 // why rather than leaving it out.
 
-namespace iclforge::inline v1::hearth::ui {
+namespace iclforge::hearth::ui {
 
 [[nodiscard]] iclforge::hearth::ItemLoader make_file_item_loader();
 

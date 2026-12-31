@@ -7,7 +7,7 @@
 // function. The order of the rules below is the order they are applied, and
 // each one is a case in apps/hearth/engine/tests/test_output_decision.cpp.
 
-namespace iclforge::inline v1::hearth {
+namespace iclforge::hearth {
 
 namespace {
 
