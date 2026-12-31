@@ -688,7 +688,7 @@ std::expected<std::string, PackageError> read_text(const std::string& path) {
     }
     std::string text(static_cast<std::size_t>(size), '\0');
     in.seekg(0);
-    in.read(text.data(), size);
+    in.read(text.data(), static_cast<std::streamsize>(size));
     if (in.gcount() != size) {
         return std::unexpected(PackageError::kCannotOpen);
     }

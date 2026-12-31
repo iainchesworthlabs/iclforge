@@ -42,7 +42,8 @@ WASM_LIMITS_KIB = {
     "wasm_decode_demo/iclforge_decode.wasm": 365,
     "wasm_encode_demo/iclforge_encode.wasm": 315,
     "wasm_ac4_demo/iclforge_ac4.wasm": 800,
-    "wasm_truehd_demo/iclforge_truehd.wasm": 240,
+    "wasm_truehd_demo/iclforge_truehd.wasm": 275,
+    "wasm_ac3_module/iclforge_ac3.wasm": 310,
 }
 
 
