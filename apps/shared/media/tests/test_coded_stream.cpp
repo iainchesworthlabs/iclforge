@@ -52,9 +52,14 @@ std::shared_ptr<apps::ByteSource> source_of(Bytes bytes) {
 // A frame of an E-AC-3 stream as another substream of it: strmtyp and substreamid are the first
 // five bits after the sync word (A/52 Table E1.2). A scan reads no checksum.
 Bytes renumbered(std::span<const std::byte> frame, unsigned strmtyp, unsigned substreamid) {
-    Bytes out(frame.begin(), frame.end());
-    out[2] = static_cast<std::byte>((strmtyp << 6U) | (substreamid << 3U) |
-                                    (std::to_integer<unsigned>(out[2]) & 0x7U));
+    Bytes out;
+    out.reserve(frame.size());
+    for (const std::byte byte : frame) {
+        out.push_back(out.size() == 2
+                          ? static_cast<std::byte>((strmtyp << 6U) | (substreamid << 3U) |
+                                                   (std::to_integer<unsigned>(byte) & 0x7U))
+                          : byte);
+    }
     return out;
 }
 
