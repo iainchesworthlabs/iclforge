@@ -707,6 +707,14 @@ The board accepts 5.1.4 in AC-4 from a server, and a presentation with a maximum
 
 No play had a late chunk. The time of the sink includes the wait for the queue. Thus most of it is spare time.
 
+These are the long plays of the same day:
+
+| Stream | Volume | Length | Decode and render, ms | Underruns | Late | Lowest free internal RAM |
+|---|---:|---:|---:|---:|---:|---:|
+| `514-tones-512` | 100 | 15 min | 37.5 | 0 | 0 | 12 KB |
+| `514-tones-512` | 60 | 10 min | 37.6 | 0 | 0 | 15 KB |
+| 7 objects, A-JOC with decorrelation | 100 | 10 min | 38.6 | 0 | 0 | 21 KB |
+
 The player divides the output of each block (routing, volume, level meters and the interleave) between the two cores (`iclforge::render::process_outputs()`). It does so only while the decoder does not use the second core. Before this change, `514-tones-512` took 40.5 to 41.2 ms, and had 298 to 345 underruns in 360 frames.
 
 ## QEMU
