@@ -2329,8 +2329,8 @@
       [
         "AC-4 encode",
         "Public API",
-        "File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X and 7.X.4 experimental), with all encoder options. It can have more than one substream and presentation. Objects come from a scene file, the channels of a WAV file, or an ADM or IAB master (experimental). Record and live: mono, stereo, 5.0 or 5.1.",
-        "File, raw or MP4: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X, 7.X.4, 9.X.4 and 22.2 experimental). It can have more than one substream and presentation, and objects (A-JOC or direct-coded). The window shows the equivalent `forge` command. Record and live: mono, stereo, 5.0 or 5.1.",
+        "File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X and 7.X.4 experimental), with all encoder options. It can have more than one substream and presentation. Objects come from a scene file, the channels of a WAV file, or an ADM or IAB master (experimental). Record and live: mono, stereo, 5.0 or 5.1. Live: objects too.",
+        "File, raw or MP4: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X, 7.X.4, 9.X.4 and 22.2 experimental). It can have more than one substream and presentation, and objects (A-JOC or direct-coded). The window shows the equivalent `forge` command. Record and live: mono, stereo, 5.0 or 5.1. Live: objects too.",
         "No",
         "No"
       ],

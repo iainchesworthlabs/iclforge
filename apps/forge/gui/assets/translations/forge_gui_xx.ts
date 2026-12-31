@@ -3253,6 +3253,10 @@
             <translation>[Làyõût — swîtchîng ré-lõcks thé récéîvér ~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
+            <source>AC-4 objects, without a bed — fixed while object mode is on</source>
+            <translation>[ÀC-4 õbjécts, wîthõût à béd — fîxéd whîlé õbjéct mõdé îs õn ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Atmos objects over a 5.1 bed — fixed while object mode is on</source>
             <translation>[Àtmõs õbjécts õvér à 5.1 béd — fîxéd whîlé õbjéct mõdé îs õn ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>

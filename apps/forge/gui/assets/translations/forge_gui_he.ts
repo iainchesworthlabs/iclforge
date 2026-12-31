@@ -544,17 +544,17 @@
 <context>
     <name>EncoderController</name>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9307"/>
+        <location filename="../../src/encoder_controller.cpp" line="9410"/>
         <source>Saved to %1</source>
         <translation>נשמר אל %1</translation>
     </message>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9310"/>
+        <location filename="../../src/encoder_controller.cpp" line="9413"/>
         <source>Could not write %1: %2</source>
         <translation>לא ניתן לכתוב את %1: %2</translation>
     </message>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9329"/>
+        <location filename="../../src/encoder_controller.cpp" line="9432"/>
         <source>This build carries no embedded notices file (:/notices/NOTICES.txt was not compiled in); the NOTICES.txt beside the application and the repository&apos;s LICENSE say what it ships.</source>
         <translation>בנייה זו אינה נושאת קובץ הודעות מוטמע (:/notices/NOTICES.txt לא הודר לתוכה); קובץ NOTICES.txt שליד היישום וקובץ LICENSE שבמאגר אומרים מה היא כוללת.</translation>
     </message>
@@ -2189,7 +2189,7 @@
     </message>
     <message>
         <location filename="../qml/Main.qml" line="473"/>
-        <location filename="../qml/Main.qml" line="7735"/>
+        <location filename="../qml/Main.qml" line="7738"/>
         <source>Format</source>
         <translation>פורמט</translation>
     </message>
@@ -2210,7 +2210,7 @@
     </message>
     <message>
         <location filename="../qml/Main.qml" line="499"/>
-        <location filename="../qml/Main.qml" line="7815"/>
+        <location filename="../qml/Main.qml" line="7818"/>
         <source>on</source>
         <translation>פעיל</translation>
     </message>
@@ -2416,7 +2416,7 @@
     </message>
     <message>
         <location filename="../qml/Main.qml" line="1773"/>
-        <location filename="../qml/Main.qml" line="8007"/>
+        <location filename="../qml/Main.qml" line="8010"/>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
@@ -2831,7 +2831,7 @@
     <message>
         <location filename="../qml/Main.qml" line="2624"/>
         <location filename="../qml/Main.qml" line="6778"/>
-        <location filename="../qml/Main.qml" line="7810"/>
+        <location filename="../qml/Main.qml" line="7813"/>
         <source>Monitor</source>
         <translation>ניטור</translation>
     </message>
@@ -3243,7 +3243,7 @@
     </message>
     <message>
         <location filename="../qml/Main.qml" line="4304"/>
-        <location filename="../qml/Main.qml" line="8033"/>
+        <location filename="../qml/Main.qml" line="8036"/>
         <source>Play</source>
         <translation>נגנו</translation>
     </message>
@@ -3433,7 +3433,7 @@
     <message>
         <location filename="../qml/Main.qml" line="4782"/>
         <location filename="../qml/Main.qml" line="4783"/>
-        <location filename="../qml/Main.qml" line="7815"/>
+        <location filename="../qml/Main.qml" line="7818"/>
         <source>off</source>
         <translation>כבוי</translation>
     </message>
@@ -4038,12 +4038,12 @@
         <translation>אובייקט %1 · %2 · נגרר</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8301"/>
+        <location filename="../qml/Main.qml" line="8304"/>
         <source>An encode is in progress. The runs strip shows how far it is.</source>
         <translation>קידוד רץ כעת. רצועת ההרצות מציגה את ההתקדמות שלו.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8302"/>
+        <location filename="../qml/Main.qml" line="8305"/>
         <source>Encodes the loaded sources into the output folder set in Settings. The runs strip reports the result.</source>
         <translation>מקודד את המקורות שנטענו אל תיקיית הפלט שנקבעה בהגדרות. רצועת ההרצות מדווחת על התוצאה.</translation>
     </message>
@@ -4180,218 +4180,223 @@
         <translation>פריסה — החלפה נועלת מחדש את המקלט</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7590"/>
+        <location filename="../qml/Main.qml" line="7591"/>
+        <source>AC-4 objects, without a bed — fixed while object mode is on</source>
+        <translation>אובייקטים של AC-4, ללא מצע — קבוע כל עוד מצב האובייקטים פעיל</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="7592"/>
         <source>Atmos objects over a 5.1 bed — fixed while object mode is on</source>
         <translation>אובייקטים של Atmos מעל שכבת בסיס 5.1 — מקובע כל עוד מצב האובייקטים פעיל</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7591"/>
+        <location filename="../qml/Main.qml" line="7593"/>
         <source>Now encoding %1</source>
         <translation>מקודד כעת %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7679"/>
+        <location filename="../qml/Main.qml" line="7681"/>
         <source>Dotted layouts encode and meter fully — %1 bitstreams Dolby Digital only, so this receiver hears a 5.1 downmix of them.</source>
         <translation>פריסות מקווקוות מקודדות ונמדדות במלואן — %1 משדר כזרם סיביות רק Dolby Digital, ולכן המקלט הזה שומע דאונמיקס 5.1 שלהן.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7692"/>
+        <location filename="../qml/Main.qml" line="7695"/>
         <source>Receivers do not take AC-4 over this link yet, so %1 gets the same channels as Dolby Digital.</source>
         <translation>מקלטים עדיין לא מקבלים AC-4 בחיבור הזה, ולכן %1 מקבל את אותם ערוצים כ-Dolby Digital.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7706"/>
+        <location filename="../qml/Main.qml" line="7709"/>
         <source>%1 takes Dolby Digital Plus — every layout here bitstreams as encoded.</source>
         <translation>%1 מקבל Dolby Digital Plus — כל פריסה כאן משודרת כזרם סיביות כפי שקודדה.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7716"/>
+        <location filename="../qml/Main.qml" line="7719"/>
         <source>The app writes the take to disk, so you cannot change the layout during this run. A restart would erase the first part of the file.</source>
         <translation>הטייק נכתב לדיסק, ולכן הפריסה מקובעת להרצה הזאת — הפעלה מחדש הייתה דורסת את המחצית הראשונה של הקובץ.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7719"/>
+        <location filename="../qml/Main.qml" line="7722"/>
         <source>A layout change is a deliberate act, not a silent one: the stream stops, the receiver renegotiates, and about a second of audio is lost. The receiver&apos;s own display changes with it.</source>
         <translation>שינוי פריסה הוא מעשה מכוון, לא שקט: הזרם נעצר, המקלט מנהל משא ומתן מחדש, וכשנייה של אודיו אובדת. התצוגה של המקלט עצמו משתנה איתו.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7727"/>
+        <location filename="../qml/Main.qml" line="7730"/>
         <source>Receiver reports</source>
         <translation>המקלט מדווח</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7744"/>
         <location filename="../qml/Main.qml" line="7747"/>
+        <location filename="../qml/Main.qml" line="7750"/>
         <source>DOLBY DIGITAL</source>
         <translation>DOLBY DIGITAL</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7747"/>
+        <location filename="../qml/Main.qml" line="7750"/>
         <source>DOLBY DIGITAL PLUS</source>
         <translation>DOLBY DIGITAL PLUS</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7758"/>
+        <location filename="../qml/Main.qml" line="7761"/>
         <source>Input</source>
         <translation>כניסה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7779"/>
+        <location filename="../qml/Main.qml" line="7782"/>
         <source>Lock</source>
         <translation>נעילה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7784"/>
+        <location filename="../qml/Main.qml" line="7787"/>
         <source>no passthrough</source>
         <translation>אין מעבר ישיר</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7785"/>
+        <location filename="../qml/Main.qml" line="7788"/>
         <source>re-locking</source>
         <translation>ננעל מחדש</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7786"/>
+        <location filename="../qml/Main.qml" line="7789"/>
         <source>locked</source>
         <translation>נעול</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7795"/>
+        <location filename="../qml/Main.qml" line="7798"/>
         <source>Underruns</source>
         <translation>מקרי underrun</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7878"/>
+        <location filename="../qml/Main.qml" line="7881"/>
         <source>RUNS</source>
         <translation>הרצות</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7939"/>
+        <location filename="../qml/Main.qml" line="7942"/>
         <source>%1 · %2 · %3 · %4%</source>
         <translation>%1 · %2 · %3 · %4%</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7944"/>
+        <location filename="../qml/Main.qml" line="7947"/>
         <source>%1 · %2 · %3%4</source>
         <translation>%1 · %2 · %3%4</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7949"/>
+        <location filename="../qml/Main.qml" line="7952"/>
         <source>%1 · %2 · %3 · %4%5</source>
         <translation>%1 · %2 · %3 · %4%5</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="7957"/>
+        <location filename="../qml/Main.qml" line="7960"/>
         <source>Opens this run&apos;s details, including the command line it was started with.</source>
         <translation>פותח את פרטי ההרצה הזאת, כולל שורת הפקודה שאיתה היא הופעלה.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8002"/>
+        <location filename="../qml/Main.qml" line="8005"/>
         <source>Progress</source>
         <translation>התקדמות</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8003"/>
+        <location filename="../qml/Main.qml" line="8006"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8013"/>
+        <location filename="../qml/Main.qml" line="8016"/>
         <source>Cancel run %1</source>
         <translation>ביטול הרצה %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8035"/>
+        <location filename="../qml/Main.qml" line="8038"/>
         <source>Play run %1 to the receiver</source>
         <translation>ניגון הרצה %1 במקלט</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8046"/>
+        <location filename="../qml/Main.qml" line="8049"/>
         <source>Show in folder</source>
         <translation>הציגו בתיקייה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8048"/>
+        <location filename="../qml/Main.qml" line="8051"/>
         <source>Show run %1 in its folder</source>
         <translation>הצגת הרצה %1 בתיקייה שלה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8063"/>
+        <location filename="../qml/Main.qml" line="8066"/>
         <source>Details</source>
         <translation>פרטים</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8065"/>
+        <location filename="../qml/Main.qml" line="8068"/>
         <source>Why run %1 did not finish</source>
         <translation>למה הרצה %1 לא הסתיימה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8085"/>
+        <location filename="../qml/Main.qml" line="8088"/>
         <source>More…</source>
         <translation>עוד…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8087"/>
+        <location filename="../qml/Main.qml" line="8090"/>
         <source>More for run %1</source>
         <translation>עוד עבור הרצה %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8096"/>
+        <location filename="../qml/Main.qml" line="8099"/>
         <source>QC this run</source>
         <translation>בצעו QC להרצה הזאת</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8101"/>
+        <location filename="../qml/Main.qml" line="8104"/>
         <source>Inspect objects</source>
         <translation>בדיקת אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8161"/>
+        <location filename="../qml/Main.qml" line="8164"/>
         <source>forge command line</source>
         <translation>שורת הפקודה של forge</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8162"/>
+        <location filename="../qml/Main.qml" line="8165"/>
         <source>Opens the command line that reproduces this encode, with a Copy button.</source>
         <translation>פותח את שורת הפקודה שמשחזרת את הקידוד הזה, עם כפתור &apos;העתיקו&apos;.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8192"/>
+        <location filename="../qml/Main.qml" line="8195"/>
         <source>forge</source>
         <translation>forge</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8199"/>
+        <location filename="../qml/Main.qml" line="8202"/>
         <source>command line ↗</source>
         <translation>שורת הפקודה ↗</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8239"/>
+        <location filename="../qml/Main.qml" line="8242"/>
         <source>THE COMMAND LINE — REPRODUCES THIS ENCODE</source>
         <translation>שורת הפקודה — משחזרת את הקידוד הזה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8259"/>
+        <location filename="../qml/Main.qml" line="8262"/>
         <source>Encode runs the encoder in-process — this is the exact forge equivalent, quoting and all.</source>
         <translation>&apos;קידוד&apos; מריץ את המקודד בתוך התהליך — זו המקבילה המדויקת ב-forge, כולל המרכאות.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8266"/>
+        <location filename="../qml/Main.qml" line="8269"/>
         <source>Copy</source>
         <translation>העתיקו</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8288"/>
+        <location filename="../qml/Main.qml" line="8291"/>
         <source>Encoding…</source>
         <translation>מקודד…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8293"/>
+        <location filename="../qml/Main.qml" line="8296"/>
         <source>Encode to folder</source>
         <translation>קודדו לתיקייה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="8294"/>
+        <location filename="../qml/Main.qml" line="8297"/>
         <source>Encode to .%1</source>
         <translation>קודדו ל-.%1</translation>
     </message>

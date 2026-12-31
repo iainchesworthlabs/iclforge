@@ -58,6 +58,8 @@
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/decoder/decoder.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
+#include "ac4_object_render.hpp"
+#include "ac4_objects_core.hpp"
 #include "recording_sink.hpp"
 #include "sink_wait.hpp"
 #include "stream_playback.hpp"
@@ -72,6 +74,10 @@ using iclforge::apps::ac4_wav_rank;
 namespace plan = iclforge::ac3::plan;
 
 namespace {
+
+// The rate of the E-AC-3 objects that a receiver gets of an AC-4 object session: the highest that
+// E-AC-3 has at the frame size every receiver takes over IEC 61937.
+constexpr std::uint32_t kObjectReceiverKbps = 640;
 
 // The render endpoint 'monitor' plays on: an index from 'outputs', or the
 // default endpoint for a negative one.
@@ -1280,15 +1286,25 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
             static_cast<double>(device.sample_rate) / static_cast<double>(device2->sample_rate);
     }
 
-    // Object mode's stream shape is fixed by TS 103 420 - a 5.1 E-AC-3 bed
-    // plus the object layer - so layout=/codec= only describe a channel-mode
-    // session. Asking for both is a contradiction worth refusing rather than
-    // silently ignoring one of them.
-    if (atmos && (!meta.take_layout.empty() || meta.take_codec)) {
+    // An object session is E-AC-3 (TS 103 420's 5.1 bed plus its object layer), or AC-4 objects
+    // with codec=ac4. Neither has a layout to choose, and AC-3 carries no objects. Asking for one
+    // of those is a contradiction worth refusing rather than silently ignoring.
+    if (atmos && (!meta.take_layout.empty() || meta.take_codec == plan::Codec::kAc3)) {
         fmt::println(stderr,
-                     "error: layout=/codec= describe a channel session; mode=atmos always "
-                     "encodes the TS 103 420 5.1 E-AC-3 bed plus its object layer");
+                     "error: mode=atmos encodes objects, as E-AC-3 with a 5.1 bed or with "
+                     "codec=ac4: it takes no layout= and no codec=ac3, which describe a channel "
+                     "session");
         return kExitUsage;
+    }
+    const bool ac4_objects = atmos && meta.take_codec == plan::Codec::kAc4;
+    if (meta.ac4_atmos_coding && !ac4_objects) {
+        fmt::println(stderr, "error: coding= is for the objects of mode=atmos with codec=ac4");
+        return kExitUsage;
+    }
+    if (ac4_objects && !iclforge::apps::ac4_objects_take_rate(device.sample_rate)) {
+        fmt::println(stderr, "error: \"{}\" runs at {} Hz; AC-4 objects need 44.1 or 48 kHz",
+                     device.name, device.sample_rate);
+        return kExitUnavailable;
     }
     std::optional<TakePlan> take;
     // A channel session's encoder, AC-3, E-AC-3 or AC-4 (codec=ac4), built
@@ -1306,7 +1322,8 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     }
     const bool eac3 = atmos || take->eac3;
     // AC-4 (ETSI TS 103 190): its monitor decodes AC-4, and a receiver, none
-    // of which takes AC-4 over IEC 61937 yet, gets the AC-3 leg below.
+    // of which takes AC-4 over IEC 61937 yet, gets the AC-3 leg below. An
+    // AC-4 object session's receiver gets the E-AC-3 objects instead, or their bed.
     const bool ac4 = !atmos && take->plan.codec == plan::Codec::kAc4;
 
     iclforge::audio::Capture capture;
@@ -1371,6 +1388,40 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
         return kExitUsage;
     }
     const std::size_t nobjects = slots.size();
+
+    // Where the objects of the built-in orbit are at `time_s`: each at its own rate, spread around
+    // the ring and from the floor to the ceiling, since JOC cannot separate objects in one place.
+    const auto orbit_at = [nobjects](double time_s,
+                                     std::span<iclforge::objects::oba::ObjectPlacement> out) {
+        for (std::size_t i = 0; i < nobjects; ++i) {
+            const double rate = 1.0 / (6.0 * (1.0 + 0.31 * static_cast<double>(i)));
+            const double phase =
+                2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(nobjects);
+            const double angle = 2.0 * std::numbers::pi * rate * time_s + phase;
+            const double height = nobjects == 1 ? 0.5
+                                                : -1.0 + 2.0 * static_cast<double>(i) /
+                                                             static_cast<double>(nobjects - 1);
+            out[i] = {.position = {.x = 0.5 + 0.5 * std::sin(angle),
+                                   .y = 0.5 - 0.5 * std::cos(angle),
+                                   .z = height},
+                      .gain = 0.7 / std::sqrt(static_cast<double>(nobjects)),
+                      .lfe_send = i == 0 ? 0.2 : 0.0};
+        }
+    };
+    if (ac4_objects) {
+        std::vector<iclforge::objects::oba::ObjectPlacement> initial(nobjects);
+        orbit_at(0.0, initial);
+        if (const std::string why = take_encoder.open_objects(
+                {.sample_rate_hz = rate_hz,
+                 .bitrate_kbps = static_cast<int>(bitrate),
+                 .dialnorm_db = static_cast<double>(meta.p.dialnorm),
+                 .coding = meta.ac4_atmos_coding.value_or(iclforge::ac4::ObjectCoding::kAjoc)},
+                {}, initial);
+            !why.empty()) {
+            fmt::println(stderr, "error: {} objects at {} kbps: {}", nobjects, bitrate, why);
+            return kExitUsage;
+        }
+    }
 
     // positions=: a real live object-position source (live OSC object positions) instead
     // of the built-in synthetic orbit below. Built here, right after
@@ -1589,9 +1640,15 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     std::unique_ptr<iclforge::ac3::oba::AtmosEncoder> atmos_encoder;
     if (atmos) {
         atmos_encoder = std::make_unique<iclforge::ac3::oba::AtmosEncoder>(
-            iclforge::ac3::oba::AtmosConfig{.sample_rate = sr, .bitrate_kbps = bitrate,
-                                  .dialnorm = meta.p.dialnorm, .num_bands_idx = 4,
-                                  .fast_mdct = meta.fast_mdct, .joc_domain = meta.joc_domain},
+            // Of an AC-4 object session this stream goes to the receiver alone, at a rate of its
+            // own: `bitrate` is the file's.
+            iclforge::ac3::oba::AtmosConfig{
+                .sample_rate = sr,
+                .bitrate_kbps = ac4_objects ? kObjectReceiverKbps : bitrate,
+                .dialnorm = meta.p.dialnorm,
+                .num_bands_idx = 4,
+                .fast_mdct = meta.fast_mdct,
+                .joc_domain = meta.joc_domain},
             static_cast<int>(nobjects));
     }
     // The receiver leg's own encoder, fed the bed the main plan already
@@ -1620,8 +1677,14 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     auto eac3_monitor_decoder = std::make_unique<iclforge::ac3::Eac3Decoder>();
     // AC-4's, as decode reads a stream without asking anything of it.
     std::optional<iclforge::ac4::Decoder> ac4_monitor_decoder;
-    if (ac4) {
+    if (ac4 || ac4_objects) {
         ac4_monitor_decoder.emplace();
+    }
+    // The objects of an AC-4 session on the 5.1 that the monitor is open at.
+    std::optional<iclforge::apps::Ac4ObjectRenderer> ac4_monitor_objects;
+    std::vector<std::vector<float>> ac4_rendered;
+    if (ac4_objects) {
+        ac4_monitor_objects.emplace(iclforge::ac4::DownmixTarget::k5X, rate_hz);
     }
     iclforge::containers::iec61937::Eac3BurstPacker eac3_packer;
 
@@ -1637,11 +1700,16 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
 
     RecordingSink sink;
     {
-        const auto config = atmos ? RecordingSink::Config{.container = meta.container,
-                                                          .eac3 = true,
-                                                          .sample_rate = rate_hz,
-                                                          .channels = 6}
-                                  : take_sink_config(meta, *take, rate_hz, &take_encoder);
+        auto config = atmos ? RecordingSink::Config{.container = meta.container,
+                                                    .eac3 = true,
+                                                    .sample_rate = rate_hz,
+                                                    .channels = 6}
+                            : take_sink_config(meta, *take, rate_hz, &take_encoder);
+        if (ac4_objects) {
+            config.channels = 2;  // TS 103 190-2 E.4.5
+            config.fmp4_window_segments = meta.fmp4_window_segments;
+            config.ac4 = iclforge::apps::ac4_carriage(take_encoder);
+        }
         if (const auto why = sink.open(std::string{out_path}, config); !why.empty()) {
             fmt::println(stderr, "error: {}: {}", out_path, why);
             return kExitOutput;
@@ -1834,6 +1902,8 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
         // or the AC-4 frames it completes, none while its encoder's delay
         // fills.
         std::vector<TakeEncoder::Unit> units;
+        // What a receiver gets where that is not `units`: the E-AC-3 objects of an AC-4 session.
+        std::vector<TakeEncoder::Unit> receiver_units;
         if (atmos) {
             // Objects orbit at their own rate and start spread around the
             // ring, matching run_atmos exactly - the position is recomputed
@@ -1863,22 +1933,7 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                 }
                 position_cursor->sample_into(t, placement);
             } else {
-                for (std::size_t i = 0; i < nobjects; ++i) {
-                    const double rate =
-                        1.0 / (6.0 * (1.0 + 0.31 * static_cast<double>(i)));
-                    const double phase =
-                        2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(nobjects);
-                    const double angle = 2.0 * std::numbers::pi * rate * t + phase;
-                    const double height =
-                        nobjects == 1 ? 0.5
-                                     : -1.0 + 2.0 * static_cast<double>(i) /
-                                                  static_cast<double>(nobjects - 1);
-                    placement[i] = {.position = {.x = 0.5 + 0.5 * std::sin(angle),
-                                                 .y = 0.5 - 0.5 * std::cos(angle),
-                                                 .z = height},
-                                    .gain = 0.7 / std::sqrt(static_cast<double>(nobjects)),
-                                    .lfe_send = i == 0 ? 0.2 : 0.0};
-                }
+                orbit_at(t, placement);
             }
             const auto unit = atmos_encoder->encode_frame(views, placement);
             if (!unit.has_value()) {
@@ -1891,7 +1946,25 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                 bed_views[ch] = std::span{atmos_encoder->bed()[ch]};
             }
             meter.process(bed_views);
-            units.push_back(TakeEncoder::Unit{.bytes = unit->bytes, .sync = true});
+            if (ac4_objects) {
+                receiver_units.push_back(TakeEncoder::Unit{.bytes = unit->bytes, .sync = true});
+                // A frame of AC-4 has one position for each object, at its end. The orbit is known
+                // there; a position that somebody sends is known only as it is now.
+                if (const auto due = take_encoder.object_update_due(
+                        static_cast<std::size_t>(iclforge::ac3::kSamplesPerFrame));
+                    due && !position_source) {
+                    orbit_at(static_cast<double>(*due) / static_cast<double>(rate_hz), placement);
+                }
+                auto encoded = take_encoder.encode_objects(views, placement);
+                if (!encoded.has_value()) {
+                    fmt::println(stderr, "error: {}", encoded.error());
+                    encode_failed = true;
+                    break;
+                }
+                units = std::move(*encoded);
+            } else {
+                units.push_back(TakeEncoder::Unit{.bytes = unit->bytes, .sync = true});
+            }
         } else {
             plan::render(*routing, views, coded_out, iclforge::ac3::kSamplesPerFrame);
             meter.process(coded_views);
@@ -1916,7 +1989,7 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
             }
             const std::span<const std::byte> unit_bytes = unit.bytes;
             std::optional<std::vector<float>> to_play;
-            if (ac4) {
+            if (ac4_monitor_decoder.has_value()) {
                 // The decoded channels in the WAV order MonitorSink takes,
                 // as decode writes them.
                 const iclforge::ac4::ScanResult scanned = iclforge::ac4::scan(unit_bytes);
@@ -1925,8 +1998,15 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                         ac4_monitor_decoder->decode(scanned.frames.front().raw_ac4_frame);
                     if (decoded.has_value() && decoded->has_value()) {
                         const iclforge::ac4::DecodedFrame& pcm = **decoded;
-                        to_play = interleave_reordered(
-                            pcm.channels, ac4_order(std::span{pcm.speakers}, ac4_wav_rank));
+                        if (ac4_monitor_objects.has_value()) {
+                            ac4_monitor_objects->render(pcm, ac4_rendered);
+                            to_play = interleave_reordered(
+                                ac4_rendered,
+                                ac4_order(ac4_monitor_objects->speakers(), ac4_wav_rank));
+                        } else {
+                            to_play = interleave_reordered(
+                                pcm.channels, ac4_order(std::span{pcm.speakers}, ac4_wav_rank));
+                        }
                     }
                 }
             } else if (eac3) {
@@ -1980,7 +2060,7 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                     }
                 }
             } else {
-                for (const TakeEncoder::Unit& unit : units) {
+                for (const TakeEncoder::Unit& unit : ac4_objects ? receiver_units : units) {
                     if (eac3) {
                         auto packed = eac3_packer.push(unit.bytes);
                         if (packed && *packed) {
@@ -2024,7 +2104,7 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
 
     // AC-4's encoder hands over the frames its delay still holds, to the
     // file; the session's legs have stopped with the capture.
-    if (ac4 && !device_lost && !encode_failed) {
+    if ((ac4 || ac4_objects) && !device_lost && !encode_failed) {
         auto rest = take_encoder.flush();
         if (!rest.has_value()) {
             fmt::println(stderr, "error: {}", rest.error());
@@ -2109,11 +2189,15 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
         report_lost_outputs();
         return kExitRuntime;
     }
-    status_println(status, "wrote {} {} ({} kbps, {}) to {}{}",
-                   ac4 ? static_cast<std::uint64_t>(sink.frames()) : frames_written,
-                   ac4 ? "AC-4 frames" : (eac3 ? "E-AC-3 access units" : "AC-3 frames"), bitrate,
-                   atmos ? std::string{"5.1 bed + objects"} : take->label, out_path,
-                   container_note(meta.container));
+    status_println(
+        status, "wrote {} {} ({} kbps, {}) to {}{}",
+        ac4 || ac4_objects ? static_cast<std::uint64_t>(sink.frames()) : frames_written,
+        ac4 || ac4_objects ? "AC-4 frames" : (eac3 ? "E-AC-3 access units" : "AC-3 frames"),
+        bitrate,
+        ac4_objects ? std::string{"objects"}
+        : atmos     ? std::string{"5.1 bed + objects"}
+                    : take->label,
+        out_path, container_note(meta.container));
     if (atmos) {
         std::size_t bound = 0;
         for (const auto& slot : slots) {

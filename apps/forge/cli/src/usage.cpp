@@ -329,9 +329,11 @@ constexpr std::array<OptionToken, 171> kOptionTokens{{
     {"layout=", "record/live: the encoded layout (default stereo)"},
     {"codec=",
      "record/live: ac3, eac3 or ac4. Without it, layout= selects the codec. transcode: the "
-     "output codec, if the file name does not give it. atmos-encode/atmos-adm/atmos-iab: ac4 "
-     "writes AC-4 objects (A-JOC or direct-coded), and not E-AC-3 with JOC."},
-    {"coding=", "atmos-encode/atmos-adm/atmos-iab with codec=ac4: ajoc (default) or direct"},
+     "output codec, if the file name does not give it. atmos-encode/atmos-adm/atmos-iab and "
+     "live mode=atmos: ac4 writes AC-4 objects (A-JOC or direct-coded), and not E-AC-3 with JOC."},
+    {"coding=",
+     "atmos-encode/atmos-adm/atmos-iab and live mode=atmos, with codec=ac4: ajoc (default) or "
+     "direct"},
     {"watchdog=",
      "record/live: the time without audio before the session stops, in seconds (0 sets it to "
      "off)"},
@@ -558,6 +560,9 @@ void print_take_topic() {
     fmt::println("  mkv     not possible, because Matroska has no codec ID for AC-4");
     fmt::println("The monitor of live decodes the AC-4. No receiver takes AC-4 over IEC 61937 at");
     fmt::println("this time, so the receiver gets the 5.1 AC-3 stream.");
+    fmt::println("With mode=atmos, live codec=ac4 writes AC-4 objects, without a bed. coding= is");
+    fmt::println("ajoc (the default) or direct. The monitor plays the objects in 5.1. A receiver");
+    fmt::println("gets the objects as E-AC-3, or their 5.1 bed as AC-3.");
     fmt::println("");
     fmt::println("record/live watchdog=<seconds>: the session stops with a failure if the device");
     fmt::println("gives no audio for this time. The default is 3, and 0 sets it to off. The audio");

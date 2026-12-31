@@ -707,7 +707,7 @@ ApplicationWindow {
             // EncoderController.outputIsFolder() distinction the save dialog
             // makes, carried into the copyable command.
             const liveFmp4 = EncoderController.containerIndex === 4;
-            const liveAc4 = window.ac4Selected && !EncoderController.ac4Objects;
+            const liveAc4 = window.ac4Selected;
             const liveSpdif = liveAc4 && EncoderController.containerIndex === 2;
             const liveTs = liveAc4 && EncoderController.containerIndex === 5;
             const liveOut = liveMkv ? "out.mkv"
@@ -7587,7 +7587,9 @@ ApplicationWindow {
                                         Text {
                                             Layout.fillWidth: true
                                             text: EncoderController.atmosEnabled
-                                                  ? qsTr("Atmos objects over a 5.1 bed — fixed while object mode is on")
+                                                  ? (EncoderController.ac4Objects
+                                                     ? qsTr("AC-4 objects, without a bed — fixed while object mode is on")
+                                                     : qsTr("Atmos objects over a 5.1 bed — fixed while object mode is on"))
                                                   : qsTr("Now encoding %1").arg(EncoderController.channelShapeName)
                                             color: Theme.text
                                             font.pixelSize: Theme.fontNormal
@@ -7687,6 +7689,7 @@ ApplicationWindow {
                                         Text {
                                             objectName: "liveLayoutLegendAc4"
                                             visible: window.ac4Selected
+                                                     && !EncoderController.atmosEnabled
                                                      && EncoderController.livePassthrough
                                             Layout.fillWidth: true
                                             text: qsTr("Receivers do not take AC-4 over this link yet, so %1 gets the same channels as Dolby Digital.")

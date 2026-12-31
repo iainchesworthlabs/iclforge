@@ -1,0 +1,1 @@
+**A live session writes AC-4 objects.** `forge live ... atmos codec=ac4` and an object session in the Forge window with the codec AC-4 write each object as an AC-4 object, A-JOC or direct-coded. The monitor plays the objects of the stream in 5.1. A receiver gets the same objects as E-AC-3, or their 5.1 bed as AC-3.

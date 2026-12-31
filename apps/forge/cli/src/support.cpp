@@ -3410,8 +3410,8 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             }
             continue;
         }
-        if (key == "coding" &&
-            (command == "atmos-adm" || command == "atmos-iab" || command == "atmos-encode")) {
+        if (key == "coding" && (command == "atmos-adm" || command == "atmos-iab" ||
+                                command == "atmos-encode" || command == "live")) {
             if (value == "ajoc") {
                 out.ac4_atmos_coding = iclforge::ac4::ObjectCoding::kAjoc;
             } else if (value == "direct") {
