@@ -55,7 +55,7 @@ Bytes renumbered(std::span<const std::byte> frame, unsigned strmtyp, unsigned su
     Bytes out(frame.begin(), frame.end());
     std::byte& numbers = out.at(2);  // at(): GCC 16 takes an empty frame for possible
     numbers = static_cast<std::byte>((strmtyp << 6U) | (substreamid << 3U) |
-                                    (std::to_integer<unsigned>(numbers) & 0x7U));
+                                     (std::to_integer<unsigned>(numbers) & 0x7U));
     return out;
 }
 
