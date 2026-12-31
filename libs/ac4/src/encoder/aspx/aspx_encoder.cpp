@@ -214,6 +214,7 @@ namespace {
                               .num_sbg_sig_lowres = setup.groups.num_sbg_sig_lowres,
                               .num_sbg_noise = setup.groups.num_sbg_noise,
                               .num_aspx_timeslots = timing.aspx_slots};
+    aspx::prepare_cubic_basis<double>(setup.groups.sbx, setup.cubic);
     return true;
 }
 
@@ -419,6 +420,7 @@ void AspxChannelEncoder::generate(std::span<const QmfSample> ext,
         .ts_end = slots,
         .preflat = setup_->config.preflat,
         .tna_mode = tna_mode,
+        .cubic = &setup_->cubic,
     };
     aspx::generate_high_band<double>(setup_->groups, setup_->patches, in, state, q_high);
 }

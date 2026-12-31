@@ -119,6 +119,10 @@ class AjocEncoder {
 
     AjocSetup setup_;
     FrameTiming timing_;
+    // Tables 29 to 32's values by quantised value, and each subband's band.
+    std::vector<double> dry_steps_;
+    std::vector<double> wet_steps_;
+    std::array<int, dsp::tiered::kQmfSubbands> band_of_{};
     std::vector<dsp::tiered::QmfAnalysis<double>> dmx_analyses_;
     std::vector<dsp::tiered::QmfAnalysis<double>> object_analyses_;
     std::deque<std::vector<Slot>> slots_;  // [slot][downmix signals, then objects]
@@ -134,6 +138,10 @@ class AjocEncoder {
     std::vector<std::vector<dsp::tiered::Complex<double>>> z_;
     Values proposed_;
     Reconstruction proposed_state_;
+    // propose()'s work: a state and an output for each candidate, and one more
+    // of each for the decorrelators' measurements.
+    std::vector<Reconstruction> states_;
+    std::vector<std::vector<std::vector<dsp::tiered::Complex<double>>>> outputs_;
     bool proposed_iframe_ = true;
 };
 

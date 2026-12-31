@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <memory>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
 
 #include "iclforge/base/bitwriter.hpp"
 
@@ -21,54 +24,73 @@ constexpr int kSubbands = dsp::tiered::kQmfSubbands;
     return static_cast<std::size_t>(index);
 }
 
-// Solves (a + eps I) h = b in place for the m-by-m symmetric matrix `a`
-// (row-major), by elimination with partial pivoting; `b` becomes h.
-void solve(std::vector<double>& a, std::vector<double>& b, int m) {
-    double trace = 0.0;
-    for (int i = 0; i < m; ++i) {
-        trace += a[at(i * m + i)];
-    }
-    const double eps = 1e-9 * trace / std::max(m, 1) + 1e-30;
-    for (int i = 0; i < m; ++i) {
-        a[at(i * m + i)] += eps;
-    }
-    for (int col = 0; col < m; ++col) {
-        int pivot = col;
-        for (int row = col + 1; row < m; ++row) {
-            if (std::abs(a[at(row * m + col)]) > std::abs(a[at(pivot * m + col)])) {
-                pivot = row;
+// (A + eps I) for an m-by-m symmetric matrix A, taken apart once by elimination
+// with partial pivoting and then solved against any number of right-hand sides:
+// a parameter band has one matrix and a right-hand side for each object.
+class Elimination {
+   public:
+    // `a` is A, row-major; what the elimination leaves of it stays in it.
+    Elimination(std::span<double> a, int m) : a_(a), m_(m), pivots_(at(m)) {
+        double trace = 0.0;
+        for (int i = 0; i < m; ++i) {
+            trace += a_[at(i * m + i)];
+        }
+        const double eps = 1e-9 * trace / std::max(m, 1) + 1e-30;
+        for (int i = 0; i < m; ++i) {
+            a_[at(i * m + i)] += eps;
+        }
+        for (int col = 0; col < m; ++col) {
+            int pivot = col;
+            for (int row = col + 1; row < m; ++row) {
+                if (std::abs(a_[at(row * m + col)]) > std::abs(a_[at(pivot * m + col)])) {
+                    pivot = row;
+                }
+            }
+            pivots_[at(col)] = pivot;
+            if (pivot != col) {
+                for (int k = col; k < m; ++k) {
+                    std::swap(a_[at(col * m + k)], a_[at(pivot * m + k)]);
+                }
+            }
+            const double d = a_[at(col * m + col)];
+            for (int row = col + 1; row < m; ++row) {
+                // The factor replaces the entry it takes to 0.
+                double& entry = a_[at(row * m + col)];
+                const double f = d != 0.0 ? entry / d : 0.0;
+                entry = f;
+                if (f == 0.0) {
+                    continue;
+                }
+                for (int k = col + 1; k < m; ++k) {
+                    a_[at(row * m + k)] -= f * a_[at(col * m + k)];
+                }
             }
         }
-        if (pivot != col) {
-            for (int k = 0; k < m; ++k) {
-                std::swap(a[at(col * m + k)], a[at(pivot * m + k)]);
+    }
+
+    // `b` becomes h, where (A + eps I) h = b.
+    void solve(std::span<double> b) const {
+        for (int col = 0; col < m_; ++col) {
+            std::swap(b[at(col)], b[at(pivots_[at(col)])]);
+            for (int row = col + 1; row < m_; ++row) {
+                b[at(row)] -= a_[at(row * m_ + col)] * b[at(col)];
             }
-            std::swap(b[at(col)], b[at(pivot)]);
         }
-        const double d = a[at(col * m + col)];
-        if (d == 0.0) {
-            continue;
-        }
-        for (int row = col + 1; row < m; ++row) {
-            const double f = a[at(row * m + col)] / d;
-            if (f == 0.0) {
-                continue;
+        for (int row = m_ - 1; row >= 0; --row) {
+            double s = b[at(row)];
+            for (int k = row + 1; k < m_; ++k) {
+                s -= a_[at(row * m_ + k)] * b[at(k)];
             }
-            for (int k = col; k < m; ++k) {
-                a[at(row * m + k)] -= f * a[at(col * m + k)];
-            }
-            b[at(row)] -= f * b[at(col)];
+            const double d = a_[at(row * m_ + row)];
+            b[at(row)] = d != 0.0 ? s / d : 0.0;
         }
     }
-    for (int row = m - 1; row >= 0; --row) {
-        double s = b[at(row)];
-        for (int k = row + 1; k < m; ++k) {
-            s -= a[at(row * m + k)] * b[at(k)];
-        }
-        const double d = a[at(row * m + row)];
-        b[at(row)] = d != 0.0 ? s / d : 0.0;
-    }
-}
+
+   private:
+    std::span<double> a_;
+    int m_;
+    std::vector<int> pivots_;
+};
 
 }  // namespace
 
@@ -78,7 +100,17 @@ AjocEncoder::AjocEncoder(const AjocSetup& setup, const FrameTiming& timing)
       dmx_analyses_(at(setup.num_dmx)),
       object_analyses_(at(setup.num_umx)),
       x_(at(setup.num_dmx)),
-      z_(at(setup.num_umx)) {}
+      z_(at(setup.num_umx)) {
+    for (const bool wet : {false, true}) {
+        std::vector<double>& steps = wet ? wet_steps_ : dry_steps_;
+        for (int q = 0; q < ajoc::nquant(wet, setup_.quant_select); ++q) {
+            steps.push_back(ajoc::dequantise(wet, setup_.quant_select, q));
+        }
+    }
+    for (int sb = 0; sb < kSubbands; ++sb) {
+        band_of_[at(sb)] = ajoc::sb_to_pb(bands(), sb);
+    }
+}
 
 void AjocEncoder::push_slot(
     std::span<const std::array<double, dsp::tiered::kQmfSubbands>> dmx,
@@ -110,7 +142,7 @@ int AjocEncoder::centre(bool wet) const noexcept {
 }
 
 double AjocEncoder::step_value(bool wet, int q) const noexcept {
-    return ajoc::dequantise(wet, setup_.quant_select, q);
+    return (wet ? wet_steps_ : dry_steps_)[at(q)];
 }
 
 int AjocEncoder::quantise(bool wet, double v) const noexcept {
@@ -296,19 +328,39 @@ AjocEncoder::Values AjocEncoder::fit(long long from, int ramp, const Weight& wei
     const auto slot = [&](long long s) -> const std::vector<Slot>& {
         return slots_[static_cast<std::size_t>(s - first_slot_)];
     };
-    std::vector<std::vector<double>> r_xx(at(b), std::vector<double>(at(m * m), 0.0));
-    std::vector<std::vector<std::vector<double>>> r_xz(
-        at(n), std::vector<std::vector<double>>(at(b), std::vector<double>(at(m), 0.0)));
+    // The downmix's correlations per band, [pb][i][j], and its correlations with
+    // the objects, [pb][i][o]: an inner loop runs over the objects.
+    std::vector<double> r_xx(at(b * m * m), 0.0);
+    std::vector<double> r_xz(at(b * m * n), 0.0);
+    // What the held matrix gives an object of a downmix signal, [pb][j][o], and
+    // the ramp's share of it at the slot in hand.
+    std::vector<double> held_dry(at(b * m * n));
+    for (int o = 0; o < n; ++o) {
+        for (int j = 0; j < m; ++j) {
+            for (int pb = 0; pb < b; ++pb) {
+                held_dry[at((pb * m + j) * n + o)] =
+                    step_value(false, held.dry[at(o)][at(j)][at(pb)]);
+            }
+        }
+    }
+    std::vector<double> share(held_dry.size());
     std::vector<Complex> x(at(m));
+    std::vector<double> y_re(at(n));
+    std::vector<double> y_im(at(n));
     for (int t = 0; t < kFrameSlots; ++t) {
         const double a = weight(t);
         if (a == 0.0) {
             continue;
         }
         const std::vector<Slot>& s = slot(from + t);
+        if (a < 1.0) {
+            for (std::size_t k = 0; k < share.size(); ++k) {
+                share[k] = (1.0 - a) * held_dry[k];
+            }
+        }
         for (int sb = 0; sb < kSubbands; ++sb) {
-            const int pb = ajoc::sb_to_pb(b, sb);
-            std::vector<double>& rxx = r_xx[at(pb)];
+            const int pb = band_of_[at(sb)];
+            double* const rxx = &r_xx[at(pb * m * m)];
             for (int i = 0; i < m; ++i) {
                 x[at(i)] = s[at(i)][at(sb)];
             }
@@ -322,29 +374,43 @@ AjocEncoder::Values AjocEncoder::fit(long long from, int ramp, const Weight& wei
                 }
             }
             for (int o = 0; o < n; ++o) {
+                y_re[at(o)] = s[at(m + o)][at(sb)].re;
+                y_im[at(o)] = s[at(m + o)][at(sb)].im;
+            }
+            if (a < 1.0) {
                 // What the held matrix leaves the ramp's share to fit.
-                Complex y = s[at(m + o)][at(sb)];
-                if (a < 1.0) {
-                    for (int j = 0; j < m; ++j) {
-                        y -= (1.0 - a) * step_value(false, held.dry[at(o)][at(j)][at(pb)]) * x[at(j)];
+                for (int j = 0; j < m; ++j) {
+                    const double* const c = &share[at((pb * m + j) * n)];
+                    const Complex in = x[at(j)];
+                    for (int o = 0; o < n; ++o) {
+                        y_re[at(o)] -= c[o] * in.re;
+                        y_im[at(o)] -= c[o] * in.im;
                     }
                 }
-                std::vector<double>& rxz = r_xz[at(o)][at(pb)];
-                for (int i = 0; i < m; ++i) {
-                    rxz[at(i)] += a * (conj(x[at(i)]) * y).real();
+            }
+            for (int i = 0; i < m; ++i) {
+                double* const rxz = &r_xz[at((pb * m + i) * n)];
+                const Complex in = x[at(i)];
+                for (int o = 0; o < n; ++o) {
+                    rxz[o] += a * (in.re * y_re[at(o)] + in.im * y_im[at(o)]);
                 }
             }
         }
     }
-    for (int o = 0; o < n; ++o) {
-        for (int pb = 0; pb < b; ++pb) {
-            std::vector<double> a = r_xx[at(pb)];
-            std::vector<double> h = r_xz[at(o)][at(pb)];
-            solve(a, h, m);
+    std::vector<double> h(at(m));
+    for (int pb = 0; pb < b; ++pb) {
+        const Elimination matrix{std::span<double>(r_xx).subspan(at(pb * m * m), at(m * m)), m};
+        for (int o = 0; o < n; ++o) {
+            for (int i = 0; i < m; ++i) {
+                h[at(i)] = r_xz[at((pb * m + i) * n + o)];
+            }
+            matrix.solve(h);
             for (int ch = 0; ch < m; ++ch) {
                 out.dry[at(o)][at(ch)][at(pb)] = quantise(false, h[at(ch)]);
             }
         }
+    }
+    for (int o = 0; o < n; ++o) {
         for (auto& set : out.wet[at(o)]) {
             set.fill(centre(true));
         }
@@ -397,7 +463,11 @@ AjocFields AjocEncoder::propose(long long frame, bool iframe, std::size_t max_bi
     // A fit whose values take more than the frame allows keeps its larger
     // coefficients alone: those under each threshold in turn go to 0 until it
     // fits.
-    const auto within = [&](Values v) -> std::optional<Values> {
+    struct Candidate {
+        Values values;
+        std::size_t bits = 0;
+    };
+    const auto within = [&](const Values& v) -> std::optional<Candidate> {
         for (const double threshold : {0.0, 0.06, 0.12, 0.25, 0.5, 1.0, 2.0}) {
             Values trial = v;
             for (auto& object : trial.dry) {
@@ -409,20 +479,22 @@ AjocFields AjocEncoder::propose(long long frame, bool iframe, std::size_t max_bi
                     }
                 }
             }
-            if (bits_of(trial) <= max_bits) {
-                return trial;
+            if (const std::size_t bits = bits_of(trial); bits <= max_bits) {
+                return Candidate{std::move(trial), bits};
             }
         }
         return std::nullopt;
     };
-    std::vector<Values> candidates;
+    std::vector<Candidate> candidates;
     Values held = held_values();
     held.ramp = kFrameSlots;
-    candidates.push_back(held);
-    for (Values v : {fit(first, kFrameSlots, [](int t) { return static_cast<double>(t) / kFrameSlots; }),
-                     fit(first, 1, [](int t) { return t >= 1 ? 1.0 : 0.0; }),
-                     fit(first + kLookahead, kFrameSlots, [](int) { return 1.0; })}) {
-        if (std::optional<Values> fitted = within(std::move(v))) {
+    const std::size_t held_bits = bits_of(held);
+    candidates.push_back({std::move(held), held_bits});
+    for (const Values& v :
+         {fit(first, kFrameSlots, [](int t) { return static_cast<double>(t) / kFrameSlots; }),
+          fit(first, 1, [](int t) { return t >= 1 ? 1.0 : 0.0; }),
+          fit(first + kLookahead, kFrameSlots, [](int) { return 1.0; })}) {
+        if (std::optional<Candidate> fitted = within(v)) {
             candidates.push_back(std::move(*fitted));
         }
     }
@@ -431,24 +503,25 @@ AjocFields AjocEncoder::propose(long long frame, bool iframe, std::size_t max_bi
     std::size_t cheapest_bits = std::numeric_limits<std::size_t>::max();
     std::optional<std::size_t> best;
     std::size_t cheapest = 0;
-    std::vector<Reconstruction> states(candidates.size(), state_);
-    std::vector<std::vector<Complex>> out;
-    std::vector<std::vector<std::vector<Complex>>> outputs(candidates.size());
+    // The work states and the outputs keep their storage from frame to frame.
+    states_.resize(candidates.size() + 1);
+    outputs_.resize(candidates.size() + 1);
     for (std::size_t c = 0; c < candidates.size(); ++c) {
-        const std::size_t bits = bits_of(candidates[c]);
+        const std::size_t bits = candidates[c].bits;
         if (bits < cheapest_bits) {
             cheapest_bits = bits;
             cheapest = c;
         }
-        const double error = run(candidates[c], states[c], outputs[c]);
+        states_[c] = state_;
+        const double error = run(candidates[c].values, states_[c], outputs_[c]);
         if (bits <= max_bits && error < best_error) {
             best_error = error;
             best = c;
         }
     }
     const std::size_t chosen = best.value_or(cheapest);
-    proposed_ = candidates[chosen];
-    proposed_state_ = states[chosen];
+    proposed_ = std::move(candidates[chosen].values);
+    std::swap(proposed_state_, states_[chosen]);
 
     if (setup_.num_decorr > 0) {
         // Each object's energy the dry matrix leaves out, band by band, and
@@ -459,12 +532,11 @@ AjocFields AjocEncoder::propose(long long frame, bool iframe, std::size_t max_bi
             const std::size_t d = o % at(setup_.num_decorr);
             unit.wet[o][d].fill(quantise(true, 1.0));
         }
-        // A Reconstruction is about 150 kB: these two work copies live on the heap, as the
-        // candidates' do, and not in this function's frame.
-        const auto probe = std::make_unique<Reconstruction>(state_);
-        std::vector<std::vector<Complex>> with;
-        (void)run(unit, *probe, with);
-        const std::vector<std::vector<Complex>>& dry = outputs[chosen];
+        Reconstruction& work = states_.back();
+        std::vector<std::vector<Complex>>& with = outputs_.back();
+        work = state_;
+        (void)run(unit, work, with);
+        const std::vector<std::vector<Complex>>& dry = outputs_[chosen];
         Values wetted = proposed_;
         for (std::size_t o = 0; o < wetted.wet.size(); ++o) {
             std::vector<double> missing(at(b), 0.0);
@@ -472,7 +544,7 @@ AjocFields AjocEncoder::propose(long long frame, bool iframe, std::size_t max_bi
             for (int t = 0; t < kFrameSlots; ++t) {
                 for (int sb = 0; sb < kSubbands; ++sb) {
                     const std::size_t k = at(t * kSubbands + sb);
-                    const auto pb = at(ajoc::sb_to_pb(b, sb));
+                    const auto pb = at(band_of_[at(sb)]);
                     missing[pb] += norm(z_[o][k]) - norm(dry[o][k]);
                     decorrelated[pb] += norm(with[o][k] - dry[o][k]);
                 }
@@ -485,10 +557,10 @@ AjocFields AjocEncoder::propose(long long frame, bool iframe, std::size_t max_bi
             }
         }
         if (bits_of(wetted) <= max_bits) {
-            const auto after = std::make_unique<Reconstruction>(state_);
-            (void)run(wetted, *after, out);
-            proposed_ = wetted;
-            proposed_state_ = *after;
+            work = state_;
+            (void)run(wetted, work, with);
+            proposed_ = std::move(wetted);
+            std::swap(proposed_state_, work);
         }
     }
     return fields_of(proposed_, iframe);
@@ -524,7 +596,7 @@ void AjocEncoder::commit(bool least) {
         (void)run(v, state_, out);
         proposed_ = v;
     } else {
-        state_ = proposed_state_;
+        std::swap(state_, proposed_state_);
     }
     // An object not present leaves the centre behind it (5.7.3.3), which its
     // values are.
