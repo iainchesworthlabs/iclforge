@@ -37,6 +37,10 @@ std::string_view unknown_value(const iclforge_truehd_encoder_config_t& config) {
         return "the object layout is not one of ICLFORGE_TRUEHD_OBJECTS_INDEPENDENT and "
                "_BED_MATRICES";
     }
+    if (!iclforge_c::reserved_words_clear(config) ||
+        (config.atmos != nullptr && !iclforge_c::reserved_words_clear(*config.atmos))) {
+        return "a reserved word of the configuration is not 0";
+    }
     return {};
 }
 
@@ -156,7 +160,8 @@ void iclforge_truehd_encoder_config_init(iclforge_truehd_encoder_config_t* confi
         .atmos = nullptr,
         .max_fir_order = defaults.max_fir_order,
         .matrix_search = defaults.matrix_search ? 1 : 0,
-        .verify = defaults.verify ? 1 : 0};
+        .verify = defaults.verify ? 1 : 0,
+        .reserved = {}};
 }
 
 void iclforge_truehd_atmos_config_init(iclforge_truehd_atmos_config_t* config) {
@@ -169,7 +174,8 @@ void iclforge_truehd_atmos_config_init(iclforge_truehd_atmos_config_t* config) {
                                              .dialogue_norm = 0,
                                              .mix_level = 0,
                                              .emit_object_metadata = 1,
-                                             .max_shape_bits = 0};
+                                             .max_shape_bits = 0,
+                                             .reserved = {}};
 }
 
 uint32_t iclforge_truehd_default_channel_assignment(int channels) {

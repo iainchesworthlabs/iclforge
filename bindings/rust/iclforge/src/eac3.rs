@@ -8,7 +8,10 @@ use std::ptr;
 
 use crate::bytes::Bytes;
 use crate::error::Error;
-use crate::types::{Acmod, DecoderConfig, Latency, SampleRate};
+use crate::metadata::{BsiInfo, MixMetadata};
+use crate::types::{
+    Acmod, DecoderConfig, DrcProfile, EncoderSearch, HeavyConfig, Latency, SampleRate,
+};
 
 /// Mirrors `iclforge_stream_type_t` (Table E1.2, §E2.3.1.2). This crate's [`Eac3Encoder`] only
 /// ever emits `Independent` in practice (a standalone substream); `Dependent`/`Convertible`/
@@ -45,13 +48,117 @@ impl StreamType {
     }
 }
 
-/// Mirrors `iclforge_eac3_frame_config_t`'s core surface. Construct with
+/// The average rate that a variable bit rate holds to ([`VariableBitRate::average`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AverageBitRate {
+    /// 192 by default.
+    pub target_kbps: u32,
+    /// The frames that share one budget, 32 by default. 1 is a constant bit rate.
+    pub window_frames: u32,
+}
+
+impl Default for AverageBitRate {
+    fn default() -> Self {
+        let raw = Eac3FrameConfig::raw_default().vbr;
+        AverageBitRate {
+            target_kbps: raw.abr_target_kbps,
+            window_frames: raw.abr_window_frames,
+        }
+    }
+}
+
+/// A variable bit rate (`iclforge_eac3_vbr_config_t`), for [`Eac3FrameConfig::vbr`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VariableBitRate {
+    /// 0 to 1, 0.5 by default: a position in this encoder's own range of SNR offsets, not a
+    /// perceptual scale. The cost in bits rises steeply near the top: set `max_kbps` with a high
+    /// quality, or a frame that needs more bits than a syncframe holds fails with
+    /// [`Error::EncodeInvalidBitrate`].
+    pub quality: f64,
+    pub min_kbps: Option<u32>,
+    pub max_kbps: Option<u32>,
+    /// The rate that the automatic choice of the coding tools' ranges assumes. `None` takes the
+    /// average's target, then `max_kbps`, then the library's own default.
+    pub nominal_kbps: Option<u32>,
+    pub average: Option<AverageBitRate>,
+}
+
+impl VariableBitRate {
+    fn to_raw(self) -> sys::iclforge_eac3_vbr_config_t {
+        let average = self.average.unwrap_or_default();
+        sys::iclforge_eac3_vbr_config_t {
+            quality: self.quality,
+            has_min_kbps: self.min_kbps.is_some() as i32,
+            min_kbps: self.min_kbps.unwrap_or_default(),
+            has_max_kbps: self.max_kbps.is_some() as i32,
+            max_kbps: self.max_kbps.unwrap_or_default(),
+            has_nominal_kbps: self.nominal_kbps.is_some() as i32,
+            nominal_kbps: self.nominal_kbps.unwrap_or_default(),
+            has_abr: self.average.is_some() as i32,
+            abr_target_kbps: average.target_kbps,
+            abr_window_frames: average.window_frames,
+        }
+    }
+}
+
+impl Default for VariableBitRate {
+    fn default() -> Self {
+        VariableBitRate {
+            quality: Eac3FrameConfig::raw_default().vbr.quality,
+            min_kbps: None,
+            max_kbps: None,
+            nominal_kbps: None,
+            average: None,
+        }
+    }
+}
+
+/// `numblkscod` (Table E2.4): the audio blocks of 256 samples in a syncframe. A short frame lowers
+/// the delay and costs bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum FrameBlocks {
+    One,
+    Two,
+    Three,
+    /// 1536 samples; the only length at the three reduced sample rates.
+    #[default]
+    Six,
+}
+
+impl FrameBlocks {
+    fn to_raw(self) -> i32 {
+        match self {
+            FrameBlocks::One => 0,
+            FrameBlocks::Two => 1,
+            FrameBlocks::Three => 2,
+            FrameBlocks::Six => 3,
+        }
+    }
+
+    fn from_raw(raw: i32) -> Self {
+        match raw {
+            0 => FrameBlocks::One,
+            1 => FrameBlocks::Two,
+            2 => FrameBlocks::Three,
+            _ => FrameBlocks::Six,
+        }
+    }
+
+    /// The samples of each channel in a syncframe.
+    pub fn samples(self) -> usize {
+        let blocks = match self {
+            FrameBlocks::One => 1,
+            FrameBlocks::Two => 2,
+            FrameBlocks::Three => 3,
+            FrameBlocks::Six => 6,
+        };
+        blocks * crate::SAMPLES_PER_FRAME / 6
+    }
+}
+
+/// Mirrors `iclforge_eac3_frame_config_t`. Construct with
 /// [`Eac3FrameConfig::default`] (calls the raw `iclforge_eac3_frame_config_init()`) and override
 /// only what you need — see [`crate::ac3::EncoderConfig`]'s identical convention.
-///
-/// Not mirrored (see `iclforge.h`'s own "What is deliberately out of scope" list, and
-/// `docs/library/c-api.md`'s "E-AC-3 encoding" section): the `mixmdate`/`infomdat` metadata
-/// groups, `dialnorm2`/`drc`/`heavy`, `vbr`/`numblkscod`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Eac3FrameConfig {
     pub sample_rate: SampleRate,
@@ -88,6 +195,40 @@ pub struct Eac3FrameConfig {
     pub substreamid: i32,
     /// Dependent substreams only.
     pub chanmap: Option<u16>,
+    /// 0..37, the size code of the AC-3 frame it came from: with [`StreamType::Convertible`], and
+    /// only with it.
+    pub ac3_frmsizecod: Option<i32>,
+    /// Every substream of an access unit has the same length.
+    pub blocks: FrameBlocks,
+    /// `bitrate_kbps` is not read when set.
+    pub vbr: Option<VariableBitRate>,
+    /// 0..60; `None` is auto-from-bitrate.
+    pub chbwcod: Option<i32>,
+    /// 0..7; `None` is auto-from-bitrate.
+    pub fgaincod: Option<i32>,
+    pub dither: bool,
+    pub delta_allocation: bool,
+    pub search: EncoderSearch,
+    /// Dual mono only, which needs it.
+    pub dialnorm2: Option<i32>,
+    pub drc: Option<DrcProfile>,
+    /// Not read on a dependent: the access-unit encoder takes the independent substream's.
+    pub heavy: Option<HeavyConfig>,
+    /// Ch2's; dual mono only.
+    pub drc2: Option<DrcProfile>,
+    /// Ch2's; dual mono only.
+    pub heavy2: Option<HeavyConfig>,
+    /// Table E1.2's `mixmdate` group; `None` sends none.
+    pub mixing: Option<MixMetadata>,
+    /// Table E1.2's `infomdate` group; `None` sends none.
+    pub info: Option<BsiInfo>,
+}
+
+/// The raw metadata that a raw configuration points at.
+#[derive(Default)]
+struct RawGroups {
+    mixing: Option<sys::iclforge_mix_metadata_t>,
+    info: Option<sys::iclforge_bsi_info_t>,
 }
 
 impl Eac3FrameConfig {
@@ -99,7 +240,16 @@ impl Eac3FrameConfig {
         raw
     }
 
-    pub(crate) fn to_raw(&self) -> sys::iclforge_eac3_frame_config_t {
+    fn raw_groups(&self) -> RawGroups {
+        RawGroups {
+            mixing: self.mixing.as_ref().map(MixMetadata::to_raw),
+            info: self.info.as_ref().map(BsiInfo::to_raw),
+        }
+    }
+
+    /// The raw configuration, which points into `groups` ([`Eac3FrameConfig::raw_groups`]) and is
+    /// good only while that is.
+    fn to_raw(&self, groups: &RawGroups) -> sys::iclforge_eac3_frame_config_t {
         sys::iclforge_eac3_frame_config_t {
             sample_rate: self.sample_rate.to_raw(),
             bitrate_kbps: self.bitrate_kbps,
@@ -122,8 +272,29 @@ impl Eac3FrameConfig {
             substreamid: self.substreamid,
             has_chanmap: self.chanmap.is_some() as i32,
             chanmap: self.chanmap.unwrap_or_default(),
-            // The later fields of the structure, at the values its own _init() gives.
-            ..Self::raw_default()
+            has_ac3_frmsizecod: self.ac3_frmsizecod.is_some() as i32,
+            ac3_frmsizecod: self.ac3_frmsizecod.unwrap_or_default(),
+            numblkscod: self.blocks.to_raw(),
+            has_vbr: self.vbr.is_some() as i32,
+            vbr: self.vbr.unwrap_or_default().to_raw(),
+            chbwcod: self.chbwcod.unwrap_or(-1),
+            fgaincod: self.fgaincod.unwrap_or(-1),
+            dither: self.dither as i32,
+            delta_allocation: self.delta_allocation as i32,
+            search: self.search.to_raw(),
+            has_dialnorm2: self.dialnorm2.is_some() as i32,
+            dialnorm2: self.dialnorm2.unwrap_or_default(),
+            has_drc: self.drc.is_some() as i32,
+            drc_profile: self.drc.unwrap_or(DrcProfile::FilmStandard).to_raw(),
+            has_heavy: self.heavy.is_some() as i32,
+            heavy: self.heavy.unwrap_or_default().to_raw(),
+            has_drc2: self.drc2.is_some() as i32,
+            drc2_profile: self.drc2.unwrap_or(DrcProfile::FilmStandard).to_raw(),
+            has_heavy2: self.heavy2.is_some() as i32,
+            heavy2: self.heavy2.unwrap_or_default().to_raw(),
+            mixing: groups.mixing.as_ref().map_or(ptr::null(), ptr::from_ref),
+            info: groups.info.as_ref().map_or(ptr::null(), ptr::from_ref),
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
         }
     }
 
@@ -151,6 +322,22 @@ impl Eac3FrameConfig {
                 .expect("unrecognized strmtyp in eac3 default"),
             substreamid: raw.substreamid,
             chanmap: (raw.has_chanmap != 0).then_some(raw.chanmap),
+            ac3_frmsizecod: None,
+            blocks: FrameBlocks::from_raw(raw.numblkscod),
+            vbr: None,
+            chbwcod: (raw.chbwcod >= 0).then_some(raw.chbwcod),
+            fgaincod: (raw.fgaincod >= 0).then_some(raw.fgaincod),
+            dither: raw.dither != 0,
+            delta_allocation: raw.delta_allocation != 0,
+            search: EncoderSearch::from_raw(raw.search)
+                .expect("unrecognized search in eac3 default"),
+            dialnorm2: None,
+            drc: None,
+            heavy: None,
+            drc2: None,
+            heavy2: None,
+            mixing: None,
+            info: None,
         }
     }
 }
@@ -199,7 +386,8 @@ unsafe impl Send for Eac3Encoder {}
 
 impl Eac3Encoder {
     pub fn new(config: &Eac3FrameConfig) -> Result<Self, Error> {
-        let raw_config = config.to_raw();
+        let groups = config.raw_groups();
+        let raw_config = config.to_raw(&groups);
         let mut out: *mut sys::iclforge_eac3_encoder_t = ptr::null_mut();
         let status = unsafe { sys::iclforge_eac3_encoder_create(&raw_config, &mut out) };
         Error::check(status)?;
@@ -219,8 +407,7 @@ impl Eac3Encoder {
         self.channel_count
     }
 
-    /// `ICLFORGE_SAMPLES_PER_FRAME` for every configuration of this crate — see `iclforge_eac3_encoder_samples_per_frame()`'s own
-    /// comment on why this is its own accessor rather than an assumed constant.
+    /// The samples of each channel in a frame: 1536, or less with [`Eac3FrameConfig::blocks`].
     pub fn samples_per_frame(&self) -> usize {
         self.samples_per_frame
     }
@@ -437,6 +624,25 @@ impl DecodedSubstream {
     }
 }
 
+impl DecodedSubstream {
+    /// The substream's mixing metadata, when the stream carries it.
+    pub fn mixing(&self) -> Option<MixMetadata> {
+        let mut raw = MixMetadata::raw_default();
+        // SAFETY: `self.raw` is valid; `raw` is a valid out-parameter.
+        let present =
+            unsafe { sys::iclforge_decoded_substream_mixing(self.raw.as_ptr(), &mut raw) };
+        (present != 0).then(|| MixMetadata::from_raw(&raw))
+    }
+
+    /// The substream's informational metadata, when the stream carries it.
+    pub fn info(&self) -> Option<BsiInfo> {
+        let mut raw = BsiInfo::raw_default();
+        // SAFETY: `self.raw` is valid; `raw` is a valid out-parameter.
+        let present = unsafe { sys::iclforge_decoded_substream_info(self.raw.as_ptr(), &mut raw) };
+        (present != 0).then(|| BsiInfo::from_raw(&raw))
+    }
+}
+
 impl Drop for DecodedSubstream {
     fn drop(&mut self) {
         unsafe { sys::iclforge_decoded_substream_destroy(self.raw.as_ptr()) };
@@ -571,6 +777,7 @@ impl Drop for AccessUnit {
 pub struct AccessUnitEncoder {
     raw: ptr::NonNull<sys::iclforge_eac3_access_unit_encoder_t>,
     channel_count: usize,
+    samples_per_frame: usize,
 }
 
 unsafe impl Send for AccessUnitEncoder {}
@@ -580,9 +787,15 @@ impl AccessUnitEncoder {
         independent: &Eac3FrameConfig,
         dependents: &[Eac3FrameConfig],
     ) -> Result<Self, Error> {
-        let raw_independent = independent.to_raw();
-        let raw_dependents: Vec<sys::iclforge_eac3_frame_config_t> =
-            dependents.iter().map(|d| d.to_raw()).collect();
+        let groups = independent.raw_groups();
+        let raw_independent = independent.to_raw(&groups);
+        let dependent_groups: Vec<RawGroups> =
+            dependents.iter().map(Eac3FrameConfig::raw_groups).collect();
+        let raw_dependents: Vec<sys::iclforge_eac3_frame_config_t> = dependents
+            .iter()
+            .zip(&dependent_groups)
+            .map(|(dependent, groups)| dependent.to_raw(groups))
+            .collect();
         let mut out: *mut sys::iclforge_eac3_access_unit_encoder_t = ptr::null_mut();
         let status = unsafe {
             sys::iclforge_eac3_access_unit_encoder_create(
@@ -601,7 +814,19 @@ impl AccessUnitEncoder {
             .expect("iclforge_eac3_access_unit_encoder_create returned OK with a null encoder");
         let channel_count =
             unsafe { sys::iclforge_eac3_access_unit_encoder_channel_count(raw.as_ptr()) };
-        Ok(AccessUnitEncoder { raw, channel_count })
+        let samples_per_frame =
+            unsafe { sys::iclforge_eac3_access_unit_encoder_samples_per_frame(raw.as_ptr()) };
+        Ok(AccessUnitEncoder {
+            raw,
+            channel_count,
+            samples_per_frame,
+        })
+    }
+
+    /// The samples of each channel in an access unit: 1536, or less with
+    /// [`Eac3FrameConfig::blocks`].
+    pub fn samples_per_frame(&self) -> usize {
+        self.samples_per_frame
     }
 
     /// Summed across every substream — the span count [`AccessUnitEncoder::encode`] expects.
@@ -625,11 +850,11 @@ impl AccessUnitEncoder {
     /// `channels`: every channel of the access unit grouped by substream in transmission order —
     /// the independent's first (AC-3 order, LFE last), then each dependent's in its chanmap's
     /// own order — [`AccessUnitEncoder::channel_count`] spans of
-    /// [`crate::SAMPLES_PER_FRAME`] samples each. `aux` rides the independent substream's aux
+    /// [`AccessUnitEncoder::samples_per_frame`] samples each. `aux` rides the independent substream's aux
     /// data, same as [`Eac3Encoder::encode_frame`].
     pub fn encode(&mut self, channels: &[&[f32]], aux: Option<&[u8]>) -> Result<AccessUnit, Error> {
         if channels.len() != self.channel_count
-            || channels.iter().any(|c| c.len() != crate::SAMPLES_PER_FRAME)
+            || channels.iter().any(|c| c.len() != self.samples_per_frame)
         {
             return Err(Error::InvalidArgument);
         }
@@ -645,7 +870,7 @@ impl AccessUnitEncoder {
                     pointers.as_ptr()
                 },
                 pointers.len(),
-                crate::SAMPLES_PER_FRAME,
+                self.samples_per_frame,
                 aux_ptr,
                 aux_len,
                 &mut out,
@@ -741,6 +966,26 @@ impl DecodedAccessUnit {
                 sys::iclforge_decoded_access_unit_object_audio(self.raw.as_ptr(), object_index);
             std::slice::from_raw_parts(ptr, self.samples_per_channel())
         }
+    }
+}
+
+impl DecodedAccessUnit {
+    /// The independent substream's mixing metadata, when the stream carries it.
+    pub fn mixing(&self) -> Option<MixMetadata> {
+        let mut raw = MixMetadata::raw_default();
+        // SAFETY: `self.raw` is valid; `raw` is a valid out-parameter.
+        let present =
+            unsafe { sys::iclforge_decoded_access_unit_mixing(self.raw.as_ptr(), &mut raw) };
+        (present != 0).then(|| MixMetadata::from_raw(&raw))
+    }
+
+    /// The independent substream's informational metadata, when the stream carries it.
+    pub fn info(&self) -> Option<BsiInfo> {
+        let mut raw = BsiInfo::raw_default();
+        // SAFETY: `self.raw` is valid; `raw` is a valid out-parameter.
+        let present =
+            unsafe { sys::iclforge_decoded_access_unit_info(self.raw.as_ptr(), &mut raw) };
+        (present != 0).then(|| BsiInfo::from_raw(&raw))
     }
 }
 

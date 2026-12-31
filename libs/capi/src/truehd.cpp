@@ -42,7 +42,8 @@ void iclforge_truehd_decoder_config_init(iclforge_truehd_decoder_config_t* confi
     const iclforge::truehd::DecoderConfig defaults{};
     *config = iclforge_truehd_decoder_config_t{
         .presentation = static_cast<iclforge_truehd_presentation_t>(defaults.presentation),
-        .lenient = defaults.strictness == iclforge::truehd::Strictness::kLenient ? 1 : 0};
+        .lenient = defaults.strictness == iclforge::truehd::Strictness::kLenient ? 1 : 0,
+        .reserved = {}};
 }
 
 iclforge_status_t iclforge_truehd_probe(const uint8_t* data, size_t size,
@@ -72,6 +73,35 @@ iclforge_status_t iclforge_truehd_probe(const uint8_t* data, size_t size,
         if (found.major_sync.kind == iclforge::truehd::StreamKind::kTrueHd) {
             info->channel_meaning = from_cpp(found.major_sync.channel_meaning);
         }
+        return ICLFORGE_OK;
+    });
+}
+
+// The 'dmlp' box of an MP4's 'mlpa' sample entry, 10 bytes: format_info, the 15-bit peak_data_rate
+// with a reserved bit after it, and 32 reserved bits (libs/containers/ERRATA.md, C3). It is written
+// here and not with iclforge::containers::mp4, which a build of this library can leave out.
+iclforge_status_t iclforge_truehd_codec_config(const uint8_t* data, size_t size,
+                                               iclforge_bytes_t** out_payload) {
+    if (data == nullptr || out_payload == nullptr) {
+        return ICLFORGE_ERROR_INVALID_ARGUMENT;
+    }
+    return guard([&]() -> iclforge_status_t {
+        const auto info = iclforge::truehd::probe_stream(bytes_of(data, size));
+        if (!info) {
+            return from_cpp(info.error().kind);
+        }
+        if (info->major_sync.kind != iclforge::truehd::StreamKind::kTrueHd) {
+            return ICLFORGE_ERROR_TRUEHD_UNSUPPORTED;
+        }
+        const std::uint32_t format_info = info->major_sync.format_info;
+        const std::uint32_t rate = std::uint32_t{info->major_sync.peak_data_rate} << 1U;
+        auto payload = std::make_unique<iclforge_bytes>();
+        for (const std::uint32_t byte :
+             {format_info >> 24U, format_info >> 16U, format_info >> 8U, format_info, rate >> 8U,
+              rate, 0U, 0U, 0U, 0U}) {
+            payload->data.push_back(static_cast<std::byte>(byte & 0xFFU));
+        }
+        *out_payload = payload.release();
         return ICLFORGE_OK;
     });
 }
@@ -222,7 +252,8 @@ iclforge_status_t iclforge_truehd_decoder_create(const iclforge_truehd_decoder_c
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     const int presentation = iclforge_c::stored_value(config->presentation);
-    if (presentation < ICLFORGE_TRUEHD_PRESENTATION_BEST ||
+    if (!iclforge_c::reserved_words_clear(*config) ||
+        presentation < ICLFORGE_TRUEHD_PRESENTATION_BEST ||
         presentation > ICLFORGE_TRUEHD_PRESENTATION_ALL) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }

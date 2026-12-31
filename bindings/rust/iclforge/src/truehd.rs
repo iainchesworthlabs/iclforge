@@ -964,6 +964,7 @@ impl AtmosConfig {
             mix_level: self.mix_level,
             emit_object_metadata: self.emit_object_metadata as i32,
             max_shape_bits: self.max_shape_bits,
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
         }
     }
 }
@@ -1071,6 +1072,7 @@ impl EncoderConfig {
             max_fir_order: self.max_fir_order,
             matrix_search: self.matrix_search as i32,
             verify: self.verify as i32,
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
         })
     }
 }
