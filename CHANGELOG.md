@@ -84,6 +84,8 @@ Before you upgrade: compile again each program that uses the library, because th
 
 ### Fixed
 
+- **A Linux package of a prerelease has the version of that prerelease.** The `.deb` and `.rpm` packages of a prerelease had the version of the final release, so `apt` and `dnf` could not replace one with the other. Release candidate 1 of 1.0.0 is `1.0.0~rc.1` in the two formats, which is older than `1.0.0`. The names of the files do not change.
+
 - **Forge writes the AC-4 settings that you changed into an opened project.** The window put the AC-4 options of the opened file back over the new ones when it saved the project, so a change to the frame rate, for example, was lost.
 
 - **Decoded sound in Hearth for Android stays in time.** The app read the play position of Android without the time that belongs to it. The position was thus tens of milliseconds old, and the app corrected the time of most bursts. The position now includes the time that passed. This is tested in an emulator only, and not on a TV box.

@@ -30,6 +30,18 @@ set(CPACK_PACKAGE_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
 set(CPACK_PACKAGE_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
 set(CPACK_PACKAGE_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "iclforge")
+
+# The version that dpkg and rpm compare. CPack's own default is M.M.P, which gives a prerelease the
+# version of its final release: apt and dnf would then never replace 1.0.0-rc.1 with 1.0.0. In both
+# formats "~" sorts before the end of the string, so 1.0.0~rc.1 is older than 1.0.0. "-" does not do
+# this: in both formats it starts the package's own revision. The file names keep M.M.P, because
+# GitHub changes a "~" in an asset's name.
+set(ICLFORGE_LINUX_PACKAGE_VERSION "${PROJECT_VERSION}")
+if(NOT PROJECT_VERSION_PRERELEASE STREQUAL "")
+    string(REPLACE "-" "." _iclforge_prerelease "${PROJECT_VERSION_PRERELEASE}")
+    string(APPEND ICLFORGE_LINUX_PACKAGE_VERSION "~${_iclforge_prerelease}")
+    unset(_iclforge_prerelease)
+endif()
 set(CPACK_RESOURCE_FILE_LICENSE "${PROJECT_SOURCE_DIR}/LICENSE")
 set(CPACK_VERBATIM_VARIABLES ON)
 
@@ -226,6 +238,13 @@ elseif(UNIX)
         set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${CPACK_PACKAGE_VENDOR}")
         set(CPACK_DEBIAN_PACKAGE_SECTION "sound")
         set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+        set(CPACK_DEBIAN_PACKAGE_VERSION "${ICLFORGE_LINUX_PACKAGE_VERSION}")
+        # For the names of the packages below. CPack asks dpkg the same question for the field.
+        execute_process(
+            COMMAND dpkg --print-architecture
+            OUTPUT_VARIABLE ICLFORGE_DEB_ARCHITECTURE
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            COMMAND_ERROR_IS_FATAL ANY)
 
         # The QML modules forge-gui needs, declared by hand, because nothing
         # automatic can find them. Two separate gaps, and only the first is
@@ -337,8 +356,9 @@ elseif(UNIX)
         # further down: without this the file is
         # iclforge-<version>-<system>-crucible.deb, the base name with the
         # component appended, and nothing in it says "Crucible" until dpkg
-        # is asked. DEB-DEFAULT is dpkg's own <name>_<version>_<arch>.deb.
-        set(CPACK_DEBIAN_CRUCIBLE_FILE_NAME DEB-DEFAULT)
+        # is asked. The name has dpkg's own form, <name>_<version>_<arch>.deb.
+        set(CPACK_DEBIAN_CRUCIBLE_FILE_NAME
+            "iclforge-crucible_${PROJECT_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
         set(CPACK_DEBIAN_CRUCIBLE_PACKAGE_SECTION "sound")
         set(CPACK_DEBIAN_CRUCIBLE_PACKAGE_DEPENDS "pipewire, wireplumber | pipewire-media-session")
         # The extended Debian description for this component. The synopsis -
@@ -367,13 +387,10 @@ a PipeWire node Crucible creates while it runs.")
         # exact, not a >= floor. libiclforge1 itself declares no such
         # dependency the other way: it is a plain .so with no headers or
         # symlink of its own, valid to have installed alone.
-        # PROJECT_VERSION, not CPACK_PACKAGE_VERSION: the latter is only
-        # computed by include(CPack) itself, further down this file - read
-        # here, before that point, it is still unset and silently renders
-        # this Depends line as "libiclforge1 (= )" with no version at all
-        # (confirmed empirically against a real dpkg-deb -I). See
-        # CPACK_SYSTEM_NAME's identical trap, documented below.
-        set(CPACK_DEBIAN_LIBRARY_PACKAGE_DEPENDS "libiclforge1 (= ${PROJECT_VERSION})")
+        # The version is the one that CPACK_DEBIAN_PACKAGE_VERSION gives the runtime package. Not
+        # CPACK_PACKAGE_VERSION: include(CPack) computes that, further down this file, so here it
+        # is still unset and the line would read "libiclforge1 (= )".
+        set(CPACK_DEBIAN_LIBRARY_PACKAGE_DEPENDS "libiclforge1 (= ${ICLFORGE_LINUX_PACKAGE_VERSION})")
 
         # hearth, the desktop reference player (Hearth phase A7): its own
         # package, since like Crucible it is its own download
@@ -384,7 +401,8 @@ a PipeWire node Crucible creates while it runs.")
         # comment further down explains for that component's RPM.
         if(TARGET hearth)
             set(CPACK_DEBIAN_HEARTH_PACKAGE_NAME "iclforge-hearth")
-            set(CPACK_DEBIAN_HEARTH_FILE_NAME DEB-DEFAULT)
+            set(CPACK_DEBIAN_HEARTH_FILE_NAME
+                "iclforge-hearth_${PROJECT_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
             set(CPACK_DEBIAN_HEARTH_PACKAGE_SECTION "sound")
             set(CPACK_DEBIAN_HEARTH_DESCRIPTION
                 "Hearth is the desktop player. It plays AC-3, E-AC-3 (with Dolby
@@ -427,7 +445,8 @@ AC-3 and E-AC-3 only.")
         # headless box takes it without Qt. shlibdeps finds what it links.
         if(TARGET hearth-player)
             set(CPACK_DEBIAN_HEARTH_PLAYER_PACKAGE_NAME "iclforge-hearth-player")
-            set(CPACK_DEBIAN_HEARTH_PLAYER_FILE_NAME DEB-DEFAULT)
+            set(CPACK_DEBIAN_HEARTH_PLAYER_FILE_NAME
+                "iclforge-hearth-player_${PROJECT_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
             set(CPACK_DEBIAN_HEARTH_PLAYER_PACKAGE_SECTION "sound")
             set(CPACK_DEBIAN_HEARTH_PLAYER_DESCRIPTION
                 "hearth-player makes this computer a network sink. Hearth, or another
@@ -442,6 +461,7 @@ It runs in a terminal and has no window.")
     find_program(ICLFORGE_RPMBUILD_EXECUTABLE rpmbuild)
     if(ICLFORGE_RPMBUILD_EXECUTABLE)
         list(APPEND CPACK_GENERATOR "RPM")
+        set(CPACK_RPM_PACKAGE_VERSION "${ICLFORGE_LINUX_PACKAGE_VERSION}")
         set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
         set(CPACK_RPM_PACKAGE_GROUP "Applications/Multimedia")
         set(CPACK_RPM_PACKAGE_AUTOREQPROV ON)
@@ -498,7 +518,8 @@ It runs in a terminal and has no window.")
         # names. docs/releasing.md tells a release manager the same thing in
         # the reader's own words.
         set(CPACK_RPM_CRUCIBLE_PACKAGE_NAME "iclforge-crucible")
-        set(CPACK_RPM_CRUCIBLE_FILE_NAME RPM-DEFAULT)
+        set(CPACK_RPM_CRUCIBLE_FILE_NAME
+            "iclforge-crucible-${PROJECT_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
         set(CPACK_RPM_CRUCIBLE_PACKAGE_REQUIRES "pipewire, wireplumber")
         set(CPACK_RPM_LIBRUNTIME_PACKAGE_NAME "libiclforge1")
         set(CPACK_RPM_LIBRARY_PACKAGE_NAME "iclforge-devel")
@@ -511,11 +532,13 @@ It runs in a terminal and has no window.")
         # list, unlike Debian's split QML packages.
         if(TARGET hearth)
             set(CPACK_RPM_HEARTH_PACKAGE_NAME "iclforge-hearth")
-            set(CPACK_RPM_HEARTH_FILE_NAME RPM-DEFAULT)
+            set(CPACK_RPM_HEARTH_FILE_NAME
+                "iclforge-hearth-${PROJECT_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
         endif()
         if(TARGET hearth-player)
             set(CPACK_RPM_HEARTH_PLAYER_PACKAGE_NAME "iclforge-hearth-player")
-            set(CPACK_RPM_HEARTH_PLAYER_FILE_NAME RPM-DEFAULT)
+            set(CPACK_RPM_HEARTH_PLAYER_FILE_NAME
+                "iclforge-hearth-player-${PROJECT_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
         endif()
     endif()
 endif()
