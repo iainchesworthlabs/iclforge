@@ -285,6 +285,256 @@ typedef struct iclforge_heavy_config {
 
 ICLFORGE_C_EXPORT void iclforge_heavy_config_init(iclforge_heavy_config_t* config);
 
+/* Which measure the encoder's per-frame parameter search minimises
+ * (iclforge::ac3::quality::Criterion). NONE keeps the parameters the encoder's fixed
+ * rules choose; the other two code each frame several times and cost time. */
+typedef enum iclforge_encoder_search {
+    ICLFORGE_ENCODER_SEARCH_NONE = 0,
+    ICLFORGE_ENCODER_SEARCH_DISTORTION = 1, /* the power of the reconstruction noise */
+    ICLFORGE_ENCODER_SEARCH_PERCEPTUAL = 2  /* the noise-to-mask ratio */
+} iclforge_encoder_search_t;
+
+/* --------------------------------------------------------------------- *
+ * Service metadata (iclforge::ac3::meta::BsiInfo, MixMetadata, AlternateBsi)
+ *
+ * What a stream says about itself. The encoders write these fields and the decoders
+ * report them in the same structures. Each structure is self-contained: an optional
+ * part is a `has_*` flag beside its value, and the value is read only when the flag is
+ * non-zero. Call the matching _init() first, because all bits zero is not the default.
+ * --------------------------------------------------------------------- */
+
+/* bsmod (A/52 Table 5.7): the kind of service. */
+typedef enum iclforge_bitstream_mode {
+    ICLFORGE_BITSTREAM_MODE_COMPLETE_MAIN = 0,
+    ICLFORGE_BITSTREAM_MODE_MUSIC_AND_EFFECTS = 1,
+    ICLFORGE_BITSTREAM_MODE_VISUALLY_IMPAIRED = 2,
+    ICLFORGE_BITSTREAM_MODE_HEARING_IMPAIRED = 3,
+    ICLFORGE_BITSTREAM_MODE_DIALOGUE = 4,
+    ICLFORGE_BITSTREAM_MODE_COMMENTARY = 5,
+    ICLFORGE_BITSTREAM_MODE_EMERGENCY = 6,
+    ICLFORGE_BITSTREAM_MODE_VOICE_OVER_OR_KARAOKE = 7 /* karaoke when acmod is above 1/0 */
+} iclforge_bitstream_mode_t;
+
+/* dsurmod (Table 5.11). */
+typedef enum iclforge_surround_mode {
+    ICLFORGE_SURROUND_MODE_NOT_INDICATED = 0,
+    ICLFORGE_SURROUND_MODE_NOT_DOLBY_SURROUND = 1,
+    ICLFORGE_SURROUND_MODE_DOLBY_SURROUND = 2
+} iclforge_surround_mode_t;
+
+/* dsurexmod (Table D2.7). */
+typedef enum iclforge_surround_ex_mode {
+    ICLFORGE_SURROUND_EX_MODE_NOT_INDICATED = 0,
+    ICLFORGE_SURROUND_EX_MODE_NOT_SURROUND_EX = 1,
+    ICLFORGE_SURROUND_EX_MODE_SURROUND_EX = 2, /* or Pro Logic IIx */
+    ICLFORGE_SURROUND_EX_MODE_PRO_LOGIC_IIZ = 3
+} iclforge_surround_ex_mode_t;
+
+/* dheadphonmod (Table D2.8). */
+typedef enum iclforge_headphone_mode {
+    ICLFORGE_HEADPHONE_MODE_NOT_INDICATED = 0,
+    ICLFORGE_HEADPHONE_MODE_NOT_DOLBY_HEADPHONE = 1,
+    ICLFORGE_HEADPHONE_MODE_DOLBY_HEADPHONE = 2
+} iclforge_headphone_mode_t;
+
+/* adconvtyp (Table D2.9). */
+typedef enum iclforge_ad_converter_type {
+    ICLFORGE_AD_CONVERTER_STANDARD = 0,
+    ICLFORGE_AD_CONVERTER_HDCD = 1
+} iclforge_ad_converter_type_t;
+
+/* roomtyp (§5.4.2.15). */
+typedef enum iclforge_room_type {
+    ICLFORGE_ROOM_TYPE_NOT_INDICATED = 0,
+    ICLFORGE_ROOM_TYPE_LARGE_X_CURVE = 1,
+    ICLFORGE_ROOM_TYPE_SMALL_FLAT = 2
+} iclforge_room_type_t;
+
+/* The mixing room (audprodie): one per programme. */
+typedef struct iclforge_audio_production {
+    int mixlevel; /* 0..31, for 80..111 dB SPL */
+    iclforge_room_type_t roomtyp;
+    iclforge_ad_converter_type_t adconvtyp; /* E-AC-3 only; AC-3 has it in Annex D */
+} iclforge_audio_production_t;
+
+/* bsi's informational fields. A field that the format or the layout has no room for is
+ * not written: AC-3 carries dheadphonmod and dsurexmod in Annex D's syntax only
+ * (iclforge_alternate_bsi_t), E-AC-3 carries no language or time code, dsurmod and
+ * dheadphonmod need a 2/0 layout, and dsurexmod needs 2/2 or 3/2. */
+typedef struct iclforge_bsi_info {
+    iclforge_bitstream_mode_t bsmod;
+    iclforge_surround_mode_t dsurmod;
+    iclforge_headphone_mode_t dheadphonmod;
+    iclforge_surround_ex_mode_t dsurexmod;
+    int langcod;  /* AC-3: writes the reserved language code 0xFF */
+    int langcod2; /* the same for Ch2; dual mono only */
+    int has_audprod;
+    iclforge_audio_production_t audprod;
+    int has_audprod2; /* Ch2's; dual mono only */
+    iclforge_audio_production_t audprod2;
+    int copyrightb; /* default 0 */
+    int origbs;     /* default 1: the original stream, not a copy */
+    /* AC-3's time code (§5.4.2.26), in two halves that may go out separately. */
+    int has_timecod1;
+    int timecod1_hours;         /* 0..23 */
+    int timecod1_minutes;       /* 0..59 */
+    int timecod1_eight_seconds; /* 0..7: 0, 8 ... 56 seconds */
+    int has_timecod2;
+    int timecod2_seconds;       /* 0..7, added to the first half's */
+    int timecod2_frames;        /* 0..29 */
+    int timecod2_sixty_fourths; /* 0..63 of a frame */
+    int sourcefscod; /* E-AC-3: the source had twice this sample rate */
+} iclforge_bsi_info_t;
+
+/* The defaults of iclforge::ac3::meta::BsiInfo{}. */
+ICLFORGE_C_EXPORT void iclforge_bsi_info_init(iclforge_bsi_info_t* info);
+
+/* Tables D2.3 to D2.6. A surround level takes only MINUS_1_5DB and below; the three
+ * louder codes are reserved there. */
+typedef enum iclforge_mix_level {
+    ICLFORGE_MIX_LEVEL_PLUS_3DB = 0,
+    ICLFORGE_MIX_LEVEL_PLUS_1_5DB = 1,
+    ICLFORGE_MIX_LEVEL_UNITY = 2,
+    ICLFORGE_MIX_LEVEL_MINUS_1_5DB = 3,
+    ICLFORGE_MIX_LEVEL_MINUS_3DB = 4,
+    ICLFORGE_MIX_LEVEL_MINUS_4_5DB = 5,
+    ICLFORGE_MIX_LEVEL_MINUS_6DB = 6,
+    ICLFORGE_MIX_LEVEL_SILENT = 7
+} iclforge_mix_level_t;
+
+/* dmixmod (Table D2.2): the stereo downmix the programme prefers. */
+typedef enum iclforge_downmix_mode {
+    ICLFORGE_DOWNMIX_MODE_NOT_INDICATED = 0,
+    ICLFORGE_DOWNMIX_MODE_LTRT = 1,
+    ICLFORGE_DOWNMIX_MODE_LORO = 2,
+    ICLFORGE_DOWNMIX_MODE_RESERVED = 3 /* a decoder can report it; the encoder refuses it */
+} iclforge_downmix_mode_t;
+
+typedef enum iclforge_premix_compression_source {
+    ICLFORGE_PREMIX_COMPRESSION_DYNRNG = 0,
+    ICLFORGE_PREMIX_COMPRESSION_COMPR = 1
+} iclforge_premix_compression_source_t;
+
+typedef enum iclforge_mix_drc_source {
+    ICLFORGE_MIX_DRC_SOURCE_EXTERNAL = 0,
+    ICLFORGE_MIX_DRC_SOURCE_THIS_SUBSTREAM = 1
+} iclforge_mix_drc_source_t;
+
+typedef struct iclforge_premix_compression {
+    iclforge_premix_compression_source_t premixcmpsel;
+    iclforge_mix_drc_source_t drcsrc;
+    int premixcmpscl; /* 0..7, Table E2.7: 0 % to 100 % */
+} iclforge_premix_compression_t;
+
+/* Scale factors for another stream's channels. Each value is a code of Table E2.8,
+ * 0..15: -1 dB down to -28 dB, and 15 for silence. */
+typedef struct iclforge_external_scales {
+    iclforge_premix_compression_t premix;
+    int has_left;
+    int left;
+    int has_centre;
+    int centre;
+    int has_right;
+    int right;
+    int has_left_surround;
+    int left_surround;
+    int has_right_surround;
+    int right_surround;
+    int has_lfe;
+    int lfe;
+    int has_dmixscl;
+    int dmixscl;
+    /* The auxiliary group (addche), and its two scales, each optional in it. */
+    int has_auxiliary;
+    int has_auxiliary1;
+    int auxiliary1;
+    int has_auxiliary2;
+    int auxiliary2;
+} iclforge_external_scales_t;
+
+/* Speech enhancement data (addspchdate and the parts below it). */
+typedef struct iclforge_speech_enhancement {
+    int spchdat; /* 0..31 */
+    int has_additional;
+    int spchdat1;   /* 0..31 */
+    int spchan1att; /* 0..3 */
+    int has_more;   /* read only with has_additional */
+    int spchdat2;   /* 0..31 */
+    int spchan2att; /* 0..7 */
+} iclforge_speech_enhancement_t;
+
+/* mixdef (Table E2.6): which of the fields after it iclforge_mix_metadata_t uses. */
+typedef enum iclforge_mix_definition {
+    ICLFORGE_MIX_DEFINITION_NONE = 0,
+    ICLFORGE_MIX_DEFINITION_PREMIX = 1,   /* premix */
+    ICLFORGE_MIX_DEFINITION_RESERVED = 2, /* mixdef_reserved */
+    ICLFORGE_MIX_DEFINITION_EXTENDED = 3  /* external and speech */
+} iclforge_mix_definition_t;
+
+typedef struct iclforge_pan_info {
+    int panmean; /* 0..239, in steps of 1.5 degrees */
+    int paninfo; /* 0..63, reserved bits */
+} iclforge_pan_info_t;
+
+/* Table E1.2's mixmdate group. The fields from pgmscl on go out in an independent
+ * substream only. In iclforge_alternate_bsi_t only the first five are used. */
+typedef struct iclforge_mix_metadata {
+    iclforge_downmix_mode_t dmixmod;
+    iclforge_mix_level_t ltrtcmixlev;
+    iclforge_mix_level_t lorocmixlev;
+    iclforge_mix_level_t ltrtsurmixlev;
+    iclforge_mix_level_t lorosurmixlev;
+    int has_lfemixlevcod;
+    int lfemixlevcod; /* 0..31, for +10 dB down to -21 dB */
+
+    int has_pgmscl; /* the programme's own gain: 0 mutes, 1..63 is -50..+12 dB */
+    int pgmscl;
+    int has_pgmscl2; /* Ch2's; dual mono only */
+    int pgmscl2;
+    int has_extpgmscl; /* the gain for an external programme, same codes */
+    int extpgmscl;
+
+    iclforge_mix_definition_t mixdef;
+    iclforge_premix_compression_t premix;
+    uint16_t mixdef_reserved; /* 12 bits */
+    int has_external;
+    iclforge_external_scales_t external;
+    int has_speech;
+    iclforge_speech_enhancement_t speech;
+
+    int has_pan; /* mono, and Ch1 of dual mono */
+    iclforge_pan_info_t pan;
+    int has_pan2; /* Ch2's; dual mono only */
+    iclforge_pan_info_t pan2;
+
+    /* A mixing word for each block, 0..31, or -1 for a block without one. */
+    int has_blkmixcfginfo;
+    int blkmixcfginfo[ICLFORGE_BLOCKS_PER_FRAME];
+} iclforge_mix_metadata_t;
+
+/* The defaults of iclforge::ac3::meta::MixMetadata{}: every level -3 dB, no optional part. */
+ICLFORGE_C_EXPORT void iclforge_mix_metadata_init(iclforge_mix_metadata_t* mixing);
+
+/* AC-3's alternate syntax (Annex D, bsid 6), which uses the bits of the time code. */
+typedef struct iclforge_alternate_bsi {
+    int has_mix; /* xbsi1: dmixmod and the four levels of `mix` */
+    iclforge_mix_metadata_t mix;
+    int has_extended; /* xbsi2: the fields below */
+    iclforge_surround_ex_mode_t dsurexmod;
+    iclforge_headphone_mode_t dheadphonmod;
+    iclforge_ad_converter_type_t adconvtyp;
+    uint8_t xbsi2; /* reserved bits, reported by the decoder; the encoder always writes 0 */
+    int encinfo;   /* a bit for the encoder's own use */
+} iclforge_alternate_bsi_t;
+
+ICLFORGE_C_EXPORT void iclforge_alternate_bsi_init(iclforge_alternate_bsi_t* alternate_bsi);
+
+/* 64-bit words at the end of the AC-3 and E-AC-3 configurations, for fields of a later
+ * version. The _init() functions set them to 0. The functions that take a configuration
+ * refuse one with another value, which is a configuration that _init() did not fill or
+ * that uses a field this version of the library does not have. */
+#define ICLFORGE_CONFIG_RESERVED_WORDS 8
+
 /* --------------------------------------------------------------------- *
  * AC-3 encoder (iclforge::ac3::FrameEncoder)
  * --------------------------------------------------------------------- */
@@ -326,11 +576,29 @@ typedef struct iclforge_encoder_config {
 
     iclforge_centre_mix_level_t cmixlev;
     iclforge_surround_mix_level_t surmixlev;
+
+    int fgaincod;         /* 0..7, Table 7.11's fast gain; -1 = auto-from-bitrate */
+    int dither;           /* default 1 */
+    int delta_allocation; /* default 1: §7.2.2.6 where it saves bits */
+    iclforge_encoder_search_t search;
+
+    /* Both are read only while _create() runs. NULL for `info` is
+     * iclforge_bsi_info_init()'s defaults; NULL for `alternate_bsi` is the ordinary
+     * syntax. `alternate_bsi` together with a time code in `info` is
+     * ICLFORGE_ERROR_ENCODE_INVALID_BSI: they use the same bits. */
+    const iclforge_bsi_info_t* info;
+    const iclforge_alternate_bsi_t* alternate_bsi;
+
+    uint64_t reserved[ICLFORGE_CONFIG_RESERVED_WORDS];
 } iclforge_encoder_config_t;
 
 /* Fills `config` with the same defaults as iclforge::ac3::EncoderConfig{}. */
 ICLFORGE_C_EXPORT void iclforge_encoder_config_init(iclforge_encoder_config_t* config);
 
+/* A value that no code of its field has (an enumeration out of its range, chbwcod above
+ * 60, fgaincod above 7) or a reserved word that is not 0 fails with
+ * ICLFORGE_ERROR_INVALID_ARGUMENT. A value that is wrong for the stream as a whole, such
+ * as a bit rate the format does not have, is reported by encode_frame(). */
 ICLFORGE_C_EXPORT iclforge_status_t iclforge_encoder_create(const iclforge_encoder_config_t* config,
                                                          iclforge_encoder_t** out_encoder);
 ICLFORGE_C_EXPORT void iclforge_encoder_destroy(iclforge_encoder_t* encoder);
@@ -380,6 +648,7 @@ typedef struct iclforge_decoder iclforge_decoder_t;
 typedef struct iclforge_decoder_config {
     double drc_scale;      /* 0.0..1.0, default 0.0 (§7.7.1's "Partial Compression") */
     int heavy_compression; /* default 0 */
+    uint64_t reserved[ICLFORGE_CONFIG_RESERVED_WORDS];
 } iclforge_decoder_config_t;
 
 ICLFORGE_C_EXPORT void iclforge_decoder_config_init(iclforge_decoder_config_t* config);
@@ -545,6 +814,15 @@ ICLFORGE_C_EXPORT iclforge_status_t iclforge_decoder_create_with_karaoke(
 /* The frame's bsmod (A/52 Table 5.7): 7 with an acmod above 1/0 is karaoke. */
 ICLFORGE_C_EXPORT int iclforge_decoded_frame_bsmod(const iclforge_decoded_frame_t* frame);
 
+/* The frame's informational fields; bsmod above is among them. A field the frame did not
+ * carry has its default. Leaves *out_info untouched when either pointer is NULL. */
+ICLFORGE_C_EXPORT void iclforge_decoded_frame_info(const iclforge_decoded_frame_t* frame,
+                                                  iclforge_bsi_info_t* out_info);
+/* Annex D's fields. Returns 1 and fills *out_alternate_bsi for a frame with bsid 6; returns
+ * 0 and leaves it untouched for any other. */
+ICLFORGE_C_EXPORT int iclforge_decoded_frame_alternate_bsi(
+    const iclforge_decoded_frame_t* frame, iclforge_alternate_bsi_t* out_alternate_bsi);
+
 /* Whether the frame is Annex C's karaoke main service (iclforge::ac3::meta::is_karaoke): bsmod 7
  * with an acmod above 1/0. Independent of how the decoder was created. */
 ICLFORGE_C_EXPORT int iclforge_decoded_frame_is_karaoke(const iclforge_decoded_frame_t* frame);
@@ -565,11 +843,10 @@ ICLFORGE_C_EXPORT int iclforge_decoded_frame_karaoke_reproduced(
  * E-AC-3 encoder (iclforge::ac3::eac3::FrameEncoder / AccessUnitEncoder)
  * --------------------------------------------------------------------- */
 
-/* Mirrors iclforge::ac3::eac3::StreamType (Table E1.2, §E2.3.1.2). This encoder only
- * ever emits kIndependent/kDependent. kConvertible (a type 2 substream, §E2.3.1.1)
- * needs the AC-3 frame size code the C++ FrameConfig carries and this struct does
- * not, so the C++ encoder's validate() refuses it from here; kReserved it refuses
- * outright. Decoded substreams report either. */
+/* Mirrors iclforge::ac3::eac3::StreamType (Table E1.2, §E2.3.1.2). CONVERTIBLE is a type 2
+ * substream (§E2.3.1.1), one that a converter can turn back into AC-3 without coding it
+ * again: it needs iclforge_eac3_frame_config_t's ac3_frmsizecod, and permits none of the
+ * tools that AC-3 lacks. The encoder refuses RESERVED. */
 typedef enum iclforge_stream_type {
     ICLFORGE_STREAM_TYPE_INDEPENDENT = 0,
     ICLFORGE_STREAM_TYPE_DEPENDENT = 1,
@@ -580,17 +857,33 @@ typedef enum iclforge_stream_type {
 typedef struct iclforge_eac3_encoder iclforge_eac3_encoder_t;
 typedef struct iclforge_eac3_access_unit_encoder iclforge_eac3_access_unit_encoder_t;
 
-/* Mirrors iclforge::ac3::eac3::FrameConfig's core surface - the fields needed to
- * produce a real E-AC-3 substream. `has_*` flags stand in for
- * std::optional<T>, same convention as iclforge_encoder_config_t. Not
- * mirrored here: the mixmdate/infomdat metadata groups, dialnorm2/drc/heavy
- * (dual mono and DRC are exactly as useful on this side as on AC-3's, but
- * the broader Table E1.2 metadata surface is deliberately deferred - see
- * docs/library/c-api.md's "What is deliberately out of scope"), vbr and
- * numblkscod (CBR, six-block syncframes only), and the internal self-check
- * `trace` hook. Call iclforge_eac3_frame_config_init() first so every field
- * this struct doesn't set explicitly carries the same default FrameConfig{}
- * does. */
+/* A rate that follows the content (iclforge::ac3::eac3::VbrConfig). Either `quality`
+ * holds, or, with has_abr, the average rate does and `quality` is not read. */
+typedef struct iclforge_eac3_vbr_config {
+    /* 0..1, default 0.5: a position in this encoder's own range of SNR offsets, not a
+     * perceptual scale. The cost in bits rises steeply near the top: set max_kbps with a
+     * high quality, or a frame that needs more bits than a syncframe holds fails with
+     * ICLFORGE_ERROR_ENCODE_INVALID_BITRATE. */
+    double quality;
+    int has_min_kbps;
+    uint32_t min_kbps;
+    int has_max_kbps;
+    uint32_t max_kbps;
+    /* The rate that the automatic choice of the coding tools' ranges assumes; unset takes
+     * abr_target_kbps, then max_kbps, then the library's own default. */
+    int has_nominal_kbps;
+    uint32_t nominal_kbps;
+    int has_abr;
+    uint32_t abr_target_kbps;   /* default 192 */
+    uint32_t abr_window_frames; /* default 32: the frames that share one budget; 1 is CBR */
+} iclforge_eac3_vbr_config_t;
+
+/* Mirrors iclforge::ac3::eac3::FrameConfig. `has_*` flags stand in for
+ * std::optional<T>, same convention as iclforge_encoder_config_t. Three fields are not
+ * here: last_dependent, which the access-unit encoder sets; the object count, which
+ * iclforge_atmos_encoder_t sets; and the syntax trace. Call
+ * iclforge_eac3_frame_config_init() first so every field this struct doesn't set
+ * explicitly carries the same default FrameConfig{} does. */
 typedef struct iclforge_eac3_frame_config {
     iclforge_sample_rate_t sample_rate; /* includes the 3 fscod2 reduced rates */
     uint32_t bitrate_kbps;
@@ -628,6 +921,44 @@ typedef struct iclforge_eac3_frame_config {
     int substreamid;
     int has_chanmap; /* dependent substreams only */
     uint16_t chanmap; /* Table E2.5 bitmask; ICLFORGE_CHANMAP_* below name a few */
+    int has_ac3_frmsizecod; /* with ICLFORGE_STREAM_TYPE_CONVERTIBLE, and only with it */
+    int ac3_frmsizecod;     /* 0..37: the size code of the AC-3 frame it came from */
+
+    /* --- frame length and rate ------------------------------------------ */
+    /* Table E2.4: 0, 1, 2 and 3 are 1, 2, 3 and 6 blocks of 256 samples. Default 3, and
+     * always 3 at the three reduced sample rates. Every substream of an access unit
+     * has the same one. Ask samples_per_frame() below for the result. */
+    int numblkscod;
+    int has_vbr; /* bitrate_kbps is not read when set */
+    iclforge_eac3_vbr_config_t vbr;
+
+    /* --- bit allocation -------------------------------------------------- */
+    int chbwcod;          /* 0..60, or -1 for auto-from-bitrate */
+    int fgaincod;         /* 0..7, or -1 for auto-from-bitrate */
+    int dither;           /* default 1 */
+    int delta_allocation; /* default 1 */
+    iclforge_encoder_search_t search;
+
+    /* --- loudness and range control --------------------------------------- *
+     * As in iclforge_encoder_config_t. A dependent substream has no heavy compression
+     * of its own: the access-unit encoder takes the independent substream's. */
+    int has_dialnorm2; /* dual mono only, which needs it */
+    int dialnorm2;
+    int has_drc;
+    iclforge_drc_profile_t drc_profile;
+    int has_heavy;
+    iclforge_heavy_config_t heavy;
+    int has_drc2;
+    iclforge_drc_profile_t drc2_profile;
+    int has_heavy2;
+    iclforge_heavy_config_t heavy2;
+
+    /* --- service metadata -------------------------------------------------- *
+     * Table E1.2's two groups; NULL sends neither. Read only while _create() runs. */
+    const iclforge_mix_metadata_t* mixing;
+    const iclforge_bsi_info_t* info;
+
+    uint64_t reserved[ICLFORGE_CONFIG_RESERVED_WORDS];
 } iclforge_eac3_frame_config_t;
 
 ICLFORGE_C_EXPORT void iclforge_eac3_frame_config_init(iclforge_eac3_frame_config_t* config);
@@ -661,6 +992,8 @@ typedef struct iclforge_eac3_frame_metadata {
  * every other _init() function here. */
 ICLFORGE_C_EXPORT void iclforge_eac3_frame_metadata_init(iclforge_eac3_frame_metadata_t* metadata);
 
+/* Fails with ICLFORGE_ERROR_INVALID_ARGUMENT as iclforge_encoder_create() does, and for a
+ * vbr.quality outside 0..1. */
 ICLFORGE_C_EXPORT iclforge_status_t iclforge_eac3_encoder_create(
     const iclforge_eac3_frame_config_t* config, iclforge_eac3_encoder_t** out_encoder);
 ICLFORGE_C_EXPORT void iclforge_eac3_encoder_destroy(iclforge_eac3_encoder_t* encoder);
@@ -669,12 +1002,8 @@ ICLFORGE_C_EXPORT void iclforge_eac3_encoder_destroy(iclforge_eac3_encoder_t* en
  * the LFE channel last - the same count encode_frame() below expects. */
 ICLFORGE_C_EXPORT size_t
 iclforge_eac3_encoder_channel_count(const iclforge_eac3_encoder_t* encoder);
-/* Always ICLFORGE_SAMPLES_PER_FRAME (numblkscod is not exposed above,
- * so every substream this API builds carries six blocks); exposed as its own
- * accessor rather than assumed so a caller never has to special-case this
- * encoder against the AC-3 one - iclforge::ac3::eac3::FrameEncoder::samples_per_frame()
- * varies once a caller reaches numblkscod, which nothing here can ask
- * for. */
+/* The samples of each channel in one syncframe: 256, 512, 768 or 1536, from the
+ * configuration's numblkscod. */
 ICLFORGE_C_EXPORT size_t iclforge_eac3_encoder_samples_per_frame(
     const iclforge_eac3_encoder_t* encoder);
 
@@ -725,11 +1054,12 @@ ICLFORGE_C_EXPORT void iclforge_eac3_access_unit_destroy(iclforge_eac3_access_un
  * substreams that widen it (at most 8 - a larger count fails with
  * ICLFORGE_ERROR_INVALID_ARGUMENT), in transmission order - see
  * iclforge::ac3::eac3::AccessUnitConfig. Every substream must agree on sample_rate;
- * strmtyp/substreamid on `independent` and each of `dependents` are assigned
- * by this call the way iclforge::ac3::eac3::AccessUnitEncoder's constructor does, so
- * whatever the caller set there is not read - only chanmap/has_chanmap on a
- * dependent matters (Table E2.5; ICLFORGE_CHANMAP_* above name a few
- * combinations). */
+ * numblkscod must also be the same in each. This call assigns every substreamid and each
+ * dependent's strmtyp, drc and heavy; `independent` keeps its strmtyp, INDEPENDENT or
+ * CONVERTIBLE (which permits no dependents). A dependent's own part is its rate, layout,
+ * tools and chanmap (Table E2.5; ICLFORGE_CHANMAP_* above name a few combinations).
+ * Fails with ICLFORGE_ERROR_INVALID_ARGUMENT for the values
+ * iclforge_eac3_encoder_create() refuses; encode() reports a combination that is wrong. */
 ICLFORGE_C_EXPORT iclforge_status_t iclforge_eac3_access_unit_encoder_create(
     const iclforge_eac3_frame_config_t* independent, const iclforge_eac3_frame_config_t* dependents,
     size_t dependent_count, iclforge_eac3_access_unit_encoder_t** out_encoder);
@@ -740,6 +1070,11 @@ ICLFORGE_C_EXPORT void iclforge_eac3_access_unit_encoder_destroy(
 ICLFORGE_C_EXPORT size_t iclforge_eac3_access_unit_encoder_channel_count(
     const iclforge_eac3_access_unit_encoder_t* encoder);
 
+/* The samples of each channel in one access unit, from the independent substream's
+ * numblkscod: what encode() below expects. */
+ICLFORGE_C_EXPORT size_t iclforge_eac3_access_unit_encoder_samples_per_frame(
+    const iclforge_eac3_access_unit_encoder_t* encoder);
+
 ICLFORGE_C_EXPORT void iclforge_eac3_access_unit_encoder_latency(
     const iclforge_eac3_access_unit_encoder_t* encoder, iclforge_latency_t* out_latency);
 ICLFORGE_C_EXPORT int iclforge_eac3_access_unit_encoder_latency_samples(
@@ -748,7 +1083,7 @@ ICLFORGE_C_EXPORT int iclforge_eac3_access_unit_encoder_latency_samples(
 /* channels: every channel of the access unit grouped by substream in
  * transmission order - the independent's first (AC-3 order, LFE last), then
  * each dependent's in the order its chanmap names them - channel_count()
- * spans total, each ICLFORGE_SAMPLES_PER_FRAME samples. NULL is accepted when
+ * spans total, each samples_per_frame() samples. NULL is accepted when
  * channel_count is 0, which happens when `independent`/`dependents` described
  * a config iclforge::ac3::eac3::AccessUnitEncoder's constructor could not build any
  * substreams from (see iclforge_eac3_access_unit_encoder_create()'s own
@@ -874,6 +1209,13 @@ ICLFORGE_C_EXPORT uint8_t iclforge_decoded_substream_dynrng2(
     const iclforge_decoded_substream_t* substream, int block_index);
 ICLFORGE_C_EXPORT int iclforge_decoded_substream_numblkscod(
     const iclforge_decoded_substream_t* substream);
+/* The substream's mixing (mixmdate) and informational (infomdate) metadata. Each returns
+ * 1 and fills the structure when the stream carries the group, and otherwise returns 0 and
+ * leaves it untouched. */
+ICLFORGE_C_EXPORT int iclforge_decoded_substream_mixing(
+    const iclforge_decoded_substream_t* substream, iclforge_mix_metadata_t* out_mixing);
+ICLFORGE_C_EXPORT int iclforge_decoded_substream_info(
+    const iclforge_decoded_substream_t* substream, iclforge_bsi_info_t* out_info);
 ICLFORGE_C_EXPORT int iclforge_decoded_substream_has_chanmap(
     const iclforge_decoded_substream_t* substream);
 ICLFORGE_C_EXPORT uint16_t iclforge_decoded_substream_chanmap(
@@ -887,6 +1229,8 @@ ICLFORGE_C_EXPORT uint16_t iclforge_decoded_substream_location_map(
 
 ICLFORGE_C_EXPORT size_t iclforge_decoded_substream_channel_count(
     const iclforge_decoded_substream_t* substream);
+/* ICLFORGE_SAMPLES_PER_FRAME, or less for a stream of short syncframes (numblkscod below 3).
+ * 0 for NULL. */
 ICLFORGE_C_EXPORT size_t iclforge_decoded_substream_samples_per_channel(
     const iclforge_decoded_substream_t* substream);
 /* channel_index in [0, channel_count()). The returned pointer is valid until `substream` is
@@ -994,6 +1338,13 @@ ICLFORGE_C_EXPORT int iclforge_decoded_access_unit_dialnorm2(
     const iclforge_decoded_access_unit_t* unit);
 ICLFORGE_C_EXPORT int iclforge_decoded_access_unit_numblkscod(
     const iclforge_decoded_access_unit_t* unit);
+/* The independent substream's mixing (mixmdate) and informational (infomdate) metadata. Each returns
+ * 1 and fills the structure when the stream carries the group, and otherwise returns 0 and
+ * leaves it untouched. */
+ICLFORGE_C_EXPORT int iclforge_decoded_access_unit_mixing(
+    const iclforge_decoded_access_unit_t* unit, iclforge_mix_metadata_t* out_mixing);
+ICLFORGE_C_EXPORT int iclforge_decoded_access_unit_info(
+    const iclforge_decoded_access_unit_t* unit, iclforge_bsi_info_t* out_info);
 ICLFORGE_C_EXPORT int iclforge_decoded_access_unit_substream_count(
     const iclforge_decoded_access_unit_t* unit);
 
@@ -1002,6 +1353,7 @@ ICLFORGE_C_EXPORT int iclforge_decoded_access_unit_substream_count(
  * comment). */
 ICLFORGE_C_EXPORT size_t iclforge_decoded_access_unit_channel_count(
     const iclforge_decoded_access_unit_t* unit);
+/* As iclforge_decoded_substream_samples_per_channel(). */
 ICLFORGE_C_EXPORT size_t iclforge_decoded_access_unit_samples_per_channel(
     const iclforge_decoded_access_unit_t* unit);
 /* channel_index in [0, channel_count()). The returned pointer is valid until `unit` is
@@ -1279,6 +1631,7 @@ typedef struct iclforge_atmos_config {
     int fine_quant;
     int emit_object_metadata; /* default 1 — see AtmosConfig's own comment on turning this off */
     int fast_mdct;
+    uint64_t reserved[ICLFORGE_CONFIG_RESERVED_WORDS];
 } iclforge_atmos_config_t;
 
 ICLFORGE_C_EXPORT void iclforge_atmos_config_init(iclforge_atmos_config_t* config);

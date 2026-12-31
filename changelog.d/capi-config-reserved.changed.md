@@ -1,0 +1,1 @@
+**The AC-3, E-AC-3 and Atmos configurations of the C API have reserved words.** A later version can use them for new settings with no change to the size of the structure. Call the `_init()` function first: a configuration with a reserved word that is not 0 is now refused. The encoders also refuse an enumeration value that does not exist.

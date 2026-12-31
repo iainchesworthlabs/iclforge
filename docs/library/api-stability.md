@@ -130,9 +130,14 @@ CMake makes `version.h` from `version.h.in`, and `iclforge.h` includes it.
 
 ## C config struct growth
 
-No `iclforge_*_config_t` structure has a reserved field or a size field. Your program supplies the memory of the structure, and thus its size is constant in your compiled program.
+Your program supplies the memory of an `iclforge_*_config_t` structure, and thus its size is constant in your compiled program.
 
-After `v1.0.0`, a new field in such a structure needs one of these:
+At the end of these structures there are 8 words of 64 bits for later use (`ICLFORGE_CONFIG_RESERVED_WORDS`): `iclforge_encoder_config_t`, `iclforge_eac3_frame_config_t`, `iclforge_decoder_config_t` and `iclforge_atmos_config_t`. The formats of AC-3 and E-AC-3 are complete, but the encoders and the decoders can get more settings.
+
+- A `1.x` version can use a reserved word for a new field. The value 0 of the new field always has the same effect as before.
+- The `_init()` functions set the words to 0. A library that does not know a new field refuses a configuration that uses it, with `ICLFORGE_ERROR_INVALID_ARGUMENT`.
+
+The other structures do not have reserved words. After `v1.0.0`, a new field in one of them needs one of these:
 
 - a new major version
 - a second structure and function, for example `iclforge_encoder_config_v2_t` with a `_v2` function.

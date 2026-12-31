@@ -1,9 +1,27 @@
 #include <memory>
 #include <span>
 
+#include "iclforge/ac3/core/eac3_tables.hpp"
 #include "internal.hpp"
 
 using iclforge_c::guard;
+
+namespace {
+
+// The length of the PCM in a decoded substream or access unit. The PCM itself says it where
+// there is some: a flush joins several short syncframes, and Table E2.4 has no numblkscod for
+// some of the sums. After decode_access_unit_into() the PCM is in the caller's storage, and
+// then numblkscod says how much of it is new.
+template <typename Decoded>
+size_t decoded_samples(const Decoded& decoded) {
+    if (!decoded.channels.empty()) {
+        return decoded.channels.front().size();
+    }
+    return static_cast<size_t>(iclforge::ac3::eac3::blocks_per_syncframe(decoded.numblkscod)) *
+           ICLFORGE_SAMPLES_PER_BLOCK;
+}
+
+}  // namespace
 
 static_assert(static_cast<int>(iclforge::ac3::eac3::chanmap::Location::kLeft) ==
               ICLFORGE_LOCATION_L);
@@ -18,7 +36,8 @@ extern "C" {
 
 iclforge_status_t iclforge_eac3_decoder_create(const iclforge_decoder_config_t* config,
                                                 iclforge_eac3_decoder_t** out_decoder) {
-    if (config == nullptr || out_decoder == nullptr) {
+    if (config == nullptr || out_decoder == nullptr ||
+        !iclforge_c::reserved_words_clear(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&config, &out_decoder] {
@@ -250,8 +269,9 @@ size_t iclforge_decoded_substream_channel_count(const iclforge_decoded_substream
     return substream == nullptr ? 0 : substream->data.channels.size();
 }
 
-size_t iclforge_decoded_substream_samples_per_channel(const iclforge_decoded_substream_t*) {
-    return iclforge::ac3::kSamplesPerFrame;
+size_t iclforge_decoded_substream_samples_per_channel(
+    const iclforge_decoded_substream_t* substream) {
+    return substream == nullptr ? 0 : decoded_samples(substream->data);
 }
 
 const float* iclforge_decoded_substream_channel_samples(
@@ -390,8 +410,9 @@ size_t iclforge_decoded_access_unit_channel_count(const iclforge_decoded_access_
     return unit == nullptr ? 0 : unit->data.channels.size();
 }
 
-size_t iclforge_decoded_access_unit_samples_per_channel(const iclforge_decoded_access_unit_t*) {
-    return iclforge::ac3::kSamplesPerFrame;
+size_t iclforge_decoded_access_unit_samples_per_channel(
+    const iclforge_decoded_access_unit_t* unit) {
+    return unit == nullptr ? 0 : decoded_samples(unit->data);
 }
 
 const float* iclforge_decoded_access_unit_channel_samples(const iclforge_decoded_access_unit_t* unit,

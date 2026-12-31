@@ -91,6 +91,14 @@ pub struct Eac3FrameConfig {
 }
 
 impl Eac3FrameConfig {
+    fn raw_default() -> sys::iclforge_eac3_frame_config_t {
+        let mut raw: sys::iclforge_eac3_frame_config_t = unsafe { std::mem::zeroed() };
+        // SAFETY: see EncoderConfig::default()'s identical comment - full-assignment init,
+        // never read before written.
+        unsafe { sys::iclforge_eac3_frame_config_init(&mut raw) };
+        raw
+    }
+
     pub(crate) fn to_raw(&self) -> sys::iclforge_eac3_frame_config_t {
         sys::iclforge_eac3_frame_config_t {
             sample_rate: self.sample_rate.to_raw(),
@@ -114,6 +122,8 @@ impl Eac3FrameConfig {
             substreamid: self.substreamid,
             has_chanmap: self.chanmap.is_some() as i32,
             chanmap: self.chanmap.unwrap_or_default(),
+            // The later fields of the structure, at the values its own _init() gives.
+            ..Self::raw_default()
         }
     }
 
@@ -147,11 +157,7 @@ impl Eac3FrameConfig {
 
 impl Default for Eac3FrameConfig {
     fn default() -> Self {
-        let mut raw = unsafe { std::mem::zeroed() };
-        // SAFETY: see EncoderConfig::default()'s identical comment - full-assignment init,
-        // never read before written.
-        unsafe { sys::iclforge_eac3_frame_config_init(&mut raw) };
-        Eac3FrameConfig::from_raw(&raw)
+        Eac3FrameConfig::from_raw(&Self::raw_default())
     }
 }
 
@@ -213,7 +219,7 @@ impl Eac3Encoder {
         self.channel_count
     }
 
-    /// `ICLFORGE_SAMPLES_PER_FRAME` today — see `iclforge_eac3_encoder_samples_per_frame()`'s own
+    /// `ICLFORGE_SAMPLES_PER_FRAME` for every configuration of this crate — see `iclforge_eac3_encoder_samples_per_frame()`'s own
     /// comment on why this is its own accessor rather than an assumed constant.
     pub fn samples_per_frame(&self) -> usize {
         self.samples_per_frame

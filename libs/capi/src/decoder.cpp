@@ -34,12 +34,14 @@ void iclforge_decoder_config_init(iclforge_decoder_config_t* config) {
     }
     const iclforge::ac3::DecoderConfig defaults{};
     *config = iclforge_decoder_config_t{.drc_scale = defaults.drc_scale,
-                                         .heavy_compression = defaults.heavy_compression ? 1 : 0};
+                                         .heavy_compression = defaults.heavy_compression ? 1 : 0,
+                                         .reserved = {}};
 }
 
 iclforge_status_t iclforge_decoder_create(const iclforge_decoder_config_t* config,
                                            iclforge_decoder_t** out_decoder) {
-    if (config == nullptr || out_decoder == nullptr) {
+    if (config == nullptr || out_decoder == nullptr ||
+        !iclforge_c::reserved_words_clear(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&config, &out_decoder] {
@@ -64,7 +66,8 @@ void iclforge_karaoke_config_init(iclforge_karaoke_config_t* config) {
 iclforge_status_t iclforge_decoder_create_with_karaoke(const iclforge_decoder_config_t* config,
                                                         const iclforge_karaoke_config_t* karaoke,
                                                         iclforge_decoder_t** out_decoder) {
-    if (config == nullptr || karaoke == nullptr || out_decoder == nullptr) {
+    if (config == nullptr || karaoke == nullptr || out_decoder == nullptr ||
+        !iclforge_c::reserved_words_clear(*config)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     // An enum a caller built out of range is not a reproduction to guess at. The stored ints are
