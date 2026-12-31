@@ -163,7 +163,7 @@ These modules became Public for `v1.0.0`: `iclforge::iab`, `iclforge::containers
 | **`iclforge::render`**, without `spatial.hpp` and `pcm_block.hpp` | It started in the ESP32 player, and is now also in the desktop player. Its speaker management is new. |
 | IAB: `imf_package.hpp` | The writer of IMF packages is new, and no commercial IMF tool checked a package from it. |
 | AC-4: `EncoderConfig::Experimental`, and each layout, codec mode and tool that needs one of its flags | No decoder outside this project read these streams. |
-| AC-4: `ObjectsConfig`, `ObjectConfig`, `ObjectMetadataUpdate` and `encode_objects()` | The same reason. The decoder gives objects through its Public interface. |
+| AC-4: `ObjectsConfig`, `ObjectConfig`, `ObjectMetadataUpdate`, and the `encode()` that takes it | The same reason. The decoder gives objects through its Public interface. |
 | AC-4: the content signature | We have no signed stream from a different program that we can use as a reference. |
 | TrueHD: `EncoderConfig::atmos` (`AtmosConfig`, `object_paths.hpp`, `bed_pan.hpp`, `layout.hpp`), and `evolution.hpp` with its signature | An open-source decoder reads the objects, but no licensed decoder did this. The settings can change. |
 | TrueHD: the diagnostics (`DecoderConfig::diagnostics`, `Decoder::lab()`) | They are for our examination of streams. |

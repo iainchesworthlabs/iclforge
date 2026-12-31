@@ -161,10 +161,14 @@ bool fir_residual(std::span<const std::int32_t> samples, std::span<const std::in
     const __m256i v_top = _mm256_set1_epi64x(std::int64_t{1} << 30);
     const __m256i v_bottom = _mm256_set1_epi64x(-(std::int64_t{1} << 30));
     const __m256i v_even = _mm256_setr_epi32(0, 2, 4, 6, 0, 2, 4, 6);
-    std::array<__m256i, 8> v_coeff{};
+    // A vector as a template argument loses its attributes, which GCC 16 refuses.
+    struct Vector {
+        __m256i lanes;
+    };
+    std::array<Vector, 8> v_coeff{};
     const std::size_t taps = coeff.size();
     for (std::size_t k = 0; k < taps; ++k) {
-        v_coeff[k] = _mm256_set1_epi64x(coeff[k]);
+        v_coeff[k].lanes = _mm256_set1_epi64x(coeff[k]);
     }
     const auto load = [](const std::int32_t* from) {
         return _mm256_cvtepi32_epi64(_mm_loadu_si128(reinterpret_cast<const __m128i*>(from)));
@@ -175,7 +179,7 @@ bool fir_residual(std::span<const std::int32_t> samples, std::span<const std::in
         const std::int32_t* const at = samples.data() + t;
         __m256i sum = _mm256_setzero_si256();
         for (std::size_t k = 0; k < taps; ++k) {
-            sum = _mm256_add_epi64(sum, _mm256_mul_epi32(load(at - 1 - k), v_coeff[k]));
+            sum = _mm256_add_epi64(sum, _mm256_mul_epi32(load(at - 1 - k), v_coeff[k].lanes));
         }
         const __m256i prediction =
             _mm256_and_si256(shift_right(sum, v_shift, v_bias, v_shifted), v_keep);
