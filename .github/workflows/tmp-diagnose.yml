@@ -1,0 +1,30 @@
+name: Diagnose one Windows test
+on:
+  push:
+    branches: [ chore/diagnose-index-ac3 ]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          arch: x64
+      - shell: pwsh
+        run: |
+          cl 2>&1 | Select-Object -First 1
+          Get-ChildItem "$env:VCINSTALLDIR\Tools\MSVC" | Select-Object Name
+          if (-not $env:VCPKG_ROOT) { "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV }
+      - shell: pwsh
+        run: |
+          cmake --preset config-windows-msvc -DICLFORGE_BUILD_GUI=OFF -DICLFORGE_BUILD_HEARTH=OFF
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build/config-windows-msvc --target iclforge-app-media-tests
+      - shell: pwsh
+        run: python -X utf8 tmp-diag/run.py
