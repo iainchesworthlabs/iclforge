@@ -849,7 +849,7 @@ MediaInfo describe_media(const std::string& path, const LoadedItem& loaded) {
     const ac3::io::ScannedStream* const scanned = &index->stream;
     info.codec = codec_of(scanned->kind);
     info.sample_rate = sample_rate_hz(scanned->sample_rate);
-    const apps::ProgrammeUnits& lead = index->programmes.front();
+    const apps::IndexedProgramme& lead = index->programmes.front();
     info.stream_samples =
         std::accumulate(lead.samples.begin(), lead.samples.end(), std::uint64_t{0});
     for (std::size_t i = 0; i < scanned->programmes.size(); ++i) {

@@ -354,7 +354,7 @@ private:
     std::optional<apps::StreamWindow> reader_;
     // An AC-3 or E-AC-3 stream's description, and where the units of its programmes lie.
     ac3::io::ScannedStream scanned_{};
-    std::vector<apps::ProgrammeUnits> programme_units_;
+    std::vector<apps::IndexedProgramme> programme_units_;
     // The programme's access units, and the stream sample each starts at -
     // one more entry than there are units, the last being the stream's end.
     std::vector<apps::CodedUnit> units_;
