@@ -128,7 +128,18 @@ The app decoded an AC-3 5.0 karaoke stream and showed the lyrics. We made this b
 
 The runs were 60 to 75 s, which is too short to find a leak.
 
-**The sound was not in time in the second emulator.** The app corrected the time of 74% of the bursts, and its queue was short in most of the writes. We do not know if a device has the same fault. There is no recorded test on a device where the app decodes the stream. The recorded test on a Shield sent the stream to a receiver.
+**The time of the sound.** Version 0.15.0-beta.1 does not keep the sound in time in the second emulator, which has an output delay of 180 ms. The app corrected the time of most of the bursts, and its queue was short in most of the writes. Version 1.0.0 includes the delay of the output, and the time at which Android measured its play position. These are the results of 80 s of each stream:
+
+| Stream | Item | Before the change | 1.0.0 |
+|---|---|---|---|
+| AC-3 5.0, karaoke | Bursts corrected | 2,284 of 2,580 | 0 of 2,580 |
+| AC-3 5.0, karaoke | Underruns | 7,752 | 0 |
+| AC-3 5.1, 448 kbit/s | Bursts corrected | 2,254 of 2,528 | 0 of 2,528 |
+| AC-3 5.1, 448 kbit/s | Underruns | 7,552 | 0 |
+
+In 1.0.0 the maximum time error was 20 ms and 2 ms. The app corrects an error of more than 25 ms. Each result is from one run.
+
+There is no recorded test on a TV box where the app decodes the stream. The recorded test on a Shield sent the stream to a receiver.
 
 ## How to measure again
 
