@@ -55,7 +55,7 @@ ColumnLayout {
                 font.pixelSize: Theme.fontMicro
             }
             Item { Layout.fillWidth: true }
-            Text {
+            PlainText {
                 text: qsTr("%1 / 100").arg(EncoderController.vbrQuality)
                 color: Theme.text
                 font.pixelSize: Theme.fontMono
@@ -134,7 +134,7 @@ ColumnLayout {
             Item { Layout.fillWidth: true }
         }
 
-        Text {
+        PlainText {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("Bounds are optional — unticked means no bound at all, not a default one. Currently %1 · %2.")
@@ -160,7 +160,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
         }
 
-        Text {
+        PlainText {
             Layout.fillWidth: true
             text: qsTr("forge vbr token:  %1").arg(EncoderController.vbrToken)
             color: Theme.textMuted

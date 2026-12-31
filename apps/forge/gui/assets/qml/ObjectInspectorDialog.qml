@@ -151,7 +151,7 @@ Dialog {
                 enabled: !ObjectDecodeController.busy
                 onClicked: objFileDialog.open()
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 text: ObjectDecodeController.filePath.length > 0
@@ -171,7 +171,7 @@ Dialog {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "oiErrorText"
             Layout.fillWidth: true
             visible: ObjectDecodeController.error.length > 0
@@ -203,7 +203,7 @@ Dialog {
                 width: parent ? parent.width : 0
                 spacing: Theme.space4
 
-                Text {
+                PlainText {
                     objectName: "oiSummaryText"
                     Layout.fillWidth: true
                     text: ObjectDecodeController.summaryLine
@@ -229,7 +229,7 @@ Dialog {
                     Repeater {
                         objectName: "oiAc4Presentations"
                         model: ObjectDecodeController.presentationNames
-                        delegate: Text {
+                        delegate: PlainText {
                             required property string modelData
                             required property int index
                             text: (index === ObjectDecodeController.decodedPresentation ? "▸ " : "  ")
@@ -239,7 +239,7 @@ Dialog {
                             color: Theme.text
                         }
                     }
-                    Text {
+                    PlainText {
                         objectName: "oiAc4Objects"
                         Layout.fillWidth: true
                         text: qsTr("Presentation %1 decoded: %2 bed object(s), %3 dynamic object(s)")
@@ -306,7 +306,7 @@ Dialog {
                         target: root
                         function onFrameIndexChanged() { scrub.value = root.frameIndex; }
                     }
-                    Text {
+                    PlainText {
                         objectName: "oiFrameLabel"
                         Layout.preferredWidth: 130
                         horizontalAlignment: Text.AlignRight
@@ -429,7 +429,7 @@ Dialog {
                                     x: planMarker.modelData.x * room.width - width / 2
                                     y: planMarker.modelData.y * room.height - height / 2
 
-                                    Text {
+                                    PlainText {
                                         anchors.left: parent.right
                                         anchors.leftMargin: 3
                                         anchors.verticalCenter: parent.verticalCenter
@@ -528,7 +528,7 @@ Dialog {
                                     x: elevationMarker.modelData.y * elevation.width - width / 2
                                     y: elevation.zToY(elevationMarker.modelData.z) - height / 2
 
-                                    Text {
+                                    PlainText {
                                         anchors.left: parent.right
                                         anchors.leftMargin: 3
                                         anchors.verticalCenter: parent.verticalCenter
@@ -592,7 +592,7 @@ Dialog {
                                     Layout.preferredHeight: 10
                                     color: objectRow.auditioning ? Theme.accent : Theme.neutral800
                                 }
-                                Text {
+                                PlainText {
                                     Layout.preferredWidth: 60
                                     // A bed channel names itself ("L", "Tfr");
                                     // a dynamic object only has an index.
@@ -618,7 +618,7 @@ Dialog {
                                     font.family: Theme.monoFamily
                                     color: Theme.neutral700
                                 }
-                                Text {
+                                PlainText {
                                     // TS 103 420 §5.6.1.2's extent and
                                     // §5.6.1.5.1's channel lock. Blank for a
                                     // point source with neither, which is

@@ -80,7 +80,7 @@ Item {
         // Why the controls below are not what is heard, when they are not: a
         // receiver sent a bitstream decodes it with its own settings. The
         // sentence is the engine's (EngineStatus::settings_note).
-        Text {
+        PlainText {
             objectName: "receiverDecodesNotice"
             Layout.fillWidth: true
             visible: HearthController.decoderSettingsNote.length > 0

@@ -74,7 +74,7 @@ Rectangle {
             spacing: Theme.space1
             RowLayout {
                 spacing: Theme.space2
-                Text { text: root.app.name; color: root.app.silent ? Theme.textMuted : Theme.text; font.pixelSize: Theme.fontNormal; elide: Text.ElideRight; Layout.fillWidth: true }
+                PlainText { text: root.app.name; color: root.app.silent ? Theme.textMuted : Theme.text; font.pixelSize: Theme.fontNormal; elide: Text.ElideRight; Layout.fillWidth: true }
                 Rectangle {
                     visible: root.placed || root.app.fullscreen
                     implicitWidth: tag.implicitWidth + 12
@@ -93,7 +93,7 @@ Rectangle {
                     }
                 }
             }
-            Text {
+            PlainText {
                 text: root.detail
                 color: Theme.textMuted
                 font.family: Theme.monoFamily

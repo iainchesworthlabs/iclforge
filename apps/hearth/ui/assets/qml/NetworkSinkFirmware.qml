@@ -69,7 +69,7 @@ ScrollView {
             rule: false
             title: qsTr("Firmware")
 
-            Text {
+            PlainText {
                 objectName: "sinkFirmwareStatus"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -89,14 +89,14 @@ ScrollView {
                     Layout.fillWidth: true
                     spacing: Theme.gap
 
-                    Text {
+                    PlainText {
                         Layout.preferredWidth: root.labelWidth
                         Layout.alignment: Qt.AlignTop
                         text: modelData.label
                         color: Theme.textMuted
                         elide: Text.ElideRight
                     }
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: modelData.value
@@ -132,7 +132,7 @@ ScrollView {
                     Accessible.role: Accessible.ProgressBar
                     Accessible.name: root.firmware.progressText ?? ""
                 }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     text: root.firmware.progressText ?? ""
@@ -143,7 +143,7 @@ ScrollView {
 
             // How it ended, in the tool's words: updated, rolled back and
             // why, refused and why, or not come back and what to try.
-            Text {
+            PlainText {
                 objectName: "sinkFirmwareOutcome"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -152,7 +152,7 @@ ScrollView {
                 color: root.firmware.outcome === "updated" ? Theme.text : Theme.bad
                 wrapMode: Text.WordWrap
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 visible: text.length > 0
@@ -270,7 +270,7 @@ ScrollView {
         contentItem: ColumnLayout {
             spacing: Theme.gap
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: {
@@ -287,7 +287,7 @@ ScrollView {
                 wrapMode: Text.WordWrap
                 Accessible.role: Accessible.Heading
             }
-            Text {
+            PlainText {
                 objectName: "sinkFirmwareAskText"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0

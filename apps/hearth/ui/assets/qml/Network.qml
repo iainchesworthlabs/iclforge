@@ -105,7 +105,7 @@ Item {
                     anchors.margins: Theme.gap
                     spacing: Theme.gap
 
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: (NetworkController.selectedSink.notice ?? "").length > 0
@@ -162,7 +162,7 @@ Item {
                         font.bold: true
                         font.letterSpacing: 1.2
                     }
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: qsTr("%1 plays nothing yet").arg(NetworkController.selectedSink.name ?? "")
@@ -353,7 +353,7 @@ Item {
                     // translated or non-Latin string.
                     title: NetworkController.selectedSink.name ?? ""
 
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         // See NetworkSinkList.qml's own comment: a wrapped
                         // Text's default minimum width is its full,

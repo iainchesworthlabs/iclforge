@@ -87,7 +87,7 @@ Item {
             { name: "Rtr", full: qsTr("top rear right"), x: 0.8, y: 0.75, z: 1.0 }]);
     }
 
-    Text {
+    PlainText {
         id: heading
         text: root.caption + " · " + root.layout
         color: Theme.textMuted
@@ -368,7 +368,7 @@ Item {
                             color: modelData.z > 0 ? Theme.accent100 : Theme.surface
                             border.color: labelNode.hovered ? Theme.accent : (modelData.z > 0 ? Theme.accent400 : Theme.divider)
                             border.width: 1
-                            Text {
+                            PlainText {
                                 id: label
                                 anchors.centerIn: parent
                                 text: labelNode.hovered ? modelData.name + " · " + modelData.full : modelData.name
@@ -487,7 +487,7 @@ Item {
                     Node {
                         visible: appNode.selected
                         position: Qt.vector3d(root.sceneX(appNode.app.x), root.sceneY(appNode.app.z) + 34, root.sceneZ(appNode.app.y))
-                        Text {
+                        PlainText {
                             anchors.centerIn: parent
                             text: appNode.app.name
                             color: Theme.text

@@ -169,7 +169,7 @@ ScrollView {
             flat: true
             summary: root.truehd === undefined ? qsTr("No TrueHD stream plays now.") : ""
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 visible: root.truehd !== undefined
                 text: root.truehd === undefined ? ""
@@ -180,7 +180,7 @@ ScrollView {
                 color: Theme.text
                 wrapMode: Text.WordWrap
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 visible: root.truehd !== undefined && root.truehd.restartIntervalMs !== undefined
                 text: root.truehd?.restartIntervalMs === undefined ? ""

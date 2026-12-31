@@ -49,10 +49,10 @@ Flickable {
         default property alias content: slot.data
         Layout.fillWidth: true
         spacing: Theme.space3
-        Text { id: labelText; Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; topPadding: 7; color: Theme.text; font.pixelSize: Theme.fontBody }
+        PlainText { id: labelText; Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; topPadding: 7; color: Theme.text; font.pixelSize: Theme.fontBody }
         RowLayout { id: slot; Layout.fillWidth: true; spacing: Theme.space3 }
     }
-    component Note: Text {
+    component Note: PlainText {
         Layout.fillWidth: true
         color: Theme.textMuted
         font.pixelSize: Theme.fontSmall
@@ -66,7 +66,7 @@ Flickable {
         Layout.fillWidth: true
         spacing: Theme.space2
         Text { text: parent.ok ? "✓" : "⚠"; color: parent.ok ? Theme.textMuted : Theme.accentInk; font.pixelSize: Theme.fontBody; Layout.alignment: Qt.AlignTop; Accessible.ignored: true }
-        Text { id: body; Layout.fillWidth: true; color: parent.ok ? Theme.textMuted : Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.WordWrap }
+        PlainText { id: body; Layout.fillWidth: true; color: parent.ok ? Theme.textMuted : Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.WordWrap }
     }
     component Field: Rectangle {
         property alias input: input
@@ -286,7 +286,7 @@ Flickable {
                         color: Theme.neutral100
                         border.color: Theme.divider
                         border.width: 1
-                        Text {
+                        PlainText {
                             id: keyPathText
                             anchors.fill: parent
                             anchors.leftMargin: 10
@@ -305,7 +305,7 @@ Flickable {
                 RowLayout {
                     spacing: Theme.space2
                     Rectangle { width: 8; height: 8; color: CrucibleController.objectsEnabled ? Theme.accent : Theme.neutral500 }
-                    Text { Layout.fillWidth: true; text: CrucibleController.signingStatus; color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.WordWrap }
+                    PlainText { Layout.fillWidth: true; text: CrucibleController.signingStatus; color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.WordWrap }
                 }
                 Note { text: qsTr("An unsigned object container would be refused outright by a validating decoder, so without a key no objects are sent.") }
                 Note { text: qsTr("With no file chosen here, the environment is honoured: ICLFORGE_SIGNING_KEY_FILE names a key file and ICLFORGE_SIGNING_KEY carries the key itself.") }
@@ -368,14 +368,14 @@ Flickable {
                         // Anchored rather than placed at an x, and padded by
                         // the side the control is on, so both follow the
                         // window's mirroring under a right-to-left language.
-                        contentItem: Text { id: bitrateText; leftPadding: bitrateBox.mirrored ? 26 : 10; rightPadding: bitrateBox.mirrored ? 10 : 26; text: bitrateBox.displayText; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.fontSmall; verticalAlignment: Text.AlignVCenter }
+                        contentItem: PlainText { id: bitrateText; leftPadding: bitrateBox.mirrored ? 26 : 10; rightPadding: bitrateBox.mirrored ? 10 : 26; text: bitrateBox.displayText; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.fontSmall; verticalAlignment: Text.AlignVCenter }
                         indicator: Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: "⌄"; color: Theme.textMuted; font.pixelSize: Theme.fontNormal }
                         popup.background: Rectangle { color: Theme.surface; border.color: Theme.divider; border.width: 1 }
                         delegate: ItemDelegate {
                             required property var modelData
                             required property int index
                             width: bitrateBox.width
-                            contentItem: Text { text: modelData.label; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.fontSmall }
+                            contentItem: PlainText { text: modelData.label; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.fontSmall }
                             background: Rectangle { color: highlighted ? Theme.neutral200 : "transparent" }
                             highlighted: bitrateBox.highlightedIndex === index
                         }
@@ -443,14 +443,14 @@ Flickable {
                         background: Rectangle { color: Theme.neutral100; border.color: languageBox.activeFocus ? Theme.focusRing : Theme.divider; border.width: 1 }
                         // The chevron and the padding, mirrored the same way
                         // as the bitrate box above.
-                        contentItem: Text { id: languageText; leftPadding: languageBox.mirrored ? 26 : 10; rightPadding: languageBox.mirrored ? 10 : 26; text: languageBox.displayText; color: Theme.text; font.pixelSize: Theme.fontBody; verticalAlignment: Text.AlignVCenter }
+                        contentItem: PlainText { id: languageText; leftPadding: languageBox.mirrored ? 26 : 10; rightPadding: languageBox.mirrored ? 10 : 26; text: languageBox.displayText; color: Theme.text; font.pixelSize: Theme.fontBody; verticalAlignment: Text.AlignVCenter }
                         indicator: Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: "⌄"; color: Theme.textMuted; font.pixelSize: Theme.fontNormal }
                         popup.background: Rectangle { color: Theme.surface; border.color: Theme.divider; border.width: 1 }
                         delegate: ItemDelegate {
                             required property var modelData
                             required property int index
                             width: languageBox.width
-                            contentItem: Text { text: modelData.name; color: Theme.text; font.pixelSize: Theme.fontBody }
+                            contentItem: PlainText { text: modelData.name; color: Theme.text; font.pixelSize: Theme.fontBody }
                             background: Rectangle { color: highlighted ? Theme.neutral200 : "transparent" }
                             highlighted: languageBox.highlightedIndex === index
                         }

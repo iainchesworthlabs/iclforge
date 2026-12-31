@@ -66,14 +66,14 @@ Rectangle {
         width: Math.min(implicitWidth, root.width - 16)
         spacing: Theme.space2
 
-        Text {
+        PlainText {
             visible: root.glyph.length > 0
             text: root.glyph
             font.family: Theme.iconFamily
             font.pixelSize: Theme.iconSize
             color: root.primary ? Theme.accentText : Theme.text
         }
-        Text {
+        PlainText {
             id: label
             objectName: "appButtonLabel"
             Layout.fillWidth: true

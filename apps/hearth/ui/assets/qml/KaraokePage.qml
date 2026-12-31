@@ -320,7 +320,7 @@ ScrollView {
                     title: qsTr("Karaoke")
                     framed: true
 
-                    Text {
+                    PlainText {
                         objectName: "karaokeStreamName"
                         Layout.fillWidth: true
                         text: root.loaded ? root.fileNameOf(root.media.path) : qsTr("Nothing plays now")
@@ -329,7 +329,7 @@ ScrollView {
                         font.bold: true
                         elide: Text.ElideMiddle
                     }
-                    Text {
+                    PlainText {
                         objectName: "karaokeStreamFacts"
                         Layout.fillWidth: true
                         text: {
@@ -457,7 +457,7 @@ ScrollView {
                             columns: reproductionCard.stacked ? 1 : 2
                             columnSpacing: Theme.gap
                             rowSpacing: Theme.space1
-                            Text { text: levelRow.modelData.label; color: Theme.text; font.pixelSize: Theme.fontNormal
+                            PlainText { text: levelRow.modelData.label; color: Theme.text; font.pixelSize: Theme.fontNormal
                                    elide: Text.ElideRight
                                    Layout.fillWidth: reproductionCard.stacked
                                    Layout.preferredWidth: reproductionCard.stacked ? -1 : reproductionCard.labelWidth }
@@ -489,7 +489,7 @@ ScrollView {
                                         }
                                     }
                                 }
-                                Text {
+                                PlainText {
                                     objectName: "levelText-" + levelRow.modelData.part
                                     text: root.levelText(levelRow.db)
                                     color: Theme.textMuted
@@ -625,7 +625,7 @@ ScrollView {
                             Math.floor((lyricsCard.width - 2 * Theme.pad - 2 * spacing) / 3)
                         Layout.fillWidth: true
                         spacing: Theme.gap
-                        Text {
+                        PlainText {
                             objectName: "lyricsFile"
                             Layout.fillWidth: true
                             text: KaraokeController.showingPicture
@@ -765,7 +765,7 @@ ScrollView {
                                 onEditingFinished: KaraokeController.secondSingerName = text
                             }
                         }
-                        Text {
+                        PlainText {
                             objectName: "duetSummary"
                             Layout.fillWidth: true
                             text: root.duetSummary()
@@ -823,13 +823,13 @@ ScrollView {
                             objectName: "part-" + modelData.part
                             Layout.fillWidth: true
                             spacing: Theme.gap
-                            Text { text: partRow.modelData.part; color: Theme.text
+                            PlainText { text: partRow.modelData.part; color: Theme.text
                                    font.pixelSize: Theme.fontNormal; font.bold: true
                                    Layout.preferredWidth: Math.round(32 * Theme.fontScale) }
                             // The name and what is said of it share the row, and each wraps
                             // where the two do not fit on a line ("not in this stream" at a
                             // large text size), rather than the row running past the card.
-                            Text { text: partRow.modelData.name; color: Theme.text
+                            PlainText { text: partRow.modelData.name; color: Theme.text
                                    font.pixelSize: Theme.fontNormal; Layout.fillWidth: true
                                    wrapMode: Text.WordWrap }
                             Text {
@@ -861,7 +861,7 @@ ScrollView {
                             objectName: "speaker-" + speakerRow.modelData
                             Layout.fillWidth: true
                             spacing: Theme.gap
-                            Text { text: speakerRow.modelData; color: Theme.text
+                            PlainText { text: speakerRow.modelData; color: Theme.text
                                    font.pixelSize: Theme.fontNormal; font.bold: true
                                    elide: Text.ElideRight
                                    Layout.preferredWidth: Math.round(32 * Theme.fontScale) }
@@ -875,7 +875,7 @@ ScrollView {
                                     color: Theme.accent
                                 }
                             }
-                            Text {
+                            PlainText {
                                 objectName: "speakerCarries-" + speakerRow.modelData
                                 text: root.carried(speakerRow.modelData)
                                 color: Theme.textMuted
@@ -900,7 +900,7 @@ ScrollView {
                     title: qsTr("Signal path")
                     framed: true
 
-                    Text {
+                    PlainText {
                         objectName: "decodeStage"
                         Layout.fillWidth: true
                         text: {
@@ -923,7 +923,7 @@ ScrollView {
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
                     }
-                    Text {
+                    PlainText {
                         objectName: "outputStage"
                         Layout.fillWidth: true
                         text: {

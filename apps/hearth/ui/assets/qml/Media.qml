@@ -333,7 +333,7 @@ Item {
                 radius: Theme.radius
                 implicitHeight: errorBanner.implicitHeight + Theme.pad * 2
 
-                Text {
+                PlainText {
                     id: errorBanner
                     anchors.fill: parent
                     anchors.margins: Theme.pad
@@ -368,7 +368,7 @@ Item {
                             Layout.fillWidth: true
 
                             Text { text: qsTr("Format"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.containerLabel(root.container.format)
                                       + (root.container.codecId ? qsTr(" · %1").arg(root.container.codecId) : "")
@@ -376,7 +376,7 @@ Item {
                             }
                             //: A track of an MP4 file.
                             Text { text: qsTr("Track"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.container.track !== undefined
                                       ? qsTr("%1").arg(root.container.track)
@@ -390,7 +390,7 @@ Item {
                                 text: qsTr("Edit list"); color: Theme.textMuted
                                 visible: root.container.edits !== undefined
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 visible: root.container.edits !== undefined
                                 //: How many edits an MP4 track's edit list holds, beside the label 'Edit list'.
@@ -403,7 +403,7 @@ Item {
                                 text: qsTr("dec3"); color: Theme.textMuted
                                 visible: root.container.codecBox !== undefined
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 visible: root.container.codecBox !== undefined
                                 //: The dec3 box of an MP4 track. %n counts the independent substreams; %2 is the number of dependent ones.
@@ -424,7 +424,7 @@ Item {
                                 text: qsTr("Atmos extension"); color: Theme.textMuted
                                 visible: root.container.codecBox?.complexityIndex !== undefined
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 visible: root.container.codecBox?.complexityIndex !== undefined
                                 text: qsTr("complexity index %1").arg(root.container.codecBox?.complexityIndex)
@@ -434,7 +434,7 @@ Item {
                                 text: qsTr("MPEG-TS"); color: Theme.textMuted
                                 visible: root.container.mpegts !== undefined
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 visible: root.container.mpegts !== undefined
                                 text: root.container.mpegts
@@ -466,13 +466,13 @@ Item {
                             Layout.fillWidth: true
 
                             Text { text: qsTr("Codec"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.codecLabel(root.media.codec)
                                 color: Theme.text
                             }
                             Text { text: qsTr("Sample rate"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.media.sampleRate ? qsTr("%1 kHz").arg(root.media.sampleRate / 1000)
                                                              : qsTr("unknown")
@@ -487,13 +487,13 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Duration"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.formatDuration(root.media.durationSeconds)
                                 color: Theme.text
                             }
                             Text { text: qsTr("Objects"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.objectsSummary()
                                 color: Theme.text
@@ -533,13 +533,13 @@ Item {
 
                             //: The audio service type of an AC-3 or E-AC-3 stream (bsmod), such as main or music and effects.
                             Text { text: qsTr("Service"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.bitstream.bsmodLabel ?? ""
                                 color: Theme.text
                             }
                             Text { text: qsTr("Dialogue level"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.probe.dialnormDb !== undefined
                                       ? qsTr("dialnorm %1, %2 dB down").arg(root.formatDb(root.probe.dialnormDb, 0))
@@ -548,13 +548,13 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Surround"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.bitstream.dsurmodLabel ?? ""
                                 color: Theme.text
                             }
                             Text { text: qsTr("Lo/Ro mix levels"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: qsTr("centre %1 · surround %2%3")
                                       .arg(root.formatDb(root.bitstream.mixLevels?.centreDb))
@@ -566,7 +566,7 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
                             Text { text: qsTr("Lt/Rt mix levels"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: qsTr("centre %1 · surround %2")
                                       .arg(root.formatDb(root.bitstream.mixLevels?.ltrtCentreDb))
@@ -599,19 +599,19 @@ Item {
                             Layout.fillWidth: true
 
                             Text { text: qsTr("Codec"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.truehd ? root.codecLabel(root.truehd.codec) : ""
                                 color: Theme.text
                             }
                             Text { text: qsTr("Sample rate"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.truehd ? qsTr("%1 kHz").arg(root.truehd.sampleRate / 1000) : ""
                                 color: Theme.text
                             }
                             Text { text: qsTr("Presentations"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 // The channels each substream decodes to: 2, 6 and 8 for a stream
                                 // with the three beds.
@@ -621,7 +621,7 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
                             Text { text: qsTr("Access units"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.truehd
                                       ? qsTr("%1 · %2 samples each · %3")
@@ -632,7 +632,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Bit rate"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.truehd?.bitrateKbps !== undefined
                                       ? qsTr("%1 kbit/s, %2").arg(Math.round(root.truehd.bitrateKbps))
@@ -641,7 +641,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Join points"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 // A decoder starts a TrueHD stream at a major sync only, so this is
                                 // how far a seek goes back to start decoding.
@@ -668,7 +668,7 @@ Item {
                                 visible: root.truehd !== undefined && root.truehd.skippedBytes > 0
                                 text: qsTr("Skipped"); color: Theme.textMuted
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 visible: root.truehd !== undefined && root.truehd.skippedBytes > 0
                                 text: root.truehd ? qsTr("%n byte(s) did not read as access units", "", root.truehd.skippedBytes) : ""
@@ -690,20 +690,20 @@ Item {
                             Layout.fillWidth: true
 
                             Text { text: qsTr("Codec"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4 ? qsTr("AC-4 · bitstream version %1").arg(root.ac4.bitstreamVersion) : ""
                                 color: Theme.text
                             }
                             Text { text: qsTr("Sample rate"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.media.sampleRate ? qsTr("%1 kHz").arg(root.media.sampleRate / 1000)
                                                              : qsTr("unknown")
                                 color: Theme.text
                             }
                             Text { text: qsTr("Frame rate"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4?.framesPerSecond !== undefined
                                       ? qsTr("%1 fps · %2 samples a frame")
@@ -713,7 +713,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Frames"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4
                                       ? qsTr("%1 · %2").arg(Number(root.ac4.syncFrames).toLocaleString(Qt.locale(), "f", 0))
@@ -722,7 +722,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Sync frames"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4
                                       ? qsTr("%1 · CRC %2 failed").arg(root.ac4.syncFrames).arg(root.ac4.crcFailures)
@@ -738,7 +738,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("I-frames"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4?.minIframeInterval !== undefined
                                       ? qsTr("%1, every %2 to %3 frames").arg(root.ac4.iframes)
@@ -748,9 +748,9 @@ Item {
                             }
                             //: Splice points of an AC-4 stream: where two streams were joined.
                             Text { text: qsTr("Splices"); color: Theme.textMuted }
-                            Text { text: root.ac4 ? qsTr("%1").arg(root.ac4.splices) : ""; color: Theme.text }
+                            PlainText { text: root.ac4 ? qsTr("%1").arg(root.ac4.splices) : ""; color: Theme.text }
                             Text { text: qsTr("Substreams"); color: Theme.textMuted }
-                            Text { text: root.ac4 ? root.ac4.substreamCount : ""; color: Theme.text }
+                            PlainText { text: root.ac4 ? root.ac4.substreamCount : ""; color: Theme.text }
                         }
                     }
                     Card {
@@ -784,17 +784,17 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.gap
-                                    Text { text: modelData.index + 1; color: Theme.text; Layout.preferredWidth: 24 }
-                                    Text { text: modelData.language.length > 0 ? modelData.language : "—"
+                                    PlainText { text: modelData.index + 1; color: Theme.text; Layout.preferredWidth: 24 }
+                                    PlainText { text: modelData.language.length > 0 ? modelData.language : "—"
                                            color: Theme.text; font.family: Theme.monoFamily
                                            Layout.preferredWidth: 72; elide: Text.ElideRight }
-                                    Text { text: modelData.channels; color: Theme.text; Layout.preferredWidth: 64 }
-                                    Text { text: root.ac4ContentLabel(modelData.contents)
+                                    PlainText { text: modelData.channels; color: Theme.text; Layout.preferredWidth: 64 }
+                                    PlainText { text: root.ac4ContentLabel(modelData.contents)
                                            color: Theme.text; Layout.fillWidth: true; elide: Text.ElideRight }
-                                    Text { text: (modelData.groups ?? []).join(", "); color: Theme.text
+                                    PlainText { text: (modelData.groups ?? []).join(", "); color: Theme.text
                                            Layout.preferredWidth: 56 }
                                 }
-                                Text {
+                                PlainText {
                                     Layout.leftMargin: 24 + Theme.gap
                                     Layout.fillWidth: true
                                     visible: text.length > 0
@@ -826,12 +826,12 @@ Item {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: Theme.gap
-                                Text {
+                                PlainText {
                                     text: qsTr("%1").arg(modelData.substreamId)
                                     color: Theme.textMuted
                                     Layout.preferredWidth: 20
                                 }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     text: qsTr("%1 · %2 channels · %3")
                                           .arg(modelData.layoutLabel).arg(modelData.channels)
@@ -857,7 +857,7 @@ Item {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: 0
-                                Text {
+                                PlainText {
                                     text: qsTr("Group %1 · %2").arg(modelData.index + 1)
                                           .arg(modelData.channelCoded ? qsTr("channels") : qsTr("objects"))
                                     color: Theme.text
@@ -865,7 +865,7 @@ Item {
                                 }
                                 Repeater {
                                     model: modelData.substreams ?? []
-                                    delegate: Text {
+                                    delegate: PlainText {
                                         required property var modelData
                                         Layout.leftMargin: 16
                                         Layout.fillWidth: true
@@ -924,7 +924,7 @@ Item {
                             Layout.fillWidth: true
 
                             Text { text: qsTr("Dialogue level"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4Metadata.dialnormDbfs !== undefined
                                       ? qsTr("dialnorm %1 dBFS").arg(Theme.ltr(Number(root.ac4Metadata.dialnormDbfs).toFixed(2)))
@@ -932,7 +932,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Loudness"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4Metadata.integratedLkfs !== undefined
                                       ? qsTr("%1 LKFS integrated").arg(Theme.ltr(Number(root.ac4Metadata.integratedLkfs).toFixed(1)))
@@ -944,7 +944,7 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
                             Text { text: qsTr("Dynamic range"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4Metadata.drcModes !== undefined
                                       ? root.ac4Metadata.drcModes.map(function(m) {
@@ -956,7 +956,7 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
                             Text { text: qsTr("Dialogue enhancement"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4Metadata.dialogueEnhancement !== undefined
                                       ? qsTr("up to %1 dB · method %2")
@@ -966,7 +966,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Downmix"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.ac4Metadata.downmix !== undefined
                                       ? qsTr("Lo/Ro centre %1 · surround %2; Lt/Rt centre %3 · surround %4%5 · prefers %6")
@@ -1002,20 +1002,20 @@ Item {
                                 Layout.fillWidth: true
 
                                 Text { text: qsTr("Objects"); color: Theme.textMuted }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     text: root.objectsSummary()
                                     color: Theme.text
                                 }
                                 Text { text: qsTr("Complexity index"); color: Theme.textMuted }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     text: root.probe.complexityIndex !== undefined
                                           ? qsTr("%1").arg(root.probe.complexityIndex) : qsTr("not carried")
                                     color: Theme.text
                                 }
                                 Text { text: qsTr("Authenticity tag"); color: Theme.textMuted }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     text: (root.probe.authenticityTaggedFrames ?? 0) > 0
                                           ? qsTr("%1 of %2 access units")
@@ -1053,7 +1053,7 @@ Item {
                                         required property int index
                                         Layout.fillWidth: true
                                         spacing: Theme.gap
-                                        Text { text: qsTr("%1").arg(index + 1); color: Theme.text
+                                        PlainText { text: qsTr("%1").arg(index + 1); color: Theme.text
                                                Layout.preferredWidth: 22 }
                                         Text { text: Number(modelData.x).toFixed(2); color: Theme.text
                                                Layout.preferredWidth: 46 }
@@ -1061,7 +1061,7 @@ Item {
                                                Layout.preferredWidth: 46 }
                                         Text { text: Number(modelData.z).toFixed(2); color: Theme.text
                                                Layout.preferredWidth: 46 }
-                                        Text { text: root.formatDb(modelData.gainDb); color: Theme.text
+                                        PlainText { text: root.formatDb(modelData.gainDb); color: Theme.text
                                                Layout.preferredWidth: 64 }
                                         Text { text: modelData.active ? qsTr("yes") : qsTr("no"); color: Theme.text
                                                Layout.fillWidth: true }
@@ -1092,7 +1092,7 @@ Item {
                             Layout.fillWidth: true
 
                             Text { text: qsTr("Dynamic range"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.probe.dynrngSeen
                                       ? qsTr("%1 to %2")
@@ -1102,7 +1102,7 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Heavy compression"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: root.probe.comprSeen
                                       ? qsTr("%1 to %2")
@@ -1112,21 +1112,21 @@ Item {
                                 color: Theme.text
                             }
                             Text { text: qsTr("Block switching"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: qsTr("in %1 of %2 blocks read")
                                       .arg(root.probe.blockSwitchBlocks).arg(root.probe.blocksParsed)
                                 color: Theme.text
                             }
                             Text { text: qsTr("CRC"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: qsTr("%1 access units · %2 failed")
                                       .arg(root.probe.accessUnits).arg(root.probe.crcFailures)
                                 color: Theme.text
                             }
                             Text { text: qsTr("EMDF payloads"); color: Theme.textMuted }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: (root.probe.emdfPayloadLabels ?? []).length > 0
                                       ? root.probe.emdfPayloadLabels.join(", ") : qsTr("none")

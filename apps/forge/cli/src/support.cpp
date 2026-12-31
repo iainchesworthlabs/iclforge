@@ -4923,7 +4923,8 @@ void warn_language_changed(std::string_view in_path, std::string_view language) 
     fmt::println(stderr,
                  "warning: {}: the programme goes on in another language after its {} audio, and "
                  "only the {} audio is read",
-                 in_path, language, language);
+                 in_path, iclforge::base::crypto::escape_text(language),
+                 iclforge::base::crypto::escape_text(language));
 }
 
 std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool reads_truehd,

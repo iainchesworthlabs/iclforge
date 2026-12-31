@@ -47,7 +47,7 @@ RowLayout {
                 : qsTr("%1 %2, outside limit").arg(root.value.toFixed(2)).arg(root.unit))
             : qsTr("%1 %2").arg(root.value.toFixed(2)).arg(root.unit))
 
-    Text {
+    PlainText {
         Layout.preferredWidth: 130
         text: root.label
         color: Theme.text
@@ -107,7 +107,7 @@ RowLayout {
         }
     }
 
-    Text {
+    PlainText {
         objectName: "qcGateValueText"
         Layout.preferredWidth: 96
         text: root.hasValue ? (root.value.toFixed(2) + " " + root.unit) : qsTr("n/a")

@@ -50,7 +50,7 @@ Card {
                 text: qsTr("1 · DECODE")
                 color: Theme.textMuted; font.pixelSize: Theme.fontMicro; font.bold: true
             }
-            Text {
+            PlainText {
                 objectName: "signalPathDecode"
                 Layout.fillWidth: true
                 text: {
@@ -77,7 +77,7 @@ Card {
                 font.pixelSize: Theme.fontBody
                 wrapMode: Text.WordWrap
             }
-            Text {
+            PlainText {
                 objectName: "signalPathTruehd"
                 Layout.fillWidth: true
                 visible: HearthController.thisFrame.truehd === true
@@ -88,7 +88,7 @@ Card {
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 visible: HearthController.thisFrame.dialnorm !== undefined
                 text: Theme.ltrNumbers(qsTr("dialnorm −%1: %2 dB down%3")
@@ -126,7 +126,7 @@ Card {
                 text: qsTr("2 · RENDER")
                 color: Theme.textMuted; font.pixelSize: Theme.fontMicro; font.bold: true
             }
-            Text {
+            PlainText {
                 objectName: "signalPathRender"
                 Layout.fillWidth: true
                 text: root.receiverDecodes
@@ -140,7 +140,7 @@ Card {
                 font.pixelSize: Theme.fontBody
                 wrapMode: Text.WordWrap
             }
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 text: {
                     if (root.receiverDecodes) {
@@ -189,7 +189,7 @@ Card {
                 text: qsTr("3 · YOU HEAR IT ON")
                 color: Theme.textMuted; font.pixelSize: Theme.fontMicro; font.bold: true
             }
-            Text {
+            PlainText {
                 objectName: "signalPathOutput"
                 Layout.fillWidth: true
                 text: HearthController.deviceName.length > 0
@@ -199,7 +199,7 @@ Card {
                 font.pixelSize: Theme.fontBody
                 wrapMode: Text.WordWrap
             }
-            Text {
+            PlainText {
                 objectName: "signalPathOutputFormat"
                 Layout.fillWidth: true
                 visible: HearthController.outputFormat.channels > 0

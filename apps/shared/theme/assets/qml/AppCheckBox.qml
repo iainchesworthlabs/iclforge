@@ -90,7 +90,7 @@ Item {
             // text size) rather than running past the box and taking the note
             // under it along. No wider than its words, so that it stays beside
             // the square whichever way the row runs.
-            Text {
+            PlainText {
                 id: label
                 visible: root.text.length > 0
                 text: root.text
@@ -101,7 +101,7 @@ Item {
                 Layout.maximumWidth: Math.ceil(implicitWidth)
             }
         }
-        Text {
+        PlainText {
             visible: root.note.length > 0
             text: root.note
             color: Theme.textMuted

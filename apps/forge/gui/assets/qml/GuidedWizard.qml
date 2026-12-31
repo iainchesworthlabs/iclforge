@@ -386,7 +386,7 @@ ColumnLayout {
                     border.color: stepEntry.current ? Theme.accentFill : Theme.divider
                     border.width: 1
 
-                    Text {
+                    PlainText {
                         anchors.centerIn: parent
                         text: stepEntry.index + 1
                         font.pixelSize: Theme.fontMono
@@ -403,7 +403,7 @@ ColumnLayout {
                         onClicked: wizard.currentStepKey = stepEntry.modelData.key
                     }
                 }
-                Text {
+                PlainText {
                     text: stepEntry.modelData.label
                     font.pixelSize: Theme.fontBody
                     font.weight: stepEntry.current ? Font.DemiBold : Font.Normal
@@ -520,7 +520,7 @@ ColumnLayout {
                             color: Theme.neutral700
                         }
                     }
-                    Text {
+                    PlainText {
                         text: EncoderController.sourceModel.length > 0
                               ? qsTr("%1 file%2").arg(EncoderController.sourceModel.length)
                                 .arg(EncoderController.sourceModel.length === 1 ? "" : qsTr("s"))
@@ -742,13 +742,13 @@ ColumnLayout {
                             anchors.margins: Theme.space3
                             spacing: 2
 
-                            Text {
+                            PlainText {
                                 text: setupCard.modelData.title
                                 font.pixelSize: Theme.fontHeading
                                 font.weight: Font.DemiBold
                                 color: Theme.text
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: setupCard.modelData.body
                                 wrapMode: Text.WordWrap
@@ -756,7 +756,7 @@ ColumnLayout {
                                 color: Theme.neutral700
                             }
                             Item { Layout.fillHeight: true }
-                            Text {
+                            PlainText {
                                 text: setupCard.modelData.detail
                                 font.pixelSize: Theme.fontMono
                                 font.family: Theme.monoFamily
@@ -771,7 +771,7 @@ ColumnLayout {
                 }
             }
 
-            Text {
+            PlainText {
                 Layout.fillWidth: true
                 text: qsTr("Currently building %1 · %2 speakers. The plan above the tabs always shows what you will get.")
                       .arg(EncoderController.channelShapeName)
@@ -981,7 +981,7 @@ ColumnLayout {
                     color: Theme.text
                 }
                 Item { Layout.fillWidth: true }
-                Text {
+                PlainText {
                     text: qsTr("%1 of %2 · %3")
                           .arg(EncoderController.channelBudgetUsed)
                           .arg(EncoderController.channelBudgetMax)
@@ -1027,7 +1027,7 @@ ColumnLayout {
                                     || roomExtraRow.modelData.label
                                 onToggled: EncoderController.toggleExtra(roomExtraRow.modelData.id)
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: roomExtraRow.roomLabels[roomExtraRow.modelData.id]
                                       || roomExtraRow.modelData.label
@@ -1035,7 +1035,7 @@ ColumnLayout {
                                 font.weight: Font.DemiBold
                                 color: Theme.text
                             }
-                            Text {
+                            PlainText {
                                 // The Format tab's promotion hint applies here
                                 // too: an unticked extra under plain AC-3 will
                                 // move the stream to Dolby Digital Plus.
@@ -1064,7 +1064,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space3
 
-                Text {
+                PlainText {
                     text: qsTr("This room is a %1.").arg(EncoderController.channelShapeName)
                     font.pixelSize: Theme.fontHeading
                     font.family: Theme.headingFamily
@@ -1182,14 +1182,14 @@ ColumnLayout {
                             anchors.margins: Theme.space3
                             spacing: 2
 
-                            Text {
+                            PlainText {
                                 text: rateCard.modelData.title
                                 font.pixelSize: Theme.fontArrow
                                 font.family: Theme.headingFamily
                                 font.weight: Font.ExtraBold
                                 color: Theme.text
                             }
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: rateCard.modelData.body
                                 wrapMode: Text.WordWrap
@@ -1197,7 +1197,7 @@ ColumnLayout {
                                 color: Theme.neutral700
                             }
                             Item { Layout.fillHeight: true }
-                            Text {
+                            PlainText {
                                 text: wizard.vbrQualityMode
                                       ? qsTr("VBR quality %1").arg(rateCard.modelData.vbrQuality)
                                       : rateCard.modelData.detail
@@ -1568,13 +1568,13 @@ ColumnLayout {
                                 anchors.margins: Theme.space3
                                 spacing: 2
 
-                                Text {
+                                PlainText {
                                     text: trajCard.modelData.title
                                     font.pixelSize: Theme.fontNormal
                                     font.weight: Font.DemiBold
                                     color: Theme.text
                                 }
-                                Text {
+                                PlainText {
                                     Layout.fillWidth: true
                                     text: trajCard.modelData.body
                                     wrapMode: Text.WordWrap
@@ -1666,7 +1666,7 @@ ColumnLayout {
                             }
                         }
                     }
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         text: wizard.liveSession
@@ -1743,7 +1743,7 @@ ColumnLayout {
                             color: Theme.neutral700
                         }
                         Item { Layout.fillHeight: true }
-                        Text {
+                        PlainText {
                             text: {
                                 void EncoderController.sourcePath;
                                 void EncoderController.codecIndex;
@@ -1795,7 +1795,7 @@ ColumnLayout {
                             color: Theme.neutral700
                         }
                         Item { Layout.fillHeight: true }
-                        Text {
+                        PlainText {
                             objectName: "wizardAmpDevicePreview"
                             // The first PASSTHROUGH-CAPABLE endpoint for THIS
                             // stream (item 30), not just the first enumerated
@@ -1851,7 +1851,7 @@ ColumnLayout {
                         MenuItem {
                             required property string modelData
                             required property int index
-                            text: modelData
+                            text: Theme.plain(modelData)
                             onTriggered: wizard.ampDeviceOverride = index
                         }
                     }
@@ -1920,13 +1920,13 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
 
-                        Text {
+                        PlainText {
                             text: parent.modelData.label
                             font.pixelSize: Theme.fontFine
                             font.letterSpacing: 1
                             color: Theme.textMuted
                         }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: parent.modelData.value
                             wrapMode: Text.WordWrap
@@ -1963,7 +1963,7 @@ ColumnLayout {
             // inventory-derived strings the table shows.
             Repeater {
                 model: EncoderController.unassignedWarnings
-                delegate: Text {
+                delegate: PlainText {
                     required property string modelData
                     Layout.fillWidth: true
                     text: qsTr("⚠ %1").arg(modelData)
@@ -2016,7 +2016,7 @@ ColumnLayout {
             width: 2
             color: Theme.accent
         }
-        Text {
+        PlainText {
             id: guidedNoticeText
             anchors.fill: parent
             anchors.margins: Theme.space3
@@ -2059,7 +2059,7 @@ ColumnLayout {
             }
         }
 
-        Text {
+        PlainText {
             Layout.fillWidth: true
             text: wizard.currentStep.assistant
             font.pixelSize: Theme.fontSmall
@@ -2071,7 +2071,7 @@ ColumnLayout {
             id: nextButton
             objectName: "wizardNextButton"
             highlighted: true
-            text: wizard.currentStep.next
+            text: Theme.plain(wizard.currentStep.next)
             enabled: wizard.currentStepIndex === 0
                      ? EncoderController.sourceReady
                      : (wizard.currentStepIndex < wizard.steps.length - 1

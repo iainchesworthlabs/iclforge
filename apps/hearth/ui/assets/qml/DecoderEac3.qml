@@ -160,7 +160,7 @@ ScrollView {
                                 }
                             }
                         }
-                        Text {
+                        PlainText {
                             text: qsTr("%1%").arg(Math.round((root.settings.drcCut ?? 1.0) * 100))
                             color: Theme.textMuted
                             font.family: Theme.monoFamily
@@ -197,7 +197,7 @@ ScrollView {
                                 }
                             }
                         }
-                        Text {
+                        PlainText {
                             text: qsTr("%1%").arg(Math.round((root.settings.drcBoost ?? 1.0) * 100))
                             color: Theme.textMuted
                             font.family: Theme.monoFamily
@@ -372,7 +372,7 @@ ScrollView {
                         rowSpacing: 4
 
                         Text { text: qsTr("Dialogue level"); color: Theme.textMuted; Layout.preferredWidth: 110 }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: root.dialogueLevelText()
                             color: Theme.text
@@ -380,7 +380,7 @@ ScrollView {
                         }
 
                         Text { text: qsTr("Dynamic range"); color: Theme.textMuted }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: root.probe.dynrngSeen
                                   ? qsTr("carried, applied in full in %1 mode").arg(root.modeLabel())
@@ -390,7 +390,7 @@ ScrollView {
                         }
 
                         Text { text: qsTr("Heavy compression"); color: Theme.textMuted }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: root.probe.comprSeen
                                   ? (root.settings.mode === "rf"
@@ -402,7 +402,7 @@ ScrollView {
                         }
 
                         Text { text: qsTr("Mix levels"); color: Theme.textMuted }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: root.bitstream.mixLevels !== undefined
                                   ? qsTr("centre %1 dB · surround %2 dB%3")
@@ -417,7 +417,7 @@ ScrollView {
                         }
 
                         Text { text: qsTr("Objects"); color: Theme.textMuted }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: root.probe.objectCount === undefined
                                   ? qsTr("none")
@@ -469,7 +469,7 @@ ScrollView {
                             }
                             Item { Layout.fillWidth: true }
                         }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: (root.media.programmes ?? []).length > 1
                                   ? qsTr("This stream carries %1 programmes. Not adjustable from this "
@@ -523,7 +523,7 @@ ScrollView {
                                 }
                             }
                         }
-                        Text { text: qsTr("%1 dB").arg(root.signedDb(root.settings.associatedServiceDb))
+                        PlainText { text: qsTr("%1 dB").arg(root.signedDb(root.settings.associatedServiceDb))
                                color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontNormal }
                         Item { Layout.fillWidth: true }
                     }

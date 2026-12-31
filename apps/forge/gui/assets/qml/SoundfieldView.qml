@@ -245,7 +245,7 @@ ColumnLayout {
                 }
             }
 
-            Text {
+            PlainText {
                 readonly property int count: root.earSpeakers.length
                 readonly property var field: root.controller.soundfield
                 text: field && field.active === true
@@ -347,7 +347,7 @@ ColumnLayout {
                 }
             }
 
-            Text {
+            PlainText {
                 text: qsTr("%1 height · %2")
                       .arg(root.ceilingSpeakers.length)
                       .arg(root.fedCaption(root.ceilingSpeakers))
@@ -379,7 +379,7 @@ ColumnLayout {
     }
 
     // What solid and hollow mean, in words, per the handoff.
-    Text {
+    PlainText {
         Layout.fillWidth: true
         text: root.controller.atmosEnabled
               ? root.atmosCaption

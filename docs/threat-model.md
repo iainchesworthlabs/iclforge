@@ -285,9 +285,11 @@ The test sink keeps its identity key, its pairing key and its pairing records as
 
 **A device that is not paired gets no audio.** The page, or a program that connects to the same port, does not have to pair before it connects. It gets the name and the public key of Hearth, and the time of its clock. It shows as a player that is not paired, with the name that it gives. It gets no titles and it cannot control the playback.
 
-Hearth starts a pairing only when a person selects **Pair with this computer**. Hearth shows the name as plain text, and does not get images from it. Devices that are not paired can use all of the 32 connections, and then a different web player cannot connect. The players that Hearth connects to are not affected.
+Hearth starts a pairing only when a person selects **Pair with this computer**. Devices that are not paired can use all of the 32 connections, and then a different web player cannot connect. The players that Hearth connects to are not affected.
 
 The page comes through HTTP without encryption. A person who can change the traffic on the network can change the page before it arrives. That person can then get the key that the page makes. The key gives access to the audio that Hearth sends to this player, and not to the computer. The browser keeps the key in its local storage.
+
+**The windows show text from outside as plain text.** Names, titles and messages can come from a network device, a stream, a file or an audio device. Hearth, Forge and Crucible do not read HTML in them, and do not get images from them. `check_qml_plain_text.py` refuses a new text element that does not obey this rule. `forge probe` and the programs of Hearth for the command line print control characters as codes, such as `\x1B`.
 
 **No fuzzer tests the mDNS reader and the WebSocket frames.** They are not in the build of `tools/fuzz/run.sh`, because that build has no vcpkg dependencies for Sendspin. The mDNS reader has unit tests with packets that stop early and names that refer to themselves. The WebSocket frames are code of cpp-httplib.
 

@@ -158,7 +158,7 @@ ColumnLayout {
             width: 2
             color: Theme.accent
         }
-        Text {
+        PlainText {
             id: warningText
             anchors.fill: parent
             anchors.leftMargin: Theme.space3
@@ -223,7 +223,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space2
 
-                Text {
+                PlainText {
                     Layout.preferredWidth: 170
                     text: row.modelData.sourceLabel
                     elide: Text.ElideMiddle
@@ -231,14 +231,14 @@ ColumnLayout {
                     font.family: Theme.monoFamily
                     color: Theme.text
                 }
-                Text {
+                PlainText {
                     Layout.preferredWidth: 50
                     text: qsTr("ch %1").arg(row.modelData.channel + 1)
                     font.pixelSize: Theme.fontSmall
                     font.family: Theme.monoFamily
                     color: Theme.textMuted
                 }
-                ComboBox {
+                PlainComboBox {
                     id: destBox
                     objectName: "assignDest-" + row.modelData.source + "-" + row.modelData.channel
                     Layout.preferredWidth: 200
@@ -275,7 +275,7 @@ ColumnLayout {
                     Accessible.description: root.thenText(row.modelData.destToken,
                                                           row.modelData.touched === true)
                 }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     text: root.thenText(row.modelData.destToken,
                                         row.modelData.touched === true)

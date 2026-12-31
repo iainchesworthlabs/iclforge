@@ -162,7 +162,7 @@ RowLayout {
                             Layout.preferredWidth: 160
                             Layout.maximumWidth: 160
                             spacing: 0
-                            Text {
+                            PlainText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 text: memberRow.modelData.name
@@ -176,7 +176,7 @@ RowLayout {
                                 font.pixelSize: Theme.fontMicro
                             }
                         }
-                        Text {
+                        PlainText {
                             Layout.preferredWidth: 140
                             Layout.maximumWidth: 140
                             Layout.minimumWidth: 0
@@ -197,7 +197,7 @@ RowLayout {
                             Component.onCompleted: memberVolume.value = published
                             onMoved: NetworkController.setMemberVolume(root.group.id, memberRow.modelData.sinkId, Math.round(value))
                         }
-                        Text {
+                        PlainText {
                             Layout.preferredWidth: 28
                             text: memberRow.modelData.volume
                             color: Theme.textMuted
@@ -222,7 +222,7 @@ RowLayout {
                     // Why the member is sent what it is, from the last programme the group opened:
                     // a sink that decodes the stream says so, one that was moved to PCM or held
                     // back says which of its own limits it was. Written by the engine, not here.
-                    Text {
+                    PlainText {
                         objectName: "networkGroupMemberReason-" + memberItem.modelData.sinkId
                         visible: (memberItem.modelData.reasonText ?? "") !== ""
                         Layout.fillWidth: true
@@ -280,7 +280,7 @@ RowLayout {
                     Component.onCompleted: groupVolume.value = published
                     onMoved: NetworkController.setGroupVolume(root.group.id, Math.round(value))
                 }
-                Text {
+                PlainText {
                     text: qsTr("%1 · the mean of the members").arg(root.group.groupVolume ?? 100)
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall
@@ -351,7 +351,7 @@ RowLayout {
                     wrapMode: Text.WordWrap
                 }
                 Text { text: qsTr("Members"); color: Theme.textMuted; font.pixelSize: Theme.fontSmall }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     text: root.group.membersConnectedText ?? ""
                     color: Theme.text
@@ -359,7 +359,7 @@ RowLayout {
                 }
                 //: How far ahead of playback the group sends audio to its members.
                 Text { text: qsTr("Lead time"); color: Theme.textMuted; font.pixelSize: Theme.fontSmall }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     text: (root.group.leadTimeText ?? "").length > 0 ? root.group.leadTimeText : qsTr("—")
                     color: Theme.text
