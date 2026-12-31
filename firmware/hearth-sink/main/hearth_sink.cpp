@@ -358,11 +358,14 @@ void describe(const iclforge::StreamInfo& info) {
 #else
     const char* const codec = info.eac3 ? "E-AC-3" : "AC-3";
 #endif
-    std::printf("stream: %s acmod=%d channels=%d substreams=%d dialnorm=-%d objects=%s, onto %s "
-                "(%d slots%s)\n",
-                codec, info.acmod, info.channels, info.substreams,
-                info.dialnorm, info.objects ? "yes" : "no", g_layout.text().data(), info.slots,
-                info.objects_rendered ? ", objects placed" : "");
+    const std::string_view left_out{info.objects_left_out};
+    std::printf(
+        "stream: %s acmod=%d channels=%d substreams=%d dialnorm=-%d objects=%s, onto %s "
+        "(%d slots%s%s%s)\n",
+        codec, info.acmod, info.channels, info.substreams, info.dialnorm,
+        info.objects ? "yes" : "no", g_layout.text().data(), info.slots,
+        info.objects_rendered ? ", objects placed" : "",
+        left_out.empty() ? "" : ", left out: ", info.objects_left_out);
 }
 
 // One run of the player: from source_open to the verdict.
@@ -520,6 +523,11 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     config.ac4.parallel = location.find("parallel=on") != std::string_view::npos ||
                           (CONFIG_ICLFORGE_EXAMPLE_AC4_PARALLEL != 0 &&
                            location.find("parallel=off") == std::string_view::npos);
+    // objects=all is a play of every object, whatever the board's limit, which measures what is
+    // past it.
+    config.ac4.max_objects = location.find("objects=all") != std::string_view::npos
+                                 ? -1
+                                 : CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS;
     // below=N is this play's allocation limit for internal RAM, so that one image
     // compares limits; without it the Kconfig's value holds.
     if (const auto at = location.find("below="); at != std::string_view::npos) {

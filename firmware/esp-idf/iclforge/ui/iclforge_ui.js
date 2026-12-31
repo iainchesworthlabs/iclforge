@@ -17,6 +17,11 @@
     channels: 'each channel on the speaker at its location',
     objects: 'objects placed by their positions',
   };
+  // What a play leaves out because the board does not decode all of the stream's objects in real time.
+  const LEFT_OUT = {
+    objects: 'Carried, more than this board plays in real time: only the bed plays',
+    separation: 'Carried, more than this board plays in real time: they play in fewer groups',
+  };
   // The Sendspin player's words for what /status reports of it.
   const LINK = { 'long-term': 'Paired, encrypted', pairing: 'Pairing, encrypted', sentinel: 'Encrypted, not paired' };
   const PLAYING = { bursts: 'Bursts, decoded here', pcm: 'PCM', idle: 'Nothing' };
@@ -189,7 +194,7 @@
     return {
       codec: codec.length ? codec.join(', ') : undefined,
       channels: num(t.channels) ? t.channels + (str(t.coded) ? ': ' + names(t.coded) : ACMOD[t.acmod] ? ' (' + ACMOD[t.acmod] + ')' : '') : undefined,
-      objects: t.objects === true ? (t.objects_rendered === true ? 'Carried, placed onto the layout' : 'Carried, not placed') : t.objects === false ? 'None' : undefined,
+      objects: t.objects === true ? (LEFT_OUT[t.objects_left_out] || (t.objects_rendered === true ? 'Carried, placed onto the layout' : 'Carried, not placed')) : t.objects === false ? 'None' : undefined,
       // This play's layout, and how it is served; `layout` is the next play's.
       layout: str(t.layout),
       output: num(t.slots) ? (str(t.layout) ? t.layout + ', ' : '') + slots(t.slots) + (HOW[t.render] ? ': ' + HOW[t.render] : '') : undefined,

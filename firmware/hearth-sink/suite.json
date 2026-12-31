@@ -84,8 +84,8 @@
   "profiles": {
     "s3-n16r8": {
       "baseline_accepted": {
-        "profile_hash": "a632625031da",
-        "why": "The profile got one key, CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS=0. The firmware before it stated no AC-4 objects on the S3, which is what 0 means, and no other locked value changed."
+        "profile_hash": "e3c9284c1bd5",
+        "why": "The profile got two keys, and no other locked value changed. CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS=0: the firmware before it stated no AC-4 objects on the S3, which is what 0 means. CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS=-1: the firmware before it had no limit for a play from a file or a URL, which is what -1 means."
       },
       "tolerance": {
         "glitched_plays": {
@@ -193,6 +193,10 @@
       ]
     },
     "p4-rev1": {
+      "baseline_accepted": {
+        "profile_hash": "47ed5a48b34c",
+        "why": "The profile got one key, CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS=7, and no other locked value changed. The firmware before it had no limit. The limit applies only to an AC-4 stream with objects, and no play of the suite has one, so the recorded plays are the same."
+      },
       "tolerance": {
         "relative": 0.12,
         "largest_block_bytes": 8192,
@@ -263,6 +267,10 @@
       ]
     },
     "p4-rev3": {
+      "baseline_accepted": {
+        "profile_hash": "615b2c81f418",
+        "why": "The profile got one key, CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS=7, and no other locked value changed. The firmware before it had no limit. The limit applies only to an AC-4 stream with objects, and no play of the suite has one, so the recorded plays are the same."
+      },
       "note": "The owner's kit (P4X, chip v3.2), first played and baselined 2026-10-20. Its HTTP rows are the release profiles' two 2.0 streams, plus the row only a v3.x chip can play: a 5.1 stream rendered onto 9.1.6, which is sixteen 32-bit TDM slots, the full 512-bit frame of the ES9080 pair (a 24.576 MHz bit clock, from the 160 MHz PLL the older silicon has no I2S source for). The row fails if the sink opens for fewer slots. The Sendspin rows are p4-rev1's.",
       "plays": [
         {

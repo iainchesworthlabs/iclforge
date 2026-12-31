@@ -664,7 +664,8 @@ The player places the objects of an AC-4 presentation on the layout of the board
 - **A presentation with only objects** can have a maximum of 7 from a server (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS`). The LFE does not count. The board refuses a presentation with more.
 - **A presentation with a bed and objects** has the same limit for its channels and objects together. A channel takes as much time as an object. The LFE does not count. Thus the board places five objects with a stereo bed, and two with a 5.1 bed. If there are more, it plays only the bed, and does not decode the objects.
 - **The setting of the listener** can be "never", and then the board plays only the bed. "Always" removes the limit. The default places the objects if the layout has height speakers.
-- **A play from a file or a URL** has no limit, because there is no server that can send PCM as an alternative. With too many objects, the output has underruns.
+- **A play from a file or a URL** has a limit of 7 (`CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS`), with the same count. If there are more, the board leaves some of the stream out, and the sound has no gaps. If there is a bed, the board plays only the bed. If there are only objects, it uses core decoding, which plays the fewer signals that contain the objects (`ac4bridge::to_leave_out()`). Objects that each have their own signal (direct coding) stay complete, because core decoding does not make them fewer. The output can then have underruns.
+- **The web page of the board and the console** tell you what the board leaves out. In `/status`, it is `objects_left_out`.
 
 These are the results of 2026-12-29 on the v1.3 board at 5.1.4, with streams of 10 s. The decode does not include the placement of the objects (2.0 ms a frame at most) and the write to the sink:
 

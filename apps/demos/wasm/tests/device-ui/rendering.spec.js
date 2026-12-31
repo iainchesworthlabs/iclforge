@@ -392,6 +392,23 @@ test('objects played as their bed', async ({ page, stub }) => {
     await expect(page.locator('#output')).toHaveText('7.1.4, 12 slots: each channel on the speaker at its location');
 });
 
+test('AC-4 objects past what the board decodes in real time', async ({ page, stub }) => {
+    const s = parsed('finished-objects-as-bed.json');
+    s.stream.codec = 'AC-4';
+    s.stream.objects_left_out = 'objects';
+    await show(page, stub, JSON.stringify(s));
+    await expect(page.locator('#objects')).toHaveText(
+        'Carried, more than this board plays in real time: only the bed plays');
+    s.stream.objects_rendered = true;
+    s.stream.objects_left_out = 'separation';
+    await show(page, stub, JSON.stringify(s));
+    await expect(page.locator('#objects')).toHaveText(
+        'Carried, more than this board plays in real time: they play in fewer groups');
+    s.stream.objects_left_out = '';
+    await show(page, stub, JSON.stringify(s));
+    await expect(page.locator('#objects')).toHaveText('Carried, placed onto the layout');
+});
+
 test('a stream at a sample rate the sink does not run at', async ({ page, stub }) => {
     await show(page, stub, recorded('failed-sample-rate.json'));
     await expect(page.locator('#state')).toHaveText('Failed');

@@ -1623,7 +1623,7 @@ async function startStub() {
         const k = p.kind;
         p.stream = {
             codec: k.codec, acmod: k.acmod, channels: k.channels, substreams: k.substreams, dialnorm: k.dialnorm,
-            objects: k.objects, objects_rendered: p.served.render === 'objects', slots: p.slots,
+            objects: k.objects, objects_rendered: p.served.render === 'objects', objects_left_out: '', slots: p.slots,
             layout: p.layout, render: p.served.render, coded: k.coded, silent: p.served.silent,
         };
         if (p.fails && s.frames >= p.total / 2) {

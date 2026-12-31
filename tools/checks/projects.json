@@ -56,8 +56,8 @@
   "exceptions": [
     {
       "from": "esp-idf-host-tests", "to": "esp-idf", "paths": ["firmware/esp-idf-host-tests/bench_truehd_block_path.cpp", "firmware/esp-idf-host-tests/test_ac4_objects.cpp", "firmware/esp-idf-host-tests/test_lane_executor.cpp", "firmware/esp-idf-host-tests/test_truehd_block_path.cpp"],
-      "to_paths": ["firmware/esp-idf/iclforge/src/ac4_bridge.hpp", "firmware/esp-idf/iclforge/src/lane_executor.hpp", "firmware/esp-idf/iclforge/src/truehd_stream.hpp"],
-      "why": "The tests build the source files of the player for a computer, and use its private headers (ac4_bridge.hpp, lane_executor.hpp, truehd_stream.hpp). They are not in firmware/esp-idf, because ESP-IDF looks for components there."
+      "to_paths": ["firmware/esp-idf/iclforge/src/ac4_bridge.hpp", "firmware/esp-idf/iclforge/src/ac4_objects.hpp", "firmware/esp-idf/iclforge/src/lane_executor.hpp", "firmware/esp-idf/iclforge/src/truehd_stream.hpp"],
+      "why": "The tests build the source files of the player for a computer, and use its private headers (ac4_bridge.hpp, ac4_objects.hpp, lane_executor.hpp, truehd_stream.hpp). They are not in firmware/esp-idf, because ESP-IDF looks for components there."
     },
     {
       "from": "ac4", "to": "app-media", "paths": ["libs/ac4/tests/decoder/test_object_render.cpp"],

@@ -38,6 +38,37 @@ namespace iclforge::ac4bridge {
     }));
 }
 
+// What a play leaves out of a presentation that has more objects than the board decodes in real
+// time.
+enum class ObjectsLeftOut : std::uint8_t {
+    kNone,
+    // The objects beside the channels: the channels play alone.
+    kObjects,
+    // The reconstruction of objects alone from the signals they are coded in: core decoding (ETSI
+    // TS 103 190-2 clause 4.7) plays those few signals, each at its own place, and nothing is
+    // missing but the separation. Objects that are each coded as a signal of their own are all
+    // still there.
+    kReconstruction,
+};
+
+// What to leave out of a play whose block is `block`, when `max` objects and channels together (the
+// LFEs not counted) are what the board decodes in real time; kNone where the block fits.
+[[nodiscard]] inline ObjectsLeftOut to_leave_out(const iclforge::ac4::PcmBlock& block,
+                                                 std::size_t max) {
+    if (block.objects.empty() || placed_objects(block) + full_channels(block) <= max) {
+        return ObjectsLeftOut::kNone;
+    }
+    return block.channels.empty() ? ObjectsLeftOut::kReconstruction : ObjectsLeftOut::kObjects;
+}
+
+// `config` for a decoder that leaves `out` out.
+inline void leave_out(ObjectsLeftOut out, iclforge::ac4::DecoderConfig& config) {
+    config.skip_objects = config.skip_objects || out == ObjectsLeftOut::kObjects;
+    if (out == ObjectsLeftOut::kReconstruction) {
+        config.decoding = iclforge::ac4::DecodingMode::kCore;
+    }
+}
+
 class ObjectPlacer {
    public:
     // Each object starts afresh, at its own gains and with no ramp, with the next block.

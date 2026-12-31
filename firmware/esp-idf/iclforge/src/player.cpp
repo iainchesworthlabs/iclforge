@@ -213,6 +213,12 @@ struct Player::Impl {
     bool ac4_objects = false;  // the last block had objects
     ac4bridge::PcmHash ac4_hash;
     ac4bridge::ObjectPlacer ac4_placer;
+    // What the decoder was made with, what it leaves out for the board's limit
+    // (Ac4Options::max_objects), and what the frame being decoded showed it has to leave out from
+    // here on.
+    iclforge::ac4::DecoderConfig ac4_config;
+    ac4bridge::ObjectsLeftOut ac4_left_out = ac4bridge::ObjectsLeftOut::kNone;
+    ac4bridge::ObjectsLeftOut ac4_leave_out = ac4bridge::ObjectsLeftOut::kNone;
     // The rate of a block the sink does not run at: the play is refused once
     // the frame that carried it returns.
     std::uint32_t ac4_refused_rate_hz = 0;
@@ -741,6 +747,15 @@ struct Player::Impl {
     // what an AC-3 block goes through. `index` counts the blocks of the frame
     // being decoded, as an E-AC-3 unit's block index does.
     void ac4_deliver(const iclforge::ac4::PcmBlock& block, int index) {
+        using enum ac4bridge::ObjectsLeftOut;
+        if (ac4_leave_out == kNone && ac4_left_out == kNone && config.ac4.max_objects >= 0 &&
+            config.objects != iclforge::ac3::render::ObjectsPolicy::kAlways) {
+            ac4_leave_out =
+                ac4bridge::to_leave_out(block, static_cast<std::size_t>(config.ac4.max_objects));
+        }
+        if (ac4_leave_out != kNone) {
+            return;  // this frame is decoded again (decode_ac4_frame())
+        }
         if (static_cast<std::uint32_t>(block.sample_rate_hz) != config.sample_rate_hz) {
             ac4_refused_rate_hz = static_cast<std::uint32_t>(block.sample_rate_hz);
             return;
@@ -819,6 +834,20 @@ struct Player::Impl {
             ac4_deliver(block, index++);
         };
         const auto decoded = ac4_decoder->decode_by_block(frame, ahead, deliver_block);
+        if (ac4_leave_out != ac4bridge::ObjectsLeftOut::kNone) {
+            // More than the board decodes in real time: a decoder that leaves the excess out takes
+            // over, from this frame where it is an I-frame, as a stream's first is.
+            ac4_left_out = std::exchange(ac4_leave_out, ac4bridge::ObjectsLeftOut::kNone);
+            std::printf("player: AC-4 objects past the %d this board decodes in real time: %s\n",
+                        config.ac4.max_objects,
+                        ac4_left_out == ac4bridge::ObjectsLeftOut::kObjects
+                            ? "the channels play alone"
+                            : "they play as the signals they are coded in");
+            ac4bridge::leave_out(ac4_left_out, ac4_config);
+            ac4_decoder.emplace(ac4_config);
+            ac4_placer.reset();
+            return decode_ac4_frame(frame, ahead);
+        }
         if (!decoded) {
             return std::unexpected(decoded.error());
         }
@@ -834,10 +863,14 @@ struct Player::Impl {
                       .dialnorm = loudness.dialnorm_dbfs.has_value()
                                       ? static_cast<int>(std::lround(-*loudness.dialnorm_dbfs))
                                       : 0,
-                      .objects = ac4_objects,
+                      .objects = ac4_objects || ac4_left_out == ac4bridge::ObjectsLeftOut::kObjects,
                       .objects_rendered = ac4_objects && (reconstruct || !have_bed),
                       .slots = static_cast<int>(config.layout.slots())};
             stream.ac4 = true;
+            stream.objects_left_out =
+                ac4_left_out == ac4bridge::ObjectsLeftOut::kObjects          ? "objects"
+                : ac4_left_out == ac4bridge::ObjectsLeftOut::kReconstruction ? "separation"
+                                                                             : "";
             describe_stream(have_bed ? std::optional(bed) : std::nullopt, false);
             have_stream.store(true);
         }
@@ -916,7 +949,8 @@ struct Player::Impl {
             ~LaneRelease() { lane.reset(); }
         };
         const LaneRelease release_lane{ac4_executor};
-        ac4_decoder.emplace(decoder_config);
+        ac4_config = decoder_config;
+        ac4_decoder.emplace(ac4_config);
         ac4_placer.reset();
         hold_blocks = UnitHold::kMaxBlocks;
         iclforge::ac4::SyncFrameSplitter splitter{std::span<std::byte>(framing)};

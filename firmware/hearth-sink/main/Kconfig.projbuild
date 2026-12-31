@@ -575,6 +575,22 @@ config ICLFORGE_EXAMPLE_AC4_PARALLEL
         the same bit for bit. A play's location can say parallel=on or
         parallel=off.
 
+config ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS
+    int "AC-4 from a file or a URL: objects decoded in real time (-1 = no limit)"
+    depends on ICLFORGE_AC4
+    default 7 if IDF_TARGET_ESP32P4
+    default -1
+    range -1 32
+    help
+        The objects and channels, together and with the LFE left out, that the board decodes in
+        real time where a presentation has objects. A play of more leaves some out, so that the
+        sound has no gaps: beside a bed the objects, and where there are only objects their
+        reconstruction, so that they play as the fewer signals that they are coded in. The
+        console, the status and the board's page say so. On an ESP32-P4 at 360 MHz seven objects
+        played with no underrun, and a 5.1 bed with four objects, which counts as nine, ran dry.
+        A play's location can say objects=all, and the objects setting "always" removes the limit
+        too. A server is told a limit of its own (ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS).
+
 config ICLFORGE_EXAMPLE_DECODE_LANE
     int "AC-3 and E-AC-3: decode a frame's per-channel and per-object stages on both cores (1) or one (0)"
     default 1 if SPIRAM && (IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32P4)
