@@ -1,15 +1,16 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
 // ---------------------------------------------------------------------------
-// The AVX2 body of libs/truehd/src/encoder/coding.cpp's coded_bits, the count of the bits a block
-// of residuals takes under one coding, which is 42 % of the instructions of a 5.1 encode.
-// Dispatched behind
-// iclforge::internal::cpu::has_avx2() at the one call site, declared with plain signatures so that
-// coding.cpp, compiled without any AVX2 flag, can call it across the object-library boundary
-// without seeing an intrinsic: the mechanism libs/ac3/src/internal/avx2 uses for the MDCT.
+// The AVX2 bodies of libs/truehd/src/encoder/coding.cpp's coded_bits, the count of the bits a block
+// of residuals takes under one coding, and fir_residual, a channel's residuals under one filter:
+// the two take most of an encode. Dispatched behind
+// iclforge::internal::cpu::has_avx2() at the one call site of each, declared with plain signatures
+// so that coding.cpp, compiled without any AVX2 flag, can call it across the object-library
+// boundary without seeing an intrinsic: the mechanism libs/ac3/src/internal/avx2 uses for the MDCT.
 //
 // Exact integer arithmetic, so the result is the scalar's for every input rather than close to it:
 // the lanes are the same additions, shifts and table reads, in a different order of summation that
@@ -37,5 +38,11 @@ inline constexpr int kUnhandled = -1;
 // are lb a residual, or `infeasible`.
 [[nodiscard]] int raw_bits(std::span<const std::int32_t> residuals, std::int32_t centre, int lb,
                            int infeasible);
+
+// fir_residual (encoder/coding.hpp): out[t] for every t from `first`, at least coeff.size(), on.
+// The coefficients are TH spec §9.3's 16 bits, so that a sum of up to 8 products stays inside 2^51.
+[[nodiscard]] bool fir_residual(std::span<const std::int32_t> samples,
+                                std::span<const std::int32_t> coeff, int shift, int quant,
+                                std::size_t first, std::span<std::int32_t> out);
 
 }  // namespace iclforge::truehd::internal::avx2

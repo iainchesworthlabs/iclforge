@@ -38,10 +38,21 @@ int huffman_bits(std::span<const std::int32_t> residuals, std::int32_t centre, i
                  int min_symbol, int max_symbol, const std::uint8_t* lengths, int max_sample_bits,
                  int infeasible) {
     const int symbols = max_symbol - min_symbol + 1;
-    alignas(32) std::array<std::int32_t, 32> table{};
+    // The lengths, one byte each, in two 16-byte halves that a byte shuffle reads: a gather costs
+    // tens of cycles on several CPUs, and on others a security microcode update made it so.
+    std::array<std::uint8_t, 32> table{};
     for (int i = 0; i < symbols; ++i) {
         table[static_cast<std::size_t>(i)] = lengths[i];
     }
+    const auto half = [&table](std::size_t first) {
+        return _mm256_broadcastsi128_si256(
+            _mm_loadu_si128(reinterpret_cast<const __m128i*>(table.data() + first)));
+    };
+    const __m256i v_low = half(0);
+    const __m256i v_high = half(16);
+    // A shuffle index with its top bit set reads 0: the three upper bytes of each lane.
+    const __m256i v_byte0 = _mm256_set1_epi32(static_cast<std::int32_t>(0x80808000U));
+    const __m256i v_15 = _mm256_set1_epi32(15);
     const __m256i v_centre = _mm256_set1_epi32(centre);
     const __m128i v_shift = _mm_cvtsi32_si128(lb);
     const __m256i v_min = _mm256_set1_epi32(min_symbol);
@@ -66,7 +77,11 @@ int huffman_bits(std::span<const std::int32_t> residuals, std::int32_t centre, i
         // has marked the block infeasible and its length is not used.
         const __m256i slot =
             _mm256_min_epi32(_mm256_max_epi32(_mm256_sub_epi32(symbol, v_min), v_zero), v_last);
-        const __m256i length = _mm256_i32gather_epi32(table.data(), slot, 4);
+        // Only the low four bits of an index select a byte, so one index serves both halves.
+        const __m256i index = _mm256_or_si256(slot, v_byte0);
+        const __m256i length =
+            _mm256_blendv_epi8(_mm256_shuffle_epi8(v_low, index),
+                               _mm256_shuffle_epi8(v_high, index), _mm256_cmpgt_epi32(slot, v_15));
         bad = _mm256_or_si256(bad, _mm256_cmpgt_epi32(length, v_length_limit));
         total = _mm256_add_epi32(total, _mm256_add_epi32(length, v_lb));
     }
@@ -122,6 +137,70 @@ int raw_bits(std::span<const std::int32_t> residuals, std::int32_t centre, int l
     return (any(bad) || infeasible_tail)
                ? infeasible
                : static_cast<int>(static_cast<std::int64_t>(n) * lb);
+}
+
+namespace {
+
+// v >> count in 64-bit lanes, rounding down, for |v| < 2^62: AVX2 has the logical shift alone.
+[[nodiscard]] __m256i shift_right(__m256i v, __m128i count, __m256i bias, __m256i shifted_bias) {
+    return _mm256_sub_epi64(_mm256_srl_epi64(_mm256_add_epi64(v, bias), count), shifted_bias);
+}
+
+}  // namespace
+
+bool fir_residual(std::span<const std::int32_t> samples, std::span<const std::int32_t> coeff,
+                  int shift, int quant, std::size_t first, std::span<std::int32_t> out) {
+    const std::int64_t bias = std::int64_t{1} << 62;
+    const __m256i v_bias = _mm256_set1_epi64x(bias);
+    const __m128i v_shift = _mm_cvtsi32_si128(shift);
+    const __m256i v_shifted = _mm256_set1_epi64x(bias >> shift);
+    const __m128i v_quant = _mm_cvtsi32_si128(quant);
+    const __m256i v_quantised = _mm256_set1_epi64x(bias >> quant);
+    const std::int64_t keep = ~((std::int64_t{1} << quant) - 1);
+    const __m256i v_keep = _mm256_set1_epi64x(keep);
+    const __m256i v_top = _mm256_set1_epi64x(std::int64_t{1} << 30);
+    const __m256i v_bottom = _mm256_set1_epi64x(-(std::int64_t{1} << 30));
+    const __m256i v_even = _mm256_setr_epi32(0, 2, 4, 6, 0, 2, 4, 6);
+    std::array<__m256i, 8> v_coeff{};
+    const std::size_t taps = coeff.size();
+    for (std::size_t k = 0; k < taps; ++k) {
+        v_coeff[k] = _mm256_set1_epi64x(coeff[k]);
+    }
+    const auto load = [](const std::int32_t* from) {
+        return _mm256_cvtepi32_epi64(_mm_loadu_si128(reinterpret_cast<const __m128i*>(from)));
+    };
+    __m256i outside = _mm256_setzero_si256();
+    std::size_t t = first;
+    for (; t + 4 <= samples.size(); t += 4) {
+        const std::int32_t* const at = samples.data() + t;
+        __m256i sum = _mm256_setzero_si256();
+        for (std::size_t k = 0; k < taps; ++k) {
+            sum = _mm256_add_epi64(sum, _mm256_mul_epi32(load(at - 1 - k), v_coeff[k]));
+        }
+        const __m256i prediction =
+            _mm256_and_si256(shift_right(sum, v_shift, v_bias, v_shifted), v_keep);
+        const __m256i e = _mm256_sub_epi64(load(at), prediction);
+        outside = _mm256_or_si256(outside, _mm256_or_si256(_mm256_cmpgt_epi64(e, v_top),
+                                                           _mm256_cmpgt_epi64(v_bottom, e)));
+        const __m256i units = shift_right(e, v_quant, v_bias, v_quantised);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(out.data() + t),
+                         _mm256_castsi256_si128(_mm256_permutevar8x32_epi32(units, v_even)));
+    }
+    if (any(outside)) {
+        return false;
+    }
+    for (; t < samples.size(); ++t) {
+        std::int64_t sum = 0;
+        for (std::size_t k = 0; k < taps; ++k) {
+            sum += std::int64_t{samples[t - 1 - k]} * coeff[k];
+        }
+        const std::int64_t e = std::int64_t{samples[t]} - ((sum >> shift) & keep);
+        if (e > (std::int64_t{1} << 30) || e < -(std::int64_t{1} << 30)) {
+            return false;
+        }
+        out[t] = static_cast<std::int32_t>(e >> quant);
+    }
+    return true;
 }
 
 }  // namespace iclforge::truehd::internal::avx2

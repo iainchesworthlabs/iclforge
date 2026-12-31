@@ -22,4 +22,10 @@ int raw_bits(std::span<const std::int32_t> /*residuals*/, std::int32_t /*centre*
     std::unreachable();
 }
 
+bool fir_residual(std::span<const std::int32_t> /*samples*/,
+                  std::span<const std::int32_t> /*coeff*/, int /*shift*/, int /*quant*/,
+                  std::size_t /*first*/, std::span<std::int32_t> /*out*/) {
+    std::unreachable();
+}
+
 }  // namespace iclforge::truehd::internal::avx2

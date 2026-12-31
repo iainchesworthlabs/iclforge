@@ -537,20 +537,11 @@ struct PairMatrix {
 // a residual does not fit the 31 bits the block coder works in.
 [[nodiscard]] bool compute_residual(const Plane& u, const FilterSpec& fir, int quant, Plane& out) {
     const std::size_t n = u.size();
-    out.assign(n, 0);
-    const std::int64_t keep = ~((std::int64_t{1} << quant) - 1);
-    for (std::size_t t = 0; t < n; ++t) {
-        std::int64_t prediction = 0;
-        if (fir.order > 0 && t >= static_cast<std::size_t>(kFirstBlock)) {
-            prediction = detail::fir_prediction(fir, u, t) & keep;
-        }
-        const std::int64_t e = std::int64_t{u[t]} - prediction;
-        if (e > (std::int64_t{1} << 30) || e < -(std::int64_t{1} << 30)) {
-            return false;
-        }
-        out[t] = static_cast<std::int32_t>(e >> quant);
-    }
-    return true;
+    out.resize(n);
+    const std::size_t head = std::min(n, static_cast<std::size_t>(kFirstBlock));
+    return detail::fir_residual(std::span<const std::int32_t>(u).first(head), FilterSpec{}, quant,
+                                0, out) &&
+           detail::fir_residual(u, fir, quant, head, out);
 }
 
 [[nodiscard]] FilterSpec choose_fir(const Plane& u, int quant, int max_order, int nominal) {
