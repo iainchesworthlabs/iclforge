@@ -2499,7 +2499,7 @@
       "artifact": "NSIS installer or ZIP containing forge and forge-gui",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "The CI leg is experimental. Since v1.0.0-rc.1, the package also contains forge-gui, and the installer contains Hearth. Nobody has tested them with sound."
+      "note": "Since v1.0.0-rc.1, the package also contains forge-gui, and the installer contains Hearth. Nobody has tested them with sound."
     },
     {
       "product": "Forge",
