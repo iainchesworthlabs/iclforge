@@ -5,6 +5,8 @@ This page gives the memory, processor time, frame time and output delay of the p
 !!! note "What we ran"
     We measured on 2026-12-31. The Linux computer is a cloud virtual machine with 4 logical processors, no graphics processor and no sound card. `hearth-player` is the released 0.15.0-beta.1. Hearth and Hearth for Android are builds of `main` at `dc240c966`.
 
+    The Windows computer has a Ryzen 9 5950X, an RTX 4090 and Windows 11 Pro for Workstations (build 26200). It ran the released 0.15.0-beta.1 of `hearth-player` and Hearth. In each run the load of the full computer, with the measured program, had a mean of 7% to 21%.
+
     There are no measurements on a real Android device. The [Android numbers](#hearth-for-android) come from an emulator.
 
 The streams are 120 s long, at 48 kHz: AC-3 5.1 at 448 kbit/s, E-AC-3 with 8 objects at 768 kbit/s, AC-4 5.1 at 192 kbit/s, AC-4 5.1.4 at 256 kbit/s, and TrueHD 5.1. The numbers do not include the first 15 s of each run.
@@ -15,6 +17,8 @@ The streams are 120 s long, at 48 kHz: AC-3 5.1 at 448 kbit/s, E-AC-3 with 8 obj
 
 `hearth-testserver` sent each stream to a new player, with the `null` output and the 5.1 layout.
 
+Linux:
+
 | Stream | Private memory | Resident memory | Processor time |
 |---|---|---|---|
 | AC-3 5.1 | 7.2 MiB | 15.0 MiB | 0.8% |
@@ -23,13 +27,27 @@ The streams are 120 s long, at 48 kHz: AC-3 5.1 at 448 kbit/s, E-AC-3 with 8 obj
 | AC-4 5.1.4 | 8.7 MiB | 17.2 MiB | 2.0% |
 | TrueHD 5.1 | 7.4 MiB | 14.4 MiB | 1.2% |
 
+Windows:
+
+| Stream | Private memory | Resident memory | Processor time |
+|---|---|---|---|
+| AC-3 5.1 | 12.1 MiB | 16.2 MiB | 1.1% |
+| E-AC-3, 8 objects | 12.1 MiB | 16.4 MiB | 1.3% |
+| AC-4 5.1 | 13.2 MiB | 18.0 MiB | 3.1% |
+| AC-4 5.1.4 | 13.9 MiB | 18.2 MiB | 3.4% |
+| TrueHD 5.1 | 13.6 MiB | 16.3 MiB | 1.8% |
+
 The player has no window, so it has no frame time. Its equivalent is the time error of the sound: a maximum of 0.1 ms, with no underruns and no invalid frames.
 
-In a run of 15 minutes with the object stream, the private memory stayed at 10.6 MiB. There were no underruns, and the maximum time error was 2.1 ms.
+On Windows we also played the object stream to a real output, which is a virtual device with a stereo signal. There were no underruns, and the maximum time error was 16 ms.
+
+In a run of 15 minutes on Linux with the object stream, the private memory stayed at 10.6 MiB. There were no underruns, and the maximum time error was 2.1 ms.
 
 ## The Hearth window
 
-Hearth showed the Play page and played to a silent PipeWire output. Qt drew the window with the processor, because the computer has no graphics processor. Thus the processor time is higher than on a usual computer.
+Hearth showed the Play page and played to a silent output.
+
+**Linux.** Qt drew the window with the processor, because the computer has no graphics processor. Thus the processor time is higher than on a usual computer.
 
 | Stream | Private memory | Resident memory | Processor time |
 |---|---|---|---|
@@ -41,23 +59,55 @@ Hearth showed the Play page and played to a silent PipeWire output. Qt drew the 
 
 The window drew 32 frames each second. In these runs, the work for each frame was 4 ms or less. With the time to show it, 95% of the frames needed 10 ms or less. No frame needed more than 16 ms.
 
-**Long runs.** The private memory did not increase in two runs of 18 minutes. With an E-AC-3 file of 127 MB, it was 225 to 226 MiB. With an AC-4 file, it was 137 MiB from minute 6 to the end.
+**Windows.** Qt drew the window with the graphics processor.
 
-**Large files.** Hearth reads an AC-3, E-AC-3 or AC-4 track fully into memory, also from a Matroska or MP4 file. Thus the memory increases with the size of the track. With the 127 MB file, it had a peak of 543 MiB while Hearth opened the file. Hearth reads TrueHD from the disk as it plays.
+| Stream | Private memory | Resident memory | Processor time |
+|---|---|---|---|
+| AC-3 5.1 | 199 MiB | 226 MiB | 7.4% |
+| E-AC-3, 8 objects | 206 MiB | 232 MiB | 8.4% |
+| AC-4 5.1 | 195 MiB | 224 MiB | 6.1% |
+| AC-4 5.1.4 | 197 MiB | 225 MiB | 9.2% |
+| TrueHD 5.1 | 194 MiB | 221 MiB | 7.5% |
+
+The window drew 22 frames each second, and the work for each frame was 3 ms or less.
+
+**Long runs.** These runs are from before 1.0.0. The private memory did not increase continuously in any of them:
+
+| Computer | Stream | Time | Private memory |
+|---|---|---|---|
+| Linux | E-AC-3, 8 objects, 127 MB | 18 minutes | 225 to 226 MiB |
+| Linux | AC-4 5.1 | 18 minutes | 137 MiB from minute 6 to the end |
+| Windows | E-AC-3, 8 objects, 12 minutes of audio | 10 minutes | 262 to 264 MiB |
+
+**Large files.** Version 0.15.0-beta.1 reads an AC-3, E-AC-3 or AC-4 track fully into memory, also from a Matroska or MP4 file. From version 1.0.0, Hearth reads the track from the disk as it plays, as it does for TrueHD. This table shows the peak while Hearth opens an E-AC-3 file of 127 MB. The two runs were on the same Linux computer, but not on the computer of the tables above:
+
+| Version | Peak of the private memory |
+|---|---|
+| Before the change | 589 MiB |
+| 1.0.0 | 205 MiB |
+
+With a small file, the peak is 200 MiB on that computer. Hearth 1.0.0 continues to read a Transport Stream fully into memory, and refuses one of more than 1 GiB.
 
 ## Output delay
 
-These are the times from a click in Hearth to the change in the sound, at a stereo PipeWire output. Each is the median of three, but the time to open a file is from one run.
+These are the times from a click in Hearth to the change in the sound, at a stereo output. Each is the median of three, but the time to the first sound is from one run. On Linux the output was a silent PipeWire output, and Hearth was the build of `main` from before 1.0.0.
 
-| Operation | Time |
-|---|---|
-| Open a file (from the start of the program to the first sound) | 460 ms |
-| Decrease the volume | 1480 ms |
-| Increase the volume | 1490 ms |
-| Pause | 23 ms |
-| Play | 12 ms |
+| Operation | Linux | Windows, 0.15.0-beta.1 |
+|---|---|---|
+| Start Hearth with a file, to the first sound | 460 ms | 1530 ms |
+| Decrease the volume | 1480 ms | 1500 ms |
+| Increase the volume | 1490 ms | 1480 ms |
+| Pause | 23 ms | 98 ms |
+| Play | 12 ms | 47 ms |
 
-A change of the volume is late because Hearth applies it before the sound goes into the queue for the output. The queue holds 1.37 s in stereo at 48 kHz. A pause stops the output immediately, and does not wait for the queue. The times do not include the delay of a sound card or a receiver.
+These versions apply the volume before the sound goes into the queue for the output. The queue holds 1.37 s in stereo at 48 kHz. Version 1.0.0 applies the volume as the output takes the sound from the queue. We measured the two on one Linux computer:
+
+| Operation | Before the change | 1.0.0 |
+|---|---|---|
+| Decrease the volume | 1494 ms | 28 ms |
+| Increase the volume | 1473 ms | 20 ms |
+
+A group of network players that gets PCM hears a change of the volume after its buffer, also in 1.0.0. We did not measure 1.0.0 on Windows. The times do not include the delay of a sound card or a receiver.
 
 ## Hearth for Android
 
