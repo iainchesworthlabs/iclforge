@@ -824,7 +824,7 @@
         "windows": [
           "published",
           "ci",
-          "x64 and experimental ARM64"
+          "x64 and ARM64"
         ],
         "linux": [
           "published",
@@ -865,7 +865,7 @@
         "windows": [
           "published",
           "ci",
-          "x64 and experimental ARM64"
+          "x64 and ARM64"
         ],
         "linux": [
           "published",
@@ -1163,7 +1163,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "release archive"
           ]
         ],
@@ -1176,7 +1176,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "ZIP and NSIS installer"
           ]
         ],
@@ -1189,7 +1189,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "ships with Forge; built, tested and started in CI; not run with sound"
           ]
         ],
@@ -1202,7 +1202,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "built, tested and started in CI; not run with sound; the driver is built and never loaded"
           ]
         ],
@@ -1215,7 +1215,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "ZIP and installer; built, tested and started in CI; not run with sound"
           ]
         ],
@@ -1228,7 +1228,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "network sink with no window; ZIP"
           ]
         ],
@@ -1241,7 +1241,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "ci",
             "compiled with the CLI"
           ]
         ],
@@ -1254,7 +1254,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "ci",
             "no receiver run"
           ]
         ],
@@ -1267,7 +1267,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "forge; forge-gui and Hearth since v1.0.0-rc.1"
           ]
         ],
@@ -1280,7 +1280,7 @@
           ],
           [
             "published",
-            "experimental-ci",
+            "ci",
             "library and forge; hearth-player decodes; forge-gui and Hearth since v1.0.0-rc.1"
           ]
         ],
@@ -1319,7 +1319,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "build",
             "compiled; runtime untested"
           ]
         ],
@@ -1332,7 +1332,7 @@
           ],
           [
             "source",
-            "experimental-ci",
+            "build",
             "compiled; runtime untested"
           ]
         ]
@@ -2739,7 +2739,7 @@
       "artifact": "Development ZIP (the -dev- archive)",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "The CI leg is experimental."
+      "note": "CI builds and tests it each night."
     },
     {
       "product": "C++ library",

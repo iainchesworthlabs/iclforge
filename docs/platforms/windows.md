@@ -17,7 +17,7 @@ This page has the facts that are specific to Windows. For all presets, options a
 | TrueHD output (MAT) | Written and tested without a device. There is no recorded run with a receiver on Windows |
 | Passthrough capture | **There is no recorded test** with an HDMI or S/PDIF capture card |
 | Null sink of Crucible | A kernel driver with a **test signature only**. A computer with default settings refuses to load it. See [the driver page](windows-driver-acx.md) |
-| ARM64 | One nightly CI leg, which is still experimental. It builds and tests all the programs. Releases have the CLI since v0.10.0-beta.1. The first release after v0.15.0-beta.1 also has `forge-gui`, Hearth and Crucible. **There is no test on a computer with sound** ([ARM64](#arm64)) |
+| ARM64 | One nightly CI leg, which builds and tests all the programs. Releases have the CLI since v0.10.0-beta.1. The first release after v0.15.0-beta.1 also has `forge-gui`, Hearth and Crucible. **There is no test on a computer with sound** ([ARM64](#arm64)) |
 
 This table shows x64 and ARM64. The package status and the runtime evidence are separate. A package can exist when there is no hardware test of some of its functions.
 
@@ -241,7 +241,7 @@ A program that uses only the loopback address needs no rule, and does not call t
 
 ## ARM64
 
-The `windows-msvc-arm64` leg runs on the `windows-11-vs2026-arm` runner of GitHub, which is an ARM64 computer. It uses the same files as the x64 legs, but a different vcpkg triplet and MSVC directory. The leg is experimental (`continue-on-error`), so its failure does not stop a run. It runs each night and in a release (`.github/ci/legs.jsonc`).
+The `windows-msvc-arm64` leg runs on the `windows-11-vs2026-arm` runner of GitHub, which is an ARM64 computer. It uses the same files as the x64 legs, but a different vcpkg triplet and MSVC directory. The leg is mandatory: its failure makes the run fail. It runs each night and in a release (`.github/ci/legs.jsonc`).
 
 **Toolchain.** The triplet is `cmake/vcpkg/triplets/arm64-windows-msvc.cmake`. The toolchain file looks for the compiler in this order:
 

@@ -36,7 +36,7 @@ forge decode out.ac4 out.wav</code></pre>
 <section class="icl-section" aria-labelledby="limits"><div class="icl-wrap">
   <h2 id="limits">Limits</h2>
   <ul>
-    <li>The packages for Windows on Arm are experimental. We build, test and start them on build servers, but not with sound on a computer. Up to 0.15.0-beta.1, they have only the command-line program.</li>
+    <li>We build, test and start the packages for Windows on Arm on build servers, but not with sound on a computer. Up to 0.15.0-beta.1, they have only the command-line program.</li>
     <li>The package for macOS needs macOS 14.4 or later. We build it and test it on build servers, but not with sound on a Mac.</li>
     <li>Many decoders from Dolby play the objects in a stream only if the stream has a signature that they accept. Forge has no key for this signature. Without one, those decoders play the 5.1 channels. See <a href="https://iainchesworthlabs.com/forge/docs/concepts/object-signing/">object signing</a>.</li>
   </ul>

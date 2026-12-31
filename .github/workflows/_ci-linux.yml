@@ -85,7 +85,7 @@ jobs:
     container: ${{ matrix.container }}
     # A failing experimental leg would annotate the run but not fail it - the
     # mechanism `_ci-windows.yml`'s `continue-on-error: ${{ matrix.experimental
-    # || false }}` still uses for windows-msvc-arm64. No Linux leg sets
+    # || false }}` keeps for a new leg. No Linux leg sets
     # `experimental: true` today, so this is hardcoded false rather than a
     # reference to a field none of the Linux legs in legs.jsonc define.
     continue-on-error: false

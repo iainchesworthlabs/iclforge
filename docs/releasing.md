@@ -420,7 +420,7 @@ A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-
 
 **The user packages** contain `forge` and `forge-gui`. **The library packages** are for a program that uses `find_package(iclforge)` ([the library page](library/index.md)). They contain the headers, the static and shared libraries and the CMake configuration. They do not contain `iclforge::audio`.
 
-**Windows arm64.** The first release after `v0.15.0-beta.1` has `forge-gui`, Hearth and Crucible for arm64. Earlier ones have only `forge` and `hearth-player`. The leg is experimental, so its failure does not fail the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
+**Windows arm64.** The first release after `v0.15.0-beta.1` has `forge-gui`, Hearth and Crucible for arm64. Earlier ones have only `forge` and `hearth-player`. The failure of this leg fails the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
 
 **macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes the `.dmg` with `forge` and `forge-gui`, and a zip for each of Hearth and Crucible.
 
