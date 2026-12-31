@@ -90,6 +90,8 @@ If a file stops in a cluster, the reader returns all the complete frames. This i
 - `demux` copies the frames into `Demuxed::storage`, with a limit of `ReadOptions::max_unpacked_bytes` (1 GiB by default).
 - `Reader::push_at` gives the position of the compressed bytes. The frame is not in the file.
 
+**Codec delay.** `ReadTrack::codec_delay_ns` is the `CodecDelay` of the track in nanoseconds, or 0 if the file has none. This time at the start of the decoded audio is the priming of the encoder. The reader does not apply it: you get all the frames, and your player must discard that audio. FFmpeg writes 5,333,333 ns (256 samples at 48 kHz) for the AC-3 and E-AC-3 that it encodes.
+
 The reader does not decompress bzip2, LZO or Zstandard, or a track with two compressions. If there is no other track, it returns `kCompressedTrack`.
 
 **Input that you do not trust.** `ReadOptions` sets the maximum for the size of an element, which is 16 MiB by default. It also limits the frames in a block, the number of tracks, and the depth of the structure. The reader ignores a larger element that it does not need. It does not use recursion, and thus a file cannot fill the stack. `libs/containers/fuzz/fuzz_matroska_demux.cpp` tests the two functions with random bytes under ASan and UBSan.

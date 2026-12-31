@@ -130,6 +130,10 @@ struct ReadTrack {
     // Set for an encrypted track that is read with ReadOptions::keys. Its frames come back
     // decrypted.
     std::optional<Encryption> encryption{};
+    // CodecDelay as stored: the time at the start of the decoded audio that is the encoder's delay
+    // and not the programme, in nanoseconds; 0 when the file states none. The reader does not apply
+    // it: every frame is given, and a player leaves out that much of what the frames decode to.
+    std::uint64_t codec_delay_ns = 0;
 };
 
 // Whether the frames that the reader gives are bytes of the file. Those of a compressed or an
