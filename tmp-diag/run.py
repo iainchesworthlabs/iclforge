@@ -38,7 +38,7 @@ for k in comp:
 for k in comp: build(k,'/Z7')
 link('/DEBUG'); run('with symbols')
 cdb = r'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-print('cdb', os.path.exists(cdb))
+r = subprocess.run([os.path.abspath(os.path.join(B,exe)),test,'-s'],cwd=work,capture_output=True,text=True,errors='replace'); print(r.stdout[-2500:]); print('cdb', os.path.exists(cdb))
 if os.path.exists(cdb):
-    r = subprocess.run([cdb,'-g','-G','-c','.lastevent;kP 30;.frame 1;r;q',os.path.abspath(os.path.join(B,exe)),test],cwd=work,capture_output=True,text=True,errors='replace',timeout=300)
+    r = subprocess.run([cdb,'-g','-G','-c','.exr -1;.lastevent;.ecxr;kn 40;r;q',os.path.abspath(os.path.join(B,exe)),test],cwd=work,capture_output=True,text=True,errors='replace',timeout=300)
     print(r.stdout[-9000:])
