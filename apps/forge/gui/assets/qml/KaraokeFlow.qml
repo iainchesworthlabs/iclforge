@@ -682,7 +682,7 @@ ColumnLayout {
                     border.color: stepEntry.current ? Theme.accentFill : Theme.divider
                     border.width: 1
 
-                    Text {
+                    PlainText {
                         anchors.centerIn: parent
                         text: stepEntry.index + 1
                         font.pixelSize: Theme.fontMono
@@ -699,7 +699,7 @@ ColumnLayout {
                         onClicked: flow.goTo(stepEntry.index)
                     }
                 }
-                Text {
+                PlainText {
                     text: stepEntry.modelData.label
                     font.pixelSize: Theme.fontBody
                     font.weight: stepEntry.current ? Font.DemiBold : Font.Normal
@@ -823,13 +823,13 @@ ColumnLayout {
                                 ColumnLayout {
                                     Layout.preferredWidth: Math.round(200 * Theme.fontScale)
                                     spacing: 2
-                                    Text {
+                                    PlainText {
                                         text: flow.partName(partRow.modelData.part)
                                         font.pixelSize: Theme.fontHeading
                                         font.weight: Font.DemiBold
                                         color: Theme.text
                                     }
-                                    Text {
+                                    PlainText {
                                         text: partRow.modelData.optional
                                               ? qsTr("(optional) %1").arg(partRow.modelData.what)
                                               : partRow.modelData.what
@@ -840,7 +840,7 @@ ColumnLayout {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Text {
+                                    PlainText {
                                         objectName: "karaokePartFile-" + partRow.modelData.part
                                         Layout.fillWidth: true
                                         text: partRow.url.length > 0
@@ -851,7 +851,7 @@ ColumnLayout {
                                         color: partRow.url.length > 0 ? Theme.text : Theme.textMuted
                                         elide: Text.ElideMiddle
                                     }
-                                    Text {
+                                    PlainText {
                                         visible: partRow.row !== null
                                         text: partRow.row !== null
                                               ? qsTr("%1 kHz · %2 · %3 channel(s)")
@@ -901,7 +901,7 @@ ColumnLayout {
                                     font.weight: Font.DemiBold
                                     color: Theme.text
                                 }
-                                Text {
+                                PlainText {
                                     objectName: "karaokeSingleFileName"
                                     Layout.fillWidth: true
                                     text: flow.singleUrl.length > 0
@@ -1046,7 +1046,7 @@ ColumnLayout {
                         color: Theme.neutral700
                     }
 
-                    Text {
+                    PlainText {
                         objectName: "karaokePreviewStatus"
                         Layout.fillWidth: true
                         visible: flow.previewState !== "ready"
@@ -1134,7 +1134,7 @@ ColumnLayout {
                                     spacing: Theme.space3
                                     enabled: levelRow.modelData.present
                                     opacity: enabled ? 1.0 : 0.45
-                                    Text {
+                                    PlainText {
                                         Layout.preferredWidth: Math.round(110 * Theme.fontScale)
                                         text: qsTr("%1 level").arg(levelRow.modelData.label)
                                         font.pixelSize: Theme.fontNormal
@@ -1161,7 +1161,7 @@ ColumnLayout {
                                             }
                                         }
                                     }
-                                    Text {
+                                    PlainText {
                                         objectName: "karaokeLevelText-" + levelRow.modelData.part
                                         Layout.preferredWidth: Math.round(60 * Theme.fontScale)
                                         horizontalAlignment: Text.AlignRight
@@ -1204,7 +1204,7 @@ ColumnLayout {
                                 onClicked: StreamPlayerController.playing
                                            ? StreamPlayerController.pause() : StreamPlayerController.play()
                             }
-                            Text {
+                            PlainText {
                                 objectName: "karaokePosition"
                                 text: qsTr("%1 / %2")
                                           .arg(flow.formatTime(StreamPlayerController.positionSeconds))
@@ -1216,7 +1216,7 @@ ColumnLayout {
                             Item { Layout.fillWidth: true }
                         }
 
-                        Text {
+                        PlainText {
                             objectName: "karaokeListeningText"
                             Layout.fillWidth: true
                             text: flow.listeningText()
@@ -1266,7 +1266,7 @@ ColumnLayout {
                                         required property var modelData
                                         Layout.fillWidth: true
                                         spacing: Theme.space3
-                                        Text {
+                                        PlainText {
                                             Layout.preferredWidth: Math.round(40 * Theme.fontScale)
                                             text: modelData.speaker
                                             font.family: Theme.monoFamily
@@ -1274,7 +1274,7 @@ ColumnLayout {
                                             font.weight: Font.DemiBold
                                             color: Theme.text
                                         }
-                                        Text {
+                                        PlainText {
                                             objectName: "karaokePlays-" + modelData.speaker
                                             Layout.fillWidth: true
                                             text: flow.joinedParts(modelData.parts)
@@ -1302,7 +1302,7 @@ ColumnLayout {
                         font.weight: Font.ExtraBold
                         color: Theme.text
                     }
-                    Text {
+                    PlainText {
                         Layout.fillWidth: true
                         text: qsTr("%1 · karaoke %2 · %3 kbps")
                                   .arg(flow.format === "eac3" ? qsTr("E-AC-3") : qsTr("AC-3"))
@@ -1357,7 +1357,7 @@ ColumnLayout {
                             font.pixelSize: Theme.fontNormal
                             color: Theme.text
                         }
-                        ComboBox {
+                        PlainComboBox {
                             objectName: "karaokeContainer"
                             Layout.preferredWidth: Math.round(260 * Theme.fontScale)
                             // The container the encoder page offers today: the
@@ -1377,7 +1377,7 @@ ColumnLayout {
                             font.pixelSize: Theme.fontNormal
                             color: Theme.text
                         }
-                        ComboBox {
+                        PlainComboBox {
                             objectName: "karaokeBitrate"
                             Layout.preferredWidth: Math.round(160 * Theme.fontScale)
                             model: EncoderController.bitrates
@@ -1404,7 +1404,7 @@ ColumnLayout {
                             font.pixelSize: Theme.fontNormal
                             color: Theme.text
                         }
-                        Text {
+                        PlainText {
                             objectName: "karaokeLyricsFile"
                             Layout.fillWidth: true
                             text: flow.lyricsUrl.length > 0 ? flow.fileNameOf(flow.lyricsUrl)
@@ -1439,7 +1439,7 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSmall
                         color: Theme.textMuted
                     }
-                    Text {
+                    PlainText {
                         objectName: "karaokeLyricsProblem"
                         Layout.fillWidth: true
                         visible: text.length > 0
@@ -1473,7 +1473,7 @@ ColumnLayout {
                             font.pixelSize: Theme.fontNormal
                             color: Theme.text
                         }
-                        ComboBox {
+                        PlainComboBox {
                             id: lyricsCodePageBox
                             objectName: "karaokeLyricsCodePage"
                             Layout.preferredWidth: Math.round(360 * Theme.fontScale)
@@ -1490,7 +1490,7 @@ ColumnLayout {
                             }
                         }
                     }
-                    Text {
+                    PlainText {
                         objectName: "karaokeLyricsPreview"
                         Layout.fillWidth: true
                         visible: text.length > 0
@@ -1500,7 +1500,7 @@ ColumnLayout {
                         font.pixelSize: Theme.fontNormal
                         color: Theme.text
                     }
-                    Text {
+                    PlainText {
                         objectName: "karaokeLyricsNote"
                         Layout.fillWidth: true
                         visible: text.length > 0
@@ -1529,7 +1529,7 @@ ColumnLayout {
                                 font.letterSpacing: 1.2
                                 color: Theme.textMuted
                             }
-                            Text {
+                            PlainText {
                                 objectName: "karaokeCommandLine"
                                 Layout.fillWidth: true
                                 text: flow.appWindow ? flow.appWindow.cliLine : ""
@@ -1540,7 +1540,7 @@ ColumnLayout {
                             }
                         }
                     }
-                    Text {
+                    PlainText {
                         objectName: "karaokeEncodeStatus"
                         Layout.fillWidth: true
                         text: EncoderController.status
@@ -1587,7 +1587,7 @@ ColumnLayout {
                     font.letterSpacing: 1.2
                     color: Theme.textMuted
                 }
-                Text {
+                PlainText {
                     objectName: "karaokeModeLabel"
                     text: flow.plan.mode.length > 0
                           ? qsTr("%1 · %2").arg(flow.plan.mode).arg(flow.partsText())
@@ -1597,7 +1597,7 @@ ColumnLayout {
                     font.weight: Font.DemiBold
                     color: Theme.text
                 }
-                Text {
+                PlainText {
                     objectName: "karaokeModeReason"
                     Layout.fillWidth: true
                     visible: text.length > 0
@@ -1615,7 +1615,7 @@ ColumnLayout {
                 // A file that would not load says why.
                 Repeater {
                     model: flow.failedParts
-                    delegate: Text {
+                    delegate: PlainText {
                         required property var modelData
                         objectName: "karaokeCheck-load"
                         width: Math.min(implicitWidth, parent ? parent.width : implicitWidth)
@@ -1627,7 +1627,7 @@ ColumnLayout {
                 }
                 Repeater {
                     model: flow.plan.checks
-                    delegate: Text {
+                    delegate: PlainText {
                         required property var modelData
                         objectName: "karaokeCheck-" + modelData.code
                         width: Math.min(implicitWidth, parent ? parent.width : implicitWidth)
@@ -1669,7 +1669,7 @@ ColumnLayout {
             onClicked: flow.currentStepKey = flow.steps[flow.currentStepIndex - 1].key
         }
 
-        Text {
+        PlainText {
             Layout.fillWidth: true
             text: flow.currentStep.assistant
             font.pixelSize: Theme.fontSmall
@@ -1680,7 +1680,7 @@ ColumnLayout {
         Button {
             objectName: "karaokeNextButton"
             highlighted: true
-            text: flow.currentStep.next
+            text: Theme.plain(flow.currentStep.next)
             enabled: flow.currentStepIndex < flow.steps.length - 1
                      ? flow.plan.buildable && !EncoderController.busy
                      : flow.plan.buildable && EncoderController.sourceReady && !EncoderController.busy

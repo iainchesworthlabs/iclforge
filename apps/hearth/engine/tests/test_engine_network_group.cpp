@@ -699,7 +699,9 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
     // Each wrote the layout it was sent, and that layout's own render of the programme: the board's
     // stereo is what a stereo decoder of the stream makes (its fold), and the player's 5.1 what a
     // 5.1 decoder makes. 16-bit samples, so within a sample's step of the float reference.
-    const auto matches = [&](const char* name, const iclforge::render::OutputLayout& layout) {
+    // `order` is the slot in each of the sink's channels.
+    const auto matches = [&](const char* name, const iclforge::render::OutputLayout& layout,
+                             const std::vector<std::size_t>& order) {
         iclforge::hearth::StreamDecoder reference{layout, 48000};
         std::vector<std::vector<float>> want(layout.slots());
         const auto deliver = [&want](std::span<const std::span<const float>> slots,
@@ -720,10 +722,12 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
         REQUIRE(wav->frame_count() == want[0].size());
         double worst = 0.0;
         double energy = 0.0;
-        for (std::size_t slot = 0; slot < layout.slots(); ++slot) {
+        for (std::size_t channel = 0; channel < order.size(); ++channel) {
+            const std::size_t slot = order[channel];
             for (std::size_t frame = 0; frame < want[slot].size(); ++frame) {
-                worst = std::max(worst, std::abs(static_cast<double>(wav->channels[slot][frame]) -
-                                                 static_cast<double>(want[slot][frame])));
+                worst =
+                    std::max(worst, std::abs(static_cast<double>(wav->channels[channel][frame]) -
+                                             static_cast<double>(want[slot][frame])));
                 energy +=
                     static_cast<double>(want[slot][frame]) * static_cast<double>(want[slot][frame]);
             }
@@ -732,8 +736,9 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
         // Something was played, not two silences that agree.
         CHECK(energy > 1.0);
     };
-    matches("stereo", *fold);
-    matches("wide", *master);
+    matches("stereo", *fold, {0, 1});
+    // It has no extension role, so its six channels are a WAVE file's: L R C LFE Ls Rs.
+    matches("wide", *master, {0, 2, 1, 5, 3, 4});
 }
 
 // The app's own planner (NetworkSinks::plan_group) against real connections: two Hearth test sinks
@@ -2843,8 +2848,9 @@ std::unique_ptr<TruehdGroup> make_truehd_group(
     return out;
 }
 
-// Plays the TrueHD item to the end through the application's planner and the engine.
-EngineStatus play_truehd_item(TruehdGroup& rig, const iclforge::hearth::testing::MadeStream& made) {
+// Plays the TrueHD item to the end through the application's planner and the engine, from `from`.
+EngineStatus play_truehd_item(TruehdGroup& rig, const iclforge::hearth::testing::MadeStream& made,
+                              std::chrono::milliseconds from = std::chrono::milliseconds{0}) {
     const ItemLoader loader =
         [&made](const std::string& path) -> std::expected<LoadedItem, std::string> {
         if (path != "item") {
@@ -2867,6 +2873,9 @@ EngineStatus play_truehd_item(TruehdGroup& rig, const iclforge::hearth::testing:
                                                     .group_name = rig.group_id,
                                                     .group_ready = true});
     engine.add({QueueItem{.path = "item", .title = "TrueHD"}});
+    if (from.count() != 0) {
+        engine.seek(from);
+    }
     engine.play();
     REQUIRE(eventually([&] {
         const EngineStatus status = engine.status();
@@ -2957,6 +2966,64 @@ TEST_CASE("engine: a TrueHD item reaches a group as access units for the sink th
     CHECK(worst_between < 2.0 / 32768.0);
     CHECK(worst_from_source < 2.0 / 32768.0);
     CHECK(energy > 1.0);
+}
+
+// A sink that decodes TrueHD can start only at a restart. A seek into the middle of a restart
+// interval starts the group at the restart before it, so that such a sink plays from its first unit
+// and with the others; one with no such sink starts in the unit that holds the place.
+TEST_CASE("engine: a seek in a TrueHD item starts a group with a sink that decodes it at a restart",
+          "[hearth][group][websocket][iclforge][truehd][coded][seek]") {
+    namespace th = iclforge::hearth::testing;
+    constexpr std::uint64_t kItemFrames = 96000;
+    // Restarts every 128 units, of which every other is indexed: 1,000 ms is in unit 1,200, 176
+    // units after the one the group starts at.
+    constexpr std::uint64_t kRestart = 1024 * 40;
+    const th::MadeStream made = th::make_stream(2, kItemFrames, 48000);
+    const auto pcm_only = [](testsink::SinkOptions& options) {
+        options.data_types = {iclforge::sendspin::player::DataType::kAc3,
+                              iclforge::sendspin::player::DataType::kEac3};
+    };
+    QuietLog quiet;
+    static_cast<void>(quiet);
+
+    SECTION("with a sink that decodes it") {
+        auto rig = make_truehd_group(
+            "truehd_seek", {{"decodes", [](testsink::SinkOptions&) {}}, {"plays_pcm", pcm_only}});
+        const EngineStatus finished = play_truehd_item(*rig, made, 1000ms);
+        INFO("note: " << finished.note << " / error: " << finished.error);
+        constexpr std::uint64_t kPlayed = kItemFrames - kRestart;
+        testsink::Sink& plays_pcm = rig->sink("plays_pcm");
+        REQUIRE(eventually([&] {
+            return rig->sink("decodes").totals().bursts >= (kPlayed + 959) / 960 &&
+                   plays_pcm.totals().frames >= kPlayed;
+        }));
+        CHECK(plays_pcm.totals().frames == kPlayed);
+        const auto coded_wav = read_wav_holding(
+            only_file(rig->scratch / "decodes" / "out", "bursts-", ".wav").string(), kPlayed);
+        REQUIRE(coded_wav.has_value());
+        REQUIRE(coded_wav->channels.size() == 2);
+        REQUIRE(coded_wav->frame_count() >= kPlayed);
+        double worst = 0.0;
+        for (std::size_t channel = 0; channel < 2; ++channel) {
+            for (std::size_t frame = 0; frame < kPlayed; ++frame) {
+                const double source =
+                    static_cast<double>(made.pcm[((kRestart + frame) * 2) + channel]) / 8388608.0;
+                worst = std::max(
+                    worst,
+                    std::abs(static_cast<double>(coded_wav->channels[channel][frame]) - source));
+            }
+        }
+        CHECK(worst < 2.0 / 32768.0);
+    }
+
+    SECTION("with none") {
+        auto rig = make_truehd_group("truehd_seek_pcm", {{"plays_pcm", pcm_only}});
+        const EngineStatus finished = play_truehd_item(*rig, made, 1000ms);
+        INFO("note: " << finished.note << " / error: " << finished.error);
+        testsink::Sink& plays_pcm = rig->sink("plays_pcm");
+        REQUIRE(eventually([&] { return plays_pcm.totals().frames >= kItemFrames - 48000; }));
+        CHECK(plays_pcm.totals().frames == kItemFrames - 48000);
+    }
 }
 
 // A sink states how much coded data it takes (the support object's max_data_rate), and a stream whose

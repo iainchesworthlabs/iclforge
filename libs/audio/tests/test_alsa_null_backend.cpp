@@ -164,7 +164,7 @@ TEST_CASE("alsa capture: a float device's samples arrive exactly as it delivered
     CHECK_FALSE(capture.running());
 }
 
-TEST_CASE("alsa capture: a device offering only integers is read as S32 and scaled into [-1, 1)",
+TEST_CASE("alsa capture: a device offering only integers is read as S32 and scaled",
           "[audio][alsa-null][concurrency]") {
     const NullDevices devices;
     iclforge::audio::Capture capture;

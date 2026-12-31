@@ -26,6 +26,8 @@ qt_add_executable(forge-gui
     src/encoder_controller.hpp
     src/qc_controller.cpp
     src/qc_controller.hpp
+    src/signature_check_controller.cpp
+    src/signature_check_controller.hpp
     src/object_decode_controller.cpp
     src/object_decode_controller.hpp
     src/stream_player_controller.cpp
@@ -166,6 +168,8 @@ set(ICLFORGE_QML_FILES
     "${ICLFORGE_GUI_SHARED_DIR}/SegmentedControl.qml"
     "${ICLFORGE_GUI_SHARED_DIR}/FocusRing.qml"
     "${ICLFORGE_GUI_SHARED_DIR}/BusyMark.qml"
+    "${ICLFORGE_GUI_SHARED_DIR}/PlainText.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/PlainComboBox.qml"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/LoudnessGroup.qml"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/VbrPanel.qml"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/Ac4Panel.qml"

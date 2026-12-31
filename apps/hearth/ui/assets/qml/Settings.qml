@@ -219,7 +219,7 @@ ScrollView {
                                 function onDelayChanged() { lyricDelaySlider.value = KaraokeController.delayMs; }
                             }
                         }
-                        Text {
+                        PlainText {
                             objectName: "settingsLyricDelayValue"
                             text: qsTr("%1 ms").arg(Theme.ltr((KaraokeController.delayMs > 0 ? "+" : "")
                                                     + KaraokeController.delayMs))
@@ -263,7 +263,7 @@ ScrollView {
                             elide: Text.ElideRight
                             Layout.preferredWidth: root.labelWidth
                         }
-                        Text {
+                        PlainText {
                             objectName: "settingsDecryptionKeyFile"
                             Layout.fillWidth: true
                             text: DecryptionKeySetting.file.length > 0 ? Theme.ltr(DecryptionKeySetting.file)
@@ -293,7 +293,7 @@ ScrollView {
                         spacing: Theme.gap
                         visible: DecryptionKeySetting.error.length > 0
                         Item { Layout.preferredWidth: root.labelWidth }
-                        Text {
+                        PlainText {
                             objectName: "settingsDecryptionKeyError"
                             Layout.fillWidth: true
                             text: DecryptionKeySetting.error
@@ -381,7 +381,7 @@ ScrollView {
                         checked: NetworkController.webPlayers
                         onToggled: function(on) { NetworkController.webPlayers = on; }
                     }
-                    Text {
+                    PlainText {
                         objectName: "settingsNetworkWebPlayerAddress"
                         Layout.fillWidth: true
                         visible: NetworkController.webPlayers
@@ -478,7 +478,7 @@ ScrollView {
                                             Layout.margins: Theme.space2
                                             spacing: Theme.gap
 
-                                            Text {
+                                            PlainText {
                                                 Layout.fillWidth: true
                                                 text: pairingRow.modelData.name.length > 0
                                                       ? pairingRow.modelData.name
@@ -487,7 +487,7 @@ ScrollView {
                                                 font.pixelSize: Theme.fontNormal
                                                 elide: Text.ElideRight
                                             }
-                                            Text {
+                                            PlainText {
                                                 Layout.preferredWidth: Math.round(132 * Theme.fontScale)
                                                 text: pairingRow.modelData.pairedOn.length > 0
                                                       ? qsTr("paired %1").arg(pairingRow.modelData.pairedOn)
@@ -777,7 +777,7 @@ ScrollView {
                         id: diagnosticsClipboard
                         visible: false
                     }
-                    Text {
+                    PlainText {
                         objectName: "settingsDiagnosticsMessage"
                         Layout.fillWidth: true
                         visible: HearthController.diagnosticsMessage.length > 0

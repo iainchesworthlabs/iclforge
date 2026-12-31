@@ -19,15 +19,15 @@ let servers = [];
 /**
  * A hearth-testserver that plays a tone to the page and to a test sink of its own.
  * @param {string} directory
- * @param {{ seconds: number, port?: number }} options
+ * @param {{ seconds: number, port?: number, channels?: number }} options
  */
-async function serve(directory, { seconds, port = 0 }) {
+async function serve(directory, { seconds, port = 0, channels = 2 }) {
     const codes = path.join(directory, 'codes.txt');
     fs.appendFileSync(codes, '');
     const server = spawn(
         /** @type {string} */ (process.env.HEARTH_TESTSERVER),
         ['--web', String(port), '--pcm', '--code-log', codes, '--sink', path.join(directory, 'sink'),
-            '--tone', '--tone-bits', '16', '--seconds', String(seconds), '--title', 'A tone',
+            '--tone', '--tone-bits', '16', '--tone-channels', String(channels), '--seconds', String(seconds), '--title', 'A tone',
             '--state', path.join(directory, 'state')],
         { stdio: ['ignore', 'pipe', 'pipe'] },
     );
@@ -142,4 +142,110 @@ test('one tab plays at a time, and Stop ends the connection', async ({ context }
     await second.getByRole('button', { name: 'Stop' }).click();
     await expect(second.getByRole('button', { name: 'Start' })).toBeFocused();
     await expect(second.locator('#stopped')).toBeHidden();
+});
+
+// The runners have no surround output, so the page is told of one. Which loudspeaker the browser gives
+// each channel to is not in this test: see docs/hearth/web-player.md.
+for (const [channels, choice, tones] of /** @type {[number, string | null, number[]][]} */ ([
+    [8, null, [440, 660, 880, 220, 1540, 1760, 1100, 1320]],
+    [6, '6', [440, 660, 880, 220, 1100, 1320]],
+    [8, '2', [440, 660]],
+])) {
+    test(`${channels} channels to a page set to ${choice ?? 'the widest'}`, async ({ page }, info) => {
+        fs.mkdirSync(info.outputDir, { recursive: true });
+        const server = await serve(info.outputDir, { seconds: 2, channels });
+        await page.addInitScript(() => {
+            const heard = { width: 0, samples: /** @type {number[][]} */ ([]) };
+            Object.defineProperty(AudioDestinationNode.prototype, 'maxChannelCount', { get: () => 8 });
+            Object.defineProperty(AudioDestinationNode.prototype, 'channelCount', {
+                set: (count) => (heard.width = count),
+            });
+            const start = AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start = function (...rest) {
+                const buffer = this.buffer;
+                if (buffer && buffer.length >= 480 && !heard.samples.length) {
+                    heard.samples = Array.from({ length: buffer.numberOfChannels }, (_, channel) => [
+                        ...buffer.getChannelData(channel).slice(0, 480),
+                    ]);
+                }
+                start.apply(this, rest);
+            };
+            Object.assign(window, { heard });
+        });
+        await page.goto(`http://${HOST}:${server.port}/`);
+        if (choice) {
+            await page.getByLabel('Speakers', { exact: true }).selectOption(choice);
+        }
+        await page.locator('#start').click();
+        const code = page.locator('#code');
+        await expect(code).toHaveText(/^\d{6}$/);
+        server.enter(await code.innerText());
+        await server.done();
+        const heard = await page.evaluate(() => /** @type {any} */ (window).heard);
+        expect(heard.width).toBe(tones.length);
+        // The loudest of the tones in each channel: 10 ms of it.
+        const loudest = heard.samples.map((/** @type {number[]} */ samples) => {
+            const level = (/** @type {number} */ hertz) => {
+                const turn = (2 * Math.PI * hertz) / 48000;
+                return Math.hypot(
+                    samples.reduce((sum, sample, n) => sum + sample * Math.cos(turn * n), 0),
+                    samples.reduce((sum, sample, n) => sum + sample * Math.sin(turn * n), 0),
+                );
+            };
+            return [220, 440, 660, 880, 1100, 1320, 1540, 1760].reduce((best, hertz) =>
+                level(hertz) > level(best) ? hertz : best,
+            );
+        });
+        expect(loudest).toEqual(tones);
+    });
+}
+
+test('the page speaks the languages of Hearth', async ({ browser }, info) => {
+    fs.mkdirSync(info.outputDir, { recursive: true });
+    const server = await serve(info.outputDir, { seconds: 1 });
+    const context = await browser.newContext({ locale: 'de-AT' });
+    const page = await context.newPage();
+    await page.goto(`http://${HOST}:${server.port}/`);
+    const root = page.locator('html');
+    await expect(root).toHaveAttribute('lang', 'de');
+    await expect(page.getByLabel('Name dieses Players')).toHaveValue(/^Web-Player \(/);
+
+    // The choice is kept, and the name that nobody typed follows it.
+    await page.getByLabel('Sprache').selectOption('he');
+    await expect(root).toHaveAttribute('dir', 'rtl');
+    await page.reload();
+    await expect(root).toHaveAttribute('lang', 'he');
+    await expect(page.locator('#name')).toHaveValue(/^נגן אינטרנט \(/);
+    await page.locator('#start').click();
+    await expect(page.locator('#status')).toContainText('מחובר');
+    // While it plays, too.
+    await page.locator('#language').selectOption('en');
+    await expect(root).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('#status')).toContainText('Connected');
+    await expect(page.locator('#machine')).toBeHidden();
+
+    // Each language has each sentence of the page and of its script, and no other.
+    const { marked, script, translations, codes } = await page.evaluate(async () => {
+        const module = '/languages.js';
+        const { translations, languages } = await import(module);
+        return {
+            marked: [...document.querySelectorAll('[data-text]')].map((item) => item.getAttribute('data-text') ?? ''),
+            script: (
+                await Promise.all(['/player.js', '/speakers.js'].map(async (file) => (await fetch(file)).text()))
+            ).join('\n'),
+            translations: /** @type {Record<string, Record<string, string>>} */ (translations),
+            codes: Object.keys(languages),
+        };
+    });
+    const said = [...script.matchAll(/"([A-Z][^"]*(?:\.|%1\)))"|(?:text|mark)\("([^"]+)"/g)].map((match) => match[1] ?? match[2]);
+    const wanted = [...new Set([...marked, ...said])].sort();
+    expect(wanted).toContain('Playing.');
+    expect(Object.keys(translations).sort()).toEqual(codes.filter((code) => code !== 'en').sort());
+    for (const [code, sentences] of Object.entries(translations)) {
+        expect(Object.keys(sentences).sort(), code).toEqual(wanted);
+        for (const [english, sentence] of Object.entries(sentences)) {
+            expect(sentence.includes('%1'), `${code}: ${english}`).toBe(english.includes('%1'));
+        }
+    }
+    await context.close();
 });

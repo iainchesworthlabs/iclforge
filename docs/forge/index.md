@@ -4,7 +4,7 @@ Forge has two applications that use the [ICL Forge library](../library/index.md)
 
 - **`forge`** is a command-line tool. See the [CLI reference](cli/index.md). It can:
     - make test signals
-    - encode and decode AC-3, E-AC-3 (with Atmos objects), AC-4 and TrueHD, and decode MLP
+    - encode and decode AC-3, E-AC-3 (with Atmos objects), AC-4, TrueHD and MLP
     - put streams in containers and take them out
     - inspect, measure and check streams
     - capture and play live audio

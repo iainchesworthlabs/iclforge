@@ -10,7 +10,7 @@
 #include "iclforge/base/levels.hpp"
 
 // The level meter is iclforge::base's (iclforge/base/levels.hpp), and its
-// names are kept here for a release.
+// names are aliases here.
 // What is AC-3's is the acmod: A/52 Table 5.8's channel order, names and
 // directions, and a meter keyed on them.
 

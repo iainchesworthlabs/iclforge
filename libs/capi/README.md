@@ -6,7 +6,7 @@ The C API of the AC-3, AC-4 and TrueHD libraries and the lyrics reader. It is C1
 
 A library.
 
-- **Uses:** `ac3`, `ac4`, `lyrics`, `truehd`
+- **Uses:** `ac3`, `ac4`, `lyrics`, `objects`, `truehd`
 - **Used by:** `examples`, `rust`
 - **CI lanes:** core
 - **CMake target:** `iclforge::capi`

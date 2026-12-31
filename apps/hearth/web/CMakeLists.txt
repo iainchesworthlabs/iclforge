@@ -3,7 +3,9 @@
 set(files
     "kIndexHtml=${CMAKE_CURRENT_SOURCE_DIR}/page/index.html"
     "kPlayerCss=${CMAKE_CURRENT_SOURCE_DIR}/page/player.css"
+    "kLanguagesJs=${CMAKE_CURRENT_SOURCE_DIR}/page/languages.js"
     "kPlayerJs=${CMAKE_CURRENT_SOURCE_DIR}/page/player.js"
+    "kSpeakersJs=${CMAKE_CURRENT_SOURCE_DIR}/page/speakers.js"
     "kSendspinJs=${PROJECT_SOURCE_DIR}/external/sendspin-js/sendspin.js")
 list(TRANSFORM files REPLACE "^[^=]+=" "" OUTPUT_VARIABLE paths)
 set(header "${CMAKE_CURRENT_BINARY_DIR}/generated/web_player_files.hpp")

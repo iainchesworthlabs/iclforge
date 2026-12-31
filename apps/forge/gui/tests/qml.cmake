@@ -26,6 +26,8 @@ qt_add_executable(forge_gui_qmltests
     src/encoder_controller.hpp
     src/qc_controller.cpp
     src/qc_controller.hpp
+    src/signature_check_controller.cpp
+    src/signature_check_controller.hpp
     src/object_decode_controller.cpp
     src/object_decode_controller.hpp
     src/stream_player_controller.cpp

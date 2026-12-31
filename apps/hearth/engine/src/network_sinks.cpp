@@ -1105,6 +1105,8 @@ GroupPlan NetworkSinks::plan_group(const GroupPlanRequest& request) {
     }
     GroupPlan answer{plan.variants, plan.pcm_rate};
     answer.coded_substreams = plan.coded_substreams;
+    answer.sends_coded = std::ranges::any_of(
+        plan.members, [](const MemberForm& form) { return form.action == MemberAction::kCoded; });
     return answer;
 }
 

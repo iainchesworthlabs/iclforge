@@ -1071,77 +1071,77 @@
 <context>
     <name>Room3DView</name>
     <message>
-        <location filename="../qml/Room3DView.qml" line="67"/>
+        <location filename="../qml/Room3DView.qml" line="71"/>
         <source>front left</source>
         <translation>أمام يسار</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="68"/>
+        <location filename="../qml/Room3DView.qml" line="72"/>
         <source>front right</source>
         <translation>أمام يمين</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="69"/>
+        <location filename="../qml/Room3DView.qml" line="73"/>
         <source>centre</source>
         <translation>مركزي</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="72"/>
+        <location filename="../qml/Room3DView.qml" line="76"/>
         <source>left surround</source>
         <translation>محيطي أيسر</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="73"/>
+        <location filename="../qml/Room3DView.qml" line="77"/>
         <source>right surround</source>
         <translation>محيطي أيمن</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="76"/>
+        <location filename="../qml/Room3DView.qml" line="80"/>
         <source>side left</source>
         <translation>جانبي أيسر</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="77"/>
+        <location filename="../qml/Room3DView.qml" line="81"/>
         <source>side right</source>
         <translation>جانبي أيمن</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="78"/>
+        <location filename="../qml/Room3DView.qml" line="82"/>
         <source>rear left</source>
         <translation>خلف يسار</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="79"/>
+        <location filename="../qml/Room3DView.qml" line="83"/>
         <source>rear right</source>
         <translation>خلف يمين</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="84"/>
+        <location filename="../qml/Room3DView.qml" line="88"/>
         <source>top front left</source>
         <translation>علوي أمامي أيسر</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="85"/>
+        <location filename="../qml/Room3DView.qml" line="89"/>
         <source>top front right</source>
         <translation>علوي أمامي أيمن</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="86"/>
+        <location filename="../qml/Room3DView.qml" line="90"/>
         <source>top rear left</source>
         <translation>علوي خلفي أيسر</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="87"/>
+        <location filename="../qml/Room3DView.qml" line="91"/>
         <source>top rear right</source>
         <translation>علوي خلفي أيمن</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="100"/>
+        <location filename="../qml/Room3DView.qml" line="104"/>
         <source>drag an application to move it · right-drag or Shift for height · drag space to orbit · wheel to zoom · arrow keys move the selected application</source>
         <translation>اسحب تطبيقًا لتحريكه · اسحب بالزر الأيمن أو مع Shift للارتفاع · اسحب المساحة الفارغة للدوران حول المشهد · العجلة للتكبير والتصغير · مفاتيح الأسهم تحرّك التطبيق المحدد</translation>
     </message>
     <message>
-        <location filename="../qml/Room3DView.qml" line="131"/>
+        <location filename="../qml/Room3DView.qml" line="135"/>
         <source>%1 placed. Choose an application in the applications list and use the arrow keys to move it; the picture follows.</source>
         <translation>وُضع %1. اختر تطبيقًا من قائمة التطبيقات واستخدم مفاتيح الأسهم لتحريكه؛ والصورة تتبع ذلك.</translation>
     </message>
@@ -1204,298 +1204,298 @@
 <context>
     <name>RoomPage</name>
     <message>
-        <location filename="../qml/RoomPage.qml" line="100"/>
+        <location filename="../qml/RoomPage.qml" line="107"/>
         <source>APPLICATIONS</source>
         <translation>التطبيقات</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="104"/>
+        <location filename="../qml/RoomPage.qml" line="111"/>
         <source>no applications</source>
         <translation>لا توجد تطبيقات</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="192"/>
+        <location filename="../qml/RoomPage.qml" line="199"/>
         <source>Full-screen applications stay in the bed; the lock lifts when they leave full-screen.</source>
         <translation>تبقى تطبيقات ملء الشاشة في القاعدة؛ ويرفع القفل عندما تغادر ملء الشاشة.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="226"/>
+        <location filename="../qml/RoomPage.qml" line="233"/>
         <source>ROOM</source>
         <translation>الغرفة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="244"/>
+        <location filename="../qml/RoomPage.qml" line="251"/>
         <source>No signing key, so objects are off: the stream is the 5.1 bed only. Placing an application pans it between the five bed speakers; height and size have no effect, and a receiver renders nothing you place. Load a key in Settings to send objects.</source>
         <translation>لا يوجد مفتاح توقيع، لذا الكائنات معطلة: البث هو قاعدة 5.1 فقط. وضع تطبيق يوزّعه بين مكبرات القاعدة الخمسة؛ الارتفاع والحجم بلا تأثير، ولن يعرض جهاز الاستقبال أي شيء تضعه. حمّل مفتاحاً في الإعدادات لإرسال الكائنات.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="258"/>
+        <location filename="../qml/RoomPage.qml" line="265"/>
         <source>Plan + elevation</source>
         <translation>مسقط + ارتفاع</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="258"/>
+        <location filename="../qml/RoomPage.qml" line="265"/>
         <source>3D</source>
         <translation>ثلاثي الأبعاد</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="260"/>
+        <location filename="../qml/RoomPage.qml" line="267"/>
         <source>Room view</source>
         <translation>عرض الغرفة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="296"/>
+        <location filename="../qml/RoomPage.qml" line="303"/>
         <source>Room (3D)</source>
         <translation>الغرفة (ثلاثية الأبعاد)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="315"/>
+        <location filename="../qml/RoomPage.qml" line="324"/>
         <source>Plan (top-down)</source>
         <translation>مخطط (من الأعلى)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="316"/>
+        <location filename="../qml/RoomPage.qml" line="325"/>
         <source>drag to place</source>
         <translation>اسحب للوضع</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="334"/>
+        <location filename="../qml/RoomPage.qml" line="345"/>
         <source>Elevation (side-on)</source>
         <translation>ارتفاع (من الجانب)</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="335"/>
+        <location filename="../qml/RoomPage.qml" line="346"/>
         <source>drag: depth + height</source>
         <translation>اسحب: العمق + الارتفاع</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="335"/>
+        <location filename="../qml/RoomPage.qml" line="346"/>
         <source>height: objects only</source>
         <translation>الارتفاع: للكائنات فقط</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="349"/>
+        <location filename="../qml/RoomPage.qml" line="361"/>
         <source>Bed only: depth still pans front to rear; height is carried in object metadata, which is off.</source>
         <translation>القاعدة فقط: لا يزال العمق يوزّع من الأمام إلى الخلف؛ الارتفاع محمول في بيانات الكائنات الوصفية، وهي معطلة.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="394"/>
+        <location filename="../qml/RoomPage.qml" line="406"/>
         <source>Send to bed</source>
         <translation>إرسال إلى القاعدة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="394"/>
+        <location filename="../qml/RoomPage.qml" line="406"/>
         <source>Place in the room</source>
         <translation>وضع في الغرفة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="396"/>
-        <location filename="../qml/RoomPage.qml" line="407"/>
-        <location filename="../qml/RoomPage.qml" line="414"/>
-        <location filename="../qml/RoomPage.qml" line="421"/>
+        <location filename="../qml/RoomPage.qml" line="408"/>
+        <location filename="../qml/RoomPage.qml" line="419"/>
+        <location filename="../qml/RoomPage.qml" line="426"/>
+        <location filename="../qml/RoomPage.qml" line="433"/>
         <source>for %1</source>
         <translation>لـ %1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="405"/>
+        <location filename="../qml/RoomPage.qml" line="417"/>
         <source>Centre</source>
         <extracomment>Button: move the selected application to the centre of the room. A verb.</extracomment>
         <translation>توسيط</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="412"/>
+        <location filename="../qml/RoomPage.qml" line="424"/>
         <source>Mono</source>
         <translation>أحادي</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="412"/>
+        <location filename="../qml/RoomPage.qml" line="424"/>
         <source>Split</source>
         <translation>تقسيم</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="419"/>
+        <location filename="../qml/RoomPage.qml" line="431"/>
         <source>Standard stereo</source>
         <translation>ستيريو قياسي</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="430"/>
+        <location filename="../qml/RoomPage.qml" line="442"/>
         <source>Put</source>
         <translation>ضع</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="434"/>
+        <location filename="../qml/RoomPage.qml" line="446"/>
         <source>in front</source>
         <extracomment>Placement button: in front of the listener</extracomment>
         <translation>في الأمام</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="436"/>
+        <location filename="../qml/RoomPage.qml" line="448"/>
         <source>behind</source>
         <extracomment>Placement button: behind the listener</extracomment>
         <translation>في الخلف</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="442"/>
+        <location filename="../qml/RoomPage.qml" line="454"/>
         <source>overhead</source>
         <extracomment>Placement button: above the listener</extracomment>
         <translation>فوق الرأس</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="444"/>
+        <location filename="../qml/RoomPage.qml" line="456"/>
         <source>front left</source>
         <extracomment>Placement button: the front left corner of the room</extracomment>
         <translation>أمام يسار</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="446"/>
+        <location filename="../qml/RoomPage.qml" line="458"/>
         <source>front right</source>
         <extracomment>Placement button: the front right corner of the room</extracomment>
         <translation>أمام يمين</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="448"/>
+        <location filename="../qml/RoomPage.qml" line="460"/>
         <source>rear left</source>
         <extracomment>Placement button: the rear left corner of the room</extracomment>
         <translation>خلف يسار</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="450"/>
+        <location filename="../qml/RoomPage.qml" line="462"/>
         <source>rear right</source>
         <extracomment>Placement button: the rear right corner of the room</extracomment>
         <translation>خلف يمين</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="456"/>
+        <location filename="../qml/RoomPage.qml" line="468"/>
         <source>put %1 %2</source>
         <translation>ضع %1 %2</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="463"/>
+        <location filename="../qml/RoomPage.qml" line="475"/>
         <source>full-screen: stays in the bed</source>
         <translation>ملء الشاشة: يبقى في القاعدة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="471"/>
+        <location filename="../qml/RoomPage.qml" line="483"/>
         <source>Size</source>
         <translation>الحجم</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="500"/>
+        <location filename="../qml/RoomPage.qml" line="512"/>
         <source>Object size</source>
         <translation>حجم الكائن</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="504"/>
-        <location filename="../qml/RoomPage.qml" line="527"/>
+        <location filename="../qml/RoomPage.qml" line="516"/>
+        <location filename="../qml/RoomPage.qml" line="539"/>
         <source>point</source>
         <extracomment>Object size readout: the object is a point source rather than a percentage of the room</extracomment>
         <translation>نقطة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="504"/>
+        <location filename="../qml/RoomPage.qml" line="516"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="530"/>
+        <location filename="../qml/RoomPage.qml" line="542"/>
         <source>extent the receiver&apos;s renderer spreads the object over; the bed hears a point</source>
         <translation>المدى الذي يوزّع عليه مُصيّر جهاز الاستقبال الكائن؛ تسمع القاعدة نقطة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="530"/>
+        <location filename="../qml/RoomPage.qml" line="542"/>
         <source>object metadata: no effect while the stream is bed only</source>
         <translation>بيانات الكائن الوصفية: بلا تأثير ما دام البث قاعدة فقط</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="541"/>
+        <location filename="../qml/RoomPage.qml" line="553"/>
         <source>BED</source>
         <translation>القاعدة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="543"/>
+        <location filename="../qml/RoomPage.qml" line="555"/>
         <source>unplaced applications, mixed to the 5.1 bed</source>
         <translation>تطبيقات غير موضوعة، ممزوجة في قاعدة 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="579"/>
+        <location filename="../qml/RoomPage.qml" line="595"/>
         <source>every application is placed</source>
         <translation>كل التطبيقات موضوعة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="579"/>
+        <location filename="../qml/RoomPage.qml" line="595"/>
         <source>drag one into the room to place it · drag a marker back here, or double-click it, to return it</source>
         <translation>اسحب واحدًا إلى الغرفة لوضعه · اسحب علامة إلى هنا أو انقر عليها نقرًا مزدوجًا لإعادتها</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="691"/>
+        <location filename="../qml/RoomPage.qml" line="703"/>
         <source>SIGNING</source>
         <translation>التوقيع</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="692"/>
+        <location filename="../qml/RoomPage.qml" line="704"/>
         <source>key loaded · objects on</source>
         <translation>المفتاح محمّل · الكائنات مفعلة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="692"/>
+        <location filename="../qml/RoomPage.qml" line="704"/>
         <source>no key · 5.1 bed only</source>
         <translation>لا مفتاح · قاعدة 5.1 فقط</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="693"/>
+        <location filename="../qml/RoomPage.qml" line="705"/>
         <source>load one in Settings</source>
         <translation>حمّل واحدًا في الإعدادات</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="694"/>
+        <location filename="../qml/RoomPage.qml" line="706"/>
         <source>LYRICS</source>
         <translation>كلمات الأغنية</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="438"/>
+        <location filename="../qml/RoomPage.qml" line="450"/>
         <source>left</source>
         <extracomment>Placement button: to the listener&apos;s left</extracomment>
         <translation>يساراً</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="105"/>
+        <location filename="../qml/RoomPage.qml" line="112"/>
         <source>%1 applications · %2 with sound</source>
         <translation>%1 تطبيقات · %2 بصوت</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="140"/>
+        <location filename="../qml/RoomPage.qml" line="147"/>
         <source>Applications</source>
         <translation>التطبيقات</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="159"/>
-        <location filename="../qml/RoomPage.qml" line="570"/>
+        <location filename="../qml/RoomPage.qml" line="166"/>
+        <location filename="../qml/RoomPage.qml" line="586"/>
         <source>%1 placed in the centre of the room</source>
         <translation>وُضع %1 في وسط الغرفة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="191"/>
+        <location filename="../qml/RoomPage.qml" line="198"/>
         <source>The full-screen rule is off here: %1.</source>
         <translation>قاعدة ملء الشاشة معطّلة هنا: %1.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="228"/>
+        <location filename="../qml/RoomPage.qml" line="235"/>
         <source>%1 of 10 slots placed</source>
         <translation>وُضع %1 من 10 فتحات</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="440"/>
+        <location filename="../qml/RoomPage.qml" line="452"/>
         <source>right</source>
         <extracomment>Placement button: to the listener&apos;s right</extracomment>
         <translation>يميناً</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="681"/>
+        <location filename="../qml/RoomPage.qml" line="693"/>
         <source>SIGNAL PATH</source>
         <translation>مسار الإشارة</translation>
     </message>
     <message>
-        <location filename="../qml/RoomPage.qml" line="684"/>
+        <location filename="../qml/RoomPage.qml" line="696"/>
         <source>applications → this app → what you hear</source>
         <translation>التطبيقات ← هذا التطبيق ← ما تسمعه</translation>
     </message>
@@ -1503,69 +1503,69 @@
 <context>
     <name>RoomView</name>
     <message>
-        <location filename="../qml/RoomView.qml" line="66"/>
+        <location filename="../qml/RoomView.qml" line="71"/>
         <source>ceiling</source>
         <translation>السقف</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="66"/>
-        <location filename="../qml/RoomView.qml" line="69"/>
+        <location filename="../qml/RoomView.qml" line="71"/>
+        <location filename="../qml/RoomView.qml" line="74"/>
         <source>front</source>
         <translation>الأمام</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="67"/>
+        <location filename="../qml/RoomView.qml" line="72"/>
         <source>floor</source>
         <translation>الأرضية</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="67"/>
-        <location filename="../qml/RoomView.qml" line="70"/>
+        <location filename="../qml/RoomView.qml" line="72"/>
+        <location filename="../qml/RoomView.qml" line="75"/>
         <source>rear</source>
         <translation>الخلف</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="68"/>
+        <location filename="../qml/RoomView.qml" line="73"/>
         <source>ear level</source>
         <translation>مستوى الأذن</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="81"/>
+        <location filename="../qml/RoomView.qml" line="86"/>
         <source>L</source>
         <extracomment>Speaker abbreviation: left. Keep the standard abbreviation.</extracomment>
         <translation>L</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="83"/>
+        <location filename="../qml/RoomView.qml" line="88"/>
         <source>R</source>
         <extracomment>Speaker abbreviation: right. Keep the standard abbreviation.</extracomment>
         <translation>R</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="85"/>
+        <location filename="../qml/RoomView.qml" line="90"/>
         <source>C</source>
         <extracomment>Speaker abbreviation: centre. Keep the standard abbreviation.</extracomment>
         <translation>C</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="87"/>
+        <location filename="../qml/RoomView.qml" line="92"/>
         <source>Ls</source>
         <extracomment>Speaker abbreviation: left surround. Keep the standard abbreviation.</extracomment>
         <translation>Ls</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="89"/>
+        <location filename="../qml/RoomView.qml" line="94"/>
         <source>Rs</source>
         <extracomment>Speaker abbreviation: right surround. Keep the standard abbreviation.</extracomment>
         <translation>Rs</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="99"/>
+        <location filename="../qml/RoomView.qml" line="104"/>
         <source>%1 speaker</source>
         <translation>مكبر الصوت %1</translation>
     </message>
     <message>
-        <location filename="../qml/RoomView.qml" line="133"/>
+        <location filename="../qml/RoomView.qml" line="138"/>
         <source>, split pair</source>
         <translation>، زوج مقسوم</translation>
     </message>

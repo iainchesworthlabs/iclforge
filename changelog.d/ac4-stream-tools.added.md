@@ -1,0 +1,1 @@
+**`forge cut`, `cat`, `metadata` and `normalize` read AC-4.** They refused it before. A cut starts at an I-frame, and a join marks each later input as a splice. `metadata` changes the dialnorm, the DRC profile and the stereo downmix values that a stream sends, and `normalize` writes the measured dialnorm of each presentation. The coded audio does not change.

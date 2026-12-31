@@ -232,10 +232,19 @@ struct KaraokeRefusal {
     return std::nullopt;
 }
 
+struct Folded {
+    std::string_view name;
+    std::size_t channels;
+};
+
+// The layouts a fold may land on, widest first: the ones a board's PCM formats
+// name by their channel counts. Every one is a name OutputLayout knows.
+constexpr std::array<Folded, 3> kFoldTargets{{{"7.1", 8}, {"5.1", 6}, {"2.0", 2}}};
+
 // The layout a sink is configured to, as the sink itself says before this
 // app's own record of what it last sent it, then the player's own for a sink
-// that has said none (a standard player has no layout at all), and 2.0
-// failing that.
+// that has said none, and 2.0 failing that. A standard player has no layout at
+// all: the width it prefers stands for one.
 [[nodiscard]] render::OutputLayout configured_layout(const SinkFacts& sink,
                                                      const StreamNeeds& needs) {
     const auto parsed =
@@ -252,17 +261,28 @@ struct KaraokeRefusal {
             return *layout;
         }
     }
-    return needs.default_layout.value_or(render::OutputLayout::stereo());
+    const render::OutputLayout own = needs.default_layout.value_or(render::OutputLayout::stereo());
+    if (sink.iclforge_support) {
+        return own;
+    }
+    // A standard player lists the format it prefers first. One that prefers a width with
+    // surrounds has the speakers for it, whatever this computer has.
+    for (const Folded& target : kFoldTargets) {
+        if (target.channels > 2 && !sink.pcm_formats.empty() &&
+            sink.pcm_formats.front().channels == target.channels) {
+            return render::OutputLayout::named(target.name).value_or(own);
+        }
+    }
+    if (player_order(own)) {
+        return own;
+    }
+    for (const Folded& target : kFoldTargets) {
+        if (target.channels <= own.slots()) {
+            return render::OutputLayout::named(target.name).value_or(own);
+        }
+    }
+    return render::OutputLayout::stereo();
 }
-
-struct Folded {
-    std::string_view name;
-    std::size_t channels;
-};
-
-// The layouts a fold may land on, widest first: the ones a board's PCM formats
-// name by their channel counts. Every one is a name OutputLayout knows.
-constexpr std::array<Folded, 3> kFoldTargets{{{"7.1", 8}, {"5.1", 6}, {"2.0", 2}}};
 
 // Why a sink that would place this stream's objects is not to be sent it as it is: it states
 // fewer objects than the stream has, and would place them. Nothing for a stream with none, for a
@@ -496,6 +516,30 @@ SinkChoice choose_sink_form(const StreamNeeds& stream, const SinkFacts& sink,
             .reason = fmt::format("{}. {}, so it plays the bed without them.", coded, *objects)};
 }
 
+std::optional<std::vector<std::uint8_t>> player_order(const render::OutputLayout& layout) {
+    using enum base::Location;
+    static const std::vector<std::vector<base::Location>> kLayouts{
+        {kCentre},
+        {kLeft, kRight},
+        {kLeft, kRight, kLeftSurround, kRightSurround},
+        {kLeft, kRight, kCentre, kLeftSurround, kRightSurround},
+        {kLeft, kRight, kCentre, kLfe, kLeftSurround, kRightSurround},
+        {kLeft, kRight, kCentre, kLfe, kLrs, kRrs, kLeftSurround, kRightSurround},
+    };
+    for (const std::vector<base::Location>& locations : kLayouts) {
+        std::vector<std::uint8_t> order;
+        for (const base::Location location : locations) {
+            if (const int slot = layout.index_of(location); slot >= 0) {
+                order.push_back(static_cast<std::uint8_t>(slot));
+            }
+        }
+        if (order.size() == locations.size() && order.size() == layout.slots()) {
+            return order;
+        }
+    }
+    return std::nullopt;
+}
+
 SinkFormPolicy form_policy(const SinkFacts& sink) {
     SinkFormPolicy policy;
     std::string hardware = sink.hardware;
@@ -633,14 +677,53 @@ GroupFormPlan plan_group_forms(const StreamNeeds& stream, const render::OutputLa
                 member.action = MemberAction::kHold;
                 break;
             case SinkForm::kPcm: {
-                const render::OutputLayout layout = *member.choice.layout;
+                render::OutputLayout layout = *member.choice.layout;
+                const auto taken_at = [&](std::size_t slots) {
+                    return std::ranges::find_if(taken, [&](const render::OutputLayout& other) {
+                        return other.slots() == slots;
+                    });
+                };
+                if (const auto other = taken_at(layout.slots()); !sink.iclforge_support &&
+                                                                 other != taken.end() &&
+                                                                 other->text() != layout.text()) {
+                    // A standard player keeps to no layout: it takes the group's own of that
+                    // width where its speakers are the same, else the next narrower one.
+                    const auto fits = [&](std::size_t slots) {
+                        const auto found = taken_at(slots);
+                        return found == taken.end() || player_order(*found);
+                    };
+                    const std::uint32_t rate = rate_of(member.choice);
+                    const auto lists = [&](std::size_t slots) {
+                        return std::ranges::any_of(sink.pcm_formats, [&](const PcmFormat& format) {
+                            return format.channels == slots &&
+                                   (rate == 0 || format.sample_rate == rate);
+                        });
+                    };
+                    std::size_t slots = layout.slots();
+                    if (!fits(slots)) {
+                        for (const Folded& target : kFoldTargets) {
+                            if (target.channels < slots && lists(target.channels) &&
+                                fits(target.channels)) {
+                                member.choice.reason += fmt::format(
+                                    " The group is already sent {} at that width, so this sink is "
+                                    "sent {}.",
+                                    other->text(), target.name);
+                                layout = render::OutputLayout::named(target.name).value_or(layout);
+                                slots = target.channels;
+                                break;
+                            }
+                        }
+                    }
+                    if (const auto found = taken_at(slots);
+                        found != taken.end() && player_order(*found)) {
+                        layout = *found;
+                    }
+                    member.choice.layout = layout;
+                }
                 member.channels = static_cast<std::int32_t>(layout.slots());
                 member.codec = member.choice.codec;
                 member.sample_rate = member.choice.sample_rate;
-                const auto same =
-                    std::ranges::find_if(taken, [&](const render::OutputLayout& other) {
-                        return other.slots() == layout.slots();
-                    });
+                const auto same = taken_at(layout.slots());
                 if (same == taken.end()) {
                     taken.push_back(layout);
                     plan.variants.push_back(layout);

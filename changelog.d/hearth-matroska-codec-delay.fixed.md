@@ -1,0 +1,1 @@
+**Hearth does not play the codec delay of a Matroska track.** The priming of the encoder (256 samples in the AC-3 and E-AC-3 files that FFmpeg writes) played at the start of the item. `iclforge::containers::matroska::ReadTrack::codec_delay_ns` gives the stored value, and the TrueHD player in Forge also uses it.

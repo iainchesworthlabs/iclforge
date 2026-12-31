@@ -314,7 +314,8 @@ TEST_CASE("truehd mat: the bursts of an item opened part-way start at a restart,
     rig.player->queue().add(item("long.thd"));
     rig.player->play();
     rig.player->pump();
-    rig.player->seek(std::chrono::milliseconds{1000});
+    // Unit 1,212: 12 units into its interval of 16, where a receiver could not start.
+    rig.player->seek(std::chrono::milliseconds{1010});
     REQUIRE(rig.play_out());
 
     // After the seek the link is flushed and the bursts begin again: the unit that opens them is a

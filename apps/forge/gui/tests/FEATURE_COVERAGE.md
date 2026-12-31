@@ -157,6 +157,7 @@ suites, so **Before** reads "new".
 | Player: presentation picker | new | UI | Ac4Decode::test_playerPlaysThePresentationItsPickerChooses |
 | QC of AC-4: dialnorm and stated loudness, raw and in MP4 | new | UI | E2eAc4::test_rawStream…, test_mp4File… |
 | QC: presentation picker | new | UI | Ac4Decode::test_qcMeasuresThePresentationItsPickerChooses |
+| QC: the content signature of a raw stream (trust, altered, expired, unsigned) | new | UI | SignatureCheck, all cases |
 | Object page: presentations, bed and dynamic objects, the note that it exports nothing | new | UI | Ac4Decode::test_objectPageListsWhatTheDecoderReports, E2eAc4::test_rawStream… |
 | The AC-4 name filter of the QC, Inspect objects and Open stream file pickers | new | none | No case. The tests set the picker's `selectedFile` and accept it, so a name filter is not exercised. |
 | AC-4 page settings → ac4-encode tokens and iclforge::ac4::EncoderConfig; presentation labels | new | logic | iclforge-forge-gui-tests [gui]: apps/forge/gui/tests/test_ac4_encode_settings.cpp (Qt-free) |

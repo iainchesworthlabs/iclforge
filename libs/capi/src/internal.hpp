@@ -19,9 +19,12 @@
 #include "iclforge/ac3/encoder/encoder.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/latency.hpp"
+#include "iclforge/ac3/meta/bsi.hpp"
 #include "iclforge/ac3/meta/loudness.hpp"
+#include "iclforge/ac3/meta/mixing.hpp"
 #include "iclforge/ac3/meta/qc.hpp"
 #include "iclforge/ac3/oba/atmos.hpp"
+#include "iclforge/ac3/quality/distortion.hpp"
 #include "iclforge_c/iclforge.h"
 
 
@@ -89,6 +92,110 @@ static_assert(static_cast<int>(iclforge::ac3::eac3::StreamType::kConvertible) ==
               ICLFORGE_STREAM_TYPE_CONVERTIBLE);
 static_assert(static_cast<int>(iclforge::ac3::eac3::StreamType::kReserved) ==
               ICLFORGE_STREAM_TYPE_RESERVED);
+
+static_assert(static_cast<int>(iclforge::ac3::quality::Criterion::kNone) ==
+              ICLFORGE_ENCODER_SEARCH_NONE);
+static_assert(static_cast<int>(iclforge::ac3::quality::Criterion::kDistortion) ==
+              ICLFORGE_ENCODER_SEARCH_DISTORTION);
+static_assert(static_cast<int>(iclforge::ac3::quality::Criterion::kPerceptual) ==
+              ICLFORGE_ENCODER_SEARCH_PERCEPTUAL);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kCompleteMain) ==
+              ICLFORGE_BITSTREAM_MODE_COMPLETE_MAIN);
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kMusicAndEffects) ==
+              ICLFORGE_BITSTREAM_MODE_MUSIC_AND_EFFECTS);
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kVisuallyImpaired) ==
+              ICLFORGE_BITSTREAM_MODE_VISUALLY_IMPAIRED);
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kHearingImpaired) ==
+              ICLFORGE_BITSTREAM_MODE_HEARING_IMPAIRED);
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kDialogue) ==
+              ICLFORGE_BITSTREAM_MODE_DIALOGUE);
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kCommentary) ==
+              ICLFORGE_BITSTREAM_MODE_COMMENTARY);
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kEmergency) ==
+              ICLFORGE_BITSTREAM_MODE_EMERGENCY);
+static_assert(static_cast<int>(iclforge::ac3::meta::BitstreamMode::kVoiceOverOrKaraoke) ==
+              ICLFORGE_BITSTREAM_MODE_VOICE_OVER_OR_KARAOKE);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::SurroundMode::kNotIndicated) ==
+              ICLFORGE_SURROUND_MODE_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac3::meta::SurroundMode::kNotDolbySurround) ==
+              ICLFORGE_SURROUND_MODE_NOT_DOLBY_SURROUND);
+static_assert(static_cast<int>(iclforge::ac3::meta::SurroundMode::kDolbySurround) ==
+              ICLFORGE_SURROUND_MODE_DOLBY_SURROUND);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::SurroundExMode::kNotIndicated) ==
+              ICLFORGE_SURROUND_EX_MODE_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac3::meta::SurroundExMode::kNotSurroundEx) ==
+              ICLFORGE_SURROUND_EX_MODE_NOT_SURROUND_EX);
+static_assert(static_cast<int>(iclforge::ac3::meta::SurroundExMode::kSurroundEx) ==
+              ICLFORGE_SURROUND_EX_MODE_SURROUND_EX);
+static_assert(static_cast<int>(iclforge::ac3::meta::SurroundExMode::kProLogicIIz) ==
+              ICLFORGE_SURROUND_EX_MODE_PRO_LOGIC_IIZ);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::HeadphoneMode::kNotIndicated) ==
+              ICLFORGE_HEADPHONE_MODE_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac3::meta::HeadphoneMode::kNotDolbyHeadphone) ==
+              ICLFORGE_HEADPHONE_MODE_NOT_DOLBY_HEADPHONE);
+static_assert(static_cast<int>(iclforge::ac3::meta::HeadphoneMode::kDolbyHeadphone) ==
+              ICLFORGE_HEADPHONE_MODE_DOLBY_HEADPHONE);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::AdConverterType::kStandard) ==
+              ICLFORGE_AD_CONVERTER_STANDARD);
+static_assert(static_cast<int>(iclforge::ac3::meta::AdConverterType::kHdcd) ==
+              ICLFORGE_AD_CONVERTER_HDCD);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::RoomType::kNotIndicated) ==
+              ICLFORGE_ROOM_TYPE_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac3::meta::RoomType::kLargeRoomXCurve) ==
+              ICLFORGE_ROOM_TYPE_LARGE_X_CURVE);
+static_assert(static_cast<int>(iclforge::ac3::meta::RoomType::kSmallRoomFlat) ==
+              ICLFORGE_ROOM_TYPE_SMALL_FLAT);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kPlus3dB) ==
+              ICLFORGE_MIX_LEVEL_PLUS_3DB);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kPlus1_5dB) ==
+              ICLFORGE_MIX_LEVEL_PLUS_1_5DB);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kUnity) ==
+              ICLFORGE_MIX_LEVEL_UNITY);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kMinus1_5dB) ==
+              ICLFORGE_MIX_LEVEL_MINUS_1_5DB);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kMinus3dB) ==
+              ICLFORGE_MIX_LEVEL_MINUS_3DB);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kMinus4_5dB) ==
+              ICLFORGE_MIX_LEVEL_MINUS_4_5DB);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kMinus6dB) ==
+              ICLFORGE_MIX_LEVEL_MINUS_6DB);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixLevel::kSilent) ==
+              ICLFORGE_MIX_LEVEL_SILENT);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::DownmixMode::kNotIndicated) ==
+              ICLFORGE_DOWNMIX_MODE_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac3::meta::DownmixMode::kLtRt) ==
+              ICLFORGE_DOWNMIX_MODE_LTRT);
+static_assert(static_cast<int>(iclforge::ac3::meta::DownmixMode::kLoRo) ==
+              ICLFORGE_DOWNMIX_MODE_LORO);
+static_assert(static_cast<int>(iclforge::ac3::meta::DownmixMode::kReserved) ==
+              ICLFORGE_DOWNMIX_MODE_RESERVED);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::PremixCompressionSource::kDynrng) ==
+              ICLFORGE_PREMIX_COMPRESSION_DYNRNG);
+static_assert(static_cast<int>(iclforge::ac3::meta::PremixCompressionSource::kCompr) ==
+              ICLFORGE_PREMIX_COMPRESSION_COMPR);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::DrcSource::kExternal) ==
+              ICLFORGE_MIX_DRC_SOURCE_EXTERNAL);
+static_assert(static_cast<int>(iclforge::ac3::meta::DrcSource::kThisSubstream) ==
+              ICLFORGE_MIX_DRC_SOURCE_THIS_SUBSTREAM);
+
+static_assert(static_cast<int>(iclforge::ac3::meta::MixDefinition::kNone) ==
+              ICLFORGE_MIX_DEFINITION_NONE);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixDefinition::kPremix) ==
+              ICLFORGE_MIX_DEFINITION_PREMIX);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixDefinition::kReserved) ==
+              ICLFORGE_MIX_DEFINITION_RESERVED);
+static_assert(static_cast<int>(iclforge::ac3::meta::MixDefinition::kExtended) ==
+              ICLFORGE_MIX_DEFINITION_EXTENDED);
 
 static_assert(ICLFORGE_SAMPLES_PER_FRAME == iclforge::ac3::kSamplesPerFrame);
 static_assert(ICLFORGE_BLOCKS_PER_FRAME == iclforge::ac3::kBlocksPerFrame);
@@ -248,6 +355,70 @@ template <typename E>
     int out = 0;
     std::memcpy(&out, &value, sizeof out);
     return out;
+}
+
+// Whether an enumeration-typed C field stores a code from 0 to `last`, the enumeration's
+// last. Every conversion to a C++ enumeration needs it first: the encoders write such a code
+// in a field of its own width, and a wider value would change the bits beside it.
+template <typename E>
+[[nodiscard]] inline bool code_in_range(const E& value, E last) {
+    const int code = stored_value(value);
+    return code >= 0 && code <= static_cast<int>(last);
+}
+
+// A configuration's reserved words are 0 (ICLFORGE_CONFIG_RESERVED_WORDS).
+template <typename Config>
+[[nodiscard]] inline bool reserved_words_clear(const Config& config) {
+    for (const std::uint64_t word : config.reserved) {
+        if (word != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// metadata.cpp: the service metadata structures. codes_in_range() is code_in_range() for
+// every enumeration in the structure that its flags put in use.
+[[nodiscard]] bool codes_in_range(const iclforge_bsi_info_t& info);
+[[nodiscard]] bool codes_in_range(const iclforge_mix_metadata_t& mixing);
+[[nodiscard]] bool codes_in_range(const iclforge_alternate_bsi_t& alternate);
+[[nodiscard]] iclforge::ac3::meta::BsiInfo to_cpp(const iclforge_bsi_info_t& info);
+[[nodiscard]] iclforge::ac3::meta::MixMetadata to_cpp(const iclforge_mix_metadata_t& mixing);
+[[nodiscard]] iclforge::ac3::meta::AlternateBsi to_cpp(const iclforge_alternate_bsi_t& alternate);
+[[nodiscard]] iclforge_bsi_info_t from_cpp(const iclforge::ac3::meta::BsiInfo& info);
+[[nodiscard]] iclforge_mix_metadata_t from_cpp(const iclforge::ac3::meta::MixMetadata& mixing);
+[[nodiscard]] iclforge_alternate_bsi_t from_cpp(const iclforge::ac3::meta::AlternateBsi& alternate);
+
+// The fields iclforge_encoder_config_t and iclforge_eac3_frame_config_t have in common that the
+// C++ encoders only assert, or do not check at all because no C++ value can be wrong.
+template <typename Config>
+[[nodiscard]] inline bool encoder_codes_in_range(const Config& config) {
+    return code_in_range(config.sample_rate, ICLFORGE_SAMPLE_RATE_16000) &&
+           code_in_range(config.acmod, ICLFORGE_ACMOD_3_2) &&
+           code_in_range(config.search, ICLFORGE_ENCODER_SEARCH_PERCEPTUAL) &&
+           // §5.4.3.24: 61 to 63 fit chbwcod's six bits but are reserved. Negative is "auto".
+           config.chbwcod <= 60 && config.fgaincod <= 7 &&
+           (config.has_drc == 0 || code_in_range(config.drc_profile, ICLFORGE_DRC_SPEECH)) &&
+           (config.has_drc2 == 0 || code_in_range(config.drc2_profile, ICLFORGE_DRC_SPEECH)) &&
+           (config.info == nullptr || codes_in_range(*config.info)) &&
+           reserved_words_clear(config);
+}
+
+// The DRC and heavy compression fields, which the two structures also share.
+template <typename Out, typename Config>
+void range_control_to_cpp(const Config& config, Out& out) {
+    if (config.has_drc != 0) {
+        out.drc = iclforge::ac3::meta::profile(to_cpp(config.drc_profile));
+    }
+    if (config.has_heavy != 0) {
+        out.heavy = to_cpp(config.heavy);
+    }
+    if (config.has_drc2 != 0) {
+        out.drc2 = iclforge::ac3::meta::profile(to_cpp(config.drc2_profile));
+    }
+    if (config.has_heavy2 != 0) {
+        out.heavy2 = to_cpp(config.heavy2);
+    }
 }
 
 template <class F>

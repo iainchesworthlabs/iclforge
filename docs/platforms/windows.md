@@ -13,11 +13,11 @@ This page has the facts that are specific to Windows. For all presets, options a
 | Capture and monitor playback | Confirmed on hardware (a Realtek device), from live microphone capture to playback |
 | Windows Spatial Sound (`forge spatial`) | Confirmed on hardware with Windows Sonic. There is no recorded listening test of the object positions. E-AC-3 objects only |
 | IEC 61937 passthrough output | Confirmed on hardware. An Onkyo TX-RZ740 over HDMI identified AC-3 (Dolby Digital 5.1), E-AC-3 (Dolby Digital Plus 5.1) and signed Atmos (JOC objects, decoded to 5.0.4) |
-| AC-4 | `forge` and `forge-gui` decode and encode it, and Hearth decodes it. The live capture of `forge-gui` makes AC-3 and E-AC-3 only. WASAPI has no IEC 61937 subformat for AC-4, so `PassthroughSink` refuses it, and `forge play` decodes it to PCM |
+| AC-4 | `forge` and `forge-gui` decode and encode it, and Hearth decodes it. A live session of `forge-gui` can encode AC-4 to 5.1. WASAPI has no IEC 61937 subformat for AC-4, so `PassthroughSink` refuses it, and `forge play` decodes it to PCM |
 | TrueHD output (MAT) | Written and tested without a device. There is no recorded run with a receiver on Windows |
 | Passthrough capture | **There is no recorded test** with an HDMI or S/PDIF capture card |
 | Null sink of Crucible | A kernel driver with a **test signature only**. A computer with default settings refuses to load it. See [the driver page](windows-driver-acx.md) |
-| ARM64 | One nightly CI leg, which is still experimental. It builds the CLI only. Releases have its packages since v0.10.0-beta.1 |
+| ARM64 | One nightly CI leg, which is still experimental. It builds the CLI and `hearth-player`. Releases have its packages since v0.10.0-beta.1 |
 
 This table shows x64 and ARM64. The package status and the runtime evidence are separate. A package can exist when there is no hardware test of some of its functions.
 
@@ -252,7 +252,7 @@ The `windows-msvc-arm64` leg runs on the `windows-11-vs2026-arm` runner of GitHu
 
 The run of 2026-09-28 used the native tools, MSVC 14.51.36231, which is the version of the x64 legs. It built the CLI and passed all 2,984 tests. In `.github/actions/build-leg/action.yml`, the version check prints the version for this leg and does not compare it with the pinned version.
 
-**CLI only.** `ICLFORGE_BUILD_GUI` is off in the `windows-msvc-arm64` preset. The Windows ARM64 kit of Qt 6.10.3 (`win64_msvc2022_arm64_cross_compiled`) is for cross-compilation, and must have a second x64 kit for its tools. `aqtinstall` has a documented problem with that pair. A native ARM64 kit from Qt can change this.
+**CLI only.** `ICLFORGE_BUILD_GUI` is off in the `windows-msvc-arm64` preset. The reason was the cross-compilation kit of Qt (`win64_msvc2022_arm64_cross_compiled`), which must have a second x64 kit for its tools. `aqtinstall` has a documented problem with that pair. Qt now also supplies a native kit (`windows_arm64`, `win64_msvc2022_arm64`), for example for Qt 6.10.1 and 6.12.0. We did not try it.
 
 **Gold-reference gate.** The `ffmpeg` package of Chocolatey is x64 only. This leg installs a static `win-arm64` build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases). The version is pinned in the "Install ffmpeg (Windows ARM64)" step of `_ci-windows.yml`.
 

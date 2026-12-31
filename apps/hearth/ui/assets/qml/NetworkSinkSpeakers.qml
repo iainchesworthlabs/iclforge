@@ -240,7 +240,7 @@ ScrollView {
                     }
                     Repeater {
                         model: root.outputs
-                        delegate: Text {
+                        delegate: PlainText {
                             required property int index
                             width: grid.cellSize
                             height: grid.headerHeight
@@ -283,7 +283,7 @@ ScrollView {
                         spacing: 0
                         height: grid.rowHeight
 
-                        Text {
+                        PlainText {
                             width: grid.labelWidth
                             height: grid.rowHeight
                             verticalAlignment: Text.AlignVCenter
@@ -410,7 +410,7 @@ ScrollView {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "networkSinkSlotsStatus"
             Layout.fillWidth: true
             text: root.slotsStatusText()
@@ -418,7 +418,7 @@ ScrollView {
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.WordWrap
         }
-        Text {
+        PlainText {
             Layout.fillWidth: true
             text: qsTr("✓ %1 slots at %2-bit, as the sink reports. Slot width is set on the sink's "
                       + "own page, to match its DACs.")
@@ -516,14 +516,14 @@ ScrollView {
                         spacing: Theme.gap / 2
                         height: levels.rowHeight
 
-                        Text {
+                        PlainText {
                             width: levels.labelWidth
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             text: row.modelData
                             color: Theme.text
                         }
-                        Text {
+                        PlainText {
                             width: levels.outWidth
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter

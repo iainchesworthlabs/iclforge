@@ -353,6 +353,12 @@ class Group {
         // listed formats any variant produces. Empty for a programme of one width, which push()
         // takes. A member whose player lists none of the widths is not started.
         std::vector<messages::AudioFormat> more_pcm{};
+        // For players that do not offer _iclforge_player@v1, which say nothing of their speakers
+        // and take channels in the order of a WAVE file: for each variant, `pcm` first, which
+        // channel of push()'s block goes to each of the player's. No value is a variant that no
+        // such player is sent, and a variant past the end, or with an empty order, goes as it is
+        // pushed.
+        std::vector<std::optional<std::vector<std::uint8_t>>> player_orders{};
         // The coded stream push_burst() takes, for members playing _iclforge_player@v1.
         std::optional<player::StreamStart> bursts;
         // A source that can be read ahead: it may start with more lead, and gains lead without a

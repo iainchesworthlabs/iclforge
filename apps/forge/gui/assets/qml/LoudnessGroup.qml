@@ -26,7 +26,7 @@ ColumnLayout {
             color: Theme.text
             font.pixelSize: Theme.fontNormal
         }
-        ComboBox {
+        PlainComboBox {
             Layout.fillWidth: true
             enabled: !EncoderController.busy
             model: EncoderController.drcNames
@@ -101,7 +101,7 @@ ColumnLayout {
             color: Theme.text
             font.pixelSize: Theme.fontNormal
         }
-        ComboBox {
+        PlainComboBox {
             Layout.fillWidth: true
             enabled: !EncoderController.busy
             model: EncoderController.drcNames

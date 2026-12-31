@@ -57,7 +57,7 @@ In a lane, the tier selects the legs and the extra passes. `linux-appimage` and 
 | `truehd-off` | It builds and tests the library with `ICLFORGE_BUILD_TRUEHD=OFF`. Only this job builds the replacements for TrueHD in the C API. | Yes |
 | `adm-validate` | It builds and tests the ADM module. | No |
 | `hearth-validate` | It builds and tests the Sendspin library. | No |
-| `abi-gate` | It compares the ABI with the last release. | Yes |
+| `abi-gate` | It calls `_abi.yml`, which compares the ABI with the last release. The merge queue also calls it ([The merge queue](ci-agentic.md#the-merge-queue)). | Yes |
 | `ffmpeg-validate` | It compares the output with FFmpeg. | Yes |
 | `persist-external-comparison-trend`, `persist-object-quality-trend` | They record the scores of `ffmpeg-validate`. | They need its results. |
 

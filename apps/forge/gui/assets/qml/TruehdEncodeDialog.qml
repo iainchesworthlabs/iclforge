@@ -49,7 +49,7 @@ Dialog {
         title: qsTr("Save the TrueHD stream as")
         fileMode: FileDialog.SaveFile
         nameFilters: [qsTr("TrueHD stream (*.thd)"), qsTr("Matroska (*.mkv)"), qsTr("MP4 (*.mp4)"),
-                      qsTr("Blu-ray transport stream (*.m2ts *.ts)")]
+                      qsTr("Blu-ray transport stream (*.m2ts *.ts)"), qsTr("MLP stream (*.mlp)")]
         onAccepted: TruehdEncodeController.chooseOutput(selectedFile)
     }
 
@@ -64,7 +64,7 @@ Dialog {
         spacing: 2
         RowLayout {
             Layout.fillWidth: true
-            Text {
+            PlainText {
                 Layout.preferredWidth: 220
                 text: field.label
                 font.pixelSize: Theme.fontSmall
@@ -80,7 +80,7 @@ Dialog {
                 onTextEdited: TruehdEncodeController.setOption(field.optionName, text)
             }
         }
-        Text {
+        PlainText {
             objectName: "truehdEncodeOptionError_" + field.optionName
             Layout.fillWidth: true
             visible: text.length > 0
@@ -98,13 +98,13 @@ Dialog {
         property string label
         property var choices: []
         Layout.fillWidth: true
-        Text {
+        PlainText {
             Layout.preferredWidth: 220
             text: choice.label
             font.pixelSize: Theme.fontSmall
             color: Theme.text
         }
-        ComboBox {
+        PlainComboBox {
             objectName: "truehdEncodeOption_" + choice.optionName
             Layout.fillWidth: true
             model: [qsTr("default")].concat(choice.choices)
@@ -134,7 +134,7 @@ Dialog {
             font.pixelSize: Theme.fontSmall
             onTextEdited: TruehdEncodeController.setOption(cell.optionName, text)
         }
-        Text {
+        PlainText {
             objectName: "truehdEncodeOptionError_" + cell.optionName
             Layout.fillWidth: true
             visible: text.length > 0
@@ -191,6 +191,7 @@ Dialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTr("Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV's channel mask names the speakers; a file with none is taken in the order L R C LFE Ls Rs Lrs Rrs. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.")
+                  + " " + qsTr("The name .mlp makes an MLP stream, the format of DVD-Audio, of 1 to 6 channels.")
             font.pixelSize: Theme.fontSmall
             color: Theme.neutral700
         }
@@ -203,7 +204,7 @@ Dialog {
                 enabled: !TruehdEncodeController.busy
                 onClicked: sourceDialog.open()
             }
-            Text {
+            PlainText {
                 objectName: "truehdEncodeSourceText"
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
@@ -222,7 +223,7 @@ Dialog {
                 enabled: !TruehdEncodeController.busy
                 onClicked: outputDialog.open()
             }
-            Text {
+            PlainText {
                 objectName: "truehdEncodeOutputText"
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
@@ -278,13 +279,13 @@ Dialog {
                     spacing: 2
                     RowLayout {
                         Layout.fillWidth: true
-                        Text {
+                        PlainText {
                             Layout.preferredWidth: 90
                             text: qsTr("Source %1").arg(sourceRow.index)
                             font.pixelSize: Theme.fontSmall
                             color: Theme.text
                         }
-                        Text {
+                        PlainText {
                             objectName: "truehdEncodeSourceName_" + sourceRow.index
                             Layout.fillWidth: true
                             elide: Text.ElideMiddle
@@ -315,7 +316,7 @@ Dialog {
                             onClicked: TruehdEncodeController.removeSource(sourceRow.index - 1)
                         }
                     }
-                    Text {
+                    PlainText {
                         objectName: "truehdEncodeOffsetError_" + sourceRow.index
                         Layout.fillWidth: true
                         visible: text.length > 0
@@ -350,7 +351,7 @@ Dialog {
                     onTextEdited: TruehdEncodeController.setMap(text)
                 }
             }
-            Text {
+            PlainText {
                 objectName: "truehdEncodeMapError"
                 Layout.fillWidth: true
                 visible: text.length > 0
@@ -521,7 +522,7 @@ Dialog {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "truehdEncodeSummary"
             Layout.fillWidth: true
             visible: TruehdEncodeController.summary.length > 0
@@ -531,7 +532,7 @@ Dialog {
             color: Theme.good
         }
 
-        Text {
+        PlainText {
             objectName: "truehdEncodeError"
             Layout.fillWidth: true
             visible: TruehdEncodeController.error.length > 0
@@ -541,7 +542,7 @@ Dialog {
             color: Theme.bad
         }
 
-        Text {
+        PlainText {
             objectName: "truehdEncodeCommand"
             Layout.fillWidth: true
             wrapMode: Text.WrapAnywhere

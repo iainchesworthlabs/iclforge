@@ -78,6 +78,7 @@ public:
      // to it here.
      std::uint32_t group_rate = format.sample_rate;
      int coded_substreams = 0;
+     bool sends_coded = true;
      if (plan_) {
          const GroupPlan group_plan =
              plan_({.group_name = group_name,
@@ -96,6 +97,7 @@ public:
              group_rate = group_plan.pcm_rate;
          }
          coded_substreams = group_plan.coded_substreams;
+         sends_coded = group_plan.sends_coded;
          for (const render::OutputLayout& layout : planned) {
              // One variant per width: a player lists a width, not a layout,
              // and the group refuses two of one.
@@ -121,10 +123,18 @@ public:
          // and burst frames counted at the stream's rate would not fit a timeline run at this one.
          bursts.reset();
      }
+     std::vector<std::optional<std::vector<std::uint8_t>>> player_orders{
+         player_order(format.layout)};
+     for (const render::OutputLayout& layout : variants) {
+         player_orders.push_back(player_order(layout));
+     }
      m::AudioFormat group_pcm = pcm;
      group_pcm.sample_rate = static_cast<std::int32_t>(group_rate);
-     if (!group->start(
-             {.pcm = group_pcm, .more_pcm = more_pcm, .bursts = bursts, .buffered = true})) {
+     if (!group->start({.pcm = group_pcm,
+                        .more_pcm = more_pcm,
+                        .player_orders = std::move(player_orders),
+                        .bursts = bursts,
+                        .buffered = true})) {
          return std::unexpected(fmt::format("The group \"{}\" would not start.", group_name));
      }
      group_ = std::move(group);
@@ -134,6 +144,7 @@ public:
      sample_rate_ = format.sample_rate;
      group_rate_ = group_rate;
      coded_substreams_ = coded_substreams;
+     sends_coded_ = bursts.has_value() && sends_coded;
      converters_.clear();
      pending_.clear();
      pending_frames_ = 0;
@@ -227,6 +238,7 @@ public:
 
     [[nodiscard]] std::vector<render::OutputLayout> variants() const override { return variants_; }
     [[nodiscard]] int coded_substreams() const override { return coded_substreams_; }
+    [[nodiscard]] bool sends_coded() const override { return sends_coded_; }
 
     std::size_t submit_pcm(std::span<const std::span<const float>> slots, std::size_t frames) override {
         if (!group_) {
@@ -479,6 +491,7 @@ private:
     // has made that the group has not yet taken, interleaved, and its frames.
     std::uint32_t group_rate_ = 0;
     int coded_substreams_ = 0;
+    bool sends_coded_ = false;
     std::vector<dsp::StreamResampler> converters_;
     mutable std::vector<std::vector<std::int32_t>> pending_;
     mutable std::size_t pending_frames_ = 0;

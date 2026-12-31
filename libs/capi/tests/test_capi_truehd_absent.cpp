@@ -77,6 +77,17 @@ TEST_CASE("without ICLFORGE_BUILD_TRUEHD the TrueHD encoder is unsupported too",
     CHECK(iclforge_truehd_encoder_flush(encoder, &encoded) == ICLFORGE_ERROR_UNSUPPORTED);
     CHECK(encoded == nullptr);
     CHECK(iclforge_truehd_encoder_substreams(encoder) == 0);
+    CHECK(iclforge_truehd_encoder_input_channels(encoder) == 0);
+    CHECK(config.atmos == nullptr);
+    iclforge_truehd_atmos_config_t atmos;
+    iclforge_truehd_atmos_config_init(&atmos);
+    CHECK(atmos.channels == 12);
+    CHECK(iclforge_truehd_encoder_place_objects(encoder, nullptr, 0) == ICLFORGE_ERROR_UNSUPPORTED);
+    std::array<std::uint8_t, 4> bytes{};
+    CHECK(iclforge_truehd_edit_channel_meaning(bytes.data(), bytes.size(), 0,
+                                               &config.channel_meaning,
+                                               nullptr) == ICLFORGE_ERROR_UNSUPPORTED);
+    CHECK(iclforge_truehd_decoded_has_object_metadata(nullptr) == 0);
     CHECK(iclforge_truehd_encoded_count(encoded) == 0);
     CHECK(iclforge_truehd_encoded_data(encoded, 0) == nullptr);
     iclforge_truehd_encoder_destroy(encoder);

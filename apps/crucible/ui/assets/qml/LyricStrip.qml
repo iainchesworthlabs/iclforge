@@ -209,7 +209,7 @@ ColumnLayout {
             }
         }
 
-        Text {
+        PlainText {
             objectName: "lyricsFile"
             Layout.fillWidth: true
             visible: text.length > 0
@@ -260,7 +260,7 @@ ColumnLayout {
                     Accessible.name: qsTr("Show the words earlier")
                     onClicked: CrucibleLyrics.nudge(root.appId, -root.nudgeStep)
                 }
-                Text {
+                PlainText {
                     objectName: "lyricsNudge"
                     text: root.nudgeText(root.nudge)
                     color: Theme.textMuted
@@ -291,7 +291,7 @@ ColumnLayout {
                 width: parent.width
                 spacing: Theme.space2
 
-                Text {
+                PlainText {
                     objectName: "lyricPrevious"
                     width: parent.width
                     visible: root.previousRow >= 0
@@ -311,7 +311,7 @@ ColumnLayout {
                     readonly property bool wordTimed: root.currentRow >= 0 && root.lines[root.currentRow].wordTimed
                     readonly property var words: wordTimed ? root.lines[root.currentRow].words : []
 
-                    Text {
+                    PlainText {
                         id: wholeLine
                         objectName: "lyricCurrentLine"
                         visible: root.currentRow >= 0 && !currentBox.wordTimed
@@ -342,7 +342,7 @@ ColumnLayout {
                                 objectName: "lyricWord-" + word.index
                                 implicitWidth: label.implicitWidth + (word.modelData.gap ? spaceMetrics.advanceWidth : 0)
                                 implicitHeight: label.implicitHeight
-                                Text {
+                                PlainText {
                                     id: label
                                     text: word.modelData.text
                                     color: word.being ? Theme.text : Theme.textMuted
@@ -355,7 +355,7 @@ ColumnLayout {
                                     width: label.implicitWidth * word.fill
                                     height: word.height
                                     clip: true
-                                    Text {
+                                    PlainText {
                                         text: word.modelData.text
                                         color: Theme.accent
                                         font.pixelSize: Math.round(Theme.fontBody * 1.25)
@@ -383,7 +383,7 @@ ColumnLayout {
 
                 Repeater {
                     model: root.nextRows
-                    delegate: Text {
+                    delegate: PlainText {
                         required property int modelData
                         objectName: "lyricNext"
                         width: parent.width
@@ -410,7 +410,7 @@ ColumnLayout {
             Accessible.name: qsTr("CD+G picture")
         }
 
-        Text {
+        PlainText {
             objectName: "lyricsHint"
             Layout.fillWidth: true
             visible: root.followable

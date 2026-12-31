@@ -9,6 +9,7 @@
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <numbers>
 #include <optional>
@@ -29,6 +30,7 @@
 #include "container_input.hpp"
 #include "item_loader.hpp"
 #include "multi_track_files.hpp"
+#include "session.hpp"
 
 // make_file_item_loader() and list_folder_items() (apps/hearth/ui/src/item_loader.cpp)
 // against files on disk: the elementary streams it always read, and the MP4, Matroska and
@@ -265,6 +267,53 @@ TEST_CASE("item loader: a Matroska file holding AC-3 is read as its elementary s
     CHECK(loaded->bytes == stream);
     CHECK(loaded->container.kind == ContainerKind::kMatroska);
     CHECK(loaded->container.codec_id == iclforge::containers::matroska::kCodecAc3);
+}
+
+TEST_CASE("item loader: a Matroska file's codec delay is left out of what the item plays",
+          "[hearth][item-loader]") {
+    const Folder folder;
+    const std::vector<std::byte> stream = ac3_stream(kFrames);
+    std::vector<std::byte> file = in_mkv(stream);
+    // The muxer writes no CodecDelay, so one takes the place of the Language element, which is as
+    // long: 5,333,333 ns, which is what FFmpeg stores for AC-3's 256 samples at 48 kHz.
+    const auto bytes_of = [](std::initializer_list<unsigned> values) {
+        std::vector<std::byte> out;
+        for (const unsigned value : values) {
+            out.push_back(static_cast<std::byte>(value));
+        }
+        return out;
+    };
+    const std::vector<std::byte> language = bytes_of({0x22, 0xB5, 0x9C, 0x83, 'u', 'n', 'd'});
+    const auto place = std::search(file.begin(), file.end(), language.begin(), language.end());
+    REQUIRE(place != file.end());
+    const auto store = [&](std::initializer_list<unsigned> values) {
+        const std::vector<std::byte> element = bytes_of(values);
+        REQUIRE(element.size() == language.size());
+        std::copy(element.begin(), element.end(), place);
+    };
+
+    SECTION("one an encoder has") {
+        store({0x56, 0xAA, 0x84, 0x00, 0x51, 0x61, 0x55});
+        const std::string path = folder.write("delay.mkv", file);
+        const auto loaded = load(path);
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->bytes == stream);
+        CHECK(loaded->skip_samples == 256);
+        CHECK_FALSE(loaded->play_samples.has_value());
+        CHECK(loaded->note.empty());
+        const auto session = iclforge::hearth::Session::open(path, load);
+        REQUIRE(session.has_value());
+        CHECK(session->total_samples() == (kFrames * kFrameSamples) - 256);
+        // The reader of a whole file in memory says the same.
+        CHECK(iclforge::apps::elementary_stream_from_bytes(file).trim.start == 256);
+    }
+    SECTION("one longer than any encoder's") {
+        store({0x56, 0xAA, 0x84, 0x3B, 0x9A, 0xCA, 0x01});  // 1,000,000,001 ns
+        const auto loaded = load(folder.write("long.mkv", file));
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->skip_samples == 0);
+        CHECK(loaded->note.find("codec delay of more than one second") != std::string::npos);
+    }
 }
 
 TEST_CASE("item loader: a Transport Stream holding AC-3 is read as its elementary stream",

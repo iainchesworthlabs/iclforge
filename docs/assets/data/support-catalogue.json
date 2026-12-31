@@ -273,7 +273,7 @@
         "esp32": [
           "limited",
           "hardware",
-          "P4 and S3, in the published images; real time to 5.1 on the P4 and at 2.0 on the S3"
+          "P4 and S3, in the published images; real time to 5.1 on the P4 (5.1.4 from a file or a URL) and at 2.0 on the S3; the P4 places up to 5 objects from a server"
         ],
         "bare-metal": [
           "source",
@@ -585,8 +585,8 @@
         ],
         "macos": [
           "limited",
-          "ci",
-          "MAT bursts to a file; no device output"
+          "not-run",
+          "MAT bursts to a file; the Core Audio output is built, but never run on a Mac"
         ],
         "browser": [
           "unavailable",
@@ -794,7 +794,7 @@
           "Hearth engine, Network page, hearth-player and test tools"
         ],
         "browser": [
-          "configured",
+          "published",
           "ci",
           "The player page of Hearth plays in a group, in stereo"
         ],
@@ -1042,7 +1042,7 @@
           "hearth-player, as on Windows and Linux; no project maintainer has run it on a Mac"
         ],
         "browser": [
-          "configured",
+          "published",
           "ci",
           "The player page of Hearth: stereo, from PCM. No recorded run on a phone"
         ],
@@ -1054,7 +1054,7 @@
         "esp32": [
           "published",
           "hardware",
-          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. P4 plays a paired 2.0 stream. The images decode AC-4 and TrueHD on the P4 (to 5.1) and the S3 (at 2.0)."
+          "S3 and C6 group runs, no DAC. The C6 sink is stereo only. The images decode AC-4 and TrueHD on the P4 (to 5.1) and the S3 (at 2.0). The P4 also places up to 5 AC-4 objects."
         ],
         "bare-metal": [
           "unavailable",
@@ -1274,14 +1274,14 @@
         [
           "TrueHD and MLP decode and encode",
           [
-            "source",
+            "published",
             "ci",
             "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ],
           [
-            "source",
-            "ci",
-            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
+            "published",
+            "experimental-ci",
+            "library and forge; hearth-player decodes"
           ]
         ],
         [
@@ -1465,12 +1465,12 @@
         [
           "TrueHD and MLP decode and encode",
           [
-            "source",
+            "published",
             "ci",
             "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ],
           [
-            "source",
+            "published",
             "ci",
             "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ]
@@ -1699,7 +1699,7 @@
             "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ],
           [
-            "source",
+            "published",
             "ci",
             "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ]
@@ -1726,18 +1726,18 @@
           "TrueHD IEC 61937 (MAT) output",
           [
             "limited",
-            "ci",
-            "MAT bursts to a file; no device output"
+            "not-run",
+            "MAT bursts to a file; the Core Audio output is built, but never run on a Mac"
           ],
           [
             "limited",
-            "ci",
-            "MAT bursts to a file; no device output"
+            "not-run",
+            "MAT bursts to a file; the Core Audio output is built, but never run on a Mac"
           ],
           [
             "limited",
-            "ci",
-            "MAT bursts to a file; no device output"
+            "not-run",
+            "MAT bursts to a file; the Core Audio output is built, but never run on a Mac"
           ]
         ],
         [
@@ -1903,7 +1903,15 @@
           ]
         ],
         [
-          "Forge, Crucible and Hearth apps",
+          "Player page of Hearth",
+          [
+            "published",
+            "ci",
+            "Hearth serves it; plays stereo PCM in a group; no recorded run on a phone"
+          ]
+        ],
+        [
+          "Forge, Crucible and Hearth windows",
           [
             "unavailable",
             "not-applicable",
@@ -2107,7 +2115,7 @@
           [
             "limited",
             "hardware",
-            "behind CONFIG_ICLFORGE_AC4; 2.0 and 5.1 in real time, 5.1.4 slower"
+            "behind CONFIG_ICLFORGE_AC4; 2.0 and 5.1 in real time, and 5.1.4 from a file or a URL; places objects"
           ],
           [
             "unavailable",
@@ -2239,7 +2247,7 @@
           [
             "limited",
             "hardware",
-            "Paired 2.0 stream over Wi-Fi through the onboard C6. No recorded test of TDM on v1.3 silicon. No DAC. AC-4 and TrueHD to 5.1."
+            "Paired 2.0 stream over Wi-Fi through the onboard C6. No recorded test of TDM on v1.3 silicon. No DAC. AC-4 and TrueHD to 5.1, and up to 5 AC-4 objects."
           ],
           [
             "unavailable",
@@ -2308,7 +2316,7 @@
         "File and live",
         "File and live",
         "Live output",
-        "Signs a raw AC-4 stream as it encodes it; does not verify one"
+        "No"
       ],
       [
         "E-AC-3 encode",
@@ -2356,13 +2364,13 @@
         "File, play and monitor: channels to 7.1.4, and objects (A-JOC, direct-coded). It plays one presentation, with all output and presentation controls.",
         "File: QC and playback of a chosen presentation; objects shown and exported",
         "No",
-        "Desktop: channels and immersive to 7.1.4, full or core decoding, and objects on speakers. In a group, an ESP32 sink with the AC-4 option decodes it (P4 to 5.1, S3 at 2.0), and so do hearth-player and Hearth for Android. All other sinks get PCM."
+        "Desktop: channels and immersive to 7.1.4, full or core decoding, and objects on speakers. In a group, an ESP32 sink with the AC-4 option decodes it (P4 to 5.1 or 5 objects, S3 at 2.0), and so do hearth-player and Hearth for Android. All other sinks get PCM."
       ],
       [
         "TrueHD encode",
         "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. C++: also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
-        "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata (provisional).",
-        "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS",
+        "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata, from a WAV file or an ADM or IAB master (provisional).",
+        "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS; also MLP with 1 to 6 channels",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",
         "No"
       ],
@@ -2402,7 +2410,7 @@
         "AC-4 content signing",
         "Public API (C++): `iclforge::ac4` content signature, with the operator's own key and certificate chain",
         "`ac4-sign` and `ac4-verify`; `sign-content` on `ac4-encode` and `atmos-encode`, `verify-content` and `check-content` on `decode`",
-        "No",
+        "Signs an AC-4 encode; the QC dialog examines the signature of a raw stream",
         "No",
         "No"
       ],
@@ -2460,7 +2468,7 @@
         "Test server only",
         "No",
         "No",
-        "Desktop engine, hearth-player, ESP32 sinks and the Android TV sink"
+        "Desktop engine, hearth-player, ESP32 sinks, the Android TV sink and a web browser page"
       ]
     ]
   },
@@ -2804,6 +2812,16 @@
       "action": "Read the browser package guide",
       "url": "platforms/wasm/",
       "note": "iclforge-wasm-decoder has not been published to npm."
+    },
+    {
+      "product": "Hearth",
+      "platform": "Browser",
+      "variant": "Phone, tablet or computer",
+      "state": "published",
+      "artifact": "The player page that Hearth serves",
+      "action": "Read Play in a web browser",
+      "url": "hearth/web-player/",
+      "note": "Release v0.15.0-beta.1 is the first with this page. Install Hearth on a computer, and turn on the setting for web browsers. The page plays stereo."
     },
     {
       "product": "Hearth",

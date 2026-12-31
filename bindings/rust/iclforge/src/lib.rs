@@ -41,6 +41,6 @@ pub use version::{version, Version};
 
 /// One audio block is always 256 samples (A/52 §4.1); one syncframe is always six blocks —
 /// `ICLFORGE_SAMPLES_PER_FRAME`. Both codecs' single-substream encode/decode paths in this crate
-/// use this fixed frame size (`numblkscod`/short syncframes aren't exposed by the C API's
-/// `_frame_config_t` structs today — see `bindings/rust/README.md`).
+/// use this fixed frame size (this crate does not expose the C API's `numblkscod`, which gives
+/// short syncframes, yet).
 pub const SAMPLES_PER_FRAME: usize = iclforge_sys::ICLFORGE_SAMPLES_PER_FRAME as usize;

@@ -99,6 +99,7 @@ set(_capi_sources
     src/encoder.cpp
     src/levels.cpp
     src/loudness.cpp
+    src/metadata.cpp
     src/qc.cpp
     src/scan.cpp)
 set(_capi_lyrics FALSE)

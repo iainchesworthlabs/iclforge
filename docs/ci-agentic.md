@@ -107,6 +107,8 @@ The entry fails if a workload takes two times as long, or has two times the heap
 
 The comparisons take less time than the Windows job, which runs at the same time. The summary of the job shows the tables. The trend jobs after a merge fail at the same limits.
 
+The ABI gate also runs, if the change can alter what the shared libraries export ([`_abi.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/_abi.yml)). These are the code of a library, the CMake files, and the lists of symbols. The gate builds only the libraries. It compares them with the last release (`abidiff`) and with `tools/ci/abi-allowlist/`. The nightly run keeps a build of the release in the cache, so an entry usually builds only itself. Until the [interface freeze](library/api-stability.md), the gate only reports its result.
+
 ## After the merge
 
 `ci.yml` runs on each push to `main`. One run is active, and a maximum of one waits. The newest push takes the place that waits. Thus one run can test many merges.
@@ -244,4 +246,3 @@ A leg saves its cache only if it compiled 25 or more new objects. The key has th
 ## Not built yet
 
 - **A selection of the tests from the changed files.** It needs a table of the coverage of each test, which the nightly coverage run can make.
-- **A cache for the ABI gate.** The gate builds the last release for each run. It runs one time each night, so a cache is useful only if the gate moves to the run after a merge.

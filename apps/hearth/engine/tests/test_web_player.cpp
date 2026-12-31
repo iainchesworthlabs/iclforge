@@ -54,7 +54,13 @@ TEST_CASE("web player: the player page is served only while browsers may play",
     }
     const auto script = http.Get("/player.js");
     REQUIRE(script);
-    CHECK(script->body.find("\"./sendspin.js\"") != std::string::npos);
+    for (const std::string file : {"languages.js", "sendspin.js", "speakers.js"}) {
+        INFO(file);
+        CHECK(script->body.find("\"./" + file + '"') != std::string::npos);
+        const auto answer = http.Get("/" + file);
+        REQUIRE(answer);
+        CHECK(answer->status == 200);
+    }
     const auto player = http.Get("/sendspin.js");
     REQUIRE(player);
     CHECK(player->body.size() > 100000);

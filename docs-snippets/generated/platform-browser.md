@@ -10,4 +10,5 @@
 | C++ WebAssembly modules | **Source**<br>built and tested in CI<br>decode and encode |
 | AC-4 WebAssembly module | **Live**<br>built and tested in CI<br>decode and encode, objects and presentations included, with a demo page |
 | TrueHD WebAssembly module | **Live**<br>built and tested in CI<br>decode, probe, scan and encode, with a demo page |
-| Forge, Crucible and Hearth apps | **Unavailable**<br>not browser applications |
+| Player page of Hearth | **Published**<br>built and tested in CI<br>Hearth serves it; plays stereo PCM in a group; no recorded run on a phone |
+| Forge, Crucible and Hearth windows | **Unavailable**<br>not browser applications |

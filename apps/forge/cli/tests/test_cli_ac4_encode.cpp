@@ -710,6 +710,20 @@ TEST_CASE("ac4-encode's experimental tools each write their syntax", "[cli][ac4]
     }
 }
 
+TEST_CASE("probe prints the name of a presentation without its control characters", "[cli][ac4]") {
+    const auto dir = scratch_dir();
+    const auto log = dir / "ac4_name.log";
+    const fs::path out = dir / "ac4_name.ac4";
+    REQUIRE(run_cli("ac4-encode " + quoted(tones_wav("ac4_name51.wav", 6)) + " " + quoted(out) +
+                        " 448 presentation1=1 presentation2=1"
+                        " \"presentation2-name=\x1b[31mMusic\"",
+                    log) == 0);
+    REQUIRE(run_cli("probe " + quoted(out), log) == 0);
+    INFO(read_log(log));
+    CHECK(read_log(log).find("\"\\x1B[31mMusic\"") != std::string::npos);
+    CHECK(read_log(log).find('\x1b') == std::string::npos);
+}
+
 TEST_CASE("ac4-encode's substream and presentation options each write what they name",
           "[cli][ac4]") {
     const auto dir = scratch_dir();

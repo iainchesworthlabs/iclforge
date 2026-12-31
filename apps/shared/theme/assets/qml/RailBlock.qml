@@ -25,13 +25,13 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space2
 
-        Text {
+        PlainText {
             text: root.ordinal
             color: Theme.accent700
             font.pixelSize: Theme.fontMono
             font.family: Theme.monoFamily
         }
-        Text {
+        PlainText {
             text: root.label
             color: Theme.text
             font.pixelSize: Theme.fontMono

@@ -94,7 +94,7 @@ if (scan) {
 
 `Presentation::kAll` decodes substream 3 (restart sync `0x31EC`, a maximum of 16 channels). Channel i is object i of the object audio metadata (`libs/truehd/ERRATA.md`, entry 61). The scale of the matrix coefficients is 2^-15, and thus a `frac_bits` of 15 is correct (entry 60).
 
-The block header of substream 3 on the discs of the owner is an open question (question 60). `tools/checks/truehd_substream3_search.py` is the check that the owner runs on a part of a disc.
+Substream 3 has its own matrix section, and its coefficients change with time (entry 69 and question 65). With these rules, the discs of the owner decode at 48 kHz, and each lossless check passes. The object channels of three streams from Dolby's encoder are the same as the output of the Dolby Reference Player. We did not test 96 and 192 kHz.
 
 `forge decode ... truehd-presentation=all` writes the channels, and `objects_dir`, `adm_out` and `truehd-render=` read them as objects ([Forge](../forge/cli/commands.md#truehd-and-mlp)). `forge` and `iclforge::render` read the metadata and put the objects in position. This library does not.
 
@@ -234,7 +234,7 @@ For the DEE streams, ALTER means that an option of DEE changes the audio. There 
 - It does not read heavy DRC in the restart header (TH spec 12.2), because the streams do not show the position of its bits.
 - It does not do a check of the block data CRC, but only of the length before it.
 - It does not verify the signature and protection bytes of the evolution frame.
-- It does not decode substream 3 of the discs of the owner (question 60). The object layer is provisional (entries 61 to 64).
+- We tested substream 3 only at 48 kHz (question 66). The object layer is provisional (entries 61 to 64).
 
 **In the encoder:**
 

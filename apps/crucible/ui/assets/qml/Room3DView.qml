@@ -22,6 +22,10 @@ Item {
     property string caption: ""
     signal select(int app)
     signal moved(int app, double x, double y, double z)
+    signal returned(int app)
+    // As RoomView's: the page says whether a point is on the bed tray.
+    property var bedHit: function(item, x, y) { return false; }
+    property bool overBed: false
 
     readonly property real roomWidth: 400
     readonly property real roomDepth: 400
@@ -87,7 +91,7 @@ Item {
             { name: "Rtr", full: qsTr("top rear right"), x: 0.8, y: 0.75, z: 1.0 }]);
     }
 
-    Text {
+    PlainText {
         id: heading
         text: root.caption + " · " + root.layout
         color: Theme.textMuted
@@ -368,7 +372,7 @@ Item {
                             color: modelData.z > 0 ? Theme.accent100 : Theme.surface
                             border.color: labelNode.hovered ? Theme.accent : (modelData.z > 0 ? Theme.accent400 : Theme.divider)
                             border.width: 1
-                            Text {
+                            PlainText {
                                 id: label
                                 anchors.centerIn: parent
                                 text: labelNode.hovered ? modelData.name + " · " + modelData.full : modelData.name
@@ -487,7 +491,7 @@ Item {
                     Node {
                         visible: appNode.selected
                         position: Qt.vector3d(root.sceneX(appNode.app.x), root.sceneY(appNode.app.z) + 34, root.sceneZ(appNode.app.y))
-                        Text {
+                        PlainText {
                             anchors.centerIn: parent
                             text: appNode.app.name
                             color: Theme.text
@@ -631,7 +635,10 @@ Item {
                     return;
                 }
                 if (dragApp) {
-                    if (dragHeight) {
+                    root.overBed = root.bedHit(mouse, event.x, event.y);
+                    if (root.overBed) {
+                        // Held over the bed tray: the room keeps it where it was.
+                    } else if (dragHeight) {
                         const p = verticalHit(event.x, event.y, root.sceneX(dragApp.x), root.sceneZ(dragApp.y));
                         if (p) root.moved(dragApp.app, dragApp.x, dragApp.y, Math.max(-1, Math.min(1, root.roomZ(p.y) + dragOffsetZ)));
                     } else {
@@ -648,8 +655,13 @@ Item {
                 }
                 lastX = event.x; lastY = event.y;
             }
-            onReleased: dragApp = null
-            onCanceled: dragApp = null
+            onReleased: function(event) {
+                const app = dragApp;
+                dragApp = null;
+                root.overBed = false;
+                if (app && root.bedHit(mouse, event.x, event.y)) root.returned(app.app);
+            }
+            onCanceled: { dragApp = null; root.overBed = false; }
             onWheel: function(wheel) {
                 camera.position.z = Math.max(240, Math.min(2000, camera.position.z - wheel.angleDelta.y * 0.6));
             }

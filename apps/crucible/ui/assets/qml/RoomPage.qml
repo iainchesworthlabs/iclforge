@@ -21,6 +21,13 @@ Item {
     // The Output card's button: the window switches pages.
     signal openOutput()
 
+    // Whether a point of `item` is on the part of the bed tray that shows:
+    // the column scrolls, and the tray can be under what is below it.
+    function onBedTray(item, x, y) {
+        const inTray = item.mapToItem(bedTray, x, y);
+        const inColumn = item.mapToItem(centre, x, y);
+        return bedTray.contains(Qt.point(inTray.x, inTray.y)) && centre.contains(Qt.point(inColumn.x, inColumn.y));
+    }
     function appById(id) {
         const apps = CrucibleController.apps;
         for (let i = 0; i < apps.length; ++i) if (apps[i].app === id) return apps[i];
@@ -99,7 +106,7 @@ Item {
                     Layout.fillHeight: false
                     label: qsTr("APPLICATIONS")
                     Layout.fillWidth: true
-                    Text {
+                    PlainText {
                         text: CrucibleController.apps.length === 0
                             ? qsTr("no applications")
                             : qsTr("%1 applications · %2 with sound").arg(CrucibleController.apps.length).arg(CrucibleController.soundingCount)
@@ -171,7 +178,7 @@ Item {
                     }
                     FocusRing { active: appList.activeFocus }
                 }
-                Text {
+                PlainText {
                     Layout.fillWidth: true
                     // Worded by the platform: what is in this list, and when,
                     // is not the same on Windows and on Linux
@@ -184,7 +191,7 @@ Item {
                 // The full-screen rule, or the platform's reason it is off
                 // here; the reason is the controller's, so no platform is
                 // named in this file.
-                Text {
+                PlainText {
                     objectName: "fullscreenRuleNote"
                     Layout.fillWidth: true
                     text: CrucibleController.fullscreenRuleReason.length > 0
@@ -225,7 +232,7 @@ Item {
                     Layout.fillHeight: false
                     label: qsTr("ROOM")
                     Layout.fillWidth: true
-                    Text { text: qsTr("%1 of 10 slots placed").arg(CrucibleController.placedCount); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono }
+                    PlainText { text: qsTr("%1 of 10 slots placed").arg(CrucibleController.placedCount); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono }
                 }
                 // Bed only: placement pans within 5.1, and height does nothing.
                 // Said here, where the placing happens, rather than left for
@@ -298,6 +305,8 @@ Item {
                             item.selectedApp = Qt.binding(function() { return page.selectedApp; });
                             item.select.connect(function(app) { page.selectedApp = app; roomKeys.forceActiveFocus(); });
                             item.moved.connect(function(app, x, y, z) { CrucibleController.position(app, x, y, z); });
+                            item.returned.connect(function(app) { CrucibleController.unposition(app); });
+                            item.bedHit = page.onBedTray;
                         }
                     }
                     GridLayout {
@@ -321,6 +330,7 @@ Item {
                             onMoved: function(app, x, y, z) { CrucibleController.position(app, x, y, z); }
                             onMovedSide: function(app, side, x, y, z) { CrucibleController.positionSide(app, side, x, y, z); }
                             onReturned: function(app) { CrucibleController.unposition(app); }
+                            bedHit: page.onBedTray
                             onDropped: function(app, x, y) { CrucibleController.position(app, x, y, 0); page.selectedApp = app; }
                         }
                         ColumnLayout {
@@ -328,6 +338,7 @@ Item {
                             Layout.alignment: Qt.AlignTop
                             spacing: Theme.space2
                             RoomView {
+                                id: elevationView
                                 elevation: true
                                 Layout.preferredWidth: centre.viewSide
                                 Layout.preferredHeight: Math.round(centre.viewSide * 0.425) + 22
@@ -341,6 +352,7 @@ Item {
                                 onMoved: function(app, x, y, z) { CrucibleController.position(app, x, y, z); }
                                 onMovedSide: function(app, side, x, y, z) { CrucibleController.positionSide(app, side, x, y, z); }
                                 onReturned: function(app) { CrucibleController.unposition(app); }
+                                bedHit: page.onBedTray
                                 onDropped: function(app, x, y) { CrucibleController.position(app, 0.5, x, 1 - 2 * y); page.selectedApp = app; }
                             }
                             Text {
@@ -369,8 +381,8 @@ Item {
                         spacing: Theme.space2
                         RowLayout {
                             spacing: Theme.space2
-                            Text { text: page.selected ? page.selected.name : ""; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.fontHeading; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 260 }
-                            Text {
+                            PlainText { text: page.selected ? page.selected.name : ""; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.fontHeading; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 260 }
+                            PlainText {
                                 Layout.fillWidth: true
                                 text: !page.selected ? ""
                                     : page.selected.slot >= 0
@@ -458,7 +470,7 @@ Item {
                                 }
                             }
                         }
-                        Text {
+                        PlainText {
                             Layout.fillWidth: true
                             text: page.selected ? (page.selected.fullscreen ? qsTr("full-screen: stays in the bed") : (page.selected.slot >= 0 ? RoomWords.describe(page.selected.x, page.selected.y, page.selected.z) : "")) : ""
                             visible: text.length > 0
@@ -524,7 +536,7 @@ Item {
                                 }
                                 FocusRing {}
                             }
-                            Text { text: page.selected ? (page.selected.size === 0 ? qsTr("point") : Math.round(page.selected.size * 100) + "%") : ""; color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono }
+                            PlainText { text: page.selected ? (page.selected.size === 0 ? qsTr("point") : Math.round(page.selected.size * 100) + "%") : ""; color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono }
                             Text {
                                 Layout.fillWidth: true
                                 text: CrucibleController.objectsEnabled ? qsTr("extent the receiver's renderer spreads the object over; the bed hears a point") : qsTr("object metadata: no effect while the stream is bed only")
@@ -543,10 +555,14 @@ Item {
                     Text { text: qsTr("unplaced applications, mixed to the 5.1 bed"); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono }
                 }
                 Rectangle {
+                    id: bedTray
+                    objectName: "bedTray"
+                    // A marker held over it, from whichever view is in use.
+                    readonly property bool target: plan.overBed || elevationView.overBed || (room3d.item !== null && room3d.item.overBed)
                     Layout.fillWidth: true
                     implicitHeight: bedFlow.implicitHeight + Theme.space2 * 2
                     color: "transparent"
-                    border.color: Theme.divider
+                    border.color: target ? Theme.accent : Theme.divider
                     border.width: 1
                     Flow {
                         id: bedFlow
@@ -581,10 +597,6 @@ Item {
                             font.pixelSize: Theme.fontSmall
                             elide: Text.ElideRight
                         }
-                    }
-                    DropArea {
-                        anchors.fill: parent
-                        keys: ["marker"]
                     }
                 }
             }
@@ -690,7 +702,7 @@ Item {
                     }
                     RailBlock { ordinal: "05"; label: qsTr("SIGNING"); Layout.fillWidth: true; Layout.fillHeight: false }
                     Text { Layout.fillWidth: true; text: CrucibleController.objectsEnabled ? qsTr("key loaded · objects on") : qsTr("no key · 5.1 bed only"); color: Theme.text; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
-                    Text { Layout.fillWidth: true; text: CrucibleController.keyPath.length ? CrucibleController.keyPath : qsTr("load one in Settings"); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono; elide: Text.ElideMiddle }
+                    PlainText { Layout.fillWidth: true; text: CrucibleController.keyPath.length ? CrucibleController.keyPath : qsTr("load one in Settings"); color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontMono; elide: Text.ElideMiddle }
                     RailBlock { ordinal: "06"; label: qsTr("LYRICS"); Layout.fillWidth: true; Layout.fillHeight: false }
                     LyricStrip {
                         Layout.fillWidth: true

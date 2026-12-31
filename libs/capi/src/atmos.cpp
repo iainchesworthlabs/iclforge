@@ -34,7 +34,8 @@ void iclforge_atmos_config_init(iclforge_atmos_config_t* config) {
                                        .num_bands_idx = defaults.num_bands_idx,
                                        .fine_quant = defaults.fine_quant ? 1 : 0,
                                        .emit_object_metadata = defaults.emit_object_metadata ? 1 : 0,
-                                       .fast_mdct = defaults.fast_mdct ? 1 : 0};
+                                       .fast_mdct = defaults.fast_mdct ? 1 : 0,
+                                       .reserved = {}};
 }
 
 void iclforge_object_placement_init(iclforge_object_placement_t* placement) {
@@ -52,7 +53,9 @@ void iclforge_object_placement_init(iclforge_object_placement_t* placement) {
 iclforge_status_t iclforge_atmos_encoder_create(const iclforge_atmos_config_t* config,
                                                  int object_count,
                                                  iclforge_atmos_encoder_t** out_encoder) {
-    if (config == nullptr || out_encoder == nullptr || object_count < 0) {
+    if (config == nullptr || out_encoder == nullptr || object_count < 0 ||
+        !iclforge_c::reserved_words_clear(*config) ||
+        !iclforge_c::code_in_range(config->sample_rate, ICLFORGE_SAMPLE_RATE_16000)) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     // num_bands_idx indexes joc::kNumBands (Table 50) and kSubbandToBand

@@ -61,6 +61,7 @@ impl AtmosConfig {
             fine_quant: self.fine_quant as i32,
             emit_object_metadata: self.emit_object_metadata as i32,
             fast_mdct: self.fast_mdct as i32,
+            reserved: [0; sys::ICLFORGE_CONFIG_RESERVED_WORDS as usize],
         }
     }
 }
@@ -101,7 +102,7 @@ impl Default for ObjectPlacement {
 }
 
 impl ObjectPlacement {
-    fn to_raw(self) -> sys::iclforge_object_placement_t {
+    pub(crate) fn to_raw(self) -> sys::iclforge_object_placement_t {
         sys::iclforge_object_placement_t {
             x: self.x,
             y: self.y,

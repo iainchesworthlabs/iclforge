@@ -8,7 +8,7 @@ import Hearth
 Item {
     property string pageName: ""
 
-    Text {
+    PlainText {
         anchors.centerIn: parent
         text: qsTr("%1 is not built yet").arg(pageName)
         color: Theme.textMuted

@@ -50,7 +50,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: Math.max(label.implicitHeight, value.implicitHeight)
 
-                    Text {
+                    PlainText {
                         id: label
                         anchors.left: parent.left
                         anchors.top: parent.top
@@ -59,7 +59,7 @@ ColumnLayout {
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
-                    Text {
+                    PlainText {
                         id: value
                         anchors.left: parent.left
                         anchors.leftMargin: 88
@@ -88,7 +88,7 @@ ColumnLayout {
             objectName: "networkSinkOpenPage"
             Layout.topMargin: Theme.gap / 2
             visible: (root.sink.url ?? "").length > 0
-            text: qsTr("🔗 Open %1").arg(root.sink.url ?? "")
+            text: qsTr("🔗 Open %1").arg(Theme.plain(root.sink.url ?? ""))
             onClicked: Qt.openUrlExternally(root.sink.url)
         }
     }

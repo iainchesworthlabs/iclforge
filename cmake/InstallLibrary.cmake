@@ -154,7 +154,10 @@ iclforge_install_library(base
     DESCRIPTION "The family's version, the bit reader and writer, the speaker vocabulary, the CPU feature probe, the signing key, SHA-1, SHA-256 and HMAC-SHA-256, and ECDSA P-256 signature checking with X.509 chains, which the iclforge libraries build on"
     GENERATED_HEADERS iclforge/base/version.hpp)
 iclforge_install_library(dsp
-    DESCRIPTION "The FFT, the QMF bank, the sample-rate converter and the biquad sections the iclforge codecs share")
+    DESCRIPTION "The FFT, the QMF bank, the sample-rate converter and the biquad sections the iclforge codecs share"
+    # The meter of the ESP32 sink and its preview. It runs on dsp/detail/fft_stockham.hpp, which is
+    # not installed, so an installed copy of it could not be compiled.
+    EXCLUDE iclforge/dsp/spectrum.hpp)
 iclforge_install_library(objects
     DESCRIPTION "The object-audio model, its scene readers and the Object Audio Metadata payload of ETSI TS 103 420")
 iclforge_install_library(render

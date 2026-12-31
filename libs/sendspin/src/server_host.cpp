@@ -1134,6 +1134,7 @@ struct Group::State {
     std::optional<m::AudioFormat> pcm;
     // The programme rendered to other widths (Programme::more_pcm).
     std::vector<m::AudioFormat> more_pcm;
+    std::vector<std::optional<std::vector<std::uint8_t>>> player_orders;
     std::optional<player::StreamStart> bursts;
     std::int64_t sample_rate = 0;
     bool buffered = false;
@@ -1159,6 +1160,8 @@ struct Group::State {
         std::optional<m::AudioFormat> format;
         // Which of the programme's PCM variants the member plays: 0 is `pcm`, n is `more_pcm[n-1]`.
         std::size_t variant = 0;
+        // The variant's channel for each of the player's; empty where they are the same.
+        std::vector<std::uint8_t> order;
         std::unique_ptr<codec::Encoder> encoder;
         codec::EncoderOptions encoder_options;
         // The encoder has given its last units (Group::finish()); audio after them needs a new one.
@@ -1210,6 +1213,11 @@ struct Group::State {
     [[nodiscard]] std::size_t variant_count() const { return pcm ? 1 + more_pcm.size() : 0; }
     [[nodiscard]] const m::AudioFormat& variant(std::size_t index) const {
         return index == 0 ? *pcm : more_pcm[index - 1];
+    }
+    // The channel order of a variant for a player that is not an iclforge sink
+    // (Programme::player_orders); nothing where such a player is not to have the variant.
+    [[nodiscard]] std::optional<std::vector<std::uint8_t>> player_order(std::size_t index) const {
+        return index < player_orders.size() ? player_orders[index] : std::vector<std::uint8_t>{};
     }
 
     [[nodiscard]] Member* member_of(const std::string& client_id) {
@@ -1677,7 +1685,8 @@ struct Group::State {
                     continue;
                 }
                 for (std::size_t index = 0; index < variant_count() && chosen == nullptr; ++index) {
-                    if (producible(format, variant(index))) {
+                    if (producible(format, variant(index)) &&
+                        (client.iclforge_support || player_order(index))) {
                         chosen = &format;
                         chosen_variant = index;
                     }
@@ -1740,6 +1749,9 @@ struct Group::State {
             member.output_delay = output_delay_of(client, false);
             member.format = *chosen;
             member.variant = chosen_variant;
+            member.order = client.iclforge_support
+                               ? std::vector<std::uint8_t>{}
+                               : player_order(chosen_variant).value_or(std::vector<std::uint8_t>{});
             member.encoder = std::move(encoder);
             member.encoder_options = options;
             member.finished = false;
@@ -2240,10 +2252,22 @@ bool Group::start(const Programme& programme) {
         }
         widths.push_back(other.channels);
     }
+    for (std::size_t index = 0; index < std::min(widths.size(), programme.player_orders.size());
+         ++index) {
+        const auto& order = programme.player_orders[index];
+        const auto channels = static_cast<std::size_t>(widths[index]);
+        if (order && !order->empty() &&
+            (order->size() != channels || std::ranges::any_of(*order, [&](std::uint8_t channel) {
+                 return channel >= channels;
+             }))) {
+            return false;
+        }
+    }
     stop();
     const std::lock_guard lock(state_->mutex);
     state_->pcm = pcm;
     state_->more_pcm = programme.more_pcm;
+    state_->player_orders = programme.player_orders;
     state_->bursts = bursts;
     state_->sample_rate = pcm ? pcm->sample_rate : bursts->sample_rate;
     state_->buffered = programme.buffered;
@@ -2315,6 +2339,12 @@ std::size_t Group::push_variants(std::span<const std::span<const std::int32_t>> 
         }
         const std::int32_t depth = member.format->codec == m::Codec::kOpus ? 16 : member.format->bit_depth;
         std::vector<std::int32_t> samples(taken.begin(), taken.end());
+        if (!member.order.empty()) {
+            for (std::size_t sample = 0; sample < samples.size(); ++sample) {
+                const std::size_t channel = sample % channels;
+                samples[sample] = taken[sample - channel + member.order[channel]];
+            }
+        }
         if (depth != state.pcm->bit_depth) {
             for (std::int32_t& sample : samples) {
                 sample = rescaled(sample, state.pcm->bit_depth, depth);

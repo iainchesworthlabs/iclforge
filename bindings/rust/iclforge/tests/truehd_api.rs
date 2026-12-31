@@ -6,6 +6,7 @@
 //! The same equality is held to `forge decode` when `ICLFORGE_FORGE` names an executable, so the
 //! binding, the command line and FFmpeg all give the same samples.
 
+use iclforge::atmos::ObjectPlacement;
 use iclforge::truehd::{
     self, Decoder, DecoderConfig, Downmix, EncodeErrorKind, Encoder, EncoderConfig, ErrorKind,
     Presentation, ScannedStream,
@@ -742,4 +743,159 @@ fn the_default_channel_assignment_is_the_one_zero_picks() {
     };
     assert_ne!(named.channel_assignment, 0);
     assert!(encode(&named, &pcm).0 == encode(&config, &pcm).0);
+}
+
+/// Every unit of `stream` decoded: the PCM, and each object update with its sample in the stream.
+fn decode_objects(
+    stream: &[u8],
+    presentation: Presentation,
+) -> (Vec<i32>, Vec<(u64, truehd::ObjectUpdate)>) {
+    let config = DecoderConfig {
+        presentation,
+        ..Default::default()
+    };
+    let mut decoder = Decoder::new(&config).unwrap();
+    let mut pcm = Vec::new();
+    let mut updates = Vec::new();
+    let mut position = 0;
+    for unit in truehd::scan(stream).unwrap().units {
+        let decoded = decoder.decode(unit).unwrap().unwrap();
+        pcm.extend_from_slice(decoded.pcm());
+        if let Some(metadata) = decoded.object_metadata() {
+            assert_eq!(metadata.bed, [Some("LFE".to_owned())]);
+            for update in metadata.updates {
+                assert_eq!(update.objects.len(), metadata.dynamic_objects);
+                updates.push((position + update.sample, update));
+            }
+        }
+        position += decoded.samples() as u64;
+    }
+    (pcm, updates)
+}
+
+#[test]
+fn an_mlp_stream_is_lossless_and_keeps_its_padding() {
+    let config = EncoderConfig {
+        kind: truehd::StreamKind::Mlp,
+        channels: 6,
+        peak_data_rate_bps: 9_600_000,
+        verify: true,
+        ..Default::default()
+    };
+    let mut pcm = surround_pcm(6, 24, 4010);
+    let (stream, _) = encode(&config, &pcm);
+    assert!(truehd::probe(&stream).unwrap().is_mlp);
+    pcm.resize(4040 * 6, 0);
+    assert_eq!(decode_as(&stream, Presentation::Best), pcm);
+    let eight = EncoderConfig {
+        channels: 8,
+        ..config
+    };
+    assert!(!Encoder::refusal_reason(&eight).is_empty());
+}
+
+#[test]
+fn objects_and_their_placements_go_in_and_come_out() {
+    let config = EncoderConfig {
+        channels: 8,
+        atmos: Some(truehd::AtmosConfig {
+            channels: 3,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut encoder = Encoder::new(&config).unwrap();
+    assert_eq!(encoder.input_channels(), 11);
+    assert_eq!(encoder.substreams(), 4);
+    let pcm = surround_pcm(11, 24, 1536 * 2);
+    let place = |x: f64| {
+        [
+            ObjectPlacement {
+                x,
+                ..Default::default()
+            },
+            ObjectPlacement {
+                gain: 0.0,
+                ..Default::default()
+            },
+        ]
+    };
+    let mut units = Vec::new();
+    for (half, x) in pcm.chunks(1536 * 11).zip([0.0, 1.0]) {
+        encoder.place_objects(&place(x)).unwrap();
+        units.extend(encoder.encode(half).unwrap());
+    }
+    units.extend(encoder.flush().unwrap());
+    assert_eq!(encoder.atmos_stats(), truehd::AtmosStats::default());
+    assert_eq!(
+        encoder.place_objects(&place(0.5)[..1]),
+        Err(Error::InvalidArgument)
+    );
+    let stream: Vec<u8> = units.into_iter().flat_map(|unit| unit.data).collect();
+
+    let (objects, updates) = decode_objects(&stream, Presentation::All);
+    let (bed, _) = decode_objects(&stream, Presentation::Best);
+    let joined: Vec<i32> = bed
+        .chunks(8)
+        .zip(objects.chunks(3))
+        .flat_map(|(bed, objects)| bed.iter().chain(objects).copied())
+        .collect();
+    assert_eq!(joined, pcm);
+    for (index, x) in [0.0, 1.0].into_iter().enumerate() {
+        let (sample, update) = &updates[index];
+        assert_eq!(*sample, index as u64 * 1536);
+        assert_eq!(update.ramp, 1536);
+        assert!((update.objects[0].x - x).abs() < 0.02);
+        assert!(update.objects[0].active);
+        assert!(!update.objects[1].active);
+    }
+
+    let mut plain = Encoder::new(&EncoderConfig::default()).unwrap();
+    assert_eq!(plain.input_channels(), 2);
+    assert_eq!(plain.place_objects(&[]), Err(Error::InvalidArgument));
+}
+
+#[test]
+fn the_channel_meaning_is_written_read_and_edited() {
+    let config = EncoderConfig {
+        channel_meaning: truehd::ChannelMeaning {
+            twoch_dialogue_norm: 27,
+            drc_start_up_gain: -3,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let pcm = surround_pcm(2, 24, 6000);
+    let (mut stream, _) = encode(&config, &pcm);
+    let before = truehd::probe(&stream).unwrap().channel_meaning;
+    assert_eq!(before, config.channel_meaning);
+
+    let edit = truehd::ChannelMeaningEdit {
+        twoch_dialogue_norm: Some(24),
+        ..Default::default()
+    };
+    assert_eq!(edit.problem(), None);
+    let summary = truehd::edit_channel_meaning(&mut stream, &edit).unwrap();
+    assert_eq!(summary.units, 150);
+    assert_eq!(summary.changed, summary.major_syncs);
+    assert_eq!(summary.before, before);
+    assert_eq!(summary.after.twoch_dialogue_norm, 24);
+    assert_eq!(summary.after.drc_start_up_gain, -3);
+    assert_eq!(
+        truehd::probe(&stream).unwrap().channel_meaning,
+        summary.after
+    );
+    assert_eq!(decode_as(&stream, Presentation::Best), pcm);
+
+    let too_large = truehd::ChannelMeaningEdit {
+        twoch_dialogue_norm: Some(64),
+        ..Default::default()
+    };
+    assert!(too_large.problem().is_some());
+    let kept = stream.clone();
+    assert_eq!(
+        truehd::edit_channel_meaning(&mut stream, &too_large),
+        Err(Error::Truehd(truehd::ErrorKind::BadParameter))
+    );
+    assert_eq!(stream, kept);
 }

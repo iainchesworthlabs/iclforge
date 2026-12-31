@@ -150,7 +150,7 @@ Popup {
         Accessible.name: button.text
         Accessible.onPressAction: if (button.enabled) button.clicked()
 
-        Text {
+        PlainText {
             id: label
             anchors.centerIn: parent
             text: button.text
@@ -175,7 +175,7 @@ Popup {
             Layout.preferredHeight: 56
             Layout.leftMargin: 40
             Layout.rightMargin: 40
-            Text {
+            PlainText {
                 objectName: "lyricScreenTitle"
                 Layout.fillWidth: true
                 text: root.fileNameOf(root.media.path ?? "") + "  ·  "
@@ -187,7 +187,7 @@ Popup {
                 elide: Text.ElideRight
             }
             // What plays after this one, so that a room knows whose turn is next.
-            Text {
+            PlainText {
                 objectName: "lyricScreenNext"
                 readonly property string title: root.nextTitle()
                 visible: title.length > 0
@@ -345,7 +345,7 @@ Popup {
                                 height: parent.height
                                 color: root.accent
                             }
-                            Text {
+                            PlainText {
                                 id: rowText
                                 anchors.left: parent.left
                                 anchors.right: parent.right

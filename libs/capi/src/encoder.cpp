@@ -27,19 +27,19 @@ iclforge::ac3::EncoderConfig encoder_config_to_cpp(const iclforge_encoder_config
     out.cplbegf = config.cplbegf;
     out.cplendf = config.cplendf;
     out.fast_mdct = config.fast_mdct != 0;
-    out.drc = config.has_drc ? std::optional<iclforge::ac3::meta::Profile>(iclforge::ac3::meta::profile(to_cpp(config.drc_profile)))
-                              : std::nullopt;
-    out.heavy = config.has_heavy
-                    ? std::optional<iclforge::ac3::meta::HeavyConfig>(to_cpp(config.heavy))
-                    : std::nullopt;
-    out.drc2 = config.has_drc2
-                   ? std::optional<iclforge::ac3::meta::Profile>(iclforge::ac3::meta::profile(to_cpp(config.drc2_profile)))
-                   : std::nullopt;
-    out.heavy2 = config.has_heavy2
-                     ? std::optional<iclforge::ac3::meta::HeavyConfig>(to_cpp(config.heavy2))
-                     : std::nullopt;
+    iclforge_c::range_control_to_cpp(config, out);
     out.cmixlev = to_cpp(config.cmixlev);
     out.surmixlev = to_cpp(config.surmixlev);
+    out.fgaincod = config.fgaincod;
+    out.dither = config.dither != 0;
+    out.delta_allocation = config.delta_allocation != 0;
+    out.search = static_cast<iclforge::ac3::quality::Criterion>(config.search);
+    if (config.info != nullptr) {
+        out.info = to_cpp(*config.info);
+    }
+    if (config.alternate_bsi != nullptr) {
+        out.alternate_bsi = to_cpp(*config.alternate_bsi);
+    }
     return out;
 }
 
@@ -74,7 +74,14 @@ void iclforge_encoder_config_init(iclforge_encoder_config_t* config) {
         .has_heavy2 = 0,
         .heavy2 = {},
         .cmixlev = iclforge_c::from_cpp(defaults.cmixlev),
-        .surmixlev = iclforge_c::from_cpp(defaults.surmixlev)};
+        .surmixlev = iclforge_c::from_cpp(defaults.surmixlev),
+        .fgaincod = defaults.fgaincod,
+        .dither = defaults.dither ? 1 : 0,
+        .delta_allocation = defaults.delta_allocation ? 1 : 0,
+        .search = static_cast<iclforge_encoder_search_t>(defaults.search),
+        .info = nullptr,
+        .alternate_bsi = nullptr,
+        .reserved = {}};
     iclforge_heavy_config_init(&config->heavy);
     iclforge_heavy_config_init(&config->heavy2);
 }
@@ -84,12 +91,13 @@ iclforge_status_t iclforge_encoder_create(const iclforge_encoder_config_t* confi
     if (config == nullptr || out_encoder == nullptr) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
-    // chbwcod's legal codes stop at 60 (§5.4.3.24: 61-63 fit its six bits but
-    // are reserved); any negative value means "auto". iclforge::ac3::FrameEncoder only
-    // asserts the range - it has no FrameError for it - so a code past 60
-    // must be refused here, where the config is first seen, or it aborts the
-    // caller's process at the first encode_frame().
-    if (config->chbwcod > 60) {
+    // iclforge::ac3::FrameEncoder only asserts these ranges - it has no FrameError for them -
+    // so a code outside one must be refused here, where the config is first seen, or it aborts
+    // the caller's process at the first encode_frame().
+    if (!iclforge_c::encoder_codes_in_range(*config) ||
+        !iclforge_c::code_in_range(config->cmixlev, ICLFORGE_CMIXLEV_MINUS_6DB) ||
+        !iclforge_c::code_in_range(config->surmixlev, ICLFORGE_SURMIXLEV_SILENT) ||
+        (config->alternate_bsi != nullptr && !iclforge_c::codes_in_range(*config->alternate_bsi))) {
         return ICLFORGE_ERROR_INVALID_ARGUMENT;
     }
     return guard([&config, &out_encoder] {
