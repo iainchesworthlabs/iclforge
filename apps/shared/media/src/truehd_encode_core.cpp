@@ -25,6 +25,9 @@ namespace th = iclforge::truehd;
 namespace {
 
 constexpr std::size_t kChunkFrames = 65536;
+// The peak rate an MLP stream declares unless told otherwise: what the MLP streams of FFmpeg declare
+// at every sample rate (libs/truehd/ERRATA.md, entry 103).
+constexpr std::uint32_t kMlpPeakRateBps = 9'600'000;
 constexpr double kFullScale = 8388608.0;  // 2^23: a 24-bit sample against the WAV reader's [-1, 1)
 
 // The TrueHD channel a WAVE_FORMAT_EXTENSIBLE speaker bit (0-based) stands for: the inverse of what
@@ -622,6 +625,18 @@ std::expected<void, std::string> apply(const Settings& settings, th::EncoderConf
         return refuse(std::string{field});
     }
     return {};
+}
+
+bool is_mlp_name(std::string_view path) {
+    constexpr std::string_view kExtension = ".mlp";
+    return path.size() > kExtension.size() &&
+           std::ranges::equal(path.substr(path.size() - kExtension.size()), kExtension,
+                              [](unsigned char a, char b) { return std::tolower(a) == b; });
+}
+
+void make_mlp(th::EncoderConfig& config) {
+    config.kind = th::StreamKind::kMlp;
+    config.peak_data_rate_bps = kMlpPeakRateBps;
 }
 
 std::expected<Outcome, Failure> encode_wav(const iclforge::ac3::io::WavData& wav,
