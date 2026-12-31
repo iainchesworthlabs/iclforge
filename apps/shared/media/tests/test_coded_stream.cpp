@@ -140,7 +140,7 @@ void check_index(const Bytes& stream) {
             CHECK(read.programmes[p].channels == expected.channels);
             CHECK(read.programmes[p].channel_map == expected.channel_map);
             CHECK(read.programmes[p].substreams_per_unit == expected.substreams_per_unit);
-            const apps::ProgrammeUnits& units = index->programmes[p];
+            const apps::IndexedProgramme& units = index->programmes[p];
             REQUIRE(units.units.size() == expected.access_units.size());
             REQUIRE(units.samples.size() == expected.access_units.size());
             bool same = true;
