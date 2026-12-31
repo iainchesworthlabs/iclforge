@@ -59,10 +59,11 @@ public:
     // `latency` what the platform says its output path adds beyond the
     // device's own buffer (0 where it does not say).
     [[nodiscard]] MonitorPosition position(std::uint64_t queued, std::uint32_t latency) const {
-        return MonitorPosition{
-            .frames_played = played_.load(std::memory_order_relaxed),
-            .frames_queued = queued + unplayed_.load(std::memory_order_relaxed),
-            .latency_frames = latency};
+        const std::uint64_t unplayed = unplayed_.load(std::memory_order_relaxed);
+        return MonitorPosition{.frames_played = played_.load(std::memory_order_relaxed),
+                               .frames_queued = queued + unplayed,
+                               .latency_frames = latency,
+                               .frames_in_device = unplayed};
     }
 
 private:
@@ -138,7 +139,8 @@ private:
     const std::uint32_t by = std::max<std::uint32_t>(ratio, 1);
     return MonitorPosition{.frames_played = link.frames_played / by,
                            .frames_queued = link.frames_queued / by,
-                           .latency_frames = link.latency_frames / by};
+                           .latency_frames = link.latency_frames / by,
+                           .frames_in_device = link.frames_in_device / by};
 }
 
 }  // namespace iclforge::audio

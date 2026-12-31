@@ -264,6 +264,15 @@ std::uint64_t ScheduledPcmSink::counted_underruns() const {
     return all - ignored_underruns_ - (idle_ ? all - idle_mark_ : 0);
 }
 
+std::int64_t ScheduledPcmSink::horizon_locked() {
+    // A device that has just been opened, or flushed, has none to state yet.
+    if (const std::uint64_t delay = device_open_ ? device_->delay_frames() : 0; delay != 0) {
+        device_delay_us_ = static_cast<std::int64_t>(delay * 1'000'000 / rate_);
+    }
+    return std::max(options_.horizon_us,
+                    std::min(device_delay_us_ + options_.min_queue_us, options_.max_horizon_us));
+}
+
 bool ScheduledPcmSink::pump_locked() {
     bool worked = false;
     if (paused_) {
@@ -281,13 +290,14 @@ bool ScheduledPcmSink::pump_locked() {
         idle_ = false;
     }
     const std::size_t channels = channels_;
+    const std::int64_t horizon = channels == 0 ? options_.horizon_us : horizon_locked();
     while (!paused_ && channels != 0 && pending_.size() > pending_offset_) {
         const std::int64_t now = now_us_();
         const std::size_t available = (pending_.size() - pending_offset_) / channels;
         if (!anchors_.empty() && anchors_.front().first_frame <= next_frame_) {
             const Anchor anchor = anchors_.front();
             // Not before it is within the horizon: the device would be holding it.
-            if (anchor.due_us - now > options_.horizon_us) {
+            if (anchor.due_us - now > horizon) {
                 break;
             }
             // Opened now, so that the delay it adds is in the measure; the silence or the frames
@@ -297,7 +307,12 @@ bool ScheduledPcmSink::pump_locked() {
             }
             const std::uint64_t held = device_->pending_frames();
             const std::int64_t heard_at = now + static_cast<std::int64_t>(held * 1'000'000 / rate_);
-            const std::int64_t error = heard_at - anchor.due_us;
+            // Frames that an earlier burst's correction dropped are past, and not this one's
+            // lateness.
+            const std::int64_t due =
+                anchor.due_us +
+                static_cast<std::int64_t>((next_frame_ - anchor.first_frame) * 1'000'000 / rate_);
+            const std::int64_t error = heard_at - due;
             // The first burst of a stream has the device's start-up in it, and the next few are
             // the device settling: they place the stream, and the worst error is of the rest.
             const bool counted = stream_bursts_ >= options_.settle_bursts;

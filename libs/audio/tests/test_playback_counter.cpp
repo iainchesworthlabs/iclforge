@@ -120,6 +120,7 @@ TEST_CASE("playback counter: the queue and the device's buffer are both reported
     const auto position = counter.position(/*queued=*/7'200, /*latency=*/256);
     CHECK(position.frames_played == 1'500);
     CHECK(position.frames_queued == 8'100);
+    CHECK(position.frames_in_device == 900);
     // Passed through as the platform gave it, in frames, and not folded into
     // the queue: it is the delay past the device's buffer, not part of it.
     CHECK(position.latency_frames == 256);

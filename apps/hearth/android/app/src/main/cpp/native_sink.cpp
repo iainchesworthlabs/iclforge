@@ -90,14 +90,34 @@ class RouteDevice final : public sink::FrameDevice {
     [[nodiscard]] bool open(std::uint32_t sample_rate,
                             const render::OutputLayout& layout) override {
         audio_->release();
-        return device_->open(sample_rate, layout);
+        delay_ms_ = 0;
+        rate_ = sample_rate;
+        open_ = device_->open(sample_rate, layout);
+        return open_;
     }
-    void close() override { device_->close(); }
+    void close() override {
+        if (open_) {
+            __android_log_print(
+                ANDROID_LOG_INFO, "HearthOutput",
+                "decoded output closed: %u Hz, device delay %llu ms, %llu underruns", rate_,
+                static_cast<unsigned long long>(delay_ms_),
+                static_cast<unsigned long long>(device_->underruns()));
+            open_ = false;
+        }
+        device_->close();
+    }
     [[nodiscard]] bool submit(std::span<const float> interleaved) override {
         return device_->submit(interleaved);
     }
     [[nodiscard]] std::uint64_t pending_frames() const override {
         return device_->pending_frames();
+    }
+    [[nodiscard]] std::uint64_t delay_frames() const override {
+        const std::uint64_t frames = device_->delay_frames();
+        if (rate_ != 0) {
+            delay_ms_ = std::max(delay_ms_, frames * 1000 / rate_);
+        }
+        return frames;
     }
     void flush() override { device_->flush(); }
     [[nodiscard]] std::uint64_t underruns() const override { return device_->underruns(); }
@@ -106,6 +126,10 @@ class RouteDevice final : public sink::FrameDevice {
    private:
     std::shared_ptr<SharedAudio> audio_;
     std::unique_ptr<sink::FrameDevice> device_;
+    bool open_ = false;
+    std::uint32_t rate_ = 0;
+    // The most delay the device stated while it was open, for the log.
+    mutable std::uint64_t delay_ms_ = 0;
 };
 
 // The box's own devices, which share its one route.

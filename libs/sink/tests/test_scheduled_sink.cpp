@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <deque>
 #include <memory>
 #include <span>
 #include <string>
@@ -223,6 +224,128 @@ TEST_CASE("scheduled sink: clear from a time keeps what plays before it", "[sink
         rig.sink->clear_from(due + 96'000);
         CHECK(rig.sink->stats().pending_frames == 3 * 1536);
     }
+}
+
+namespace {
+
+// A device with a delay of its own after its queue, as a television's output or a Bluetooth one
+// has: that stage always holds `delay` frames, and takes silence where the queue is short.
+class DelayedDevice final : public sink::FrameDevice {
+   public:
+    explicit DelayedDevice(std::uint64_t delay) : delay_(delay) {}
+
+    bool open(std::uint32_t /*sample_rate*/, const OutputLayout& /*layout*/) override {
+        queue_.clear();
+        is_open_ = true;
+        return true;
+    }
+    void close() override { is_open_ = false; }
+    bool submit(std::span<const float> interleaved) override {
+        for (std::size_t at = 0; at < interleaved.size(); at += kChannels) {
+            queue_.push_back(interleaved[at]);
+        }
+        return true;
+    }
+    [[nodiscard]] std::uint64_t pending_frames() const override { return queue_.size() + delay_; }
+    [[nodiscard]] std::uint64_t delay_frames() const override { return delay_; }
+    void flush() override { queue_.clear(); }
+    [[nodiscard]] std::uint64_t underruns() const override { return underruns_; }
+    [[nodiscard]] bool running() const override { return is_open_; }
+
+    // One write of `frames` to the stage, which is what it has played since the one before.
+    void render(std::uint64_t frames) {
+        if (!is_open_) {
+            return;
+        }
+        if (queue_.size() < frames) {
+            ++underruns_;
+        }
+        for (std::uint64_t at = 0; at < frames; ++at) {
+            heard.push_back(queue_.empty() ? 0.0F : queue_.front());
+            if (!queue_.empty()) {
+                queue_.pop_front();
+            }
+        }
+    }
+
+    // What the stage took, a sample for each frame.
+    std::vector<float> heard;
+
+   private:
+    std::uint64_t delay_;
+    std::deque<float> queue_;
+    bool is_open_ = false;
+    std::uint64_t underruns_ = 0;
+};
+
+}  // namespace
+
+TEST_CASE("scheduled sink: a device with a long delay of its own is fed in time", "[sink][play]") {
+    // In milliseconds. 200 is more than the horizon, and 120 leaves little of it for the queue.
+    for (const std::uint64_t delay_ms : {0U, 20U, 120U, 200U, 400U}) {
+        CAPTURE(delay_ms);
+        auto owned = std::make_unique<DelayedDevice>(delay_ms * kRate / 1000);
+        DelayedDevice* const device = owned.get();
+        std::int64_t now_us = 1'000'000;
+        sink::ScheduledPcmSink::Options options;
+        options.thread = false;
+        sink::ScheduledPcmSink scheduled(std::move(owned), [&now_us] { return now_us; }, options);
+        REQUIRE(scheduled.open(kRate, kChannels));
+
+        // Ten seconds of bursts of 32 ms, the server a second ahead, and a device that takes 10 ms
+        // at a time.
+        constexpr std::uint64_t kBursts = 312;
+        const std::int64_t start = now_us + 1'000'000;
+        std::uint64_t given = 0;
+        std::size_t settled = 0;
+        while (now_us < start + 9'000'000) {
+            while (given < kBursts &&
+                   start + (static_cast<std::int64_t>(given) * 32'000) - now_us <= 1'000'000) {
+                scheduled.burst(start + (static_cast<std::int64_t>(given) * 32'000), given * 1536,
+                                1536);
+                scheduled.write(std::vector<float>(1536 * kChannels, 0.5F));
+                ++given;
+            }
+            (void)scheduled.pump();
+            now_us += 5'000;
+            if (now_us % 10'000 == 0) {
+                device->render(480);
+            }
+            if (settled == 0 && now_us >= start + 1'000'000) {
+                settled = device->heard.size();
+            }
+        }
+        const sink::PlayStats stats = scheduled.stats();
+        CHECK(stats.measured > 250);
+        CHECK(stats.corrected == 0);
+        CHECK(std::llabs(stats.worst_sync_error_us) <= 25'000);
+        // From a second into the stream on, every frame that is heard is the stream's.
+        CHECK(std::count(device->heard.begin() + static_cast<std::ptrdiff_t>(settled),
+                         device->heard.end(), 0.0F) == 0);
+    }
+}
+
+TEST_CASE("scheduled sink: the next stream is opened in time for the delay of the one before",
+          "[sink][play]") {
+    auto owned = std::make_unique<DelayedDevice>(300 * kRate / 1000);
+    std::int64_t now_us = 1'000'000;
+    sink::ScheduledPcmSink::Options options;
+    options.thread = false;
+    sink::ScheduledPcmSink scheduled(std::move(owned), [&now_us] { return now_us; }, options);
+    const auto play = [&] {
+        REQUIRE(scheduled.open(kRate, kChannels));
+        const std::uint64_t before = scheduled.stats().dropped_frames;
+        const std::int64_t due = now_us + 600'000;
+        scheduled.burst(due, 0, 48'000);
+        scheduled.write(std::vector<float>(std::size_t{48'000} * kChannels, 0.5F));
+        for (; now_us < due; now_us += 5'000) {
+            (void)scheduled.pump();
+        }
+        return scheduled.stats().dropped_frames - before;
+    };
+    // The first stream learns the delay: what is 150 ms late already is dropped.
+    CHECK(play() == 150 * kRate / 1000);
+    CHECK(play() == 0);
 }
 
 TEST_CASE("scheduled sink: a full device is waited on, not dropped", "[sink][play]") {
