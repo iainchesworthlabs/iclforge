@@ -8,9 +8,11 @@ process taps mute the applications that Crucible captures.
 
 ### Get it
 
-Download `iclforge-crucible-<version>-win64.zip` from the
+Download `iclforge-crucible-<version>-win64.zip`, or `iclforge-crucible-<version>-win-arm64.zip` for a
+computer with an Arm processor, from the
 [releases page](https://github.com/iainchesworthlabs/iclforge/releases). Release `v0.11.0-beta.1` is the
-first one with this file. The file contains:
+first one with the `win64` file. The first release after `v0.15.0-beta.1` has the `win-arm64` file. There is
+no test of that file on a computer with sound. Each file contains:
 
 - the window (`crucible.exe`) and the console runner
 - the Qt runtime
@@ -39,7 +41,8 @@ change the two security settings below unless you built the driver.
 To build the driver, you must have a checkout and the WDK. The sources, the solution and the scripts are in
 `apps/crucible/windows/driver`, and the build writes the package below that folder.
 
-1. Build the driver.
+1. Build the driver for the processor of your computer (x64 or ARM64). There is no test
+   that loads the ARM64 driver.
 2. If you use the download, set **Settings > Advanced > Driver folder** to that folder. Crucible in the
    same checkout finds it automatically.
 3. Click **Install driver**. This runs the install script as an administrator.

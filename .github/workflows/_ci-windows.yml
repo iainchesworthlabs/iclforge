@@ -553,8 +553,7 @@ jobs:
       # docs/ci-self-hosted-runners.md's "Measuring whether it's actually
       # worth it": nothing is pre-baked onto the self-hosted image without
       # data justifying it, and there is none for NSIS specifically yet.
-      # Scoped to the same condition as the Package step below (only
-      # windows-msvc packages on Windows today) so a leg that never runs
+      # Scoped to the same legs as the Package step below so a leg that never runs
       # cpack doesn't pay for an installer it won't use.
       #
       # PowerShell, not bash: both GitHub-hosted windows-latest AND (per a
@@ -569,7 +568,7 @@ jobs:
       # is what actually fixes that, on a fresh runner or an already-primed
       # one alike.
       - name: Install NSIS (Windows)
-        if: matrix.packageable && (matrix.preset == 'windows-msvc' || (inputs.do_package && matrix.release_package)) && runner.os == 'Windows'
+        if: matrix.release_package && runner.os == 'Windows'
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -616,8 +615,7 @@ jobs:
       # pinned action itself is CountdownSolver's own precedent
       # (R:\CountdownSolver\.github\workflows\release.yml), the other
       # project sharing this same "prebuilt Qt, never vcpkg" convention.
-      # windows-msvc-arm64 is excluded: no gui: true on that leg (see its
-      # matrix comment above), so there is no Qt kit to install for it here.
+      # windows-msvc-arm64 takes Qt's native arm64 kit, msvc2022_arm64.
       #
       # modules: the Crucible's room is drawn with Qt Quick 3D,
       # which is not part of the base kit (aqtinstall calls it qtquick3d, and
@@ -679,16 +677,17 @@ jobs:
       # leg moved off it and whose nightly then failed on "python: command not
       # found".
       - name: Setup Python (for install-qt-action)
-        if: runner.os == 'Windows' && matrix.preset != 'windows-msvc-arm64'
+        if: runner.os == 'Windows'
         uses: ./.github/actions/setup-embeddable-python
 
       # `dir` is fixed so the cache key is the same on every runner: see
       # pr-gate.yml's Windows MSVC job for why.
       - name: Install Qt (prebuilt)
-        if: runner.os == 'Windows' && matrix.preset != 'windows-msvc-arm64'
+        if: runner.os == 'Windows'
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           dir: C:\iclforge-ci
+          host: ${{ matrix.msvc_arch == 'arm64' && 'windows_arm64' || 'windows' }}
           version: ${{ inputs.qt_version }}
           aqtsource: ${{ inputs.aqt_source }}
           modules: qtquick3d qtshadertools qttasktree
@@ -973,12 +972,13 @@ jobs:
           path: ${{ runner.temp }}/gold-reference-results/*.json
           if-no-files-found: error
 
-      # Packaging. windows-msvc always packages, on every push, as a
-      # continuous smoke test of the packaging path itself. For a real
+      # Packaging. windows-msvc and windows-msvc-arm64 package in every run
+      # that builds them, as a continuous smoke test of the packaging path
+      # itself. For a real
       # release (do_package set, from release.yml), only one leg per
       # OS/arch actually packages as the release's own canonical artifact -
-      # `release_package: true` on windows-msvc, linux-gcc and
-      # linux-gcc-arm64 - rather than every packageable leg. A release ships
+      # `release_package: true` on windows-msvc, windows-msvc-arm64,
+      # linux-gcc and linux-gcc-arm64 - rather than every packageable leg. A release ships
       # one canonical build per platform for people to download, not a build
       # per compiler-toolchain leg: windows-llvm and linux-llvm exist to
       # catch compiler-specific bugs in CI, which they still do in full
@@ -1009,8 +1009,7 @@ jobs:
       - name: Package
         if: >-
           matrix.packageable &&
-          (matrix.preset == 'windows-msvc' ||
-           (inputs.do_package && matrix.release_package) ||
+          (matrix.release_package ||
            ((matrix.preset == 'macos-llvm' || matrix.preset == 'macos-llvm-x64') && !inputs.do_package))
         shell: bash
         # CPack's own NSIS generator writes makensis's real error to
@@ -1042,7 +1041,7 @@ jobs:
       # what keeps DR7 fixed instead of quietly regressing the same way
       # again - see docs/releasing.md#winget-manifest.
       - name: Assert the NSIS installer was produced (Windows)
-        if: matrix.packageable && (matrix.preset == 'windows-msvc' || (inputs.do_package && matrix.release_package)) && runner.os == 'Windows'
+        if: matrix.release_package && runner.os == 'Windows'
         shell: bash
         run: |
           set -euo pipefail
@@ -1056,7 +1055,7 @@ jobs:
       # This runner has the Visual C++ runtime, and a user's computer possibly has not: no test
       # that starts a program here can find a package without it.
       - name: Assert the packages have the Visual C++ runtime (Windows)
-        if: matrix.packageable && (matrix.preset == 'windows-msvc' || (inputs.do_package && matrix.release_package)) && runner.os == 'Windows'
+        if: matrix.release_package && runner.os == 'Windows'
         shell: bash
         run: |
           set -euo pipefail
@@ -1077,6 +1076,25 @@ jobs:
             echo "${installer}: the Visual C++ runtime is in the installer"
           done
 
+      # Only on arm64, whose runner is a new machine for each job. The x64 leg runs on machines of
+      # our own, possibly as a service, and a service has no desktop for a window.
+      - name: Start the programs of the packages (Windows arm64)
+        if: matrix.release_package && matrix.msvc_arch == 'arm64'
+        timeout-minutes: 15
+        shell: pwsh
+        run: >-
+          ./tools/ci/start_windows_packages.ps1 -Packages packages -Pictures package-pictures
+          -Wav libs/base/fuzz/seeds/fuzz_wav_read/roundtrip-stereo.wav
+
+      - name: Upload the pictures of the windows (Windows arm64)
+        if: ${{ !cancelled() && matrix.release_package && matrix.msvc_arch == 'arm64' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.preset }}
+          path: package-pictures/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+
       # A silent installation and its removal, for a release only. It does not stop the release: it
       # needs an administrator, and a runner of our own keeps what a failed removal leaves.
       - name: Install and uninstall the package (Windows)
@@ -1093,7 +1111,7 @@ jobs:
       # CPACK_COMPONENTS_ALL, a rename, the option not reaching cpack - and
       # the only symptom would be a release quietly missing an asset.
       - name: Assert the Crucible was packaged (Windows)
-        if: matrix.crucible && matrix.release_package && (matrix.preset == 'windows-msvc' || inputs.do_package)
+        if: matrix.crucible && matrix.release_package && runner.os == 'Windows'
         shell: bash
         run: |
           set -euo pipefail
@@ -1112,13 +1130,10 @@ jobs:
       # Hearth's own archive (cmake/Packaging.cmake's hearth component,
       # apps/hearth/ui/CMakeLists.txt's install rules, phase A7). Guarded by
       # matrix.release_package alone, not matrix.crucible above: Hearth
-      # builds and packages on every Windows leg that has Qt (ICLFORGE_BUILD_HEARTH,
-      # root CMakeLists.txt, defaults ON). windows-msvc-arm64 has no Qt installed, so its
-      # configure says "Qt6 not found: hearth is skipped" and it ships no Hearth archive
-      # (release.yml asks that leg for the library zip and installer only); asserting one
-      # failed the leg before its packages were uploaded, which the release then missed.
+      # builds and packages on every Windows leg (ICLFORGE_BUILD_HEARTH,
+      # root CMakeLists.txt, defaults ON).
       - name: Assert the Hearth was packaged (Windows)
-        if: matrix.release_package && matrix.preset != 'windows-msvc-arm64' && (matrix.preset == 'windows-msvc' || inputs.do_package)
+        if: matrix.release_package && runner.os == 'Windows'
         shell: bash
         run: |
           set -euo pipefail
@@ -1144,8 +1159,7 @@ jobs:
       - name: Upload package artifacts
         if: >-
           matrix.packageable &&
-          (matrix.preset == 'windows-msvc' ||
-           (inputs.do_package && matrix.release_package) ||
+          (matrix.release_package ||
            ((matrix.preset == 'macos-llvm' || matrix.preset == 'macos-llvm-x64') && !inputs.do_package))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

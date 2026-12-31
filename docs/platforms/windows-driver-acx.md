@@ -9,8 +9,8 @@ This page has the current status first. The plan and the record of the work foll
 | Driver | An ACX driver on KMDF in `apps/crucible/windows/driver/`. [Its README](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/crucible/windows/driver/README.md) describes each file |
 | Names | `IclForgeNullSink` (the hardware id `ROOT\IclForgeNullSink`, the service and the files) and the device "Speakers (Crucible Silent Output)", since 2026-10-01. Before that date, the names were `Ac3ForgeNullSink` and "Speakers (Desktop Atmos)". See [the rename](#the-rename-2026-10-01) |
 | Signature | **Test signature only.** The driver loads only with test signing on and memory integrity off. The EV certificate and the attestation are not done |
-| CI | The `windows-driver` job builds the package with a test signature, runs Code Analysis, and uploads `iclforge-nullsink-driver-testsigned`. It does not install the driver. To run only this job, start `ci.yml` with `-f legs=windows-driver` |
-| Tests | The static and dynamic tests passed in a VMware guest on 2026-09-04 (also with KASAN), and again on 2026-10-01 (without KASAN). There is no recorded sleep and resume of a guest |
+| CI | The `windows-driver` job builds the package for x64 and ARM64 with a test signature, runs Code Analysis, and uploads `iclforge-nullsink-driver-testsigned`. It does not install the driver. To run only this job, start `ci.yml` with `-f legs=windows-driver` |
+| Tests | The static and dynamic tests passed in a VMware guest on 2026-09-04 (also with KASAN), and again on 2026-10-01 (without KASAN). There is no recorded sleep and resume of a guest. All these tests used x64. There is no test that loads the ARM64 driver |
 | Memory integrity (HVCI) | No recorded test. The guest runs with memory integrity off. The first test must use a signed build on a default Windows installation |
 | Distribution | Not in a release. The Windows archive of Crucible has the install scripts and no driver |
 

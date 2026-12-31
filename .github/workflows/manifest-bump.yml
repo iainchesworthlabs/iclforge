@@ -101,7 +101,7 @@ jobs:
             echo "SOURCE_SHA256=$(sha256sum source.tar.gz | cut -d' ' -f1)"
           } >> "$GITHUB_ENV"
 
-      # iclforge-*-Darwin.dmg (the Homebrew cask) and iclforge-*-win64.zip (winget) ARE
+      # iclforge-*-Darwin.dmg (the Homebrew cask) and the iclforge-*-win* files (winget) ARE
       # real CI-built packages, so - unlike the source tarball above - the release's own
       # SHA512SUMS is a second, independently-computed source to check the freshly
       # downloaded bytes against, and this refuses to proceed on a mismatch rather than
@@ -119,6 +119,7 @@ jobs:
           dmg_name="iclforge-${bare_version}-Darwin.dmg"
           zip_name="iclforge-${bare_version}-win64.zip"
           exe_name="iclforge-${bare_version}-win64.exe"
+          arm64_exe_name="iclforge-${bare_version}-win-arm64.exe"
 
           assets="$(gh release view "$VERSION_TAG" --repo "$REPO" --json assets \
                      --jq '.assets[].name')"
@@ -171,6 +172,9 @@ jobs:
           if verify_asset "$exe_name" win64.exe; then
             echo "WINEXE_SHA256=$(sha256sum win64.exe | cut -d' ' -f1)" >> "$GITHUB_ENV"
           fi
+          if verify_asset "$arm64_exe_name" win-arm64.exe; then
+            echo "WINARM64EXE_SHA256=$(sha256sum win-arm64.exe | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          fi
 
       - name: Bump the staged manifests
         shell: bash
@@ -181,6 +185,7 @@ jobs:
           [ -n "${DMG_SHA256:-}" ] && args+=(--dmg-sha256 "$DMG_SHA256")
           [ -n "${WINZIP_SHA256:-}" ] && args+=(--winzip-sha256 "$WINZIP_SHA256")
           [ -n "${WINEXE_SHA256:-}" ] && args+=(--winexe-sha256 "$WINEXE_SHA256")
+          [ -n "${WINARM64EXE_SHA256:-}" ] && args+=(--winarm64exe-sha256 "$WINARM64EXE_SHA256")
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           python3 tools/release/bump_manifests.py "${args[@]}"
 
