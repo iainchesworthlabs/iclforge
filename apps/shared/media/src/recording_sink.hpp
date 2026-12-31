@@ -78,8 +78,8 @@ class RecordingSink {
         Fmp4FolderWriter::Track fmp4{};
     };
 
-    // A TrueHD take, one access unit a push(): Matroska and Blu-ray's transport profile carry it, as
-    // truehd_wrap::mux writes them, and MAT bursts in an eight-channel WAV, as `forge spdif`
+    // A TrueHD take, one access unit a push(): Matroska and Blu-ray's transport profile carry it,
+    // as truehd_wrap::mux writes them, and MAT bursts in an eight-channel WAV, as `forge spdif`
     // writes them. The fragmented MP4 is refused.
     struct TruehdCarriage {
         std::uint32_t samples_per_unit = 40;

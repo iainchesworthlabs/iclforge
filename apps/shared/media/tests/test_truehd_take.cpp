@@ -38,8 +38,8 @@ std::vector<float> capture_of(std::size_t channels, std::size_t frames) {
     std::uint32_t state = 0x12345678U;
     for (std::size_t i = 0; i < out.size(); ++i) {
         state = state * 1664525U + 1013904223U;
-        const auto sample = static_cast<std::int32_t>(state >> (9U + i % channels)) -
-                            (1 << (22U - i % channels));
+        const auto sample =
+            static_cast<std::int32_t>(state >> (9U + i % channels)) - (1 << (22U - i % channels));
         out[i] = static_cast<float>(sample) / 8388608.0F;
     }
     return out;
@@ -156,9 +156,10 @@ TEST_CASE("RecordingSink writes a TrueHD take to the containers that have it",
     const auto stream = joined(units);
     const auto write = [&](RecordingSink::Container container, const std::string& name) {
         RecordingSink sink;
-        const std::string why = sink.open(
-            (dir / name).string(),
-            {.container = container, .sample_rate = kRate, .channels = 2, .truehd = take.carriage()});
+        const std::string why = sink.open((dir / name).string(), {.container = container,
+                                                                  .sample_rate = kRate,
+                                                                  .channels = 2,
+                                                                  .truehd = take.carriage()});
         if (!why.empty()) {
             return why;
         }
@@ -175,8 +176,8 @@ TEST_CASE("RecordingSink writes a TrueHD take to the containers that have it",
     REQUIRE(write(RecordingSink::Container::kMpegts, "take.ts") == "");
     const auto scan = iclforge::apps::truehd_wrap::scan_stream(stream, "take");
     REQUIRE(scan.has_value());
-    const auto ts = iclforge::apps::truehd_wrap::mux(
-        iclforge::apps::truehd_wrap::Container::kTransport, *scan);
+    const auto ts =
+        iclforge::apps::truehd_wrap::mux(iclforge::apps::truehd_wrap::Container::kTransport, *scan);
     REQUIRE(ts.has_value());
     CHECK(read_file(dir / "take.ts") == *ts);
 

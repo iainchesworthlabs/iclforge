@@ -66,6 +66,8 @@ qt_add_executable(forge_gui_qmltests
     ../../shared/media/src/content_signer.hpp
     ../../shared/media/src/take_encoder.cpp
     ../../shared/media/src/take_encoder.hpp
+    ../../shared/media/src/truehd_take.cpp
+    ../../shared/media/src/truehd_take.hpp
     ../../shared/media/src/qc_report.cpp
     ../../shared/media/src/qc_report.hpp
     ../../shared/media/src/container_input.cpp
@@ -357,7 +359,7 @@ if(ICLFORGE_AUDIO_BACKEND STREQUAL "alsa" AND TARGET forge)
     set(ICLFORGE_GUI_LIVE_CAPTURE "${CMAKE_CURRENT_BINARY_DIR}/tests/live_capture.f32")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/tests/live_null.conf.in"
         "${CMAKE_CURRENT_BINARY_DIR}/tests/live_null.conf" @ONLY)
-    foreach(suite IN ITEMS live_ac4 live_positions)
+    foreach(suite IN ITEMS live_ac4 live_positions live_truehd)
         add_test(NAME forge_gui_qml_tests_${suite}
             COMMAND forge_gui_qmltests
                 -input "${CMAKE_CURRENT_SOURCE_DIR}/tests/qml-live/tst_${suite}.qml"

@@ -16,7 +16,7 @@ example `12 speakers from 12 coded channels · 2 dependent substreams`. In objec
 
 ### Codec
 
-The codec is AC-3, E-AC-3 (Dolby Digital Plus) or AC-4. For TrueHD, use [Encode TrueHD](truehd-encode.md).
+The codec is AC-3, E-AC-3 (Dolby Digital Plus) or AC-4. For TrueHD, use [Encode TrueHD](truehd-encode.md), or [a live session](live-session.md#truehd).
 
 **The codec follows the channels.** Each extra (a rear pair, a ceiling pair, a second LFE) needs E-AC-3. If you add one with AC-3, Forge changes the codec. Forge can ask you
 first, if you select this in [Explanations](index.md#settings).

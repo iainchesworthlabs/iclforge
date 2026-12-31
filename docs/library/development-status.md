@@ -215,7 +215,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | `forge play` | 🟡 | Medium | Important | Sends TrueHD to a receiver as MAT, or plays the decode. There is no recorded run with a receiver |
 | | `forge fmp4` | 🔴 | Medium | Important | Refused with a reason and exit status 1. CMAF, HLS and DASH have no definition for TrueHD here |
 | | Forge project file (`.forgeproj`) | 🟢 | Low | Optional | The GUI saves projects with the codec `truehd`, and `forge project` runs them |
-| | Forge GUI | 🟢 | Medium | Important | Plays, examines and encodes TrueHD. Plays and examines MLP. A live session and Record do not use TrueHD ([Encode TrueHD](../forge/gui/truehd-encode.md)) |
+| | Forge GUI | 🟢 | Medium | Important | Plays, examines and encodes TrueHD. Plays and examines MLP. A live session and Record write TrueHD, with no recorded run to a receiver ([Encode TrueHD](../forge/gui/truehd-encode.md), [Live capture](../forge/gui/live-session.md#truehd)) |
 | | Hearth | 🟡 | Medium | Important | Plays TrueHD and MLP, and sends access units to sinks. MAT ran on ALSA, PipeWire and Android. There is no recorded run on WASAPI or CoreAudio |
 | | Crucible | 🟡 | Medium | Important | A TrueHD 5.1 output mode, which you select. There is no recorded run with a receiver, and no Atmos in TrueHD |
 | | ESP32 sinks | 🟡 | Medium | Important | The ESP32-P4 and ESP32-S3 decode TrueHD with `CONFIG_ICLFORGE_TRUEHD`, the S3 only 2.0. The published images have the decoder since v0.13.0-beta.1. The ESP32-C6 does not have sufficient memory |

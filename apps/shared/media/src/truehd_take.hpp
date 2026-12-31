@@ -18,8 +18,8 @@
 // no layout to choose and nothing is routed or folded.
 //
 // The encoder holds one restart interval (107 ms at 48 kHz) and then hands over all its access
-// units, so most calls to encode() return none. The stream is the one that truehd_encode::encode_wav
-// makes of the same samples.
+// units, so most calls to encode() return none. The stream is the one that
+// truehd_encode::encode_wav makes of the same samples.
 //
 // Compiled into each application that uses it, like the rest of apps/shared/media/src.
 
@@ -31,6 +31,9 @@ namespace iclforge::apps {
 [[nodiscard]] constexpr std::uint32_t truehd_take_mask(std::size_t channels) {
     return channels == 8 ? 0x63FU : 0U;
 }
+
+// The restart interval the encoder fills before it hands over a unit: 128 units of 40 samples.
+inline constexpr std::uint32_t kTruehdTakeHeldSamples = 5120;
 
 class TruehdTake {
    public:

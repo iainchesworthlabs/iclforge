@@ -150,9 +150,8 @@ std::string RecordingSink::open(const std::string& path, const Config& config) {
         auto writer = iclforge::containers::matroska::Writer::create(
             iclforge::containers::matroska::AudioTrack{
                 .codec_id = std::string{config.truehd ? iclforge::containers::matroska::kCodecTruehd
-                                        : config.eac3
-                                            ? iclforge::containers::matroska::kCodecEac3
-                                            : iclforge::containers::matroska::kCodecAc3},
+                                        : config.eac3 ? iclforge::containers::matroska::kCodecEac3
+                                                      : iclforge::containers::matroska::kCodecAc3},
                 .sample_rate = config.sample_rate,
                 .channels = config.channels,
                 .samples_per_frame =
@@ -168,17 +167,16 @@ std::string RecordingSink::open(const std::string& path, const Config& config) {
         const bool ac4 = config.ac4.has_value();
         namespace ts = iclforge::containers::mpegts;
         auto writer = ts::Writer::create(
-            ts::AudioTrack{
-                .codec = config.truehd ? ts::AudioCodec::kTruehd
-                         : ac4         ? ts::AudioCodec::kAc4
-                         : config.eac3 ? ts::AudioCodec::kEac3
-                                       : ts::AudioCodec::kAc3,
-                .sample_rate = config.sample_rate,
-                .channels = ac4 ? 2 : config.channels,
-                .samples_per_frame =
-                    config.truehd ? config.truehd->samples_per_unit
-                    : ac4         ? config.ac4->samples_per_frame
-                                  : static_cast<std::uint32_t>(iclforge::ac3::kSamplesPerFrame)},
+            ts::AudioTrack{.codec = config.truehd ? ts::AudioCodec::kTruehd
+                                    : ac4         ? ts::AudioCodec::kAc4
+                                    : config.eac3 ? ts::AudioCodec::kEac3
+                                                  : ts::AudioCodec::kAc3,
+                           .sample_rate = config.sample_rate,
+                           .channels = ac4 ? 2 : config.channels,
+                           .samples_per_frame =
+                               config.truehd ? config.truehd->samples_per_unit
+                               : ac4         ? config.ac4->samples_per_frame
+                                     : static_cast<std::uint32_t>(iclforge::ac3::kSamplesPerFrame)},
             // Blu-ray's is the only profile that has a stream type for TrueHD.
             config.truehd ? ts::MuxOptions{.profile = ts::BroadcastProfile::kBluray}
                           : ts::MuxOptions{});

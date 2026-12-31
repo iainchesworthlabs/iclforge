@@ -1159,7 +1159,8 @@ TEST_CASE("live codec=truehd writes the capture without a loss and monitors it",
         CHECK(wav->frame_count() == 63 * 1536);
         std::size_t wrong = 0;
         for (std::size_t i = 0; i < wav->frame_count(); ++i) {
-            const int n = static_cast<int>(std::lround(wav->channels[0][i] * 524288.0F)) + kFrames / 2;
+            const int n =
+                static_cast<int>(std::lround(wav->channels[0][i] * 524288.0F)) + kFrames / 2;
             const bool captured = n >= 0 && n < kFrames && wav->channels[0][i] == left(n) &&
                                   wav->channels[1][i] == right(n);
             // The device gives silence once the file has ended.

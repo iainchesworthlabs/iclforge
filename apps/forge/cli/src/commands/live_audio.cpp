@@ -1310,9 +1310,9 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                          "objects, as E-AC-3 or with codec=ac4");
             return kExitUsage;
         }
-        if (const int refused =
-                check_options_applied(meta, {"codec=truehd", "container=", "watchdog=", "device=",
-                                             "capture2=", "downmix="});
+        if (const int refused = check_options_applied(
+                meta,
+                {"codec=truehd", "container=", "watchdog=", "device=", "capture2=", "downmix="});
             refused != kExitOk) {
             return refused;
         }
@@ -1330,8 +1330,9 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
             return kExitUnavailable;
         }
         if (device.sample_rate == 32000) {
-            fmt::println(stderr, "error: \"{}\" runs at 32000 Hz; a TrueHD session needs 44.1 or "
-                                 "48 kHz",
+            fmt::println(stderr,
+                         "error: \"{}\" runs at 32000 Hz; a TrueHD session needs 44.1 or "
+                         "48 kHz",
                          device.name);
             return kExitUnavailable;
         }
@@ -1591,10 +1592,10 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     // many. An object session's bed is 5.1 either way.
     const std::size_t coded_channels =
         atmos ? 6 : static_cast<std::size_t>(routing->coded_channels);
-    const std::size_t rendered_channels =
-        atmos    ? 6
-        : truehd ? channels
-                 : static_cast<std::size_t>(take->rendered_channels);
+    const std::size_t rendered_channels = atmos ? 6
+                                          : truehd
+                                              ? channels
+                                              : static_cast<std::size_t>(take->rendered_channels);
     const auto bed_acmod = atmos ? iclforge::ac3::Acmod::k3_2 : channel_plan.bed_acmod;
     const bool bed_lfe = atmos ? true : channel_plan.bed_lfe;
     const std::size_t bed_channels = static_cast<std::size_t>(

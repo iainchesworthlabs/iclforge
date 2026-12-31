@@ -19,8 +19,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <numbers>
 #include <optional>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include "../../../shared/preferences/src/decryption_key_setting.hpp"
@@ -247,6 +250,46 @@ public:
             peak = std::max(peak, static_cast<double>(std::abs(sample)));
         }
         return peak;
+    }
+
+    // Whether each frame of a two-channel WAV file is one of the frames writeCapture()
+    // wrote, to the last of 24 bits (which a float's own rounding moves): what a lossless take
+    // decodes to. The software device can drop frames,
+    // which are then absent and not wrong, and gives silence once the file has ended; 1000 frames
+    // at least have to be more than that. The tones used here all repeat within 1200 samples.
+    [[nodiscard]] Q_INVOKABLE bool matchesCapture(const QUrl& file) const {
+        const auto wav = iclforge::ac3::io::read_wav(file.toLocalFile().toStdString());
+        QFile capture(qEnvironmentVariable("ICLFORGE_GUI_TEST_CAPTURE"));
+        if (!wav.has_value() || wav->channels.size() != 2 || !capture.open(QIODevice::ReadOnly)) {
+            return false;
+        }
+        const QByteArray bytes = capture.read(1200 * 2 * static_cast<qint64>(sizeof(float)));
+        std::vector<float> samples(static_cast<std::size_t>(bytes.size()) / sizeof(float));
+        std::memcpy(samples.data(), bytes.constData(), samples.size() * sizeof(float));
+        const auto frame = [](float left, float right) {
+            return std::pair{std::lround(left * 8388608.0F), std::lround(right * 8388608.0F)};
+        };
+        std::set<std::pair<long, long>> captured;
+        for (std::size_t i = 0; i + 1 < samples.size(); i += 2) {
+            const auto [left, right] = frame(samples[i], samples[i + 1]);
+            for (long dl = -1; dl <= 1; ++dl) {
+                for (long dr = -1; dr <= 1; ++dr) {
+                    captured.emplace(left + dl, right + dr);
+                }
+            }
+        }
+        std::size_t sounding = 0;
+        for (std::size_t i = 0; i < wav->channels.front().size(); ++i) {
+            const auto got = frame(wav->channels[0][i], wav->channels[1][i]);
+            if (got == std::pair{0L, 0L}) {
+                continue;
+            }
+            if (!captured.contains(got)) {
+                return false;
+            }
+            ++sounding;
+        }
+        return sounding > 1000;
     }
 
     // A text file of the test's own beside the generated audio: a project that another

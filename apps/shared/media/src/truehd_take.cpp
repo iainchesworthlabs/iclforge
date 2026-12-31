@@ -84,8 +84,8 @@ std::expected<std::vector<TakeEncoder::Unit>, std::string> TruehdTake::encode(
             const double scaled = std::nearbyint(
                 static_cast<double>(interleaved[frame + device_index_[k]]) * kFullScale);
             // The comparison is false for a NaN, which has no integer.
-            pcm_[frame + k] = scaled >= -kFullScale ? static_cast<std::int32_t>(
-                                                          std::min(scaled, kFullScale - 1.0))
+            pcm_[frame + k] = scaled >= -kFullScale
+                                  ? static_cast<std::int32_t>(std::min(scaled, kFullScale - 1.0))
                               : scaled < 0.0 ? static_cast<std::int32_t>(-kFullScale)
                                              : 0;
         }

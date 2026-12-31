@@ -967,7 +967,7 @@ These commands read a TrueHD or MLP elementary stream (`.thd`, `.mlp`), from a f
 | [`truehd-atmos`](#truehd-atmos) | Encodes objects (provisional) |
 | [`metadata`, `normalize`](#metadata-and-normalize-of-truehd) | Change the channel meaning fields |
 
-`live` does not encode TrueHD. `fmp4` and `play` do not read it, and tell you so (exit status 1).
+`fmp4` and `play` do not read it, and tell you so (exit status 1).
 
 Many parts of the TrueHD support are **provisional**, because no other tool can show that they are correct. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) lists the open questions with their numbers. The numbers on this page refer to that file.
 
