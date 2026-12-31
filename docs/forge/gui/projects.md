@@ -80,9 +80,13 @@ For `"codec": "ac4"`, the keys are those of `ac4-encode`. For AC-4 objects (`"at
 | `dialnorm`, `loudness` | `"auto"` or 0 to 31.75 dB in steps of 0.25 (whole dB, 1 to 31, for objects); the practice for the loudness measurement (`"ebu-r128"`, `"atsc-a85"`, ...) |
 | `drc` | `"film-standard"`, `"film-light"`, `"music-standard"`, `"music-light"`, `"speech"` |
 | `cmixlev`, `surmixlev`, `dmixmod` | The stereo downmix's centre (`"+3"` to `-6` or `"off"`) and surround levels, and `"loro"`, `"ltrt"`, `"pl2"`, `"none"` |
-| `dialogue-channels`, `dialogue-method`, `dialogue-max-gain` | The channels (`"l,c"`), `"independent"` or `"mid"`, and 3, 6, 9 or 12 dB |
+| `dialogue-channels`, `dialogue-method`, `dialogue-max-gain` | The channels (`"l,c"`), `"independent"`, `"mid"` or `"cross"`, and 3, 6, 9 or 12 dB |
+| `dialogue-stem` | The WAV file of the dialogue. Its path follows the same rules as the path of a source |
+| `substreamN-emdf`, `presentationN-emdf` | A payload (`"1:0a0b"`), or a list of payloads |
 | `iframe-interval`, `crc` | A number of frames, and `"off"` for a raw stream with no Annex G CRC |
 | `coding` | Objects only: `"ajoc"` (the default) or `"direct"` |
+
+An option that the command line accepts more than one time is a list in the project.
 
 `ac4-encode` has more options: `lfemix=`, `programme2-*`, `substreamN-*` and `experimental=`. The window keeps them in the file and `forge project` uses them.
 

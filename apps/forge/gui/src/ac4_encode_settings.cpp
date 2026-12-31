@@ -47,6 +47,10 @@ constexpr std::array<iclforge::ac4::PreferredDownmix, 4> kPreferred{
     iclforge::ac4::PreferredDownmix::kLtRtProLogicII,
     iclforge::ac4::PreferredDownmix::kNotIndicated};
 
+constexpr std::array<iclforge::ac4::DialogueMethod, 3> kDialogueMethods{
+    iclforge::ac4::DialogueMethod::kChannelIndependent, iclforge::ac4::DialogueMethod::kMid,
+    iclforge::ac4::DialogueMethod::kCrossChannel};
+
 constexpr std::array<iclforge::ac4::AdditionalPair, 3> kSevenX{
     iclforge::ac4::AdditionalPair::kBack, iclforge::ac4::AdditionalPair::kWide,
     iclforge::ac4::AdditionalPair::kTopFront};
@@ -110,7 +114,7 @@ std::string_view layout_tool(const Ac4EncodeSettings& s, std::size_t channels) {
 
 // Whether the settings say something of a source that only a substream carries.
 [[nodiscard]] bool names_substream(const Ac4SubstreamSettings& s) {
-    return s.content.has_value() || !s.language.empty() || s.bitrate_kbps > 0;
+    return s.content.has_value() || !s.language.empty() || s.bitrate_kbps > 0 || !s.emdf.empty();
 }
 
 [[nodiscard]] Ac4SubstreamSettings substream_of(const Ac4EncodeSettings& s, std::size_t source) {
@@ -130,7 +134,8 @@ bool ac4_downmix_named(const Ac4EncodeSettings& settings) {
 }
 
 bool ac4_dialogue_named(const Ac4EncodeSettings& settings) {
-    return settings.dialogue_left || settings.dialogue_right || settings.dialogue_centre;
+    return settings.dialogue_left || settings.dialogue_right || settings.dialogue_centre ||
+           !settings.dialogue_stem.empty();
 }
 
 std::optional<std::string> ac4_take_refusal(const Ac4EncodeSettings& s) {
@@ -249,9 +254,15 @@ std::vector<std::string> ac4_cli_tokens(const Ac4EncodeSettings& s, bool mp4) {
         put("height-gain", kAc4HeightGains[within(*s.height_gain, kHeightDb.size())].token);
     }
     if (ac4_dialogue_named(s)) {
-        put("dialogue-channels", dialogue_channels(s));
-        if (s.dialogue_mid) {
-            put("dialogue-method", "mid");
+        if (const std::string marked = dialogue_channels(s); !marked.empty()) {
+            put("dialogue-channels", marked);
+        }
+        if (!s.dialogue_stem.empty()) {
+            put("dialogue-stem", s.dialogue_stem);
+        }
+        if (const std::size_t method = within(s.dialogue_method, kAc4DialogueMethods.size());
+            method != 0) {
+            put("dialogue-method", kAc4DialogueMethods[method].token);
         }
         if (const int gain =
                 kAc4DialogueMaxGains[within(s.dialogue_max_gain, kAc4DialogueMaxGains.size())];
@@ -300,6 +311,10 @@ std::vector<std::string> ac4_source_tokens(const Ac4EncodeSettings& s,
         if (substream.bitrate_kbps > 0) {
             out.push_back(fmt::format("substream{}-bitrate={}", n + 1, substream.bitrate_kbps));
         }
+        for (const iclforge::ac4::EmdfPayload& payload : substream.emdf) {
+            out.push_back(
+                fmt::format("substream{}-emdf={}", n + 1, ac4_emdf_text(std::span{&payload, 1})));
+        }
     }
     for (std::size_t n = 0; n < s.presentations.size(); ++n) {
         const Ac4PresentationSettings& p = s.presentations[n];
@@ -313,6 +328,22 @@ std::vector<std::string> ac4_source_tokens(const Ac4EncodeSettings& s,
         }
         if (p.dialnorm_db) {
             out.push_back(fmt::format("presentation{}-dialnorm={:g}", n + 1, *p.dialnorm_db));
+        }
+        if (!p.gains_db.empty()) {
+            out.push_back(
+                fmt::format("presentation{}-gains={}", n + 1, ac4_gains_text(p.gains_db)));
+        }
+        const auto main = [&out, n](std::string_view key, const std::optional<double>& db) {
+            if (db) {
+                out.push_back(fmt::format("presentation{}-{}={}", n + 1, key, ac4_gain_text(*db)));
+            }
+        };
+        main("main-gain", p.main_db);
+        main("main-centre-gain", p.main_centre_db);
+        main("main-front-gain", p.main_front_db);
+        for (const iclforge::ac4::EmdfPayload& payload : p.emdf) {
+            out.push_back(fmt::format("presentation{}-emdf={}", n + 1,
+                                      ac4_emdf_text(std::span{&payload, 1})));
         }
     }
     return out;
@@ -369,6 +400,7 @@ const std::vector<std::string_view>& ac4_option_keys() {
                                                     "surmixlev",
                                                     "dmixmod",
                                                     "dialogue-channels",
+                                                    "dialogue-stem",
                                                     "dialogue-method",
                                                     "dialogue-max-gain",
                                                     "iframe-interval",
@@ -379,10 +411,16 @@ const std::vector<std::string_view>& ac4_option_keys() {
                                                     "substream1-content",
                                                     "substream1-language",
                                                     "substream1-bitrate",
+                                                    "substream1-emdf",
                                                     "presentation1",
                                                     "presentation1-config",
                                                     "presentation1-name",
                                                     "presentation1-dialnorm",
+                                                    "presentation1-gains",
+                                                    "presentation1-main-gain",
+                                                    "presentation1-main-centre-gain",
+                                                    "presentation1-main-front-gain",
+                                                    "presentation1-emdf",
                                                     "coding"};
     return keys;
 }
@@ -437,6 +475,13 @@ Ac4OptionResult apply_substream_option(Ac4EncodeSettings& s, std::size_t n, std:
             return Ac4OptionResult::kBadValue;
         }
         substream.bitrate_kbps = *kbps;
+    } else if (suffix == "emdf") {
+        // One payload a token, as the command line gives them.
+        const auto payload = iclforge::apps::parse_ac4_emdf_payload(value);
+        if (!payload) {
+            return Ac4OptionResult::kBadValue;
+        }
+        substream.emdf.push_back(*payload);
     } else {
         // The path (substreamN=) is the source's own, and the rest is the command line's.
         return Ac4OptionResult::kNotHeld;
@@ -476,6 +521,27 @@ Ac4OptionResult apply_presentation_option(Ac4EncodeSettings& s, std::size_t n,
         if (!p.dialnorm_db) {
             return Ac4OptionResult::kBadValue;
         }
+    } else if (suffix == "gains") {
+        const auto gains = ac4_cut_gains(value);
+        if (!gains) {
+            return Ac4OptionResult::kBadValue;
+        }
+        p.gains_db = *gains;
+    } else if (suffix == "main-gain" || suffix == "main-centre-gain" ||
+               suffix == "main-front-gain") {
+        const auto db = ac4_cut_gain(value);
+        if (!db) {
+            return Ac4OptionResult::kBadValue;
+        }
+        (suffix == "main-gain"          ? p.main_db
+         : suffix == "main-centre-gain" ? p.main_centre_db
+                                        : p.main_front_db) = db;
+    } else if (suffix == "emdf") {
+        const auto payload = iclforge::apps::parse_ac4_emdf_payload(value);
+        if (!payload) {
+            return Ac4OptionResult::kBadValue;
+        }
+        p.emdf.push_back(*payload);
     } else {
         return Ac4OptionResult::kNotHeld;
     }
@@ -524,6 +590,75 @@ bool ac4_language_tag(std::string_view text) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
                c == '-';
     });
+}
+
+std::optional<std::vector<iclforge::ac4::EmdfPayload>> ac4_emdf_list(std::string_view text) {
+    std::vector<iclforge::ac4::EmdfPayload> out;
+    while (true) {
+        const std::size_t start = text.find_first_not_of(" ,");
+        if (start == std::string_view::npos) {
+            return out;
+        }
+        text.remove_prefix(start);
+        const std::string_view item = text.substr(0, text.find_first_of(" ,"));
+        const auto payload = iclforge::apps::parse_ac4_emdf_payload(item);
+        if (!payload) {
+            return std::nullopt;
+        }
+        out.push_back(*payload);
+        text.remove_prefix(item.size());
+    }
+}
+
+std::string ac4_emdf_text(std::span<const iclforge::ac4::EmdfPayload> payloads) {
+    std::string out;
+    for (const iclforge::ac4::EmdfPayload& payload : payloads) {
+        out += fmt::format("{}{}:{:02x}", out.empty() ? "" : " ", payload.id,
+                           fmt::join(payload.bytes, ""));
+    }
+    return out;
+}
+
+std::optional<double> ac4_cut_gain(std::string_view text) {
+    while (text.starts_with(' ')) {
+        text.remove_prefix(1);
+    }
+    while (text.ends_with(' ')) {
+        text.remove_suffix(1);
+    }
+    if (text == "off") {
+        return kOff;
+    }
+    const auto db = number_of(text);
+    return db && *db <= 0.0 ? db : std::nullopt;
+}
+
+std::optional<std::vector<double>> ac4_cut_gains(std::string_view text) {
+    std::vector<double> out;
+    while (true) {
+        const std::size_t comma = text.find(',');
+        const auto db = ac4_cut_gain(text.substr(0, comma));
+        if (!db) {
+            return std::nullopt;
+        }
+        out.push_back(*db);
+        if (comma == std::string_view::npos) {
+            return out;
+        }
+        text.remove_prefix(comma + 1);
+    }
+}
+
+std::string ac4_gain_text(double db) {
+    return std::isinf(db) ? std::string{"off"} : fmt::format("{:g}", db);
+}
+
+std::string ac4_gains_text(std::span<const double> gains_db) {
+    std::string out;
+    for (const double db : gains_db) {
+        out += (out.empty() ? "" : ",") + ac4_gain_text(db);
+    }
+    return out;
 }
 
 std::optional<std::vector<int>> ac4_substream_list(std::string_view text) {
@@ -654,12 +789,14 @@ Ac4OptionResult ac4_apply_option(Ac4EncodeSettings& s, std::string_view key,
         return Result::kApplied;
     }
     if (key == "dialogue-method") {
-        if (value == "mid" || value == "independent") {
-            s.dialogue_mid = value == "mid";
-            return Result::kApplied;
+        return choose(kAc4DialogueMethods, s.dialogue_method);
+    }
+    if (key == "dialogue-stem") {
+        if (value.empty()) {
+            return Result::kBadValue;
         }
-        // "cross" is the command's, and the page has the two.
-        return value == "cross" ? Result::kNotHeld : Result::kBadValue;
+        s.dialogue_stem = std::string{value};
+        return Result::kApplied;
     }
     if (key == "dialogue-max-gain") {
         const auto db = whole_of(value);
@@ -751,6 +888,12 @@ std::optional<std::string> ac4_settings_refusal(const Ac4EncodeSettings& setting
     const std::size_t main = channels.front();
     if (settings.height_gain && !settings.height_downmix) {
         return std::string{"the height gain is the gain a height downmix is sent at; choose one"};
+    }
+    if (ac4_dialogue_named(settings) && settings.dialogue_stem.empty() &&
+        kDialogueMethods[within(settings.dialogue_method, kDialogueMethods.size())] ==
+            iclforge::ac4::DialogueMethod::kCrossChannel) {
+        return std::string{
+            "the mix that follows the stem is measured from a dialogue stem; choose one"};
     }
     if (channels.size() > 1) {
         if (settings.measure_dialnorm || settings.loudness) {
@@ -885,14 +1028,21 @@ iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& s, int 
     }
     if (ac4_dialogue_named(s)) {
         iclforge::ac4::DialogueConfig dialogue;
-        dialogue.method = s.dialogue_mid ? iclforge::ac4::DialogueMethod::kMid
-                                         : iclforge::ac4::DialogueMethod::kChannelIndependent;
-        dialogue.source = iclforge::ac4::DialogueSource::kMarkedChannels;
+        const bool stem = !s.dialogue_stem.empty();
+        dialogue.method = kDialogueMethods[within(s.dialogue_method, kDialogueMethods.size())];
+        dialogue.source = stem ? iclforge::ac4::DialogueSource::kStem
+                               : iclforge::ac4::DialogueSource::kMarkedChannels;
         dialogue.max_gain_db =
             kAc4DialogueMaxGains[within(s.dialogue_max_gain, kAc4DialogueMaxGains.size())];
         dialogue.left = s.dialogue_left;
         dialogue.right = s.dialogue_right;
         dialogue.centre = s.dialogue_centre;
+        if (stem && dialogue_channels(s).empty()) {
+            // As ac4-encode reads a stem with no dialogue-channels=.
+            dialogue.left = channels > 1;
+            dialogue.right = channels > 1;
+            dialogue.centre = channels != 2;
+        }
         config.dialogue = dialogue;
     }
     return config;
@@ -937,6 +1087,7 @@ iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& s,
                 substream.content = kContents[within(*settings.content, kContents.size())];
             }
             substream.language = settings.language;
+            substream.emdf = settings.emdf;
             config.substreams.push_back(std::move(substream));
         }
     }
@@ -950,6 +1101,15 @@ iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& s,
         if (p.dialnorm_db) {
             presentation.dialnorm_db = -*p.dialnorm_db;
         }
+        presentation.gains_db = p.gains_db;
+        if (p.main_db || p.main_centre_db || p.main_front_db) {
+            iclforge::ac4::AssociatedMix mix;
+            mix.main_db = p.main_db;
+            mix.main_centre_db = p.main_centre_db;
+            mix.main_front_db = p.main_front_db;
+            presentation.associated = mix;
+        }
+        presentation.emdf = p.emdf;
         config.presentations.push_back(std::move(presentation));
     }
     return config;

@@ -21,9 +21,9 @@
 // reads it (apps/forge/cli/src/support.cpp). A choice at the command's own default
 // echoes nothing, so a plain encode's command line stays plain.
 //
-// What the page leaves to the command line: dialogue stems and hybrid dialogue
-// enhancement, a further substream's own dialogue enhancement and codec mode, a
-// presentation's id, gains and associated mix, EMDF payloads, per-mode DRC profiles
+// What the page leaves to the command line: hybrid dialogue enhancement, a further
+// substream's own dialogue enhancement and codec mode, how a dialogue substream is
+// mixed, a presentation's identifiers and associated pan, per-mode DRC profiles
 // and transmitted gains, Lt/Rt's own mix levels, the downmix corrections, the LFE
 // mix, I-frames at named frames or fragment boundaries, the syntax trace and every
 // experimental= tool that is not a layout. The page encodes each source as a
@@ -98,6 +98,12 @@ inline constexpr std::array<Ac4Choice, 4> kAc4PreferredDownmixes{{
     {"loro", "Lo/Ro"}, {"ltrt", "Lt/Rt"}, {"pl2", "Lt/Rt (Pro Logic II)"},
     {"none", "Not indicated"}}};
 
+// How a decoder raises the dialogue, as dialogue-method= names it.
+inline constexpr std::array<Ac4Choice, 3> kAc4DialogueMethods{{
+    {"independent", "Each channel"},
+    {"mid", "The Mid of L and R"},
+    {"cross", "A mix that follows the stem"},
+}};
 inline constexpr std::array<int, 4> kAc4DialogueMaxGains{3, 6, 9, 12};
 
 // How an object stream is coded (iclforge::ac4::ObjectCoding), as atmos-encode's coding=
@@ -149,19 +155,28 @@ inline constexpr std::array<Ac4Choice, 5> kAc4PresentationConfigs{{
 inline constexpr std::size_t kAc4MaxSubstreams = 32;
 inline constexpr std::size_t kAc4MaxPresentations = 64;
 
-// One source as a substream: substreamN-content=, -language= and -bitrate=.
+// One source as a substream: substreamN-content=, -language=, -bitrate= and -emdf=.
 struct Ac4SubstreamSettings {
     std::optional<std::size_t> content;  // into kAc4Contents
     std::string language;                // a BCP 47 tag, empty for none
     int bitrate_kbps = 0;                // 0 shares what the others leave
+    std::vector<iclforge::ac4::EmdfPayload> emdf{};  // in each frame's metadata
 };
 
-// One presentation: presentationN=, -config=, -name= and -dialnorm=.
+// One presentation: presentationN=, -config=, -name=, -dialnorm=, -gains=, -main-gain=,
+// -main-centre-gain=, -main-front-gain= and -emdf=.
 struct Ac4PresentationSettings {
     std::vector<int> substreams;        // from 1, in the order its configuration gives them roles
     std::size_t config = 0;             // into kAc4PresentationConfigs
     std::string name;                   // an alternative presentation's, UTF-8
     std::optional<double> dialnorm_db;  // dB below full scale; unset, the stream's
+    // Each substream's group gain in dB, 0 or below, -infinity for off; empty for 0 throughout.
+    std::vector<double> gains_db{};
+    // The main audio's gains beside associated audio: all of it, C, and L and R.
+    std::optional<double> main_db{};
+    std::optional<double> main_centre_db{};
+    std::optional<double> main_front_db{};
+    std::vector<iclforge::ac4::EmdfPayload> emdf{};  // in an EMDF payloads substream
 };
 
 struct Ac4EncodeSettings {
@@ -177,11 +192,14 @@ struct Ac4EncodeSettings {
     std::optional<std::size_t> centre_level;      // into kAc4CentreLevels; unset, the default
     std::optional<std::size_t> surround_level;    // into kAc4SurroundLevels
     std::optional<std::size_t> preferred_downmix; // into kAc4PreferredDownmixes
-    // Dialogue enhancement over the channels that carry dialogue alone.
+    // Dialogue enhancement: the channels that carry dialogue alone, or a stem, a WAV file of
+    // the dialogue in the first source's channels. A stem with no channel named is for each of
+    // L, R and C that the source has.
+    std::string dialogue_stem;
     bool dialogue_left = false;
     bool dialogue_right = false;
     bool dialogue_centre = false;
-    bool dialogue_mid = false;  // dialogue-method=mid, L and R's Mid
+    std::size_t dialogue_method = 0;    // into kAc4DialogueMethods
     std::size_t dialogue_max_gain = 2;  // into kAc4DialogueMaxGains; 9 dB
     int iframe_interval = 24;
     bool crc = true;  // a raw stream's Annex G CRC; an MP4 sample has none
@@ -238,6 +256,19 @@ enum class Ac4OptionResult : std::uint8_t { kApplied, kNotHeld, kBadValue };
 // Whether `text` can be a substream's language tag: letters, digits and hyphens, at most the 63
 // bytes content_type() holds.
 [[nodiscard]] bool ac4_language_tag(std::string_view text);
+
+// The payloads of `text`, "<id>:<hex bytes>" each, separated by spaces or commas; empty for an
+// empty text, nothing where one does not read. ac4_emdf_text() writes such a text.
+[[nodiscard]] std::optional<std::vector<iclforge::ac4::EmdfPayload>> ac4_emdf_list(
+    std::string_view text);
+[[nodiscard]] std::string ac4_emdf_text(std::span<const iclforge::ac4::EmdfPayload> payloads);
+
+// A gain of 0 dB or below, or "off", and a comma-separated list of them; nothing where the text is
+// not that. ac4_gain_text() writes one.
+[[nodiscard]] std::optional<double> ac4_cut_gain(std::string_view text);
+[[nodiscard]] std::optional<std::vector<double>> ac4_cut_gains(std::string_view text);
+[[nodiscard]] std::string ac4_gain_text(double db);
+[[nodiscard]] std::string ac4_gains_text(std::span<const double> gains_db);
 
 // "1, 2" as the substreams a presentation plays, from 1; nothing where it is not such a list.
 [[nodiscard]] std::optional<std::vector<int>> ac4_substream_list(std::string_view text);

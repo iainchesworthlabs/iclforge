@@ -190,6 +190,65 @@ TestCase {
         compare(EncoderController.ac4Substreams[1].contentIndex, 3);
     }
 
+    function test_dialogueStemPayloadsAndGains() {
+        open([audioFixtures.writeLayout("programme.wav", 6, 0.5),
+              audioFixtures.writeTones("described.wav", 48000, 0.5, [1531])]);
+        EncoderController.bitrateKbps = 448;
+        control("ac4AddPresentation").clicked();
+        choose("ac4PresentationConfig-1", 2);
+        type("ac4PresentationSubstreams-1", "1,2");
+        choose("ac4SubstreamContent-2", 3);
+
+        // A method that follows a stem needs one, and the stem is the programme's in shape.
+        choose("ac4DialogueMethod", 2);
+        control("ac4DialogueCentre").toggle();
+        control("ac4DialogueCentre").toggled();
+        refused("measured from a dialogue stem");
+        EncoderController.setAc4DialogueStem(
+            audioFixtures.writeTones("mono talk.wav", 48000, 0.5, [900]));
+        compare(control("ac4DialogueStemName").text, "mono talk.wav");
+        refused("mono talk.wav has 1 channels");
+        EncoderController.setAc4DialogueStem(at("no such stem.wav"));
+        refused("could not be read");
+        EncoderController.setAc4DialogueStem(audioFixtures.writeLayout("talk stem.wav", 6, 0.5));
+        control("ac4DialogueCentre").toggle();
+        control("ac4DialogueCentre").toggled();
+
+        type("ac4SubstreamEmdf-1", "3:0a0b 9:");
+        type("ac4SubstreamEmdf-2", "3:0a0");
+        compare(control("ac4SubstreamEmdf-2").text, "");
+        type("ac4PresentationGains-1", "0,-2.5");
+        type("ac4PresentationMainGain-1", "-3");
+        type("ac4PresentationMainCentreGain-1", "off");
+        type("ac4PresentationMainFrontGain-1", "6");
+        compare(control("ac4PresentationMainFrontGain-1").text, "");
+        type("ac4PresentationMainFrontGain-1", "-6");
+        type("ac4PresentationEmdf-1", "4:ff");
+
+        const line = encodeBothWays(".ac4");
+        for (const token of ["dialogue-stem=\"talk stem.wav\" dialogue-method=cross",
+                             "substream1-emdf=3:0a0b substream1-emdf=9:",
+                             "presentation1-gains=0,-2.5 presentation1-main-gain=-3",
+                             "presentation1-main-centre-gain=off presentation1-main-front-gain=-6",
+                             "presentation1-emdf=4:ff"]) {
+            verify(line.indexOf(token) > 0, token + " in " + line);
+        }
+
+        // The stem is in the stream: without it the bytes are others.
+        verify(audioFixtures.remove(at("other.ac4")));
+        choose("ac4DialogueMethod", 0);
+        control("ac4ClearDialogueStem").clicked();
+        compare(control("ac4DialogueStemName").text, "No stem chosen");
+        EncoderController.encodeTo(at("other.ac4"));
+        tryCompare(EncoderController, "busy", false, 60000);
+        verify(cliRunner.size(at("other.ac4")) > 0, EncoderController.status);
+        verify(!cliRunner.sameBytes(at("page.ac4"), at("other.ac4")));
+
+        // The gain of a source that goes away goes with it.
+        EncoderController.removeSource(1);
+        compare(EncoderController.ac4Presentations[0].gains, "0");
+    }
+
     function test_sourcesOfDifferentLengthsAreRefused() {
         open([audioFixtures.writeTones("a.wav", 48000, 0.5, [440]),
               audioFixtures.writeTones("b.wav", 48000, 0.25, [660])]);

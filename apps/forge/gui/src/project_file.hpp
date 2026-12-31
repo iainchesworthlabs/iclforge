@@ -82,6 +82,11 @@ public:
     // dialogue-*, iframe-interval, crc), and `coding`, which AC-4 objects add.
     Q_INVOKABLE QStringList ac4OptionKeys() const;
 
+    // Whether the AC-4 tab holds the option `key` at `value` (a list for one given more than
+    // once), so that a capture has it, changed or left out. A value that the tab has no control
+    // for is the command line's alone, and is carried through.
+    Q_INVOKABLE bool holdsAc4Option(const QString& key, const QVariant& value) const;
+
     // Applies `encode` to `controller` in two parts, so that the rest of the draft can be set
     // up between them. Phase 0 puts every setting to the command line's default
     // (EncoderController::resetEncodeSettings) and sets the codec and the container, which the

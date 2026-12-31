@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "ac4_encode_core.hpp"
 #include "associated_mix.hpp"
 #include "code_pages.hpp"
 #include "commands/truehd.hpp"
@@ -822,34 +823,6 @@ std::optional<std::pair<std::size_t, std::string_view>> match_numbered(std::stri
     return std::make_pair(n, rest.substr(1));
 }
 
-// An EMDF payload as <id>:<hex bytes>, the id from 1 (Part 1 Table 79's
-// emdf_payload_id), the bytes two hex digits each, none for an empty payload.
-std::optional<iclforge::ac4::EmdfPayload> parse_emdf_payload(std::string_view value) {
-    const std::size_t colon = value.find(':');
-    if (colon == std::string_view::npos) {
-        return std::nullopt;
-    }
-    const std::string_view id_text = value.substr(0, colon);
-    const std::string_view hex = value.substr(colon + 1);
-    int id = 0;
-    const auto [ptr, ec] = std::from_chars(id_text.data(), id_text.data() + id_text.size(), id);
-    if (id_text.empty() || ec != std::errc{} || ptr != id_text.data() + id_text.size() || id < 1 ||
-        hex.size() % 2 != 0) {
-        return std::nullopt;
-    }
-    iclforge::ac4::EmdfPayload payload;
-    payload.id = id;
-    for (std::size_t i = 0; i < hex.size(); i += 2) {
-        unsigned byte = 0;
-        const auto [end, error] = std::from_chars(hex.data() + i, hex.data() + i + 2, byte, 16);
-        if (error != std::errc{} || end != hex.data() + i + 2) {
-            return std::nullopt;
-        }
-        payload.bytes.push_back(static_cast<std::uint8_t>(byte));
-    }
-    return payload;
-}
-
 // A comma-separated list of numbers, each read by `one`; false where one does
 // not read or the list is empty.
 template <typename T, typename Read>
@@ -1055,7 +1028,7 @@ MetadataOptionResult parse_ac4_substream_option(
         return MetadataOptionResult::kOk;
     }
     if (suffix == "emdf") {
-        const auto payload = parse_emdf_payload(value);
+        const auto payload = iclforge::apps::parse_ac4_emdf_payload(value);
         if (!payload) {
             return refuse("emdf is <id>:<hex bytes>, the id from 1");
         }
@@ -1166,7 +1139,7 @@ MetadataOptionResult parse_ac4_presentation_option(
         return MetadataOptionResult::kOk;
     }
     if (suffix == "emdf") {
-        const auto payload = parse_emdf_payload(value);
+        const auto payload = iclforge::apps::parse_ac4_emdf_payload(value);
         if (!payload) {
             return refuse("emdf is <id>:<hex bytes>, the id from 1");
         }

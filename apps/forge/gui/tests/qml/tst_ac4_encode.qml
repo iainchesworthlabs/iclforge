@@ -34,7 +34,7 @@ TestCase {
         EncoderController.codecIndex = 0;
         EncoderController.containerIndex = 0;
         EncoderController.ac4DialogueCentre = false;
-        EncoderController.ac4DialogueMid = false;
+        EncoderController.ac4DialogueMethodIndex = 0;
         EncoderController.ac4DialogueMaxGainIndex = 2;
         EncoderController.ac4CentreIndex = 0;
         EncoderController.ac4SurroundIndex = 0;
@@ -141,8 +141,8 @@ TestCase {
         const tab = win.contentItem;
         keys(findByName(tab, "ac4DialogueCentre"), Qt.Key_Space, 1);
         compare(EncoderController.ac4DialogueCentre, true);
-        keys(findByName(tab, "ac4DialogueMid"), Qt.Key_Space, 1);
-        compare(EncoderController.ac4DialogueMid, true);
+        keys(findByName(tab, "ac4DialogueMethod"), Qt.Key_Down, 1);
+        compare(EncoderController.ac4DialogueMethodIndex, 1);
         keys(findByName(tab, "ac4DialogueMaxGain"), Qt.Key_Up, 2);   // 9 -> 3 dB
         compare(EncoderController.ac4DialogueMaxGainIndex, 0);
         compare(EncoderController.ac4Tokens,
