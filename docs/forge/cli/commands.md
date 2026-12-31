@@ -33,10 +33,10 @@ Usage:
   forge decode        <in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> <out.wav> [objects_dir] [adm_out] (Decodes AC-3, E-AC-3, AC-4, TrueHD or MLP, bare or in a container. The stream sets the codec. AC-4: all layouts up to 7.1.4, and the immersive element in all codec modes. A presentation with objects (A-JOC or direct-coded) renders them to the speakers of the output (default 7.1.4). syntax-trace=<file> writes what the decoder reads. objects_dir: writes the PCM of each object there, as object_NN.wav. For E-AC-3 Atmos, these are the objects from JOC. adm_out (needs -DICLFORGE_BUILD_ADM=ON): writes a Dolby Atmos Master ADM Profile BW64 there. Bed and LFE channels stay at their speakers, and dynamic objects move on their own timeline. TrueHD: truehd-presentation=all gives objects_dir each channel of substream 3, and gives adm_out its beds and objects (provisional, libs/truehd/ERRATA.md entry 61). A different presentation gives adm_out only its bed. strict: exits 2 if a frame or unit was lost after the first one that decoded, and the output still has all that decoded. A lost unit is an AC-4 frame that waits for an I-frame, a concealed frame, or a TrueHD unit that a lenient decode dropped. Without strict, such a decode exits 0 with a warning.)
   forge probe         <in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [json=1] [detail=frames|blocks] (Shows what is in a stream, bare or in a container, as a table or as JSON. AC-3 and E-AC-3: layout, substreams, metadata, objects, tools and CRC. AC-4: the TOC, presentations and substream groups. TrueHD and MLP: substreams, rate, and the parity and CRC checks. For TrueHD, it also shows the channel meaning of TH spec section 14 (provisional, with no reference until the DEE set). In a container, it also shows what the container tells about its track.)
   forge transcode     <in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out.ac3|out.ec3|out.ac4> [bitrate_kbps] [layout] (Decodes a stream and encodes it again, and keeps dialnorm, compr and the mix metadata. Use it to send E-AC-3 as AC-3 to an optical output, or to an HDMI device that accepts only AC-3. It also goes between AC-4 and AC-3 or E-AC-3, in the two directions. From AC-4, the programme is one presentation, which it selects as decode does. It decodes that without DRC, and keeps its drc_eac3_profile, dialnorm and downmix values. To AC-4, it keeps the dialnorm and downmix values of the source, and drc= gives the DRC profile. It can encode TrueHD and MLP to each of the three codecs, and keeps their dialogue norm. The output codec comes from the end of the output name, or from codec=. The default bit rate is 448 kbps, or 192 for AC-4.)
-  forge metadata      <in.ac3|in.ec3|in.thd> <out.ac3|out.ec3|out.thd> (Changes dialnorm, compr, bsmod and dsurmod in a stream, and writes its CRCs again. It copies the audio with no change and no new encode. For TrueHD, it sets the channel meaning of TH spec section 14 in each major sync, with its CRC. truehd-dialnorm-6ch= and the options with similar names give the values. This is provisional, with no reference until the DEE set.)
-  forge normalize     <in.ac3|in.ec3|in.thd> <out.ac3|out.ec3|out.thd> (Measures the BS.1770-4 loudness, and writes the dialnorm for it (ATSC A/85 §8). The audio does not change. For TrueHD, the integrated loudness of each presentation (BS.1770-5 Annex 3) sets its dialogue norm in each major sync. The stream is lossless, so only the field changes, and there is no gain. This is provisional, with no reference until the DEE set.)
-  forge cut           <in.ac3|in.ec3|in.thd|in.mlp> <out> [start_seconds] [duration_seconds] (Copies a part of a stream, from one access unit to another, with no new encode. For TrueHD and MLP, the part starts at the first access unit with a major sync at or after the start time. The command prints the time that it used.)
-  forge cat           <out> <in1> <in2> [in3...]              (Joins streams, one after the other. The output comes first, because the list of inputs can have any length. It refuses inputs with a different codec, rate, layout or substream shape. For TrueHD and MLP, it also refuses an input that does not start with a major sync.)
+  forge metadata      <in.ac3|in.ec3|in.ac4|in.thd> <out.ac3|out.ec3|out.ac4|out.thd> (Changes dialnorm, compr, bsmod and dsurmod in a stream, and writes its CRCs again. It copies the audio with no change and no new encode. For AC-4, it changes dialnorm, the DRC profile and the stereo downmix values that the stream has, in each presentation. For TrueHD, it sets the channel meaning of TH spec section 14 in each major sync, with its CRC. truehd-dialnorm-6ch= and the options with similar names give the values. This is provisional, with no reference until the DEE set.)
+  forge normalize     <in.ac3|in.ec3|in.ac4|in.thd> <out.ac3|out.ec3|out.ac4|out.thd> (Measures the BS.1770-4 loudness, and writes the dialnorm for it (ATSC A/85 §8). The audio does not change. For AC-4, it measures each presentation. For TrueHD, the integrated loudness of each presentation (BS.1770-5 Annex 3) sets its dialogue norm in each major sync. The stream is lossless, so only the field changes, and there is no gain. This is provisional, with no reference until the DEE set.)
+  forge cut           <in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out> [start_seconds] [duration_seconds] (Copies a part of a stream, from one access unit to another, with no new encode. For AC-4, the part starts at the first I-frame at or after the start time. For TrueHD and MLP, the part starts at the first access unit with a major sync at or after the start time. The command prints the time that it used.)
+  forge cat           <out> <in1> <in2> [in3...]              (Joins streams, one after the other. The output comes first, because the list of inputs can have any length. It refuses inputs with a different codec, rate, layout or substream shape. For AC-4, it also refuses an input that does not start with an I-frame. For TrueHD and MLP, it also refuses an input that does not start with a major sync.)
   forge levels        <in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> (Shows the peak and RMS of each channel. AC-4: a presentation as coded. TrueHD and MLP: as decoded (truehd-presentation=, truehd-check=).)
   forge loudness      <in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> (Measures the BS.1770-4 loudness, and shows the dialnorm for it adjacent to the value in the stream. AC-3 and E-AC-3: the first programme. AC-4: a presentation as coded, in the AC-4 steps of 0.25 dB. TrueHD and MLP: the integrated loudness and true peak (BS.1770-5 Annex 3 weights; truehd-presentation=, truehd-check=).)
   forge qc            <in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [preset=<name>|all] [layout=bed|rendered] [objects=<71|512|514|714>] [report=<out.json|out.html>] (Compares the measured loudness with the dialnorm and compr in the stream. It can also apply a preset gate, and render the objects again (BS.1770-5 Annex 4). AC-4: a presentation as coded, against its dialnorm and the loudness that it states. TrueHD and MLP: an integrity gate (lossless check, CRCs, parity and the data rate of TH spec section 18). It also shows the loudness of each presentation and its dialogue norm. The preset applies to truehd-presentation= (default: the largest). It exits 6 if a gate fails.)
@@ -1766,13 +1766,13 @@ A stream without a terminator word is correct. The decoder accepts all of these,
 
 ### Stream tools — an encoded stream in, an encoded stream out
 
-These five commands read an encoded AC-3 or E-AC-3 elementary stream. `transcode` also reads AC-4. Only `transcode` changes the coded audio.
+These five commands read an encoded AC-3, E-AC-3 or AC-4 elementary stream. Only `transcode` changes the coded audio.
 
 | Command | What it does |
 |---|---|
 | `transcode` | Decodes and encodes again. Use it to change between DD+ and DD, for example for an optical link or for an HDMI device that accepts only AC-3. It also changes between AC-4 and AC-3 or E-AC-3 (see [below](#transcode-and-ac-4)). |
-| `metadata` | Writes `dialnorm`, `compr`, `bsmod` or `dsurmod` into a stream and calculates its CRCs again. For TrueHD, see [`metadata` and `normalize` of TrueHD](#metadata-and-normalize-of-truehd). |
-| `normalize` | Measures the BS.1770-4 integrated loudness and writes the `dialnorm` of ATSC A/85 §8. It changes no other data. For TrueHD, see the same section. |
+| `metadata` | Writes `dialnorm`, `compr`, `bsmod` or `dsurmod` into a stream and calculates its CRCs again. For AC-4, see [below](#cut-cat-metadata-and-normalize-of-ac-4). For TrueHD, see [`metadata` and `normalize` of TrueHD](#metadata-and-normalize-of-truehd). |
+| `normalize` | Measures the BS.1770-4 integrated loudness and writes the `dialnorm` of ATSC A/85 §8. It changes no other data. For AC-4 and TrueHD, see the same sections. |
 | `cut` | Copies a part of a stream, in full access units |
 | `cat` | Joins streams |
 
@@ -1858,7 +1858,37 @@ cmp programme.ac3 rejoined.ac3   # identical
 
 **Convertible substreams (`strmtyp 2`).** A substream of this type was AC-3 before (§E2.3.1.1). The five commands use it as an independent substream. `metadata` and `normalize` keep its `blkid` and `frmsizecod`, and `probe` shows the AC-3 frame size code. No command converts to or from AC-3 with this type, because the standard does not specify the process.
 
-**AC-4.** `metadata`, `normalize`, `cut` and `cat` do not read AC-4. They stop with exit `2` (`lost sync: expected 0x0B77`). `strip-objects` also refuses AC-4, and a stream of only AC-3 frames (exit `2`), because only Annex E frames can have an object layer.
+`strip-objects` refuses AC-4, and a stream of only AC-3 frames (exit `2`), because only Annex E frames can have an object layer.
+
+#### `cut`, `cat`, `metadata` and `normalize` of AC-4
+
+These commands read a raw `.ac4` stream. For an MP4 or a transport stream, use `demux` first. They keep the coded audio and the size of each frame.
+
+- **`cut`** starts at the first I-frame at or after the start time, because a decoder can start only there. By default, `ac4-encode` writes an I-frame each 24 frames, which is about one second. The command shows the time that it used. The frames do not change. In the efficient high frame rate mode, a cut keeps all the frames of a unit.
+- **`cat`** joins streams with the same frame rate, sample rate, presentations and channel modes. Each input must start with an I-frame. The command sets the `sequence_counter` of the first frame of each later input to 0. This value tells a decoder that a different stream starts (TS 103 190-1 clause 4.3.3.2.2). It changes no other data.
+- **`metadata`** writes over the values in each presentation. It adds no field: if the stream does not send a value, the command refuses the option and gives the name of the field.
+- **`normalize`** decodes and measures each presentation, and writes its `dialnorm` in steps of 0.25 dB. It measures at 44.1 and 48 kHz only.
+
+`metadata` takes these options for AC-4, with the values of `ac4-encode`:
+
+| Option | Value |
+|---|---|
+| `dialnorm=` | 0 to 31.75, in dB below full scale, in steps of 0.25 |
+| `drc=` | The DRC profile of the stream. A DRC mode with its own profile keeps it |
+| `lorocmixlev=` (or `cmixlev=`), `lorosurmixlev=` (or `surmixlev=`) | The gains of the Lo/Ro downmix |
+| `ltrtcmixlev=`, `ltrtsurmixlev=` | The gains of the Lt/Rt downmix |
+| `lfemix=` | The gain of the LFE in the stereo downmix |
+| `dmixmod=` | The preferred downmix |
+| `loro-correction=`, `ltrt-correction=` | The loudness corrections of the downmixes |
+
+`metadata` and `normalize` refuse the efficient high frame rate mode, and a frame with an incorrect CRC.
+
+A [content signature](#ac-4-content-signing-ac4-sign-ac4-verify) is for one stream only. Thus these commands do not copy it, and tell you so. Sign the new stream with `ac4-sign`.
+
+```bash
+forge cut programme.ac4 part.ac4 60 30
+forge metadata part.ac4 delivered.ac4 dialnorm=23.5 drc=film-light
+```
 
 #### Fields that `metadata` can change
 

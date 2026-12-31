@@ -23,6 +23,7 @@
 #include "../exit_codes.hpp"
 #include "../support.hpp"
 #include "ac4_channels.hpp"
+#include "ac4_stream_tools.hpp"
 #include "analysis.hpp"
 #include "container_input.hpp"
 #include "iclforge/ac3/analysis/levels.hpp"
@@ -107,6 +108,13 @@ std::expected<LoadedStream, int> load_stream(std::string_view path, std::string_
     // AC-3's scan would fail on it with a frame-sync error that says nothing of the codec.
     if (is_truehd_stream(bytes)) {
         return std::unexpected(refuse_truehd(command, path, truehd_reason(command)));
+    }
+    if (command == "cat" && is_ac4_stream(bytes)) {
+        fmt::println(stderr,
+                     "error: {} is AC-4: a join takes streams of one codec, and the first input "
+                     "is not AC-4",
+                     path);
+        return std::unexpected(kExitUsage);
     }
     auto loaded = scan_loaded(std::move(bytes), path);
     if (!loaded.has_value()) {
@@ -1597,6 +1605,13 @@ int run_metadata(std::string_view in_path, std::string_view out_path, const Opti
     if (is_truehd_stream(bytes)) {
         return run_metadata_truehd(std::move(bytes), in_path, out_path, meta);
     }
+    // AC-4 keeps its values in each presentation's substream, and has other ones to change.
+    if (is_ac4_stream(bytes)) {
+        return run_metadata_ac4(std::move(bytes), in_path, out_path, meta);
+    }
+    if (const int refused = refuse_ac4_metadata(in_path, meta); refused != kExitOk) {
+        return refused;
+    }
     if (!meta.thd_meaning.empty()) {
         fmt::println(stderr,
                      "error: {} is not a TrueHD stream: the truehd- options of metadata set the "
@@ -1746,6 +1761,9 @@ int run_normalize(std::string_view in_path, std::string_view out_path, const Opt
     if (is_truehd_stream(bytes)) {
         return run_normalize_truehd(std::move(bytes), in_path, out_path, meta);
     }
+    if (is_ac4_stream(bytes)) {
+        return run_normalize_ac4(std::move(bytes), in_path, out_path, meta);
+    }
     auto loaded = scan_loaded(std::move(bytes), in_path);
     if (!loaded.has_value()) {
         return kExitInput;
@@ -1815,13 +1833,23 @@ int run_normalize(std::string_view in_path, std::string_view out_path, const Opt
 
 int run_cut(std::string_view in_path, std::string_view out_path, std::string_view start_seconds,
             std::string_view duration_seconds, const Options& meta) {
-    // A TrueHD or MLP stream is cut at a major sync, which truehd_cut.cpp does.
-    if (const auto bytes = read_all(in_path); is_truehd_stream(bytes)) {
+    // A TrueHD or MLP stream is cut at a major sync, which truehd_cut.cpp does, and an AC-4 one at
+    // an I-frame, which ac4_stream_tools.cpp does. Read once: a second read of standard input would
+    // find nothing.
+    auto bytes = read_all(in_path);
+    if (bytes.empty()) {
+        fmt::println(stderr, "error: cannot read {}", in_path);
+        return kExitInput;
+    }
+    if (is_truehd_stream(bytes)) {
         return run_cut_truehd(bytes, in_path, out_path, start_seconds, duration_seconds, meta);
     }
-    const auto loaded = load_stream(in_path, "cut");
+    if (is_ac4_stream(bytes)) {
+        return run_cut_ac4(bytes, in_path, out_path, start_seconds, duration_seconds, meta);
+    }
+    const auto loaded = scan_loaded(std::move(bytes), in_path);
     if (!loaded.has_value()) {
-        return loaded.error();
+        return kExitInput;
     }
     const auto& scan = loaded->scan;
     const auto total_units = scan.access_units.size();
@@ -1943,6 +1971,9 @@ int run_cat(std::string_view out_path, std::span<const std::string_view> in_path
                 return kExitUsage;
             }
         }
+    }
+    if (!is_stdio_path(in_paths.front()) && is_ac4_stream(read_all(in_paths.front()))) {
+        return run_cat_ac4(out_path, in_paths, meta);
     }
     // Loaded one at a time and written straight through, so only one input's
     // bytes are resident at once however many are joined.

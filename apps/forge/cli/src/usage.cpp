@@ -136,7 +136,7 @@ constexpr std::array<OptionToken, 171> kOptionTokens{{
     {"ceiling2=", "Ch2's heavy-compression peak ceiling, dBFS"},
     {"dialogue=", "where heavy compression puts dialogue, dBFS"},
     {"dialogue2=", "Ch2's heavy-compression dialogue target, dBFS"},
-    {"dialnorm=", "auto, or 1..31 (§5.4.2.8); ac4-encode: 0..31.75 in steps of 0.25"},
+    {"dialnorm=", "auto, or 1..31 (§5.4.2.8); AC-4: 0..31.75 in steps of 0.25"},
     {"dialnorm2=", "Ch2's own dialnorm, auto or 1..31 (§5.4.2.16)"},
     {"cmixlev=", "-3, -4.5 or -6 (Table 5.9)"},
     {"surmixlev=", "-3, -6 or off (Table 5.10)"},
@@ -279,8 +279,8 @@ constexpr std::array<OptionToken, 171> kOptionTokens{{
     {"drc-flat-panel-tv=", "ac4-encode: the profile of that DRC decoder mode"},
     {"drc-portable-speakers=", "ac4-encode: the profile of that DRC decoder mode"},
     {"drc-portable-headphones=", "ac4-encode: the profile of that DRC decoder mode"},
-    {"loro-correction=", "ac4-encode: the Lo/Ro downmix's loudness correction, dB"},
-    {"ltrt-correction=", "ac4-encode: the Lt/Rt downmix's loudness correction, dB"},
+    {"loro-correction=", "ac4-encode, metadata: the Lo/Ro downmix's loudness correction, dB"},
+    {"ltrt-correction=", "ac4-encode, metadata: the Lt/Rt downmix's loudness correction, dB"},
     {"height-downmix=",
      "ac4-encode of 5.1.4: front, surround or front-and-surround, where the top channels go in "
      "the downmix to 5.X"},
@@ -1164,6 +1164,13 @@ void print_stream_tools_topic() {
     fmt::println("become longer. An AC-3 syncframe has a fixed size, and thus 'insert' puts compr in");
     fmt::println("its padding. If a syncframe has no padding, use insert=next-rate, which moves the");
     fmt::println("stream up one bit rate.");
+    fmt::println("");
+    fmt::println("AC-4: cut starts at the first I-frame at or after the start time. cat marks the");
+    fmt::println("start of each later input as a splice. metadata changes these values, if the");
+    fmt::println("stream has them: dialnorm= (0..31.75), drc=, lorocmixlev=, lorosurmixlev=,");
+    fmt::println("ltrtcmixlev=, ltrtsurmixlev=, lfemix=, dmixmod=, loro-correction= and");
+    fmt::println("ltrt-correction=. normalize measures each presentation. None of the four copies a");
+    fmt::println("content signature.");
 }
 
 void print_objects_topic() {

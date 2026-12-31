@@ -1087,7 +1087,7 @@ Some options are for one codec family only:
 
 `dialnorm=` and `dialnorm2=` also operate with these commands:
 
-- With `metadata`, give a value from 1 to 31. For a measured value, use `forge normalize`.
+- With `metadata`, give a value from 1 to 31. An AC-4 stream takes 0 to 31.75 in steps of 0.25, and it has [more options](commands.md#cut-cat-metadata-and-normalize-of-ac-4). For a measured value, use `forge normalize`.
 - With `transcode`, the value replaces the value of the source. `dialnorm=auto` measures the *source*, the same as an encode from a WAV file. For an AC-4 source, it measures the presentation that it transcodes, at the coded level.
 
 A transcode to AC-4 uses `dialnorm=` and `drc=` for the dialnorm and the DRC profile of AC-4. It refuses `heavy`, `drc2=`, `dialnorm2=`, `mixmeta`, `infomdat` and `annexd`. A transcode from AC-4 has the [presentation options](commands.md#ac-4-presentations-presentation-language-associated) and `channels=5.1`.
@@ -1383,7 +1383,7 @@ The E-AC-3 Atmos commands accept 1 to 15 objects. The LFE of the bed is object 1
 
 ### `transcode`, `metadata`, `normalize`, `cut` and `cat`
 
-These commands operate on an encoded stream, not on PCM. Only `transcode` encodes again. For the data that each command keeps, see [Commands → Stream tools](commands.md#stream-tools-an-encoded-stream-in-an-encoded-stream-out). They ignore each metadata option that their sections do not name.
+These commands operate on an encoded stream, not on PCM. Only `transcode` encodes again. For the data that each command keeps, see [Commands → Stream tools](commands.md#stream-tools-an-encoded-stream-in-an-encoded-stream-out). They ignore each metadata option that their sections do not name. But for AC-4 and TrueHD, they refuse it. `metadata` also refuses an option of AC-4 for a stream of a different codec.
 
 ### `mkv`
 
