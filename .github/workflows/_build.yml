@@ -27,11 +27,10 @@
 # formula flagging Catch2's __COUNTER__ usage under -Wc2y-extensions - see
 # cmake/CompilerWarnings.cmake), fixed in one commit, followed by two
 # consecutive clean runs including the gold-reference gate
-# (tools/checks/verify_gold_reference.sh). windows-msvc-arm64 (a separate
-# DR8 half, Windows ARM64, unrelated to this file's own macOS work) is the
-# one leg still experimental, on its own runner label (windows-11-vs2026-arm)
-# nothing here had used before it either - same bar, not yet met. See the
-# table in ci.yml.
+# (tools/checks/verify_gold_reference.sh). windows-msvc-arm64, on its own
+# runner label (windows-11-vs2026-arm), was the last one, promoted on
+# 2026-12-31 (.github/ci/legs.jsonc has its runs). No leg is experimental now.
+# See the table in ci.yml.
 #
 # Experimental legs run with continue-on-error, which reports their real
 # status without making the default branch red on every push. As each one is

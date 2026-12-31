@@ -645,7 +645,7 @@ A pull request runs the gate in `pr-gate.yml`. The other builds run after the me
 | When | Builds |
 |---|---|
 | After each merge (`t2`) | windows-msvc, windows-llvm, linux-gcc, linux-llvm, linux-gcc-arm64, macos-llvm |
-| Each night, in addition | windows-msvc-arm64 (experimental), linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan, macos-llvm-x64 |
+| Each night, in addition | windows-msvc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan, macos-llvm-x64 |
 
 These other checks use the build:
 

@@ -88,8 +88,8 @@ jobs:
       group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('macos-main-{0}', matrix.name) || format('macos-run-{0}-{1}', github.run_id, matrix.name) }}
       cancel-in-progress: false
     # A failing experimental leg would annotate the run but not fail it - the
-    # mechanism _ci-windows.yml's continue-on-error still uses for
-    # windows-msvc-arm64. No macOS leg sets `experimental: true` today, so
+    # mechanism _ci-windows.yml's continue-on-error keeps for
+    # a new leg. No macOS leg sets `experimental: true` today, so
     # this is hardcoded false rather than a reference to a matrix field none
     # of this file's entries define.
     continue-on-error: false
