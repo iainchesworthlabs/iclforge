@@ -62,7 +62,8 @@ target_sources(forge PRIVATE ../../shared/media/src/probe_json.cpp)
 target_sources(forge PRIVATE ../../shared/media/src/qc_report.cpp)
 # ../../shared/media/src/take_encoder.cpp: the encoder of a take from a capture device, which the
 # Forge GUI's live sessions and recordings compile too.
-target_sources(forge PRIVATE ../../shared/media/src/take_encoder.cpp)
+target_sources(forge PRIVATE ../../shared/media/src/take_encoder.cpp
+    ../../shared/media/src/truehd_take.cpp)
 # ../../shared/media/src/content_signer.cpp: the operator's key and certificates for an AC-4 content
 # signature, which the Forge GUI's AC-4 page loads too.
 target_sources(forge PRIVATE ../../shared/media/src/content_signer.cpp)

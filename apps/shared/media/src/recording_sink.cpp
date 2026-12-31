@@ -20,6 +20,9 @@ constexpr const char* kNothingEncoded = "Nothing was encoded.";
 constexpr const char* kNoAc4Matroska =
     "Matroska registers no codec ID for AC-4: record it raw, as MPEG-TS, as an IEC 61937 "
     "carrier or as fragmented MP4.";
+constexpr const char* kNoTruehdFmp4 =
+    "TrueHD has no CMAF, HLS or DASH signalling: record it raw, as Matroska, as MPEG-TS or as "
+    "an IEC 61937 carrier.";
 constexpr const char* kNotAc4SyncFrame = "An AC-4 frame was not a whole sync frame.";
 constexpr const char* kNoAc4Burst = "No IEC 61937-14 burst type carries AC-4 frames at this rate.";
 
@@ -81,6 +84,9 @@ std::string RecordingSink::open(const std::string& path, const Config& config) {
     if (config.ac4.has_value() && config.container == Container::kMatroska) {
         return kNoAc4Matroska;
     }
+    if (config.truehd.has_value() && config.container == Container::kFmp4) {
+        return kNoTruehdFmp4;
+    }
 
     if (config.container == Container::kSpdif) {
         if (config.ac4.has_value()) {
@@ -94,6 +100,18 @@ std::string RecordingSink::open(const std::string& path, const Config& config) {
                 return kCannotOpen;
             }
             ac4_packer_.emplace(config.ac4->burst_type);
+            open_ = true;
+            return {};
+        }
+        if (config.truehd.has_value()) {
+            // The time of an access unit is 2,560 bytes of eight 16-bit channels.
+            constexpr std::uint32_t kFramesPerUnit =
+                iclforge::containers::iec61937::kMatUnitPeriodBytes / 16;
+            const std::uint32_t unit = config.truehd->samples_per_unit;
+            if (unit == 0 || !wav_.open(path, config.sample_rate / unit * kFramesPerUnit, 8)) {
+                return kCannotOpen;
+            }
+            mat_packer_.emplace();
             open_ = true;
             return {};
         }
@@ -131,11 +149,15 @@ std::string RecordingSink::open(const std::string& path, const Config& config) {
     if (config.container == Container::kMatroska) {
         auto writer = iclforge::containers::matroska::Writer::create(
             iclforge::containers::matroska::AudioTrack{
-                .codec_id = std::string{config.eac3 ? iclforge::containers::matroska::kCodecEac3
-                                                    : iclforge::containers::matroska::kCodecAc3},
+                .codec_id = std::string{config.truehd ? iclforge::containers::matroska::kCodecTruehd
+                                        : config.eac3
+                                            ? iclforge::containers::matroska::kCodecEac3
+                                            : iclforge::containers::matroska::kCodecAc3},
                 .sample_rate = config.sample_rate,
                 .channels = config.channels,
-                .samples_per_frame = iclforge::ac3::kSamplesPerFrame});
+                .samples_per_frame =
+                    config.truehd ? config.truehd->samples_per_unit
+                                  : static_cast<std::uint32_t>(iclforge::ac3::kSamplesPerFrame)});
         if (!writer.has_value()) {
             return std::string{iclforge::containers::matroska::describe(writer.error())};
         }
@@ -144,16 +166,22 @@ std::string RecordingSink::open(const std::string& path, const Config& config) {
         // An AC-4 track's PMT says no more than its codec (the presentation
         // detail lives in the table of contents), as 'forge ts' writes it.
         const bool ac4 = config.ac4.has_value();
-        auto writer =
-            iclforge::containers::mpegts::Writer::create(iclforge::containers::mpegts::AudioTrack{
-                .codec = ac4           ? iclforge::containers::mpegts::AudioCodec::kAc4
-                         : config.eac3 ? iclforge::containers::mpegts::AudioCodec::kEac3
-                                       : iclforge::containers::mpegts::AudioCodec::kAc3,
+        namespace ts = iclforge::containers::mpegts;
+        auto writer = ts::Writer::create(
+            ts::AudioTrack{
+                .codec = config.truehd ? ts::AudioCodec::kTruehd
+                         : ac4         ? ts::AudioCodec::kAc4
+                         : config.eac3 ? ts::AudioCodec::kEac3
+                                       : ts::AudioCodec::kAc3,
                 .sample_rate = config.sample_rate,
                 .channels = ac4 ? 2 : config.channels,
                 .samples_per_frame =
-                    ac4 ? config.ac4->samples_per_frame
-                        : static_cast<std::uint32_t>(iclforge::ac3::kSamplesPerFrame)});
+                    config.truehd ? config.truehd->samples_per_unit
+                    : ac4         ? config.ac4->samples_per_frame
+                                  : static_cast<std::uint32_t>(iclforge::ac3::kSamplesPerFrame)},
+            // Blu-ray's is the only profile that has a stream type for TrueHD.
+            config.truehd ? ts::MuxOptions{.profile = ts::BroadcastProfile::kBluray}
+                          : ts::MuxOptions{});
         if (!writer.has_value()) {
             return std::string{iclforge::containers::mpegts::describe(writer.error())};
         }
@@ -179,7 +207,8 @@ std::string RecordingSink::push(std::span<const std::byte> frame, bool sync) {
             }
             break;
         case Container::kMatroska: {
-            auto closed = matroska_->push(frame);
+            // A TrueHD unit is a key frame only where it opens with a major sync.
+            auto closed = matroska_->push(frame, sync);
             if (!closed.has_value()) {
                 return std::string{iclforge::containers::matroska::describe(closed.error())};
             }
@@ -221,6 +250,16 @@ std::string RecordingSink::push(std::span<const std::byte> frame, bool sync) {
                 if (!wav_.write(*burst)) {
                     return write_failed_for(config_.container);
                 }
+            } else if (mat_packer_.has_value()) {
+                const auto bursts = mat_packer_->push(frame);
+                if (!bursts.has_value()) {
+                    return kCannotWrap;
+                }
+                for (const auto& burst : *bursts) {
+                    if (!wav_.write(burst)) {
+                        return write_failed_for(config_.container);
+                    }
+                }
             } else if (config_.eac3) {
                 auto burst = packer_.push(frame);
                 if (!burst.has_value()) {
@@ -240,8 +279,9 @@ std::string RecordingSink::push(std::span<const std::byte> frame, bool sync) {
             }
             // One frame is 32 ms, so this patches the carrier's header
             // about once a second - WavPcm16StreamWriter::flush_header's
-            // own crash-worst-case rationale.
-            if (frames_ % 32 == 31) {
+            // own crash-worst-case rationale. A TrueHD unit is under 1 ms.
+            if (const std::size_t each = mat_packer_.has_value() ? 1200 : 32;
+                frames_ % each == each - 1) {
                 wav_.flush_header();
             }
             break;
@@ -294,6 +334,12 @@ std::string RecordingSink::close() {
     if (config_.container == Container::kSpdif) {
         // An E-AC-3 tail that never completed a burst is dropped, exactly
         // as the one-shot wrap_stream drops it.
+        // A MAT burst has a place for the units that never came.
+        if (mat_packer_.has_value()) {
+            if (const auto last = mat_packer_->flush(); last && !wav_.write(*last)) {
+                return write_failed_for(config_.container);
+            }
+        }
         wav_.close();
         return {};
     }

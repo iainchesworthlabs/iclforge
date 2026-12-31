@@ -668,6 +668,7 @@ The layout selects the codec. A layout that is wider than AC-3 can carry needs d
 - `codec=eac3` uses E-AC-3 for all layouts. Use it to test a receiver with Dolby Digital Plus.
 - `codec=ac3` uses AC-3. If AC-3 cannot carry the layout, the program refuses it and gives the name of the layout.
 - `codec=ac4` uses AC-4 (ETSI TS 103 190), with the same encoder as `ac4-encode`.
+- `codec=truehd` uses TrueHD, without a layout. See [TrueHD in a live session](#truehd-in-a-live-session).
 
 These are the properties of a session with `codec=ac4`:
 
@@ -704,12 +705,28 @@ These are the properties of a session with `codec=ac4`:
 | Monitor | Decodes the AC-4 and plays the objects in 5.1 |
 | Passthrough | A second encode of the same objects as E-AC-3 at 640 kbps. A receiver that accepts only AC-3 gets the 5.1 bed of that stream (`downmix=`). |
 
+### TrueHD in a live session
+
+`live codec=truehd` writes a lossless stream while the capture runs. It is only for `mode=channels`:
+
+| Property | Value |
+|---|---|
+| Channels | The channels of the device, one to eight. The program does not route or fold them. Eight channels are L R C LFE, the back pair and the side pair. |
+| Sample rates | 48 or 44.1 kHz. `record codec=truehd` also accepts the higher rates. |
+| Containers | A raw `.thd`, `container=mkv`, `container=ts` (the transport stream of Blu-ray) and `container=spdif` (MAT bursts in a WAV file with eight channels). `container=fmp4` is refused, because CMAF, HLS and DASH have no definition for TrueHD. |
+| Other options | `capture2=`, `watchdog=` and `downmix=`. The program refuses `layout=` and the metadata options. |
+| Monitor | Decodes the TrueHD that it encodes. The encoder supplies 107 ms of audio at a time (at 48 kHz), and thus the monitor has that additional delay. |
+| Passthrough | The TrueHD stream in MAT bursts, if the output accepts them. If not, a parallel AC-3 stream at `[bitrate_kbps]`, in mono, stereo or 5.1. `downmix=off` refuses the AC-3 stream. There is no recorded run with a receiver. |
+
+The meters show the parallel AC-3 mix, and not the TrueHD channels.
+
 ```bash
 forge record out.ec3 30 448 0 layout=51
 forge record out.ec3 30 384 0 layout=stereo codec=eac3
 forge live out.ec3 0 30 448 -1 -1 channels layout=714
 forge record out.ac4 30 192 0 layout=51 codec=ac4 drc=film-light
 forge live out.ac4 0 30 384 -1 -2 atmos codec=ac4 coding=direct
+forge live out.mkv 0 30 448 -1 -2 channels codec=truehd container=mkv
 ```
 
 ### `watchdog=`

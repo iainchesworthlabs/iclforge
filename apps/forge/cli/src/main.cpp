@@ -334,11 +334,11 @@ constexpr std::array<Command, 50> kCommands{{
          return run_record(x.str(1), x.u32(2, 5), x.u32(3, 192), x.i32(4, 0), x.meta);
      }},
     {"live", 3,
-     "<out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] "
+     "<out.ac3|out.ec3|out.ac4|out.thd> <capture_device> [seconds] [bitrate_kbps] [monitor_device] "
      "[passthrough_device] [mode]",
      "Captures, encodes, and plays the result on a monitor device, a passthrough device or the "
-     "two. codec=ac4 encodes AC-4, and AC-4 objects with the mode atmos. Its monitor decodes "
-     "that stream, and a receiver gets an AC-3 or E-AC-3 version.", topic::kLive | topic::kTake | topic::kLayout | topic::kAtmos | topic::kMulti | topic::kMeta,
+     "two. codec=ac4 encodes AC-4, and AC-4 objects with the mode atmos. codec=truehd "
+     "encodes TrueHD. The monitor decodes the stream of the file.", topic::kLive | topic::kTake | topic::kLayout | topic::kAtmos | topic::kMulti | topic::kMeta,
      Needs::kCapture,
      [](const Args& x) {
          return run_live(x.str(1), x.i32(2, 0), x.u32(3, 10), x.u32(4, 192), x.i32(5, -2),

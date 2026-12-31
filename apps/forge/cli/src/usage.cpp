@@ -328,7 +328,7 @@ constexpr std::array<OptionToken, 171> kOptionTokens{{
      "record/live container=fmp4: the number of segments in the lists; 0 keeps all of them"},
     {"layout=", "record/live: the encoded layout (default stereo)"},
     {"codec=",
-     "record/live: ac3, eac3 or ac4. Without it, layout= selects the codec. transcode: the "
+     "record/live: ac3, eac3, ac4 or truehd. Without it, layout= selects the codec. transcode: the "
      "output codec, if the file name does not give it. atmos-encode/atmos-adm/atmos-iab and "
      "live mode=atmos: ac4 writes AC-4 objects (A-JOC or direct-coded), and not E-AC-3 with JOC."},
     {"coding=",
@@ -563,6 +563,13 @@ void print_take_topic() {
     fmt::println("With mode=atmos, live codec=ac4 writes AC-4 objects, without a bed. coding= is");
     fmt::println("ajoc (the default) or direct. The monitor plays the objects in 5.1. A receiver");
     fmt::println("gets the objects as E-AC-3, or their 5.1 bed as AC-3.");
+    fmt::println("");
+    fmt::println("record/live codec=truehd: TrueHD, which is lossless. The stream has the channels");
+    fmt::println("of the device, one to eight, so there is no layout= and no metadata. record");
+    fmt::println("writes a bare .thd at 44.1 to 192 kHz. live needs 44.1 or 48 kHz, and also has");
+    fmt::println("container=mkv, ts and spdif (MAT bursts). Its monitor decodes the TrueHD. A");
+    fmt::println("receiver that takes TrueHD gets the stream. Another one gets an AC-3 stream at");
+    fmt::println("[bitrate_kbps], stereo or 5.1.");
     fmt::println("");
     fmt::println("record/live watchdog=<seconds>: the session stops with a failure if the device");
     fmt::println("gives no audio for this time. The default is 3, and 0 sets it to off. The audio");

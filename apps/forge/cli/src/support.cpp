@@ -3361,12 +3361,10 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             continue;
         }
         if (key == "codec" && value == "truehd") {
-            // A lossless take of what the device hears, written as a bare .thd: record only (a live
-            // session sends what it encodes to an output as it goes, and nothing here sends TrueHD).
-            if (command != "record") {
+            // A lossless take of what the device hears.
+            if (command != "record" && command != "live") {
                 fmt::println(stderr,
-                             "error: {} does not code TrueHD; codec=truehd is for record, which "
-                             "writes a bare .thd",
+                             "error: {} does not code TrueHD; codec=truehd is for record and live",
                              command);
                 return false;
             }
