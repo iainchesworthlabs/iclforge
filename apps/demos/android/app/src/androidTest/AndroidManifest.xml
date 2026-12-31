@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- A MIDI device made of software, which the MIDI service lists as it lists a real one.
+             Only that service can bind to it. -->
+        <service
+            android:name="com.iclforge.shield.LoopbackMidiDeviceService"
+            android:exported="true"
+            android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE">
+            <intent-filter>
+                <action android:name="android.media.midi.MidiDeviceService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.media.midi.MidiDeviceService"
+                android:resource="@xml/loopback_midi_device" />
+        </service>
+    </application>
+
+</manifest>

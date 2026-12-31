@@ -251,7 +251,7 @@ scene.set_orientation(iclforge::objects::oba::orientation_from_degrees(90, 0, 0)
 
 ### The live half: `SceneCursor`
 
-`SceneCursor` is the same timeline, but an external source can replace the position of an object while the program runs. `forge live positions=` has three live sources: OSC (the next section), a MIDI input and a game controller. The last two are in the audio library of the applications, and they give the same updates as OSC.
+`SceneCursor` is the same timeline, but an external source can replace the position of an object while the program runs. `forge live positions=` has three live sources: OSC (the next section), a MIDI input and a game controller. The last two are in the audio library of the applications, and they give the same updates as OSC. On Android, the application passes the MIDI bytes and the controller events to the library ([Direct control](../platforms/android.md#direct-control-objects-that-stay-where-you-put-them)).
 
 ```cpp
 iclforge::objects::oba::SceneCursor cursor{std::move(scene)};

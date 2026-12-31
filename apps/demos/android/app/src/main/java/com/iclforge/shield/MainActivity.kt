@@ -138,6 +138,12 @@ private const val REMOTE_SPEED = 0.010f
 class MainActivity : Activity() {
     private val passthroughBridge = PassthroughBridge()
     private val inputController = InputController()
+
+    // The MIDI ports and controllers that can take direct control of the objects, and the one that
+    // has it. It is kept while the device is unplugged: the library opens it again when it is back.
+    private val controlInputs by lazy { ControlInputs(this) }
+    private var directSource: ControlInputs.Source? = null
+    private var lastDirectMessages = 0
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // The single overlay banner shared by the first-launch orientation cue
@@ -289,6 +295,13 @@ class MainActivity : Activity() {
             // overlayCue is ever built - guard rather than crash, since
             // onResume/onPause still run normally in that mode too.
             if (!::overlayCue.isInitialized) return
+            // A MIDI device sends this Activity no events, so what the library got from it is the
+            // only sign that somebody is moving the objects.
+            val messages = NativeBridge.nativeGetDirectControlState().getOrElse(2) { 0 }
+            if (messages != lastDirectMessages) {
+                lastDirectMessages = messages
+                if (messages != 0) onUserInputActivity()
+            }
             if (!orientationCueShowing && !backConfirmShowing && !sceneCueShowing) {
                 val idleMs = SystemClock.elapsedRealtime() - lastInputAtMs
                 if (idleMs >= IDLE_PROMPT_MS && !tourActive) {
@@ -464,6 +477,8 @@ class MainActivity : Activity() {
         )
 
         inputController.onInputActivity = { onUserInputActivity() }
+        inputController.controllerId = controlInputs::controllerId
+        controlInputs.onChanged = { if (settings.isOpen) settings.refresh() }
         inputController.onRecordStateChanged = { state ->
             when (state) {
                 NativeBridge.RECORD_RECORDING -> showTransientCue(
@@ -540,6 +555,15 @@ class MainActivity : Activity() {
             onChange = { NativeBridge.nativeSetObjectsOff(!objectsOffNow()) },
         ),
         SettingsOverlay.Item(
+            title = "Object control",
+            value = {
+                directSource?.let { (if (it.midi) "MIDI: " else "controller: ") + it.name }
+                    ?: "push off course"
+            },
+            detail = { directControlDetail() },
+            onChange = { delta -> stepDirectSource(if (delta < 0) -1 else 1) },
+        ),
+        SettingsOverlay.Item(
             title = "Phone remote",
             value = { if (webRemote.isRunning) "on" else "off" },
             detail = {
@@ -558,6 +582,41 @@ class MainActivity : Activity() {
             onChange = { if (tourActive) stopGuidedTour() else startGuidedTour() },
         ),
     )
+
+    // Off, then each device that is connected, and round again.
+    private fun stepDirectSource(delta: Int) {
+        val current = directSource
+        // The one in use stays in the list while it is unplugged, so that it can be left.
+        val choices = listOf(null) + (controlInputs.sources() + listOfNotNull(current)).distinct()
+        val next = choices[(choices.indexOf(current) + delta).mod(choices.size)]
+        if (next == current) return
+        startDirectControl(next)
+    }
+
+    private fun startDirectControl(source: ControlInputs.Source?) {
+        inputController.directControllerId = null
+        val started = source != null && NativeBridge.nativeStartDirectControl(source.midi, source.id)
+        if (!started) NativeBridge.nativeStopDirectControl()
+        directSource = if (started) source else null
+        inputController.directControllerId = directSource?.takeIf { !it.midi }?.id
+    }
+
+    private fun directControlDetail(): String {
+        val source = directSource
+            ?: return if (controlInputs.sources().isEmpty()) {
+                "connect a MIDI device or a controller to place the objects directly"
+            } else {
+                "choose a device to place the objects directly - they stay where you put them"
+            }
+        val state = NativeBridge.nativeGetDirectControlState()
+        return when {
+            state.isEmpty() || state[0] == 0 -> "not connected - the objects stay where they are"
+            source.midi ->
+                "channel 1 is the lead - controllers 16, 17, 18 are x, y, height - 121 hands it back"
+            else ->
+                "object ${state[1] + 1} - sticks move it, L1/R1 choose another, B hands it back"
+        }
+    }
 
     private fun sceneCount(): Int = try {
         NativeBridge.nativeGetSceneCount()
@@ -1113,6 +1172,7 @@ class MainActivity : Activity() {
         // UnsatisfiedLinkError the failure screen exists to avoid.
         if (!NativeBridge.available) return
         inputController.start(this)
+        controlInputs.start()
         lastInputAtMs = SystemClock.elapsedRealtime()
         mainHandler.postDelayed(idleChecker, IDLE_CHECK_INTERVAL_MS)
 
@@ -1140,6 +1200,7 @@ class MainActivity : Activity() {
             return
         }
         inputController.stop()
+        controlInputs.stop()
         mainHandler.removeCallbacks(idleChecker)
         stopGuidedTour()
         if (::waitingOverlay.isInitialized) {
@@ -1186,6 +1247,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         webRemote.stop()
         if (NativeBridge.available) {
+            NativeBridge.nativeStopDirectControl()
             NativeBridge.nativeStopLiveCursor()
             // Diagnostic (play_file) mode: the replay runs on its own thread
             // and, before it had a stop flag, outlived the Activity that

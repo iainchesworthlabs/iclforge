@@ -19,6 +19,11 @@ object NativeBridge {
     const val RECORD_RECORDING = 1
     const val RECORD_PLAYING = 2
 
+    /** The buttons of [nativePressButton]. */
+    const val CONTROL_PREVIOUS = 0
+    const val CONTROL_NEXT = 1
+    const val CONTROL_RELEASE = 2
+
     /**
      * Whether `iclforge_jni` actually loaded. Callers must check this before
      * any `native*` call below; every one of them throws
@@ -137,6 +142,40 @@ object NativeBridge {
      * object order. For the room visualization.
      */
     external fun nativeGetObjectState(): FloatArray
+
+    /**
+     * Tells the library that a MIDI input (`midi` true) or a game controller has come or gone. See
+     * libs/audio/include/iclforge/audio/android_controls.hpp, and [ControlInputs], which calls
+     * these.
+     */
+    external fun nativeAddControl(midi: Boolean, id: String, name: String)
+    external fun nativeRemoveControl(midi: Boolean, id: String)
+
+    /** What the library lists: id, name, id, name and so on. */
+    external fun nativeListControls(midi: Boolean): Array<String>
+
+    /** What a MidiReceiver got. Safe on any thread. */
+    external fun nativeReceiveMidi(id: String, bytes: ByteArray, offset: Int, count: Int)
+
+    /** The sticks as a MotionEvent has them: -1 to 1, down is positive. */
+    external fun nativeMoveSticks(id: String, leftX: Float, leftY: Float, rightY: Float)
+
+    /** One press of [CONTROL_PREVIOUS], [CONTROL_NEXT] or [CONTROL_RELEASE]. */
+    external fun nativePressButton(id: String, button: Int)
+
+    /**
+     * Direct control: the device places the objects, and they stay where it puts them until it
+     * hands them back. False when the device is not there. Start replaces the source that runs, and
+     * waits up to a quarter of a second for it to end, as stop does.
+     */
+    external fun nativeStartDirectControl(midi: Boolean, id: String): Boolean
+    external fun nativeStopDirectControl()
+
+    /**
+     * Empty when direct control is off. Otherwise: 1 while the device is connected, the object that
+     * a controller moves (-1 for MIDI), the messages that arrived, and those that meant nothing.
+     */
+    external fun nativeGetDirectControlState(): IntArray
 
     /**
      * Mutes/unmutes the two ambient objects' audio (their trajectory keeps
