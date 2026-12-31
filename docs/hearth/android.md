@@ -123,6 +123,8 @@ On 2026-10-12, an NVIDIA Shield TV (2019) with an Onkyo TX-RZ740 played two prog
 | AC-3 5.1, 448 kbit/s, 121 s | Dolby Audio - DD, 48 kHz, 5.1 ch | 3,790 of 3,792 | 0 |
 | E-AC-3 5.1, 256 kbit/s, 121 s | Dolby Audio - DD+, 48 kHz, 5.1 ch | 3,792 of 3,792 | 0 |
 
+On 2026-12-31, the app decoded two AC-3 streams of 80 s on an Android 16 emulator, and all the bursts were in time ([the results](../player-performance.md#hearth-for-android)). To see the timing on a box, read logcat with the tag `HearthOutput` after the stream ends.
+
 There is no test on a TV box of the decode on the device, or of PCM, FLAC and Opus. There is no recorded test with the desktop window as the source, an Atmos stream or a different receiver. There is also none with a telephone that reads the QR code. The [README of the app](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md#a-run-on-a-shield-and-a-receiver-phase-1e) has all the data of the tests, and the effect of an HDMI link that stops.
 
 ## What it does not do
