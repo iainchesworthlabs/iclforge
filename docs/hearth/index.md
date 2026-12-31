@@ -39,7 +39,7 @@ Hearth has three parts:
 
 If you have the keys of a [protected file](../concepts/protected-files.md), select your file of keys in Settings > Playback.
 
-Hearth finds the type of a container from its first bytes, and not from its name. For an MP4 file, it uses the edit list to remove the priming and the padding of the encoder.
+Hearth finds the type of a container from its first bytes, and not from its name. For an MP4 file, it uses the edit list to remove the priming and the padding of the encoder. For a Matroska file, it uses the codec delay of the track to remove the priming.
 
 **Add folder…** adds the files with these eight extensions. You can add or drop any file. If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it. It then goes to the next file or stops, as you set in Settings > Playback > **An item fails**.
 
@@ -72,6 +72,8 @@ A damaged unit is silent until the next restart header. The **This frame** card 
 | Maximum | 4,096 | 3.4 s |
 
 A seek goes back to the last major sync before the position. It decodes from there and discards the audio before the position. Thus the audio starts less than one unit (0.83 ms) from the position. At the longest interval, this decode takes 45 ms.
+
+A receiver or a network sink that decodes TrueHD itself must get the stream from a major sync. For these outputs, the audio starts at the last major sync in the index of Hearth before the position. The index keeps major syncs that are 256 units or more apart. With the default of this project, the start is thus a maximum of 0.21 s before the position. The other sinks of the group start at the same place.
 
 **Gapless playback.** Two TrueHD items with the same rate play with no gap. The join is at the exact length of the first item, without the padding of its last unit.
 
@@ -549,7 +551,6 @@ Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop 
 ## What it does not do
 
 - **Send AC-4 to an ESP32-C6.** This board has no AC-4 decoder, and gets PCM. The P4 and the S3 get the stream (see [ESP32 sinks](#esp32-sinks)).
-- **Remove the codec delay of a Matroska file.** The audio of the delay plays at the start of the item.
 - **Download lyrics, or find their times from the audio.** Hearth reads lyrics files, and you can set the times yourself ([Timing the lyrics](#timing-the-lyrics)).
 - **Play to a group immediately after the start.** Hearth starts its network after the window opens. If you click play before the group is ready, Hearth waits a maximum of 15 seconds for it, and then plays. If the group is not ready after that time, Hearth gives the reason. It does not play on this computer in place of the group.
 - **Send AC-4 or MLP to a receiver as a bitstream.** Hearth decodes them (see [Passthrough to a receiver](#passthrough-to-a-receiver)).

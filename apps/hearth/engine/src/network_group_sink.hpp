@@ -103,6 +103,9 @@ public:
     // The first substreams of a TrueHD stream the group's coded members are sent, when the plan cut
     // it to a lower presentation; 0 for the whole stream.
     [[nodiscard]] virtual int coded_substreams() const { return 0; }
+    // Whether a member of the open group is sent the item's own units (submit_burst()), as the plan
+    // had it when the group opened. False for a group that plays PCM alone, whatever the item is.
+    [[nodiscard]] virtual bool sends_coded() const { return false; }
 
     // Opens `group_name` - resolved against whatever this sink was built
     // with (make_group_sink()'s `resolve`), not a fixed group chosen once at
@@ -245,6 +248,8 @@ struct GroupPlan {
     // GroupFormPlan::coded_substreams: the first substreams of a TrueHD stream the members sent it
     // coded get, when not all of them.
     int coded_substreams = 0;
+    // Whether a member is sent the stream as it is. A plan that does not say may have one.
+    bool sends_coded = true;
 
     GroupPlan() = default;
     // NOLINTNEXTLINE(google-explicit-constructor): a planner that has no rate to change answers a list.
