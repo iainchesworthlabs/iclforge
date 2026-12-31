@@ -691,6 +691,7 @@ Those plays had no limit. These are the results of 2026-12-31 with the limit of 
 | 5.1 bed and 4 direct-coded objects | `objects` | 0.50 to 0.51 | 0 |
 | 5.1 bed and 4 objects, A-JOC | `objects` | 0.49 | 0 |
 | 16 objects, A-JOC, in 5 signals | `separation` | 0.55 | 0 |
+| 15 objects, A-JOC with decorrelation, in 9 signals | `separation` | 0.89 | 0, in 20 plays |
 
 ### 5.1.4 from a server
 
