@@ -44,7 +44,7 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.13.0-beta.1` | 302 | The packages of `hearth-player`, and Hearth for Android |
 | `v0.14.0-beta.1` | 302 | No new type of file |
 | `v0.15.0-beta.1` | 302 | No new type of file |
-| `v1.0.0-rc.1` | | The Windows arm64 packages of Hearth and Crucible. The arm64 packages of Forge also have the window. |
+| `v1.0.0-rc.1` | 310 | The Windows arm64 packages of Hearth and Crucible. The arm64 packages of Forge also have the window. |
 
 ## Versioning
 
