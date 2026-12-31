@@ -288,7 +288,7 @@ private:
         return std::filesystem::exists(dir / "install.ps1", ec) &&
                std::filesystem::exists(dir / "remove.ps1", ec) &&
                std::filesystem::exists(
-                   dir / "Package" / ICLFORGE_CRUCIBLE_DRIVER_PLATFORM / "Release" / "package" /
+                   dir / ICLFORGE_CRUCIBLE_DRIVER_PLATFORM / "Release" / "package" /
                        "IclForgeNullSink.inf",
                    ec);
     }
@@ -317,7 +317,7 @@ private:
         const std::filesystem::path dir(package_dir_);
         const auto script_path = (dir / script).wstring();
         const auto package =
-            (dir / "Package" / ICLFORGE_CRUCIBLE_DRIVER_PLATFORM / "Release" / "package").wstring();
+            (dir / ICLFORGE_CRUCIBLE_DRIVER_PLATFORM / "Release" / "package").wstring();
         const auto log = log_path();
         std::error_code ec;
         std::filesystem::remove(log, ec);
