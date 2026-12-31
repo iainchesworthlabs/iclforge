@@ -215,3 +215,78 @@ TEST_CASE("a block outside the 32-bit lanes' domain is handed back to the scalar
     REQUIRE(internal::avx2::raw_bits(block, 0, 4, detail::kInfeasible) ==
             internal::avx2::kUnhandled);
 }
+
+TEST_CASE("the AVX2 residual of a filter equals the scalar one", "[truehd][encoder][simd]") {
+    if (!tier_present()) {
+        SKIP("no AVX2 tier on this build or CPU");
+    }
+    std::uint64_t state = 0xD1B54A32D192ED03ULL;
+    const auto next = [&state]() {
+        state ^= state << 13U;
+        state ^= state >> 7U;
+        state ^= state << 17U;
+        return state;
+    };
+    const auto within = [&next](std::int64_t magnitude) {
+        return static_cast<std::int32_t>(
+            static_cast<std::int64_t>(next() % static_cast<std::uint64_t>(2 * magnitude)) -
+            magnitude);
+    };
+    std::size_t fits = 0;
+    std::size_t refused = 0;
+    for (int round = 0; round < 4000; ++round) {
+        FilterSpec filter;
+        filter.order = static_cast<std::uint8_t>(1 + next() % 8);
+        filter.shift = static_cast<std::uint8_t>(8 + next() % 8);
+        // Small coefficients keep the residual inside the limit, and full ones on loud samples
+        // take it past.
+        const std::int64_t largest = std::int64_t{1} << (6 + next() % 10);
+        for (std::size_t k = 0; k < filter.order; ++k) {
+            filter.coeff[k] = within(largest);
+        }
+        std::vector<std::int32_t> samples(filter.order + next() % 70);
+        const std::int64_t loudest = std::int64_t{1} << (4 + next() % 21);
+        for (std::int32_t& sample : samples) {
+            sample = within(loudest);
+        }
+        const int quant = static_cast<int>(next() % 9);
+        std::vector<std::int32_t> expected(samples.size());
+        std::vector<std::int32_t> actual(samples.size());
+        const bool reference =
+            detail::fir_residual_reference(samples, filter, quant, filter.order, expected);
+        REQUIRE(detail::fir_residual(samples, filter, quant, filter.order, actual) == reference);
+        if (reference) {
+            REQUIRE(actual == expected);
+        }
+        (reference ? fits : refused) += 1;
+    }
+    REQUIRE(fits > 1000);
+    REQUIRE(refused > 50);
+}
+
+TEST_CASE("the autocorrelation adds each lag's products in the order of the samples",
+          "[truehd][encoder]") {
+    // Between the tapers the window is 1, so silence over the first and last twentieth leaves plain
+    // products, whose sums in order are the reference, to the last bit.
+    for (const int max_lag : {0, 1, 4, 7, 8, 9, 12}) {
+        std::vector<std::int32_t> samples(4000, 0);
+        std::uint32_t state = 12345;
+        for (std::size_t t = 250; t < 3750; ++t) {
+            state = state * 1664525U + 1013904223U;
+            samples[t] = static_cast<std::int32_t>(state >> 8U) - (1 << 23);
+        }
+        const std::vector<double> r = detail::autocorrelation(samples, max_lag);
+        REQUIRE(r.size() == static_cast<std::size_t>(max_lag) + 1);
+        for (std::size_t lag = 0; lag < r.size(); ++lag) {
+            double expected = 0.0;
+            for (std::size_t t = lag; t < samples.size(); ++t) {
+                expected += static_cast<double>(samples[t]) * static_cast<double>(samples[t - lag]);
+            }
+            REQUIRE(r[lag] == (lag == 0 ? expected * (1.0 + 1e-9) + 1e-3 : expected));
+        }
+        // Fewer samples than lags.
+        REQUIRE(
+            detail::autocorrelation(std::span<const std::int32_t>(samples).subspan(250, 3), max_lag)
+                .size() == r.size());
+    }
+}

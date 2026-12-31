@@ -97,4 +97,17 @@ struct Predictors {
                                           std::span<const std::int32_t> history,
                                           std::size_t t) noexcept;
 
+// The largest residual, before the quantiser step, that a block codes.
+inline constexpr std::int64_t kResidualLimit = std::int64_t{1} << 30;
+
+// out[t] = (samples[t] - (the prediction, its low `quant` bits cleared)) >> quant for every t from
+// `first` on; false where a difference passes +-kResidualLimit, and then `out` is not to be used.
+[[nodiscard]] bool fir_residual(std::span<const std::int32_t> samples, const FilterSpec& filter,
+                                int quant, std::size_t first, std::span<std::int32_t> out) noexcept;
+
+// fir_residual in plain scalar arithmetic: what the AVX2 body is held to.
+[[nodiscard]] bool fir_residual_reference(std::span<const std::int32_t> samples,
+                                          const FilterSpec& filter, int quant, std::size_t first,
+                                          std::span<std::int32_t> out) noexcept;
+
 }  // namespace iclforge::truehd::detail
