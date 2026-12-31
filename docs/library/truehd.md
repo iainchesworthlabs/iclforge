@@ -254,4 +254,4 @@ LSB bypass is independent of the generators (§10.2.1). It is one bit for each s
 
 **Protected files.** The MP4 reader decrypts a protected `mlpa` track (Common Encryption) if you supply its key ([Protected files](../concepts/protected-files.md)). The tests use files that this project encrypted, because no other program that we have can encrypt an `mlpa` track.
 
-**In the applications.** The Forge GUI, Hearth and Crucible use this library, and Hearth sends TrueHD to a receiver as MAT. `forge play` also sends TrueHD as MAT, or plays the decode. `forge live` and `forge fmp4` refuse TrueHD. [Development status](development-status.md#truehd-mlp) has a row for each application, binding and container.
+**In the applications.** The Forge GUI, Hearth and Crucible use this library, and Hearth sends TrueHD to a receiver as MAT. `forge play` also sends TrueHD as MAT, or plays the decode. `forge live` and `forge record` encode what a device captures. `forge fmp4` refuses TrueHD. [Development status](development-status.md#truehd-mlp) has a row for each application, binding and container.

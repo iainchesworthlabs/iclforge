@@ -2149,6 +2149,14 @@
             <translation>[Prõjéct… ~~~]</translation>
         </message>
         <message>
+            <source>TrueHD · each channel of the device · lossless</source>
+            <translation>[TrûéHD · éàch chànnél õf thé dévîcé · lõssléss ~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>the take keeps the samples of the device · the meters show them as AC-3 carries them</source>
+            <translation>[thé tàké kééps thé sàmplés õf thé dévîcé · thé métérs shõw thém às ÀC-3 càrrîés thém ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>%1 is in the project and `forge` uses it, but this window has no control for it, so its own encode does not.</source>
             <translation>[%1 îs în thé prõjéct ànd `fõrgé` ûsés ît, bût thîs wîndõw hàs nõ cõntrõl fõr ît, sõ îts õwn éncõdé dõés nõt. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3013,6 +3021,14 @@
             <translation>[Nõ pàssthrõûgh ~~~~~~]</translation>
         </message>
         <message>
+            <source>TrueHD (lossless)</source>
+            <translation>[TrûéHD (lõssléss) ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The session, and Record on the rail, keep each sample of the device. The codec, the layout and the bit rate of the page do not apply. A receiver without TrueHD gets Dolby Digital.</source>
+            <translation>[Thé séssîõn, ànd Récõrd õn thé ràîl, kéép éàch sàmplé õf thé dévîcé. Thé cõdéc, thé làyõût ànd thé bît ràté õf thé pàgé dõ nõt àpply. À récéîvér wîthõût TrûéHD géts Dõlby Dîgîtàl. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Also write the take to disk</source>
             <translation>[Àlsõ wrîté thé tàké tõ dîsk ~~~~~~~~~~~]</translation>
         </message>
@@ -3209,6 +3225,14 @@
             <translation>[õbjéct %1, %2 ûpdàtés ~~~~~~~~]</translation>
         </message>
         <message>
+            <source>exclusive · TrueHD in MAT bursts (data type 22)</source>
+            <translation>[éxclûsîvé · TrûéHD în MÀT bûrsts (dàtà typé 22) ~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The take has %1 lossless channels. The receiver gets a Dolby Digital %2 downmix of them.</source>
+            <translation>[Thé tàké hàs %1 lõssléss chànnéls. Thé récéîvér géts à Dõlby Dîgîtàl %2 dõwnmîx õf thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>The encode is %1. The receiver gets a Dolby Digital %2 downmix — the meters show the other channels, but the amplifier does not play them.</source>
             <translation>[Thé éncõdé îs %1. Thé récéîvér géts à Dõlby Dîgîtàl %2 dõwnmîx — thé métérs shõw thé õthér chànnéls, bût thé àmplîfîér dõés nõt plày thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3277,6 +3301,10 @@
             <translation>[%1 tàkés Dõlby Dîgîtàl Plûs — évéry làyõût héré bîtstréàms às éncõdéd. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
+            <source>A TrueHD session has the channels of the capture device, so there is no layout to change.</source>
+            <translation>[À TrûéHD séssîõn hàs thé chànnéls õf thé càptûré dévîcé, sõ théré îs nõ làyõût tõ chàngé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>The app writes the take to disk, so you cannot change the layout during this run. A restart would erase the first part of the file.</source>
             <translation>[Thé àpp wrîtés thé tàké tõ dîsk, sõ yõû cànnõt chàngé thé làyõût dûrîng thîs rûn. À réstàrt wõûld éràsé thé fîrst pàrt õf thé fîlé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3293,12 +3321,20 @@
             <translation>[DÕLBY DÎGÎTÀL ~~~~~]</translation>
         </message>
         <message>
+            <source>DOLBY TRUEHD</source>
+            <translation>[DÕLBY TRÛÉHD ~~~~~]</translation>
+        </message>
+        <message>
             <source>DOLBY DIGITAL PLUS</source>
             <translation>[DÕLBY DÎGÎTÀL PLÛS ~~~~~~~]</translation>
         </message>
         <message>
             <source>Input</source>
             <translation>[Înpût ~~]</translation>
+        </message>
+        <message>
+            <source>%1 ch</source>
+            <translation>[%1 ch ~~]</translation>
         </message>
         <message>
             <source>Lock</source>

@@ -2994,7 +2994,8 @@ TEST_CASE("record codec=truehd takes a lossless stream, or says why the device c
         CHECK(read_text(log).find("name the output .thd") != std::string::npos);
         CHECK(run_cli("record " + cli_arg(stream) + "1 192 0 codec=truehd dialnorm=27", log) == kExitUsage);
         CHECK(read_text(log).find("does not apply dialnorm=27") != std::string::npos);
-        CHECK(run_cli("live 0 1 " + cli_arg(tone.dir / "live.thd") + "codec=truehd", log) == kExitUsage);
+        CHECK(run_cli("encode " + cli_arg(stream) + cli_arg(tone.dir / "x.thd") + "codec=truehd",
+                      log) == kExitUsage);
         CHECK(read_text(log).find("does not code TrueHD") != std::string::npos);
     }
 }

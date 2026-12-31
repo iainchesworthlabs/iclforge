@@ -65,6 +65,7 @@
 #include "stream_playback.hpp"
 #include "truehd.hpp"
 #include "truehd_play_route.hpp"
+#include "truehd_take.hpp"
 
 namespace forge_cli::commands {
 
@@ -1297,6 +1298,45 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
         return kExitUsage;
     }
     const bool ac4_objects = atmos && meta.take_codec == plan::Codec::kAc4;
+    // A TrueHD session codes the device's channels as they are, without a loss: nothing is routed,
+    // folded or measured, so the options that describe a mix have nothing to apply to. The AC-3
+    // stream that `take` then describes is the one the meters show and a receiver without TrueHD
+    // gets.
+    const bool truehd = meta.take_truehd;
+    if (truehd) {
+        if (atmos) {
+            fmt::println(stderr,
+                         "error: codec=truehd codes the device's channels; mode=atmos encodes "
+                         "objects, as E-AC-3 or with codec=ac4");
+            return kExitUsage;
+        }
+        if (const int refused = check_options_applied(
+                meta,
+                {"codec=truehd", "container=", "watchdog=", "device=", "capture2=", "downmix="});
+            refused != kExitOk) {
+            return refused;
+        }
+        if (meta.container == RecordingSink::Container::kElementary &&
+            !out_path.ends_with(".thd")) {
+            fmt::println(stderr,
+                         "error: codec=truehd writes a bare stream without container=: name the "
+                         "output .thd (got '{}')",
+                         out_path);
+            return kExitUsage;
+        }
+        if (device.channels < 1 || device.channels > 8) {
+            fmt::println(stderr, "error: \"{}\" has {} channels; TrueHD takes one to eight",
+                         device.name, device.channels);
+            return kExitUnavailable;
+        }
+        if (device.sample_rate == 32000) {
+            fmt::println(stderr,
+                         "error: \"{}\" runs at 32000 Hz; a TrueHD session needs 44.1 or "
+                         "48 kHz",
+                         device.name);
+            return kExitUnavailable;
+        }
+    }
     if (meta.ac4_atmos_coding && !ac4_objects) {
         fmt::println(stderr, "error: coding= is for the objects of mode=atmos with codec=ac4");
         return kExitUsage;
@@ -1311,7 +1351,14 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     // before any device opens so that a configuration it refuses touches none.
     TakeEncoder take_encoder;
     if (!atmos) {
-        take = resolve_take_plan(meta, bitrate, sr);
+        Options channel_session = meta;
+        if (truehd) {
+            channel_session.take_layout = device.channels == 1   ? "mono"
+                                          : device.channels == 2 ? "stereo"
+                                                                 : "51";
+            channel_session.take_codec = plan::Codec::kAc3;
+        }
+        take = resolve_take_plan(channel_session, bitrate, sr);
         if (!take.has_value()) {
             return kExitUsage;
         }
@@ -1334,6 +1381,15 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     }
     const auto channels = capture.channels();
     const auto rate_hz = capture.sample_rate();
+    iclforge::apps::TruehdTake truehd_take;
+    std::optional<iclforge::apps::TruehdTakeMonitor> truehd_monitor;
+    if (truehd) {
+        if (const std::string why = truehd_take.open(rate_hz, channels); !why.empty()) {
+            fmt::println(stderr, "error: {}", why);
+            return kExitUsage;
+        }
+        truehd_monitor.emplace(channels);
+    }
 
     // Clock-master model: capture paces the session exactly as before -
     // nothing about its own timing changes below. capture2, when present, is
@@ -1536,8 +1592,10 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     // many. An object session's bed is 5.1 either way.
     const std::size_t coded_channels =
         atmos ? 6 : static_cast<std::size_t>(routing->coded_channels);
-    const std::size_t rendered_channels = atmos ? 6 : static_cast<std::size_t>(
-                                                          take->rendered_channels);
+    const std::size_t rendered_channels = atmos ? 6
+                                          : truehd
+                                              ? channels
+                                              : static_cast<std::size_t>(take->rendered_channels);
     const auto bed_acmod = atmos ? iclforge::ac3::Acmod::k3_2 : channel_plan.bed_acmod;
     const bool bed_lfe = atmos ? true : channel_plan.bed_lfe;
     const std::size_t bed_channels = static_cast<std::size_t>(
@@ -1587,6 +1645,9 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     bool passing_through = false;
     std::string passthrough_name;
     bool downmix_leg = false;
+    // A TrueHD session's receiver takes the stream itself, in MAT bursts, where its output has the
+    // link for them; else it gets the AC-3 stream.
+    std::optional<iclforge::containers::iec61937::MatPacker> mat_packer;
     if (passthrough_device != -2) {
         const auto target = resolve_render_device(passthrough_device);
         if (!target.has_value()) {
@@ -1603,18 +1664,27 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
             // receiver takes AC-4 over IEC 61937 yet.
             downmix_leg = (ac4 || (eac3 && !takes_eac3)) && takes_ac3 && meta.downmix_leg;
             const bool leg_eac3 = eac3 && !downmix_leg;
-            const bool leg_ok = ac4 ? downmix_leg : (leg_eac3 ? takes_eac3 : takes_ac3);
+            const bool leg_mat = truehd && known && target->supports_mat_passthrough;
+            const bool leg_ok = leg_mat  ? true
+                                : truehd ? takes_ac3 && meta.downmix_leg
+                                : ac4    ? downmix_leg
+                                         : (leg_eac3 ? takes_eac3 : takes_ac3);
             if (!leg_ok) {
                 fmt::println(stderr,
                              "warning: \"{}\" does not accept {} over IEC 61937; passthrough "
                              "off{}",
-                             target->name, ac4 ? "AC-4" : (leg_eac3 ? "E-AC-3" : "AC-3"),
-                             (eac3 || ac4) && takes_ac3 && !meta.downmix_leg
+                             target->name,
+                             truehd     ? "TrueHD"
+                             : ac4      ? "AC-4"
+                             : leg_eac3 ? "E-AC-3"
+                                        : "AC-3",
+                             (eac3 || ac4 || truehd) && takes_ac3 && !meta.downmix_leg
                                  ? " (drop downmix=off to send it a capped 5.1 AC-3 leg)"
                                  : "");
             } else {
-                const auto format = leg_eac3 ? iclforge::audio::BitstreamFormat::kEac3
-                                             : iclforge::audio::BitstreamFormat::kAc3;
+                const auto format = leg_mat    ? iclforge::audio::BitstreamFormat::kMat
+                                    : leg_eac3 ? iclforge::audio::BitstreamFormat::kEac3
+                                               : iclforge::audio::BitstreamFormat::kAc3;
                 const auto pstarted = passthrough_sink.start(target->id, rate_hz, format);
                 if (!pstarted.has_value()) {
                     fmt::println(stderr, "warning: passthrough unavailable: {}",
@@ -1623,10 +1693,18 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                     passing_through = true;
                     passthrough_name = target->name.empty() ? "default endpoint" : target->name;
                     status_println(status, "passthrough ({}) on \"{}\"{}",
-                                   leg_eac3 ? "E-AC-3" : "AC-3", passthrough_name,
+                                   leg_mat    ? "TrueHD"
+                                   : leg_eac3 ? "E-AC-3"
+                                              : "AC-3",
+                                   passthrough_name,
                                    downmix_leg ? " - parallel 5.1 downmix leg; the file still "
                                                  "carries the full stream"
-                                               : "");
+                                   : truehd && !leg_mat
+                                       ? " - a parallel AC-3 stream; the file still carries TrueHD"
+                                       : "");
+                    if (leg_mat) {
+                        mat_packer.emplace();
+                    }
                 }
             }
         }
@@ -1709,6 +1787,10 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
             config.channels = 2;  // TS 103 190-2 E.4.5
             config.fmp4_window_segments = meta.fmp4_window_segments;
             config.ac4 = iclforge::apps::ac4_carriage(take_encoder);
+        }
+        if (truehd) {
+            config.channels = static_cast<int>(channels);
+            config.truehd = truehd_take.carriage();
         }
         if (const auto why = sink.open(std::string{out_path}, config); !why.empty()) {
             fmt::println(stderr, "error: {}: {}", out_path, why);
@@ -1902,7 +1984,8 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
         // or the AC-4 frames it completes, none while its encoder's delay
         // fills.
         std::vector<TakeEncoder::Unit> units;
-        // What a receiver gets where that is not `units`: the E-AC-3 objects of an AC-4 session.
+        // What a receiver gets where that is not `units`: the E-AC-3 objects of an AC-4 session, or
+        // the AC-3 of a TrueHD one.
         std::vector<TakeEncoder::Unit> receiver_units;
         if (atmos) {
             // Objects orbit at their own rate and start spread around the
@@ -1981,6 +2064,16 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                 break;
             }
             units = std::move(*encoded);
+            if (truehd) {
+                receiver_units = std::move(units);
+                encoded = truehd_take.encode(interleaved);
+                if (!encoded.has_value()) {
+                    fmt::println(stderr, "error: {}", encoded.error());
+                    encode_failed = true;
+                    break;
+                }
+                units = std::move(*encoded);
+            }
         }
 
         for (const TakeEncoder::Unit& unit : units) {
@@ -1989,7 +2082,9 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
             }
             const std::span<const std::byte> unit_bytes = unit.bytes;
             std::optional<std::vector<float>> to_play;
-            if (ac4_monitor_decoder.has_value()) {
+            if (truehd_monitor.has_value()) {
+                to_play = truehd_monitor->decode(unit_bytes);
+            } else if (ac4_monitor_decoder.has_value()) {
                 // The decoded channels in the WAV order MonitorSink takes,
                 // as decode writes them.
                 const iclforge::ac4::ScanResult scanned = iclforge::ac4::scan(unit_bytes);
@@ -2059,8 +2154,15 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                         bursts.push_back(*wrapped);
                     }
                 }
+            } else if (mat_packer.has_value()) {
+                for (const TakeEncoder::Unit& unit : units) {
+                    if (auto packed = mat_packer->push(unit.bytes)) {
+                        std::ranges::move(*packed, std::back_inserter(bursts));
+                    }
+                }
             } else {
-                for (const TakeEncoder::Unit& unit : ac4_objects ? receiver_units : units) {
+                for (const TakeEncoder::Unit& unit :
+                     ac4_objects || truehd ? receiver_units : units) {
                     if (eac3) {
                         auto packed = eac3_packer.push(unit.bytes);
                         if (packed && *packed) {
@@ -2102,10 +2204,12 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     }
     status_println(status);
 
-    // AC-4's encoder hands over the frames its delay still holds, to the
-    // file; the session's legs have stopped with the capture.
-    if ((ac4 || ac4_objects) && !device_lost && !encode_failed) {
-        auto rest = take_encoder.flush();
+    // AC-4's encoder hands over the frames its delay still holds, and
+    // TrueHD's the restart interval it is filling, to the file; the session's
+    // legs have stopped with the capture. A lost device ends a TrueHD take
+    // here too, with up to 107 ms of what it had delivered.
+    if ((ac4 || ac4_objects || truehd) && (!device_lost || truehd) && !encode_failed) {
+        auto rest = truehd ? truehd_take.flush() : take_encoder.flush();
         if (!rest.has_value()) {
             fmt::println(stderr, "error: {}", rest.error());
             encode_failed = true;
@@ -2190,12 +2294,16 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
         return kExitRuntime;
     }
     status_println(
-        status, "wrote {} {} ({} kbps, {}) to {}{}",
-        ac4 || ac4_objects ? static_cast<std::uint64_t>(sink.frames()) : frames_written,
-        ac4 || ac4_objects ? "AC-4 frames" : (eac3 ? "E-AC-3 access units" : "AC-3 frames"),
-        bitrate,
+        status, "wrote {} {} ({}, {}) to {}{}",
+        ac4 || ac4_objects || truehd ? static_cast<std::uint64_t>(sink.frames()) : frames_written,
+        truehd               ? "TrueHD access units"
+        : ac4 || ac4_objects ? "AC-4 frames"
+        : eac3               ? "E-AC-3 access units"
+                             : "AC-3 frames",
+        truehd ? std::string{"lossless"} : fmt::format("{} kbps", bitrate),
         ac4_objects ? std::string{"objects"}
         : atmos     ? std::string{"5.1 bed + objects"}
+        : truehd    ? fmt::format("{} channel(s)", channels)
                     : take->label,
         out_path, container_note(meta.container));
     if (atmos) {

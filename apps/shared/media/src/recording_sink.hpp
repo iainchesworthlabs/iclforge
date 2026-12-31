@@ -10,6 +10,7 @@
 
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/containers/iec61937/iec61937.hpp"
+#include "iclforge/containers/iec61937/mat.hpp"
 #include "fmp4_folder_writer.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
 #include "iclforge/containers/mpegts/mpegts.hpp"
@@ -77,6 +78,13 @@ class RecordingSink {
         Fmp4FolderWriter::Track fmp4{};
     };
 
+    // A TrueHD take, one access unit a push(): Matroska and Blu-ray's transport profile carry it,
+    // as truehd_wrap::mux writes them, and MAT bursts in an eight-channel WAV, as `forge spdif`
+    // writes them. The fragmented MP4 is refused.
+    struct TruehdCarriage {
+        std::uint32_t samples_per_unit = 40;
+    };
+
     struct Config {
         Container container = Container::kElementary;
         bool eac3 = false;
@@ -89,6 +97,8 @@ class RecordingSink {
         std::uint32_t fmp4_window_segments = 0;
         // Set for an AC-4 take; `eac3` is then ignored.
         std::optional<Ac4Carriage> ac4 = std::nullopt;
+        // Set for a TrueHD take; `eac3` is then ignored.
+        std::optional<TruehdCarriage> truehd = std::nullopt;
     };
 
     // Empty on success. A failure here happens before any capture is worth
@@ -104,7 +114,8 @@ class RecordingSink {
     // a partial take is a take, unlike a failed file encode whose input
     // still exists - and the caller decides whether to keep recording.
     // `sync`: an AC-4 frame's b_iframe_global, where a fragmented MP4's
-    // fragments may start; every AC-3 and E-AC-3 frame is one.
+    // fragments may start, or that a TrueHD access unit opens with a major
+    // sync; every AC-3 and E-AC-3 frame is one.
     [[nodiscard]] std::string push(std::span<const std::byte> frame, bool sync = true);
 
     // Finalizes the container. With zero frames pushed, removes the file
@@ -135,6 +146,7 @@ class RecordingSink {
     iclforge::ac3::io::WavPcm16StreamWriter wav_;
     iclforge::containers::iec61937::Eac3BurstPacker packer_;
     std::optional<iclforge::containers::iec61937::Ac4BurstPacker> ac4_packer_;
+    std::optional<iclforge::containers::iec61937::MatPacker> mat_packer_;
     // ...and kFmp4 writes a folder of its own files through this.
     Fmp4FolderWriter fmp4_;
 };

@@ -21,7 +21,7 @@ Usage:
   forge lyrics-to-lrc <in.lrc|in.srt|in.ass|in.kar> <out.lrc> (Writes a lyrics file as UTF-8 LRC, which each player can read. It keeps the singers of a duet, the word times and the gaps between cues. lyrics-encoding=<page> reads a file in a code page (windows-1252, shift-jis, gbk, ...). It never replaces the file that it reads, and it replaces a different file only with overwrite=1.)
   forge strip-objects <in.ec3> <out.ec3>                      (removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical bed)
   forge record        <out.ac3|out.ec3|out.ac4> [seconds] [bitrate_kbps] [device_index] (Captures audio directly to a file. layout=, codec= and container= set its shape, and codec=ac4 encodes AC-4.)
-  forge live          <out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4, and AC-4 objects with the mode atmos. Its monitor decodes that stream, and a receiver gets an AC-3 or E-AC-3 version.)
+  forge live          <out.ac3|out.ec3|out.ac4|out.thd> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4, and AC-4 objects with the mode atmos. codec=truehd encodes TrueHD. The monitor decodes the stream of the file.)
   forge encode        <in.wav> <out.ac3> [bitrate_kbps] [layout] [in2.wav] (in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, you can also use src= and map=.)
   forge eac3-silence  <out.ec3> [seconds] [bitrate_kbps] [layout]
   forge eac3-sine     <out.ec3> [seconds] [bitrate_kbps] [freq_hz] [amp_pct] [layout]
@@ -999,14 +999,14 @@ These commands read a TrueHD or MLP elementary stream (`.thd`, `.mlp`), from a f
 | [`qc`](#qc-of-a-truehd-or-mlp-stream) | Does the integrity and loudness checks |
 | [`mkv`, `mp4`, `ts`, `spdif`, `unspdif`, `demux`, `remux`](#containers-cut-cat-and-record) | Put the stream into a container, or remove it from one |
 | [`cut`, `cat`](#containers-cut-cat-and-record) | Cut or join streams at access units |
-| [`record`](#containers-cut-cat-and-record) | Records a lossless stream, with `codec=truehd` |
+| [`record`](#containers-cut-cat-and-record), [`live`](#live) | Record a lossless stream, with `codec=truehd` |
 | [`monitor`](#playback-and-transcode) | Plays the decoded stream |
 | [`transcode`](#playback-and-transcode) | Writes AC-3, E-AC-3 or AC-4 |
 | [`truehd-encode`](#truehd-encode) | Encodes PCM |
 | [`truehd-atmos`](#truehd-atmos) | Encodes objects (provisional) |
 | [`metadata`, `normalize`](#metadata-and-normalize-of-truehd) | Change the channel meaning fields |
 
-`live` does not encode TrueHD. `fmp4` and `play` do not read it, and tell you so (exit status 1).
+`fmp4` and `play` do not read it, and tell you so (exit status 1).
 
 Many parts of the TrueHD support are **provisional**, because no other tool can show that they are correct. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) lists the open questions with their numbers. The numbers on this page refer to that file.
 
@@ -1111,7 +1111,7 @@ If a file has more than one audio track, the commands that read TrueHD use the f
 
 In FFmpeg, the strict decode of a cut gives the same samples as that part of the full decode. For joined streams, it gives the two decodes in sequence. The strict decode of `forge` stops at a join, and `truehd-check=lenient` continues (question 20 and entry 80).
 
-`record <out.thd> <seconds> <bitrate> <device> codec=truehd` records a lossless stream from a device. It accepts one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The program keeps the PCM in memory, and encodes it at the end of the take. The output is always a bare `.thd` stream.
+`record <out.thd> <seconds> <bitrate> <device> codec=truehd` records a lossless stream from a device. It accepts one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The program keeps the PCM in memory, and encodes it at the end of the take. The output is always a bare `.thd` stream. For a take that goes to the disk as it runs, or into a container, use [`live codec=truehd`](metadata-options.md#truehd-in-a-live-session).
 
 #### Playback and transcode
 
@@ -2177,6 +2177,8 @@ The mode has two values:
 [Options & grammars](metadata-options.md#recordlive-options-record-live-container-layout-codec-watchdog).
 
 **Objects.** The number of object slots is set at the start of the session. `objects=<N>` sets the number, and `map=` connects the capture channels to the slots. A slot without a channel is silent. See [Options & grammars](metadata-options.md#objects-and-map-modeatmos).
+
+**TrueHD.** `live codec=truehd` writes the channels of the device without a loss. See [Options & grammars](metadata-options.md#truehd-in-a-live-session).
 
 **A receiver that accepts only AC-3.** If the session makes E-AC-3 or AC-4, `live` sends a parallel 5.1 AC-3 encode to the receiver. The file and the monitor get the full stream. `downmix=off` stops this.
 

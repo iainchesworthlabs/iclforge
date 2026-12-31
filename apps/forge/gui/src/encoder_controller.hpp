@@ -670,6 +670,15 @@ class EncoderController : public QObject {
     // consulted when a session is actually asked to write.
     Q_PROPERTY(bool liveWavSafetyCopy READ liveWavSafetyCopy WRITE setLiveWavSafetyCopy NOTIFY
                    liveWavSafetyCopyChanged)
+    // A live session's or Record's take is TrueHD: the device's channels without a loss, whatever
+    // the codec, layout and rate of the page, which a file's encode still has. Not changed while
+    // something runs.
+    Q_PROPERTY(bool takeTruehd READ takeTruehd WRITE setTakeTruehd NOTIFY planChanged)
+    // Why such a take cannot start with the page as it stands; empty where it can, or where
+    // takeTruehd is off. What the device refuses is said at the start.
+    Q_PROPERTY(QString takeTruehdRefusal READ takeTruehdRefusal NOTIFY planChanged)
+    // The channels of the TrueHD session that runs; 0 where none does.
+    Q_PROPERTY(int liveTruehdChannels READ liveTruehdChannels NOTIFY liveActiveChanged)
     // What the receiver leg can actually carry, and whether that is less than
     // the main encode plan. Object mode is always a gap: TS 103 420's JOC
     // layer plays as its 5.1 bed on any real decoder we have tried, ours
@@ -1062,6 +1071,10 @@ class EncoderController : public QObject {
     [[nodiscard]] bool livePassthrough() const { return live_passthrough_; }
     [[nodiscard]] bool liveWritingToDisk() const { return live_writing_to_disk_; }
     [[nodiscard]] bool liveWavSafetyCopy() const { return live_wav_safety_copy_; }
+    [[nodiscard]] bool takeTruehd() const { return take_truehd_; }
+    void setTakeTruehd(bool on);
+    [[nodiscard]] QString takeTruehdRefusal() const;
+    [[nodiscard]] int liveTruehdChannels() const { return live_truehd_channels_; }
     [[nodiscard]] QString livePositionScheme() const { return live_position_scheme_; }
     void setLivePositionScheme(const QString& scheme);
     [[nodiscard]] QStringList livePositionDevices() const;
@@ -1377,6 +1390,8 @@ class EncoderController : public QObject {
     // dialog. Derived rather than typed, so a .ac3 file can never hold E-AC-3.
     // Empty when outputIsFolder() is true - fMP4/CMAF has no single extension.
     Q_INVOKABLE [[nodiscard]] QString outputSuffix() const;
+    // The same for a live session's or Record's take, which takeTruehd makes a .thd.
+    Q_INVOKABLE [[nodiscard]] QString takeSuffix() const;
     // True only for fMP4/CMAF: its output is a FOLDER (init segment, media
     // segments, HLS/DASH manifests), not one file. QML uses this to pick a
     // FolderDialog over a FileDialog for the save/record/live destination.
@@ -1683,6 +1698,11 @@ private:
     // Why the AC-4 page's choices cannot be a take from a capture device, live or
     // recorded; empty where they can.
     [[nodiscard]] QString ac4TakeRefusal(bool live) const;
+    // takeTruehdRefusal(), and then what this device's channels and rate refuse.
+    [[nodiscard]] QString takeTruehdDeviceRefusal(const iclforge::audio::DeviceInfo& device) const;
+    // The channels the meters and a capped receiver leg show: the page's, or those of the AC-3
+    // stream beside a TrueHD session.
+    [[nodiscard]] iclforge::ac3::plan::ChannelPlan liveChannelPlan() const;
     [[nodiscard]] static int optional_index(const std::optional<std::size_t>& value) {
         return value ? static_cast<int>(*value) + 1 : 0;
     }
@@ -1789,7 +1809,8 @@ private:
     // tolerates an incomplete type at the declaration site.
     [[nodiscard]] std::unique_ptr<LiveOutputWriters> openLiveOutputWriters(
         const QString& path, bool write_to_disk, const iclforge::audio::DeviceInfo& device,
-        const std::optional<RecordingSink::Ac4Carriage>& ac4);
+        const std::optional<RecordingSink::Ac4Carriage>& ac4,
+        const std::optional<RecordingSink::TruehdCarriage>& truehd);
     // The live session worker. One function for both channel and object mode
     // (mirrors forge's own `live` command, which combines them the same way)
     // rather than split like encodeChannels/encodeObjects: almost everything
@@ -2240,6 +2261,8 @@ private:
     // the same way it already reads keepPartialOutput; changing it mid-
     // session has no effect on a copy already open.
     bool live_wav_safety_copy_ = false;
+    bool take_truehd_ = false;
+    int live_truehd_channels_ = 0;
     QString live_receiver_plan_text_;
     bool live_gap_ = false;
     QString live_capture_detail_;
