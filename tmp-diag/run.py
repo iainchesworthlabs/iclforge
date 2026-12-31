@@ -3,6 +3,7 @@ B = 'build/config-windows-msvc'
 T = subprocess.run(['ninja','-C',B,'-t','targets','all'],capture_output=True,text=True).stdout
 exe = re.search(r'^(\S*iclforge-app-media-tests\.exe):', T, re.M).group(1)
 cmds = subprocess.run(['ninja','-C',B,'-t','commands',exe],capture_output=True,text=True).stdout.splitlines()
+subprocess.run(['ninja','-C',B,'-d','keeprsp',exe]); 
 def sh(c, **k):
     return subprocess.run(c, cwd=B, shell=True, capture_output=True, text=True, errors='replace', **k)
 test = 'index_ac3 refuses what scan() refuses'
@@ -29,6 +30,7 @@ def link(extra=''):
     for c in libs: 
         r=sh(c); 
         if r.returncode: print('LIB', r.stdout[-600:])
+    r = sh('del bin\\iclforge-app-media-tests.exe') if not extra else None
     r = sh(cmds[-1].replace('/INCREMENTAL:NO','/INCREMENTAL:NO '+extra) )
     if r.returncode: print('LINK', r.stdout[-1500:])
 for k in comp:
@@ -36,7 +38,7 @@ for k in comp:
 for k in comp:
     build(k,'/d2SSAOptimizer-'); link(); run(f'{k} without the SSA optimizer'); build(k,'')
 for k in comp: build(k,'/Z7')
-link('/DEBUG'); run('with symbols')
+link('/DEBUG /OPT:REF /OPT:ICF'); run('with symbols')
 cdb = r'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
 r = subprocess.run([os.path.abspath(os.path.join(B,exe)),test,'-s'],cwd=work,capture_output=True,text=True,errors='replace'); print(r.stdout[-2500:]); print('cdb', os.path.exists(cdb))
 if os.path.exists(cdb):

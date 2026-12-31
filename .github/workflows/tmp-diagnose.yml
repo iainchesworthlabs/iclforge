@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   run:
-    runs-on: windows-2025-vs2026
+    runs-on: ["self-hosted","Windows","X64"]
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -16,15 +16,16 @@ jobs:
       - uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           arch: x64
-      - shell: pwsh
-        run: |
-          cl 2>&1 | Select-Object -First 1
-          Get-ChildItem "$env:VCINSTALLDIR\Tools\MSVC" | Select-Object Name
-          if (-not $env:VCPKG_ROOT) { "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV }
-      - shell: pwsh
+      - uses: ./.github/actions/setup-embeddable-python
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          vcpkg-commit: 386d7c478221b7ee0c97bfe6ea61dcf65121d564
+      - shell: bash
+        run: command -v ninja || choco install ninja -y --no-progress --requirechecksums
+      - shell: powershell
         run: |
           cmake --preset config-windows-msvc -DICLFORGE_BUILD_GUI=OFF -DICLFORGE_BUILD_HEARTH=OFF
           if ($LASTEXITCODE) { exit 1 }
-          cmake --build build/config-windows-msvc --target iclforge-app-media-tests
-      - shell: pwsh
+          cmake --build build/config-windows-msvc --target iclforge-app-media-tests -- -d keeprsp
+      - shell: powershell
         run: python -X utf8 tmp-diag/run.py
