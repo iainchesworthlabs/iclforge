@@ -1,0 +1,10 @@
+#pragma once
+
+// Written by CMake (apps/shared/profiling/CMakeLists.txt), one for each configuration.
+namespace iclforge::profiling {
+
+// Whether a program starts the profiler without being asked: in a Debug build, which is never
+// published, and in no other.
+inline constexpr bool kOnByDefault = $<IF:$<CONFIG:Debug>,true,false>;
+
+}  // namespace iclforge::profiling

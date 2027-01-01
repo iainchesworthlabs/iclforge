@@ -73,6 +73,7 @@ histories for performance, decoder accuracy, listening quality, object quality a
 - [Validation](verification.md): how the project checks its output, and the limits of independent
   checks.
 - [Building from source](building.md): toolchains, presets, options and platform details.
+- [Profiling with Tracy](profiling.md): how to see where the time goes in a program.
 - [Renamed](renamed.md): the old and new names of each program, library, package and setting.
 - [Contributing](contributing.md): the structure of the repository and the rules for contributions.
 

@@ -31,7 +31,8 @@ Where the two applications are available, one package contains them.
 Use one of these methods:
 
 - **A prebuilt archive.** Each [release](https://github.com/iainchesworthlabs/iclforge/releases) has a
-  `.zip`, `.tar.gz` or `.dmg` file for each platform. The name is `iclforge-<version>-<platform>`. The file
+  `.zip`, `.tar.gz` or `.dmg` file for each platform. An example of the name is
+  `iclforge-<version>-linux-x86_64.tar.gz` ([Names of the files](../releasing.md#names-of-the-files)). The file
   contains `forge`, and `forge-gui` where the build includes it. For Windows there is also an installer
   (`.exe`). Releases up to `0.10.0-beta.1` have the older names `ac3forge-*`, `ac3cli` and `ac3gui`
   ([Renamed](../renamed.md#what-a-release-carries)).

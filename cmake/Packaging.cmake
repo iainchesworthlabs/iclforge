@@ -12,13 +12,7 @@
 #
 # CMakePresets.json's packagePresets deliberately carry no "generators"
 # field: `cpack --preset` passes that field to cpack as -G on the command
-# line, which OVERRIDES the CPACK_GENERATOR list computed below - confirmed
-# empirically, a preset naming NSIS made cpack hard-fail with "Cannot find
-# NSIS compiler makensis" even with the find_program() gate below correctly
-# leaving NSIS out of CPACK_GENERATOR because makensis was not on PATH.
-# Omitting it lets CPack fall back to CPACK_GENERATOR from here instead, so
-# the graceful degradation this file computes actually takes effect through
-# `cpack --preset` and not only through a bare `cpack` invocation.
+# line, which overrides the CPACK_GENERATOR list computed below.
 # ---------------------------------------------------------------------------
 
 set(CPACK_PACKAGE_NAME "iclforge")
@@ -34,14 +28,53 @@ set(CPACK_PACKAGE_INSTALL_DIRECTORY "iclforge")
 # The version that dpkg and rpm compare. CPack's own default is M.M.P, which gives a prerelease the
 # version of its final release: apt and dnf would then never replace 1.0.0-rc.1 with 1.0.0. In both
 # formats "~" sorts before the end of the string, so 1.0.0~rc.1 is older than 1.0.0. "-" does not do
-# this: in both formats it starts the package's own revision. The file names keep M.M.P, because
-# GitHub changes a "~" in an asset's name.
+# this: in both formats it starts the package's own revision. The file names have "." for the "~",
+# because GitHub makes that change to an asset's name, and SHA512SUMS must name the file as it is.
 set(ICLFORGE_LINUX_PACKAGE_VERSION "${PROJECT_VERSION}")
 if(NOT PROJECT_VERSION_PRERELEASE STREQUAL "")
     string(REPLACE "-" "." _iclforge_prerelease "${PROJECT_VERSION_PRERELEASE}")
     string(APPEND ICLFORGE_LINUX_PACKAGE_VERSION "~${_iclforge_prerelease}")
     unset(_iclforge_prerelease)
 endif()
+string(REPLACE "~" "." ICLFORGE_LINUX_FILE_VERSION "${ICLFORGE_LINUX_PACKAGE_VERSION}")
+
+# The names of the files. Each one says the product, the full version, the system and the processor:
+#
+#   <product>-<version>-<system>-<processor>.<ext>     iclforge-hearth-1.0.0-windows-x86_64.exe
+#   <product>_<version>_<processor>.deb                iclforge-hearth_1.0.0_amd64.deb
+#   <product>-<version>-1.<processor>.rpm              iclforge-hearth-1.0.0-1.x86_64.rpm
+#
+# The last two are what dpkg and rpm call a package, with their own words for the processor. Virtual
+# Serial Studio and ARINC Data Loader use the same pattern. .github/workflows/_build.yml writes the
+# names of the files that CPack does not make (macOS, AppImage, Android), and release.yml refuses a
+# release without one of the names that it lists.
+if(WIN32)
+    set(ICLFORGE_PACKAGE_SYSTEM "windows")
+elseif(APPLE)
+    set(ICLFORGE_PACKAGE_SYSTEM "macos")
+else()
+    string(TOLOWER "${CMAKE_SYSTEM_NAME}" ICLFORGE_PACKAGE_SYSTEM)
+endif()
+# macOS: the processor of the build, which is not always that of the host.
+if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+    set(_iclforge_processor "${CMAKE_OSX_ARCHITECTURES}")
+else()
+    set(_iclforge_processor "${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+string(TOLOWER "${_iclforge_processor}" _iclforge_processor)
+if(_iclforge_processor MATCHES ";")
+    set(ICLFORGE_PACKAGE_PROCESSOR "universal")
+elseif(_iclforge_processor MATCHES "^(arm64|aarch64)$")
+    set(ICLFORGE_PACKAGE_PROCESSOR "arm64")
+elseif(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(ICLFORGE_PACKAGE_PROCESSOR "x86")
+elseif(_iclforge_processor MATCHES "^(amd64|x86_64|x64)$")
+    set(ICLFORGE_PACKAGE_PROCESSOR "x86_64")
+else()
+    set(ICLFORGE_PACKAGE_PROCESSOR "${_iclforge_processor}")
+endif()
+unset(_iclforge_processor)
+
 set(CPACK_RESOURCE_FILE_LICENSE "${PROJECT_SOURCE_DIR}/LICENSE")
 set(CPACK_VERBATIM_VARIABLES ON)
 
@@ -49,7 +82,12 @@ set(CPACK_VERBATIM_VARIABLES ON)
 # checksum without a separate sha512sum pass over the packages/ directory.
 set(CPACK_PACKAGE_CHECKSUM "SHA512")
 
-set(CPACK_GENERATOR "ZIP")
+# The archives are .tar.gz on Linux and .zip on the others.
+if(LINUX)
+    set(CPACK_GENERATOR "TGZ")
+else()
+    set(CPACK_GENERATOR "ZIP")
+endif()
 
 # Per-generator override, sourced by cpack itself once per generator in a
 # multi-generator run - see cmake/CPackProjectConfig.cmake for why DragNDrop
@@ -58,180 +96,28 @@ set(CPACK_GENERATOR "ZIP")
 set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_LIST_DIR}/CPackProjectConfig.cmake")
 
 if(WIN32)
-    find_program(ICLFORGE_MAKENSIS_EXECUTABLE makensis)
-    if(ICLFORGE_MAKENSIS_EXECUTABLE)
-        list(APPEND CPACK_GENERATOR "NSIS")
-        set(CPACK_NSIS_PACKAGE_NAME "${CPACK_PACKAGE_NAME}")
-        set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-        # Same source forge-gui's own .rc uses (apps/forge/gui/CMakeLists.txt) - the
-        # installer/uninstaller windows and shortcut both otherwise default
-        # to NSIS's own generic icon. NSIS wants a Windows .ico specifically
-        # for both variables, which generate_icons.py already produces.
-        set(CPACK_NSIS_MUI_ICON "${PROJECT_SOURCE_DIR}/apps/shared/theme/assets/icons/iclforge.ico")
-        set(CPACK_NSIS_MUI_UNIICON "${PROJECT_SOURCE_DIR}/apps/shared/theme/assets/icons/iclforge.ico")
-
-        # Start Menu entries. Until this, the installer laid forge.exe and
-        # forge-gui.exe down under $INSTDIR\bin and created nothing anywhere a
-        # user looks - the Start Menu folder CPack always makes held nothing
-        # but the Uninstall shortcut, so an installed copy was reachable only
-        # by browsing to the folder it went into. The Linux .deb has had a
-        # menu entry (apps/forge/gui/packaging/linux/com.iainchesworthlabs.forge-gui.desktop);
-        # Windows had never been given the same thing.
-        #
-        # CPACK_PACKAGE_EXECUTABLES is the shape CPack's NSIS generator wants:
-        # a flat list of <executable-name-without-.exe>;<menu label> pairs,
-        # from which it writes both the CreateShortCut lines in the installer
-        # and the matching Delete lines in the uninstaller - so a shortcut
-        # cannot be created here and then left behind on uninstall, which is
-        # the failure mode of writing the CreateShortCut by hand. It resolves
-        # each name as $INSTDIR\<CPACK_NSIS_EXECUTABLES_DIRECTORY>\<name>.exe,
-        # and that variable's default is "bin" - the same "bin" GNUInstallDirs
-        # gives CMAKE_INSTALL_BINDIR on Windows and the same one both
-        # applications' install(TARGETS ... RUNTIME DESTINATION) use, so the
-        # default is correct here rather than merely untouched.
-        #
-        # The label is "forge-gui" and not a product name because that is what
-        # the Linux launcher's Name= already says: the two menus name the same
-        # application and should not disagree, and choosing a new published
-        # name for it is not this file's decision to take.
-        #
-        # forge-gui alone in that list, because it is the only windowed
-        # application the installer carries (the Crucible is kept out of this
-        # installer entirely - cmake/CPackProjectConfig.cmake says why). A
-        # .lnk straight to forge.exe would open a console, print the usage
-        # text and close it again before anyone could read a line of it, so
-        # the console tool gets the entry it can actually use instead: a
-        # command prompt that already has $INSTDIR\bin on PATH. That has no
-        # CPack variable of its own, hence raw NSIS through
-        # CPACK_NSIS_CREATE_ICONS_EXTRA - which is injected inside the block
-        # where $STARTMENU_FOLDER is in scope, unlike
-        # CPACK_NSIS_EXTRA_INSTALL_COMMANDS below - and its uninstall half in
-        # CPACK_NSIS_DELETE_ICONS_EXTRA, which runs in the uninstaller where
-        # the same folder is $MUI_TEMP instead. The two name the same .lnk and
-        # are one change; editing either alone leaves a shortcut behind.
-        #
-        # SetOutPath is there because NSIS gives a .lnk the CURRENT output
-        # path as its working directory: without the first line the prompt
-        # would open in $INSTDIR rather than beside the binaries. The second
-        # puts it back for the shortcut CPack writes immediately after this
-        # hook - CMake's own NSIS.template.in orders the core section
-        # @CPACK_NSIS_CREATE_ICONS@, this, then `CreateShortCut ...
-        # Uninstall.lnk` - so the uninstaller entry keeps the $INSTDIR working
-        # directory every other CPack installer gives it. Nothing else in that
-        # section is affected either way: @CPACK_NSIS_FULL_INSTALL@ lays the
-        # files down at the top of it, long before this runs. Bracket
-        # arguments for the same reason the file-association block below uses
-        # them - the NSIS command syntax needs both quote kinds nested, and
-        # escaping that through CMake's quoting rules is where this sort of
-        # thing goes wrong.
-        #
-        # Deliberately not CPACK_CREATE_DESKTOP_LINKS: the defect is that the
-        # applications are not findable, and a desktop icon nobody asked for
-        # is a different decision from a Start Menu entry.
-        if(TARGET forge-gui)
-            set(CPACK_PACKAGE_EXECUTABLES "forge-gui" "forge-gui")
+    # The installers, one for each application, are made only when cpack gets the generator and the
+    # application by name, because one cpack run makes one installer:
+    #
+    #   cpack --preset pack-windows-msvc -G NSIS -D ICLFORGE_INSTALLER=forge
+    #   cpack --preset pack-windows-msvc -G NSIS -D ICLFORGE_INSTALLER=hearth
+    #   cpack --preset pack-windows-msvc -G NSIS -D ICLFORGE_INSTALLER=crucible
+    #
+    # cmake/WindowsInstaller.cmake has their settings. cpack reads it when it runs, and it knows only
+    # the variables whose names start with CPACK_.
+    set(CPACK_ICLFORGE_VERSION_FULL "${PROJECT_VERSION_FULL}")
+    set(CPACK_ICLFORGE_FILE_SUFFIX
+        "${PROJECT_VERSION_FULL}-${ICLFORGE_PACKAGE_SYSTEM}-${ICLFORGE_PACKAGE_PROCESSOR}")
+    set(CPACK_ICLFORGE_PROGRAMS "")
+    foreach(_iclforge_program IN ITEMS forge forge-gui hearth hearth-player crucible)
+        if(TARGET ${_iclforge_program})
+            list(APPEND CPACK_ICLFORGE_PROGRAMS ${_iclforge_program})
         endif()
-        # Hearth phase A7: a Start Menu entry beside forge-gui's own, appended
-        # rather than replacing it - CPACK_PACKAGE_EXECUTABLES is a flat
-        # name/label pair list, so a second application adds a second pair
-        # rather than overwriting the first.
-        if(TARGET hearth)
-            list(APPEND CPACK_PACKAGE_EXECUTABLES "hearth" "hearth")
-        endif()
-        if(TARGET forge)
-            set(CPACK_NSIS_CREATE_ICONS_EXTRA [[
-            SetOutPath "$INSTDIR\bin"
-            CreateShortCut "$SMPROGRAMS\$STARTMENU_FOLDER\forge command prompt.lnk" "$SYSDIR\cmd.exe" '/K "set PATH=$INSTDIR\bin;%PATH%"' "$INSTDIR\bin\forge.exe" 0
-            SetOutPath "$INSTDIR"
-            ]])
-            set(CPACK_NSIS_DELETE_ICONS_EXTRA [[
-            Delete "$SMPROGRAMS\$MUI_TEMP\forge command prompt.lnk"
-            ]])
-        endif()
-
-        # .ac3/.ec3 open in hearth, the reference player (Hearth phase A7 -
-        # this used to point at forge-gui; A7 asked which application is the
-        # default handler, decided with the user as switching it here).
-        # forge-gui falls back to being the
-        # opener only in a build that has no hearth at all, so a
-        # GUI-only package still associates something rather than leaving
-        # Explorer with no entry.
-        #
-        # The gesture itself - the app's own DropArea and
-        # `hearth <file>` launch handling (apps/hearth/ui/src/command_line.hpp:
-        # an argument that is not an option is a file, and a launch plays it)
-        # understanding a file once it reaches the process - is unchanged
-        # from forge-gui's own original comment; this is only what gets it
-        # there from Explorer.
-        # One ProgID for both extensions - they are the same stream format
-        # (bsid decides AC-3 vs E-AC-3) - so a single "open in" entry is the
-        # honest description rather than two identical ones. $INSTDIR\bin
-        # matches CMAKE_INSTALL_BINDIR, where apps/hearth/ui/CMakeLists.txt's
-        # own install(TARGETS hearth RUNTIME DESTINATION ...) puts it.
-        # SHChangeNotify is what makes Explorer pick the new association up
-        # without a logoff/logon - without it the icon/"Open with" entry
-        # only appears after one. Bracket arguments (CMake's raw-string
-        # syntax) rather than a quoted string: NSIS's own command syntax
-        # already needs both single and double quotes (nested, so an
-        # "open" command's value can itself be double-quoted), and escaping
-        # all of that through CMake's quoted-argument rules would be far
-        # more error-prone than writing the NSIS script exactly as NSIS
-        # wants it.
-        # Two complete, literal blocks rather than one with the exe name
-        # substituted in: bracket arguments (used here and by the uninstall
-        # block below, for the reason given above) take NO ${VAR}
-        # expansion at all, by design - that is what makes them safe from
-        # CMake's quoting rules in the first place. Interpolating the one
-        # thing that differs between the two would mean a quoted string
-        # instead, right back into the trap this comment already warns
-        # against.
-        if(TARGET hearth)
-            set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS [[
-            WriteRegStr HKCR ".ac3" "" "IclForge.Stream"
-            WriteRegStr HKCR ".ec3" "" "IclForge.Stream"
-            WriteRegStr HKCR "IclForge.Stream" "" "AC-3 / E-AC-3 Stream"
-            WriteRegStr HKCR "IclForge.Stream\DefaultIcon" "" "$INSTDIR\bin\hearth.exe,0"
-            WriteRegStr HKCR "IclForge.Stream\shell\open\command" "" '"$INSTDIR\bin\hearth.exe" "%1"'
-            System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
-        ]])
-        elseif(TARGET forge-gui)
-            set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS [[
-            WriteRegStr HKCR ".ac3" "" "IclForge.Stream"
-            WriteRegStr HKCR ".ec3" "" "IclForge.Stream"
-            WriteRegStr HKCR "IclForge.Stream" "" "AC-3 / E-AC-3 Stream"
-            WriteRegStr HKCR "IclForge.Stream\DefaultIcon" "" "$INSTDIR\bin\forge-gui.exe,0"
-            WriteRegStr HKCR "IclForge.Stream\shell\open\command" "" '"$INSTDIR\bin\forge-gui.exe" "%1"'
-            System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
-        ]])
-        endif()
-        if(TARGET hearth OR TARGET forge-gui)
-            set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS [[
-            DeleteRegKey HKCR ".ac3"
-            DeleteRegKey HKCR ".ec3"
-            DeleteRegKey HKCR "IclForge.Stream"
-            System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
-        ]])
-        endif()
-    else()
-        # DR7: this used to be silent - a missing makensis just meant the ZIP
-        # packaged alone with no diagnostic anywhere, which is how the
-        # Windows release shipped installer-less for several releases running
-        # before anyone noticed (see docs/releasing.md#winget-manifest).
-        # CI now installs makensis explicitly
-        # (.github/workflows/_build.yml's "Install NSIS (Windows)" step) and
-        # asserts packages/*.exe exists after Package, so this warning firing
-        # THERE means that install broke and the leg fails outright; degrading
-        # to a ZIP-only package on purpose - with a visible reason why - is
-        # still the right call for a local dev build without NSIS installed.
-        message(WARNING "makensis not found on PATH - packaging a ZIP only, "
-            "no NSIS installer. Install NSIS (https://nsis.sourceforge.io/) "
-            "or `choco install nsis` to get one locally.")
-    endif()
+    endforeach()
+    unset(_iclforge_program)
 elseif(APPLE)
     list(APPEND CPACK_GENERATOR "DragNDrop")
 elseif(UNIX)
-    list(APPEND CPACK_GENERATOR "TGZ")
-
     find_program(ICLFORGE_DPKG_DEB_EXECUTABLE dpkg-deb)
     if(ICLFORGE_DPKG_DEB_EXECUTABLE)
         list(APPEND CPACK_GENERATOR "DEB")
@@ -344,6 +230,13 @@ elseif(UNIX)
         set(CPACK_DEBIAN_RUNTIME_PACKAGE_NAME "iclforge")
         set(CPACK_DEBIAN_LIBRUNTIME_PACKAGE_NAME "libiclforge1")
         set(CPACK_DEBIAN_LIBRARY_PACKAGE_NAME "libiclforge-dev")
+        # dpkg's own form, <name>_<version>_<arch>.deb. Without these, CPack adds the name of the
+        # component to the name of the archive.
+        foreach(_iclforge_component IN ITEMS RUNTIME LIBRUNTIME LIBRARY)
+            set(CPACK_DEBIAN_${_iclforge_component}_FILE_NAME
+                "${CPACK_DEBIAN_${_iclforge_component}_PACKAGE_NAME}_${ICLFORGE_LINUX_FILE_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
+        endforeach()
+        unset(_iclforge_component)
         # Crucible (Crucible cross-platform promotion): its own package, since it is its
         # own download everywhere else. shlibdeps resolves libpipewire-0.3 and
         # the Qt runtime from the binary; what it cannot see is that the
@@ -352,13 +245,8 @@ elseif(UNIX)
         # No ALSA dependency, on purpose: apps/crucible/CMakeLists.txt refuses
         # to build against the ALSA backend at all.
         set(CPACK_DEBIAN_CRUCIBLE_PACKAGE_NAME "iclforge-crucible")
-        # Named for what it is, the same reasoning as the archive override
-        # further down: without this the file is
-        # iclforge-<version>-<system>-crucible.deb, the base name with the
-        # component appended, and nothing in it says "Crucible" until dpkg
-        # is asked. The name has dpkg's own form, <name>_<version>_<arch>.deb.
         set(CPACK_DEBIAN_CRUCIBLE_FILE_NAME
-            "iclforge-crucible_${PROJECT_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
+            "iclforge-crucible_${ICLFORGE_LINUX_FILE_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
         set(CPACK_DEBIAN_CRUCIBLE_PACKAGE_SECTION "sound")
         set(CPACK_DEBIAN_CRUCIBLE_PACKAGE_DEPENDS "pipewire, wireplumber | pipewire-media-session")
         # The extended Debian description for this component. The synopsis -
@@ -402,7 +290,7 @@ a PipeWire node Crucible creates while it runs.")
         if(TARGET hearth)
             set(CPACK_DEBIAN_HEARTH_PACKAGE_NAME "iclforge-hearth")
             set(CPACK_DEBIAN_HEARTH_FILE_NAME
-                "iclforge-hearth_${PROJECT_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
+                "iclforge-hearth_${ICLFORGE_LINUX_FILE_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
             set(CPACK_DEBIAN_HEARTH_PACKAGE_SECTION "sound")
             set(CPACK_DEBIAN_HEARTH_DESCRIPTION
                 "Hearth is the desktop player. It plays AC-3, E-AC-3 (with Dolby
@@ -446,7 +334,7 @@ AC-3 and E-AC-3 only.")
         if(TARGET hearth-player)
             set(CPACK_DEBIAN_HEARTH_PLAYER_PACKAGE_NAME "iclforge-hearth-player")
             set(CPACK_DEBIAN_HEARTH_PLAYER_FILE_NAME
-                "iclforge-hearth-player_${PROJECT_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
+                "iclforge-hearth-player_${ICLFORGE_LINUX_FILE_VERSION}_${ICLFORGE_DEB_ARCHITECTURE}.deb")
             set(CPACK_DEBIAN_HEARTH_PLAYER_PACKAGE_SECTION "sound")
             set(CPACK_DEBIAN_HEARTH_PLAYER_DESCRIPTION
                 "hearth-player makes this computer a network sink. Hearth, or another
@@ -519,11 +407,16 @@ It runs in a terminal and has no window.")
         # the reader's own words.
         set(CPACK_RPM_CRUCIBLE_PACKAGE_NAME "iclforge-crucible")
         set(CPACK_RPM_CRUCIBLE_FILE_NAME
-            "iclforge-crucible-${PROJECT_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
+            "iclforge-crucible-${ICLFORGE_LINUX_FILE_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
         set(CPACK_RPM_CRUCIBLE_PACKAGE_REQUIRES "pipewire, wireplumber")
         set(CPACK_RPM_LIBRUNTIME_PACKAGE_NAME "libiclforge1")
         set(CPACK_RPM_LIBRARY_PACKAGE_NAME "iclforge-devel")
         set(CPACK_RPM_LIBRARY_PACKAGE_REQUIRES "libiclforge1 = %{version}-%{release}")
+        foreach(_iclforge_component IN ITEMS RUNTIME LIBRUNTIME LIBRARY)
+            set(CPACK_RPM_${_iclforge_component}_FILE_NAME
+                "${CPACK_RPM_${_iclforge_component}_PACKAGE_NAME}-${ICLFORGE_LINUX_FILE_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
+        endforeach()
+        unset(_iclforge_component)
 
         # hearth's RPM, the DEB block's own reasoning above - no per-QML-
         # module Requires here, the same asymmetry CPACK_RPM_PACKAGE_AUTOREQPROV's
@@ -533,12 +426,12 @@ It runs in a terminal and has no window.")
         if(TARGET hearth)
             set(CPACK_RPM_HEARTH_PACKAGE_NAME "iclforge-hearth")
             set(CPACK_RPM_HEARTH_FILE_NAME
-                "iclforge-hearth-${PROJECT_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
+                "iclforge-hearth-${ICLFORGE_LINUX_FILE_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
         endif()
         if(TARGET hearth-player)
             set(CPACK_RPM_HEARTH_PLAYER_PACKAGE_NAME "iclforge-hearth-player")
             set(CPACK_RPM_HEARTH_PLAYER_FILE_NAME
-                "iclforge-hearth-player-${PROJECT_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
+                "iclforge-hearth-player-${ICLFORGE_LINUX_FILE_VERSION}-1.${CMAKE_SYSTEM_PROCESSOR}.rpm")
         endif()
     endif()
 endif()
@@ -568,11 +461,8 @@ endif()
 #
 # CPACK_ARCHIVE_COMPONENT_INSTALL is specifically the Archive generator
 # family's (ZIP/TGZ) own component-install switch - it does not affect
-# NSIS/DragNDrop, each of which has its own separate
-# CPACK_<GENERATOR>_COMPONENT_INSTALL flag, left off here deliberately:
-#   - NSIS: a component installer can't also produce a second standalone
-#     download the way a second archive naturally can - splitting it would
-#     need an entirely different NSIS packaging shape, not a flag flip.
+# NSIS/DragNDrop:
+#   - NSIS: cmake/WindowsInstaller.cmake names the components of each installer.
 #   - DragNDrop: no macOS host to build or verify this against at all (see
 #     the DragNDrop branch above); cmake/CPackProjectConfig.cmake already
 #     forces it monolithic regardless of the component/grouping state here.
@@ -597,17 +487,14 @@ set(CPACK_COMPONENTS_ALL runtime library libruntime)
 # and on Windows its null-sink driver is still test-signed, so someone
 # downloading forge/forge-gui should not be handed it. Added only when it was
 # actually built, since CPack would otherwise package an empty component;
-# kept out of the NSIS installer for now by cmake/CPackProjectConfig.cmake,
-# which is where that choice is explained.
+# and it has an installer of its own (cmake/WindowsInstaller.cmake).
 if(ICLFORGE_BUILD_CRUCIBLE AND (WIN32 OR LINUX OR APPLE))
     list(APPEND CPACK_COMPONENTS_ALL crucible)
 endif()
 
 # hearth (Hearth phase A7) as a fifth component, its own archive for the
 # same reason as Crucible's above - it carries its own Qt deployment on
-# Windows and macOS - but with no NSIS exclusion: unlike Crucible it has no
-# test-signed driver holding it out of the shared installer, so it stays in
-# CPACK_COMPONENTS_ALL for every generator, NSIS included. TARGET, not
+# Windows and macOS. TARGET, not
 # ICLFORGE_BUILD_HEARTH, because apps/hearth/ui/CMakeLists.txt only WARNs
 # and skips when Qt6 is not found rather than failing the configure -
 # checking the option alone would try to package a component nothing built.
@@ -643,47 +530,10 @@ set(CPACK_COMPONENT_LIBRUNTIME_GROUP "dev")
 # individual component name - CPACK_ARCHIVE_LIBRARY_FILE_NAME /
 # CPACK_ARCHIVE_LIBRUNTIME_FILE_NAME would silently do nothing now.
 #
-# CPACK_SYSTEM_NAME and CPACK_PACKAGE_FILE_NAME are NOT usable here despite
-# looking already computed above - both are actually filled in by the
-# include(CPack) module itself, further down, not by any of the set() calls
-# in this file: confirmed by an empty CPACK_SYSTEM_NAME producing a real
-# "iclforge-dev-0.2.0-beta.1-.zip" (trailing hyphen, no platform) and the
-# runtime override silently no-op'ing back to CPack's own "-runtime"
-# suffixed default, from an actual cpack --preset pack-windows-msvc run, not
-# assumed. Setting both explicitly here, before include(CPack), replicates
-# CPack's own default computation (win32/win64 on Windows, the bare
-# CMAKE_SYSTEM_NAME elsewhere; NAME-VERSION-SYSTEM for the base filename) so
-# today's existing filename is unchanged, and include(CPack) leaves an
-# already-set variable alone rather than recomputing it.
-if(WIN32)
-    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "ARM64")
-        # Arch-qualified, the same reason the LINUX branch below already is:
-        # an arm64 build is also an 8-byte-pointer build, so
-        # CMAKE_SIZEOF_VOID_P alone can't tell it apart from x64, and without
-        # this an arm64 archive would silently collide with (overwrite/get
-        # confused with) the existing x64 "win64" archive name.
-        # CMAKE_SYSTEM_PROCESSOR is set to exactly "ARM64" by
-        # cmake/toolchains/windows.msvc.toolchain.cmake for that target -
-        # see its own comment.
-        set(CPACK_SYSTEM_NAME "win-arm64")
-    elseif(CMAKE_SIZEOF_VOID_P EQUAL 8)
-        set(CPACK_SYSTEM_NAME "win64")
-    else()
-        set(CPACK_SYSTEM_NAME "win32")
-    endif()
-elseif(LINUX)
-    # Arch-qualified so an x64 and an arm64 TGZ/ZIP built for the same release
-    # don't produce an identical filename - CMAKE_SYSTEM_PROCESSOR (x86_64 /
-    # aarch64) is already set correctly by cmake/toolchains/linux.*.toolchain.cmake.
-    # DEB/RPM don't need this: their own filenames already carry the arch.
-    # APPLE stays plain "Darwin" below - only one macOS arch (arm64) exists as
-    # a triplet today, so there is no collision to avoid there yet.
-    set(CPACK_SYSTEM_NAME "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
-else()
-    set(CPACK_SYSTEM_NAME "${CMAKE_SYSTEM_NAME}")
-endif()
-set(CPACK_PACKAGE_FILE_NAME
-    "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}.${CPACK_PACKAGE_VERSION_PATCH}-${CPACK_SYSTEM_NAME}")
+# CPACK_SYSTEM_NAME and CPACK_PACKAGE_FILE_NAME are set here, before include(CPack), because that
+# module computes them only if they are not set, and too late for the names below.
+set(CPACK_SYSTEM_NAME "${ICLFORGE_PACKAGE_SYSTEM}-${ICLFORGE_PACKAGE_PROCESSOR}")
+set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION_FULL}-${CPACK_SYSTEM_NAME}")
 
 set(CPACK_ARCHIVE_RUNTIME_FILE_NAME "${CPACK_PACKAGE_FILE_NAME}")
 # Named for what it is rather than taking CPack's "-crucible" suffix on the

@@ -95,7 +95,9 @@ qt_add_executable(forge_gui_qmltests
     ../../shared/preferences/src/decryption_key_setting.cpp
     ../../shared/preferences/src/decryption_key_setting.hpp
     ../../shared/preferences/src/language_manager.cpp
-    ../../shared/preferences/src/language_manager.hpp)
+    ../../shared/preferences/src/language_manager.hpp
+    ../../shared/profiling/src/profiling_setting.cpp
+    ../../shared/profiling/src/profiling_setting.hpp)
 # Whether the operating system has been asked to cut back animation, which Theme.reducedMotion
 # binds to: SystemMotion and the platform file that answers it (cmake/SystemMotion.cmake).
 include(SystemMotion)
@@ -236,9 +238,9 @@ target_link_libraries(forge_gui_qmltests
         iclforge::lyrics
         # This target recompiles encoder_controller.cpp/stream_player_controller.cpp
         # from scratch (this file's own header comment), so it needs the same
-        # profiling header pair ../CMakeLists.txt's forge-gui target links -
-        # otherwise a Tracy-enabled configure fails only on this target.
-        iclforge::tracy
+        # profiling switch ../CMakeLists.txt's forge-gui target links, and the
+        # include directory of the zones below.
+        iclforge::app_profiling
         # Inert unless ICLFORGE_ENABLE_COVERAGE is on - see cmake/Coverage.cmake:
         # linking an instrumented library gives this target only the gcov
         # runtime, not instrumentation of the controller sources it
@@ -252,7 +254,7 @@ target_link_libraries(forge_gui_qmltests
         Qt6::QuickTest
         Qt6::Concurrent)
 target_include_directories(forge_gui_qmltests PRIVATE
-    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_enabled,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
+    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-hooks,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
 
 # QT_QPA_PLATFORM=offscreen on the test itself, not just -platform offscreen
 # on the command line: belt and suspenders again, and it means running the

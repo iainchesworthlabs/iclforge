@@ -1,0 +1,105 @@
+{
+  "name": "tracy",
+  "version": "0.15.1",
+  "description": "A real time, nanosecond resolution, remote telemetry, hybrid frame and sampling profiler for games and other applications.",
+  "homepage": "https://github.com/wolfpld/tracy",
+  "license": "BSD-3-Clause AND BSD-2-Clause AND MIT",
+  "supports": "!uwp & !(windows & arm32)",
+  "dependencies": [
+    {
+      "name": "pthreads",
+      "platform": "!windows"
+    },
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ],
+  "default-features": [
+    "crash-handler"
+  ],
+  "features": {
+    "cli-tools": {
+      "description": "Build Tracy command-line tools: `capture`, `capture-daemon`, `csvexport`, `import-chrome`, `import-fuchsia`, `merge` and `update`",
+      "supports": "!(windows & x86)",
+      "dependencies": [
+        {
+          "name": "capstone",
+          "features": [
+            "arm",
+            "arm64",
+            "x86"
+          ]
+        },
+        {
+          "name": "dbus",
+          "default-features": false,
+          "platform": "!windows"
+        },
+        "nlohmann-json",
+        "ppqsort",
+        "zstd"
+      ]
+    },
+    "crash-handler": {
+      "description": "Enable crash handler"
+    },
+    "fibers": {
+      "description": "Enable fibers support"
+    },
+    "gui-tools": {
+      "description": "Build Tracy GUI tool: `profiler` (aka `Tracy` executable)",
+      "supports": "!(windows & x86)",
+      "license": "MIT",
+      "dependencies": [
+        "aklomp-base64",
+        {
+          "name": "capstone",
+          "features": [
+            "arm",
+            "arm64",
+            "x86"
+          ]
+        },
+        "curl",
+        {
+          "name": "dbus",
+          "default-features": false,
+          "platform": "!windows"
+        },
+        "freetype",
+        "glfw3",
+        "md4c",
+        "nativefiledialog-extended",
+        "nlohmann-json",
+        "ppqsort",
+        "pugixml",
+        "tidy-html5",
+        "zstd"
+      ]
+    },
+    "manual-lifetime": {
+      "description": "Start the client only when the program calls StartupProfiler()"
+    },
+    "no-broadcast": {
+      "description": "Do not announce the client on the network"
+    },
+    "no-code-transfer": {
+      "description": "Do not send the files and the machine code that a profiler asks for"
+    },
+    "on-demand": {
+      "description": "Enable on-demand profiling"
+    },
+    "timer-fallback": {
+      "description": "Use the system clock on a processor without an invariant TSC, where the client otherwise ends the program"
+    },
+    "verbose": {
+      "description": "Enables verbose logging",
+      "supports": "!android"
+    }
+  }
+}

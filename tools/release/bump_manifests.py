@@ -149,7 +149,8 @@ def bump_homebrew_cask(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
             EditResult(
                 root / "packaging/homebrew/Casks/iclforge.rb",
                 "skipped",
-                "no iclforge-*-Darwin.dmg release asset - macOS leg did not package this release",
+                "no iclforge-*-macos-universal.dmg release asset - macOS leg did not package this "
+                "release",
             )
         )
         return
@@ -167,10 +168,21 @@ def bump_homebrew_cask(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
             f'version "{plan.version}"',
             path=cask,
         )
-        return _substitute_once(
+        text = _substitute_once(
             text,
             r'sha256 "[0-9A-Fa-f]{64}"',
             f'sha256 "{plan.dmg_sha256}"',
+            path=cask,
+        )
+        # The cask of 1.0.0-rc.1 and earlier gets the name without the prerelease part from a
+        # variable. The name has the full version now, so the first bump after that removes it.
+        text = re.sub(
+            r"(?ms)^  # CPack's dmg filename.*?^  dmg_version = [^\n]*\n\n", "", text, count=1
+        )
+        return _substitute_once(
+            text,
+            r'/iclforge-#\{[^}]*\}-[^"]*\.dmg"',
+            '/iclforge-#{version}-macos-universal.dmg"',
             path=cask,
         )
 
@@ -222,7 +234,8 @@ _WINGET_ENTRY = """\
         - PackageIdentifier: Microsoft.VCRedist.2015+.{architecture}
 """
 
-# The installer (NSIS) has forge, forge-gui and hearth, with Start Menu entries.
+# The installer (NSIS) has forge and forge-gui, with Start Menu entries. Hearth and Crucible have
+# installers of their own, and no winget package.
 _WINGET_NSIS = """\
 InstallerType: nullsoft
 Scope: machine
@@ -297,25 +310,24 @@ def bump_winget(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
             EditResult(
                 base / plan.version,
                 "skipped",
-                "no iclforge-*-win64.exe or .zip release asset - windows-msvc leg did not package "
-                "this release",
+                "no iclforge-*-windows-x86_64.exe or .zip release asset - windows-msvc leg did not "
+                "package this release",
             )
         )
         return
 
     version_dir = base / plan.version
-    bare_version = plan.version.split("-", 1)[0]
     installed = plan.winexe_sha256 is not None
     # One manifest has one type of installer here, so arm64 is only beside the x64 installer.
-    files_for = [("x64", "win64", plan.winexe_sha256 if installed else plan.winzip_sha256)]
+    files_for = [("x64", "windows-x86_64", plan.winexe_sha256 if installed else plan.winzip_sha256)]
     if installed and plan.winarm64exe_sha256 is not None:
-        files_for.append(("arm64", "win-arm64", plan.winarm64exe_sha256))
+        files_for.append(("arm64", "windows-arm64", plan.winarm64exe_sha256))
     installers = "".join(
         _WINGET_ENTRY.format(
             architecture=architecture,
             installer_url=(
                 f"https://github.com/{plan.repo}/releases/download/{plan.tag}/"
-                f"iclforge-{bare_version}-{system}.{'exe' if installed else 'zip'}"
+                f"iclforge-{plan.version}-{system}.{'exe' if installed else 'zip'}"
             ),
             installer_sha256=digest,
         )
@@ -334,10 +346,6 @@ def bump_winget(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
         release_notes_url=release_notes_url,
         programs=(
             "forge (the command-line encoder\n"
-            "  and decoder), forge-gui (its desktop application) and hearth (a player and "
-            "multi-room server)"
-            if installed
-            else "forge (the command-line encoder\n"
             "  and decoder) and forge-gui (its desktop application)"
         ),
     )
@@ -381,11 +389,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", required=True, help="bare version, e.g. 0.9.0-beta.1")
     parser.add_argument("--source-sha512", required=True, help="SHA512 of the source tarball")
     parser.add_argument("--source-sha256", required=True, help="SHA256 of the source tarball")
-    parser.add_argument("--dmg-sha256", help="SHA256 of iclforge-*-Darwin.dmg, if it was built")
-    parser.add_argument("--winzip-sha256", help="SHA256 of iclforge-*-win64.zip, if it was built")
-    parser.add_argument("--winexe-sha256", help="SHA256 of iclforge-*-win64.exe, if it was built")
+    parser.add_argument("--dmg-sha256", help="SHA256 of iclforge-*-macos-universal.dmg, if built")
+    parser.add_argument("--winzip-sha256", help="SHA256 of iclforge-*-windows-x86_64.zip, if built")
+    parser.add_argument("--winexe-sha256", help="SHA256 of iclforge-*-windows-x86_64.exe, if built")
     parser.add_argument(
-        "--winarm64exe-sha256", help="SHA256 of iclforge-*-win-arm64.exe, if it was built"
+        "--winarm64exe-sha256", help="SHA256 of iclforge-*-windows-arm64.exe, if it was built"
     )
     parser.add_argument("--repo", default=REPO, help="owner/name; default: $GITHUB_REPOSITORY")
     parser.add_argument("--root", type=Path, default=Path())

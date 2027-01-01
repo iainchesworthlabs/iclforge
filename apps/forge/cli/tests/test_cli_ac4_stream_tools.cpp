@@ -331,6 +331,24 @@ TEST_CASE("AC-4 metadata refuses what it cannot write", "[cli][ac4][stream-tools
     refused("dialnorm=20 lorocmixlev=0", "sends no loro_centre_mixgain");
     refused("lfemix=off", "cannot take it out");
 
+    // The second presentation is only in the later frames, and sends no downmix either.
+    const fs::path surround = make_wav("refuse_surround", 6, 1.0, 0.4);
+    auto joined = read_bytes(encode("refuse_one", surround, "256 lorocmixlev=-3"));
+    const auto two = read_bytes(
+        encode("refuse_two", surround,
+               "384 lorocmixlev=-3 substream1-content=music-and-effects substream2=" +
+                   quoted(scratch_dir() / "refuse_in.wav") +
+                   " substream2-content=dialogue presentation1=1 presentation2=2"));
+    joined.insert(joined.end(), two.begin(), two.end());
+    const fs::path gains = scratch_dir() / "refuse_gains.ac4";
+    write_bytes(gains, joined);
+    const Run gained = run_cli("metadata " + quoted(gains) + " " + quoted(out) +
+                               " dialnorm=20 lorocmixlev=0");
+    INFO(gained.log);
+    CHECK(gained.code == kExitUsage);
+    CHECK(gained.log.contains("presentation 1 sends no loro_centre_mixgain"));
+    CHECK_FALSE(fs::exists(out));
+
     // AC-4's own values on an AC-3 stream, which would otherwise be dropped.
     const fs::path ac3 = scratch_dir() / "refuse.ac3";
     const fs::path ac3_out = scratch_dir() / "refuse_out.ac3";

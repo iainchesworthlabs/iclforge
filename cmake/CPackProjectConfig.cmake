@@ -37,15 +37,7 @@ if(CPACK_GENERATOR STREQUAL "DEB" OR CPACK_GENERATOR STREQUAL "RPM")
     set(CPACK_COMPONENTS_GROUPING IGNORE)
 endif()
 
-# NSIS: the Windows installer keeps carrying exactly what it carries today.
-# CPACK_NSIS_COMPONENT_INSTALL is off (see Packaging.cmake), which makes that
-# generator monolithic - it installs every component in CPACK_COMPONENTS_ALL
-# into one installer - so the Crucible would otherwise land inside
-# the forge/forge-gui installer the moment ICLFORGE_BUILD_CRUCIBLE is on for a
-# packaging build. It ships as its own archive instead while its driver is
-# test-signed; the intended end state is the opposite (the installer
-# installs the Crucible and its signed driver, and removes them on
-# uninstall), and this is the one line to delete when that lands.
+# NSIS: one installer for each application. ICLFORGE_INSTALLER, from cpack's command line, says which.
 if(CPACK_GENERATOR STREQUAL "NSIS")
-    list(REMOVE_ITEM CPACK_COMPONENTS_ALL crucible)
+    include("${CMAKE_CURRENT_LIST_DIR}/WindowsInstaller.cmake")
 endif()

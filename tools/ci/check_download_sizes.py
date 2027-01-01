@@ -35,7 +35,7 @@ PACKAGE = re.compile(r"\.(deb|rpm|tar\.gz|zip|exe|dmg|AppImage|apk|bin)$")
 NOT_A_DOWNLOAD = re.compile(r"-(elf|parts)\.zip$")
 
 # A version in a file name: v0.15.0-beta.1, 0.15.0-beta.1, 0.15.0, and an RPM's 0.15.0-1.
-VERSION = re.compile(r"v?\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?(-\d+(?=\.))?")
+VERSION = re.compile(r"v?\d+\.\d+\.\d+([-.](alpha|beta|rc)\.\d+)?(-\d+(?=\.))?")
 
 # KiB after gzip -9. Emscripten 7.0.5 gave 317, 272, 698 and 208 KiB on 2026-12-31.
 WASM_LIMITS_KIB = {

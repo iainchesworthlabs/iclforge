@@ -23,7 +23,7 @@
 | Core Audio process tap | Written, and **off by default**. In its one run on Apple Silicon, a Core Audio call did not return |
 | Crucible | Compiles, and its tests run in CI. There is no recorded run of the application on a Mac |
 | AC-4 | `forge` and `forge-gui` decode and encode it with the same code as on other platforms. Core Audio has no AC-4 format, so AC-4 can go to an output only as decoded PCM |
-| Packages | A universal `.dmg` with `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI. A CI runner installs the cask and starts the app. Hearth and Crucible each have a universal zip from v0.12.0-beta.1, and [hearth-player](../hearth/player.md) from v0.13.0-beta.1. **The programs in the `.dmg` of v0.11.0-beta.1 do not start** ([Packaging](#packaging)) |
+| Packages | A universal `.dmg` for each of Forge, Hearth and Crucible, a Homebrew cask for the GUI and a source formula for the CLI. A CI runner installs the cask and starts the app. Releases up to v1.0.0-rc.1 have Hearth and Crucible as a zip. [hearth-player](../hearth/player.md) has a zip from v0.13.0-beta.1. **The programs in the `.dmg` of v0.11.0-beta.1 do not start** ([Packaging](#packaging)) |
 
 The two builds make one universal package. The entries **Source** and **In development** have no confirmation on sound hardware.
 
@@ -37,7 +37,7 @@ The LLVM version is not pinned, because the Homebrew `llvm` formula has no pinne
 
 ## Universal binaries
 
-The macOS packages of a release are **universal (arm64 + x86_64)**: a `.dmg` with `forge` and `forge-gui`, a zip with Hearth, and a zip with Crucible. CI makes them in these steps:
+The macOS packages of a release are **universal (arm64 + x86_64)**: a `.dmg` with `forge` and `forge-gui`, one with Hearth, and one with Crucible. To install, open the `.dmg` and drag the application to the Applications folder. CI makes them in these steps:
 
 1. `macos-llvm` and `macos-llvm-x64` each build for one architecture, and install a tree for each package.
 2. The `package-macos-universal` job joins each Mach-O file of the two trees with `lipo -create` (`tools/ci/merge_macos_trees.py`). These files are the programs and the Qt libraries in each application.
@@ -165,7 +165,8 @@ Install LLVM first, with `brew install llvm`. A vcpkg checkout is also necessary
 
 - Catch2 and {fmt}
 - mbedTLS, cpp-httplib, libFLAC, Opus and mdns, through the `hearth` feature that the desktop presets select
-- Boost and Tracy, only if you select the `adm` and `profiling` features.
+- Tracy, through the `profiling` feature, which the presets select.
+- Boost, only if you select the `adm` feature.
 
 `ICLFORGE_BUILD_GUI` is **OFF** by default, as on Linux.
 
@@ -198,7 +199,7 @@ A release uses the `package-macos-universal` job, which publishes the universal 
 
 The applications have no signature from Apple and no notarization, so Gatekeeper refuses them at the first start. To open one, select **Open Anyway** in **System Settings**, **Privacy & Security**, or run `xattr -dr com.apple.quarantine` on it. There is no recorded install by a person on a Mac.
 
-**File types.** `hearth.app` declares the types `.ac3` and `.ec3` in its own `Info.plist.in` (`apps/hearth/ui/`), with `LSHandlerRank Owner`. `forge-gui.app` does not declare them, because a type must have one owner. The `.dmg` does not contain Hearth, so it registers no handler. Nothing on macOS declares `.ac4`. There is no recorded test that opens an `.ac3` file from Finder.
+**File types.** `hearth.app` declares the types `.ac3` and `.ec3` in its own `Info.plist.in` (`apps/hearth/ui/`), with `LSHandlerRank Owner`. `forge-gui.app` does not declare them, because a type must have one owner. The `.dmg` of Forge does not contain Hearth, so it registers no handler. Nothing on macOS declares `.ac4`. There is no recorded test that opens an `.ac3` file from Finder.
 
 ## CI: what has and has not been verified
 

@@ -5065,130 +5065,183 @@
         <translation>המסגרות של הרצה שנכשלה או בוטלה נשמרות לצד הפלט המיועד בשם &lt;name&gt;.partial.&lt;ext&gt; — בעלות שם, ולעולם לא נמחקות בשקט.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="504"/>
+        <location filename="../qml/PreferencesDialog.qml" line="499"/>
+        <source>PROFILING</source>
+        <translation>ניתוח ביצועים</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="502"/>
+        <source>Let a Tracy profiler connect</source>
+        <translation>לאפשר חיבור של מנתח הביצועים Tracy</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="509"/>
+        <source>To look into a performance problem. While it is on, other programs on this computer can read this program&apos;s timings and memory. It goes off when this program closes.</source>
+        <translation>לבדיקת בעיית ביצועים. כל עוד האפשרות פעילה, תוכניות אחרות במחשב הזה יכולות לקרוא את התזמונים ואת הזיכרון של התוכנית הזאת. היא נכבית כשהתוכנית נסגרת.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="525"/>
         <source>DEFAULTS FOR A NEW ENCODE</source>
         <translation>ברירות מחדל לקידוד חדש</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="506"/>
-        <location filename="../qml/PreferencesDialog.qml" line="508"/>
+        <location filename="../qml/PreferencesDialog.qml" line="527"/>
+        <location filename="../qml/PreferencesDialog.qml" line="529"/>
         <source>Container</source>
         <translation>מכל</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="515"/>
-        <location filename="../qml/PreferencesDialog.qml" line="517"/>
+        <location filename="../qml/PreferencesDialog.qml" line="536"/>
+        <location filename="../qml/PreferencesDialog.qml" line="538"/>
         <source>Rate mode</source>
         <translation>מצב קצב</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="519"/>
+        <location filename="../qml/PreferencesDialog.qml" line="540"/>
         <source>Constant</source>
         <translation>קבוע</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="520"/>
+        <location filename="../qml/PreferencesDialog.qml" line="541"/>
         <source>Variable</source>
         <translation>משתנה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="526"/>
-        <location filename="../qml/PreferencesDialog.qml" line="529"/>
+        <location filename="../qml/PreferencesDialog.qml" line="547"/>
+        <location filename="../qml/PreferencesDialog.qml" line="550"/>
         <source>Bit rate</source>
         <translation>קצב סיביות</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="532"/>
-        <location filename="../qml/PreferencesDialog.qml" line="536"/>
+        <location filename="../qml/PreferencesDialog.qml" line="553"/>
+        <location filename="../qml/PreferencesDialog.qml" line="557"/>
         <source>%1 kbps</source>
         <translation>%1 קילוסיביות לשנייה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="546"/>
-        <location filename="../qml/PreferencesDialog.qml" line="557"/>
+        <location filename="../qml/PreferencesDialog.qml" line="567"/>
+        <location filename="../qml/PreferencesDialog.qml" line="578"/>
         <source>VBR quality</source>
         <translation>איכות VBR</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="567"/>
-        <location filename="../qml/PreferencesDialog.qml" line="569"/>
+        <location filename="../qml/PreferencesDialog.qml" line="588"/>
+        <location filename="../qml/PreferencesDialog.qml" line="590"/>
         <source>DRC profile</source>
         <translation>פרופיל DRC</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="577"/>
+        <location filename="../qml/PreferencesDialog.qml" line="598"/>
         <source>Measure loudness and set dialnorm from it</source>
         <translation>מדידת רמת הקול וקביעת dialnorm על פיה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="583"/>
+        <location filename="../qml/PreferencesDialog.qml" line="604"/>
         <source>The codec is not a default — it follows the channels you pick, and there is no default channel layout for the same reason. Variable rate applies to Dolby Digital Plus files only.</source>
         <translation>המקודד אינו ברירת מחדל — הוא עוקב אחר הערוצים שבחרת, ומאותה סיבה אין פריסת ערוצים כברירת מחדל. קצב משתנה חל רק על קובצי Dolby Digital Plus.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="588"/>
+        <location filename="../qml/PreferencesDialog.qml" line="609"/>
         <source>CAPTURE</source>
         <translation>לכידה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="590"/>
+        <location filename="../qml/PreferencesDialog.qml" line="611"/>
         <source>Start monitoring as soon as a device is chosen</source>
         <translation>התחלת ניטור מיד עם בחירת התקן</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="596"/>
+        <location filename="../qml/PreferencesDialog.qml" line="617"/>
         <source>Ask for a filename before recording</source>
         <translation>בקשת שם קובץ לפני ההקלטה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="602"/>
+        <location filename="../qml/PreferencesDialog.qml" line="623"/>
         <source>Left unticked, Record writes straight to the output folder under a timestamped take name — the run strip and status line always say where.</source>
         <translation>אם לא מסומן, ההקלטה נכתבת ישירות לתיקיית הפלט תחת שם צילום עם חותמת זמן — רצועת ההרצה ושורת הסטטוס תמיד אומרות איפה.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="607"/>
+        <location filename="../qml/PreferencesDialog.qml" line="628"/>
         <source>COMMAND LINE</source>
         <translation>שורת פקודה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="609"/>
+        <location filename="../qml/PreferencesDialog.qml" line="630"/>
         <source>Keep the forge line visible</source>
         <translation>השארת שורת forge גלויה</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="620"/>
+        <location filename="../qml/PreferencesDialog.qml" line="641"/>
         <source>DIAGNOSTICS</source>
         <translation>נתוני אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="622"/>
+        <location filename="../qml/PreferencesDialog.qml" line="643"/>
         <source>A plain-text file for a bug report. It has the versions, the platform, the loaded files, the settings and the last messages of the window. It has no audio, no part of your files, no signing key and no value of an environment variable. It only says if the two signing variables have a value.</source>
         <translation>קובץ טקסט פשוט לצירוף לדוח באג: הגרסאות, הפלטפורמה של המכונה הזאת, מה נטען, ההגדרות שבתוקף וההודעות האחרונות שהחלון רשם ביומן. הוא אינו נושא אודיו, אף חלק מקובץ שטענתם, אף מפתח חתימה ואף ערך של משתנה סביבה — רק האם שני משתני החתימה מוגדרים בכלל.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="630"/>
+        <location filename="../qml/PreferencesDialog.qml" line="651"/>
         <source>Save diagnostics…</source>
         <translation>שמרו נתוני אבחון…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="631"/>
+        <location filename="../qml/PreferencesDialog.qml" line="652"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>כותב קובץ תמיכה בטקסט פשוט במקום שתבחרו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="653"/>
+        <location filename="../qml/PreferencesDialog.qml" line="674"/>
         <source>About Forge…</source>
         <translation>אודות Forge…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="661"/>
+        <location filename="../qml/PreferencesDialog.qml" line="682"/>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="666"/>
+        <location filename="../qml/PreferencesDialog.qml" line="687"/>
         <source>Save</source>
         <translation>שמירה</translation>
+    </message>
+</context>
+<context>
+    <name>ProfilingSetting</name>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="46"/>
+        <source>This build has no profiler in it.</source>
+        <translation>בגרסה הזאת אין מנתח ביצועים.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="50"/>
+        <source>It did not start, because there is no free port.</source>
+        <translation>הוא לא התחיל, כי אין יציאה פנויה.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="51"/>
+        <source>It did not start.</source>
+        <translation>הוא לא התחיל.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="56"/>
+        <source>A profiler is connected on port %1.</source>
+        <translation>מנתח ביצועים מחובר ביציאה %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="59"/>
+        <source>Ready for a profiler on every network address, port %1.</source>
+        <translation>מוכן למנתח ביצועים בכל כתובות הרשת, יציאה %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="60"/>
+        <source>Ready for a profiler on 127.0.0.1, port %1.</source>
+        <translation>מוכן למנתח ביצועים ב־127.0.0.1, יציאה %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="62"/>
+        <source>Off, but port %1 stays open until the program closes.</source>
+        <translation>כבוי, אבל יציאה %1 נשארת פתוחה עד שהתוכנית נסגרת.</translation>
     </message>
 </context>
 <context>

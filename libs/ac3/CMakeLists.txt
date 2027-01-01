@@ -139,7 +139,6 @@ iclforge_add_library(ac3
         # mdct_avx2.hpp's plain-signature declarations must resolve for mdct.cpp on every configuration.
         "${CMAKE_CURRENT_SOURCE_DIR}/src/internal/avx2"
     LINK_PRIVATE
-        "$<BUILD_INTERFACE:iclforge::tracy>"
         "$<BUILD_INTERFACE:iclforge::fmt_private>"
         "$<BUILD_INTERFACE:iclforge::base_headers>")
 target_include_directories(iclforge_ac3_objects PUBLIC

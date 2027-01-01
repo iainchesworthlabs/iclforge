@@ -215,4 +215,4 @@ To show the theme, and which of the three steps gave each icon, run
 
 The `status` line of the console runner gives the time of the frame and the interval of the loop. It also gives
 the underruns, the tap backlog and the sink depth. The window shows the same data. To see the time of each stage of the frame loop,
-use a build with `ICLFORGE_ENABLE_TRACY=ON`.
+connect the Tracy profiler ([Profiling](../profiling.md)).

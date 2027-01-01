@@ -46,6 +46,7 @@
 
 #include "hearth_controller.hpp"
 #include "decryption_key_setting.hpp"
+#include "profiling_setting.hpp"
 #include "language_manager.hpp"
 #include "microphone_controller.hpp"
 #include "microphone_input.hpp"
@@ -772,6 +773,9 @@ public slots:
         decryption_keys_->applyInitial();
         qmlRegisterSingletonInstance("HearthDecryption", 1, 0, "DecryptionKeySetting",
                                      decryption_keys_.get());
+        profiling_setting_ = std::make_unique<ProfilingSetting>();
+        qmlRegisterSingletonInstance("HearthProfiling", 1, 0, "ProfilingSetting",
+                                     profiling_setting_.get());
         // Before the microphone singleton is first used, which is when the QML makes it: every
         // suite has the scripted microphone, so none of them lists or opens a person's.
         iclforge::hearth::ui::MicrophoneController::set_test_input_factory(
@@ -785,6 +789,7 @@ private:
     std::shared_ptr<MicrophoneScript> microphone_script_ = std::make_shared<MicrophoneScript>();
     std::unique_ptr<LanguageManager> language_manager_;
     std::unique_ptr<DecryptionKeySetting> decryption_keys_;
+    std::unique_ptr<ProfilingSetting> profiling_setting_;
     std::unique_ptr<TestServices> test_services_;
 };
 

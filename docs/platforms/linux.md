@@ -177,7 +177,8 @@ A vcpkg checkout is necessary. `ICL_VCPKG_STORE` makes one at the first configur
 
 - Catch2 and {fmt}
 - mbedTLS, cpp-httplib, libFLAC, Opus and mdns, through the `hearth` feature that the desktop presets select
-- Boost and Tracy, only if you select the `adm` and `profiling` features.
+- Tracy, through the `profiling` feature, which the presets select.
+- Boost, only if you select the `adm` feature.
 
 ## Packaging
 
@@ -208,6 +209,17 @@ A package with the GUI also installs these files from `apps/forge/gui/packaging/
 Hearth is the default application for these two types, so only `com.iainchesworthlabs.hearth.desktop` has the `MimeType` line (`apps/hearth/ui/packaging/linux/`). No package declares a type for AC-4.
 
 The desktop files, the AppStream ids and the application ids of the windows have the form `com.iainchesworthlabs.<program>`. Each desktop file also has a `StartupWMClass=` line, which connects an X11 window to its launcher. CI builds these packages. There is no recorded test of a person who installs one and opens an `.ac3` file from the desktop.
+
+## Names of the files
+
+| File | x86_64 | 64-bit ARM |
+|---|---|---|
+| Archive | `iclforge-<version>-linux-x86_64.tar.gz` | `iclforge-<version>-linux-arm64.tar.gz` |
+| Debian package | `iclforge_<version>_amd64.deb` | `iclforge_<version>_arm64.deb` |
+| RPM package | `iclforge-<version>-1.x86_64.rpm` | `iclforge-<version>-1.aarch64.rpm` |
+| AppImage | `iclforge-<version>-linux-x86_64.AppImage` | None |
+
+Hearth, hearth-player and Crucible have the same pattern, with their own name at the start. Releases up to v1.0.0-rc.1 have other names, and a `.zip` beside each `.tar.gz`.
 
 ## AppImage
 

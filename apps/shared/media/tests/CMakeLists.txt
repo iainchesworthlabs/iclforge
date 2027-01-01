@@ -48,7 +48,6 @@ iclforge_add_test_binary(iclforge-app-media-tests PROJECT app-media SOURCES
     test_stream_playback.cpp
     test_take_encoder.cpp
     test_truehd_play_route.cpp
-    test_truehd_take.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/fmp4_folder_writer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/recording_sink.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/coded_stream.cpp"
@@ -56,9 +55,6 @@ iclforge_add_test_binary(iclforge-app-media-tests PROJECT app-media SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/qc_report.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/stream_playback.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/take_encoder.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../src/truehd_encode_core.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../src/truehd_take.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../src/truehd_wrap.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/associated_mix.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/ac4_encode_core.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/ac4_objects_core.cpp")
@@ -76,8 +72,13 @@ target_link_libraries(iclforge-app-media-tests
         iclforge::containers
         iclforge::ac4
         iclforge::json)
-# The channel order needs the TrueHD library, which config-linux-gcc-no-truehd leaves out.
+# These need the TrueHD library, which config-linux-gcc-no-truehd leaves out.
 if(ICLFORGE_BUILD_TRUEHD)
-    target_sources(iclforge-app-media-tests PRIVATE test_truehd_wav_layout.cpp)
+    target_sources(iclforge-app-media-tests PRIVATE
+        test_truehd_take.cpp
+        test_truehd_wav_layout.cpp
+        "${CMAKE_CURRENT_SOURCE_DIR}/../src/truehd_encode_core.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../src/truehd_take.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../src/truehd_wrap.cpp")
     target_link_libraries(iclforge-app-media-tests PRIVATE iclforge::truehd)
 endif()

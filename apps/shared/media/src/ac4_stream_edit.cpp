@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -241,6 +242,9 @@ std::expected<Summary, std::string> edit_metadata(
     Summary summary;
     summary.frames = read->frames.size();
     std::map<std::size_t, Edit> edits;  // by presentation
+    // The presentations an edit was asked for that have a substream to carry their values, in any
+    // frame: a table of contents can gain a presentation after the first frame.
+    std::set<std::size_t> carried;
 
     for (std::size_t i = 0; i < read->frames.size(); ++i) {
         const Frame& frame = read->frames[i];
@@ -279,6 +283,7 @@ std::expected<Summary, std::string> edit_metadata(
             if (!substream || edit.empty()) {
                 continue;  // EMDF payloads alone, which send none; or nothing asked for
             }
+            carried.insert(p);
             const auto [at, added] = wanted.try_emplace(*substream, p, edit);
             if (!added && at->second.second != edit) {
                 return std::unexpected(
@@ -336,9 +341,7 @@ std::expected<Summary, std::string> edit_metadata(
         for (std::size_t f = 0; f < kFieldCount; ++f) {
             const bool shared = read->toc.bitstream_version < 2 && presentation != 0;
             const bool audible =
-                read->toc.bitstream_version < 2 ||
-                (presentation < read->toc.presentations_v1.size() &&
-                 read->toc.presentations_v1[presentation].presentation_substream_index.has_value());
+                read->toc.bitstream_version < 2 || carried.contains(presentation);
             if (edit.codes[f] && audible && !shared && !summary.before[presentation][f]) {
                 return std::unexpected(fmt::format(
                     "presentation {} sends no {}, and this writes over what a stream sends: it "

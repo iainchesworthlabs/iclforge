@@ -16,7 +16,12 @@
 # with or without an endpoint present - see that file's own header - and carry
 # the [concurrency] tag, so the ThreadSanitizer leg reaches them through
 # `ctest -L concurrency` (ThreadSanitizer leg).
-iclforge_add_test_binary(iclforge-forge-cli-tests PROJECT forge-cli SOURCES
+#
+# ICLFORGE_PROFILE=0: in a Debug build forge starts Tracy's client, which measures the clock for a
+# quarter of a second, and these tests start forge some thousands of times. That made them ten
+# times slower.
+iclforge_add_test_binary(iclforge-forge-cli-tests PROJECT forge-cli
+    ENVIRONMENT "ICLFORGE_PROFILE=0" SOURCES
     test_cli.cpp test_cli_ac4.cpp test_cli_ac4_decode.cpp test_cli_ac4_encode.cpp
     test_cli_atmos_cbi.cpp test_cli_atmos_encode_ac4.cpp
     test_cli_containers.cpp test_cli_decryption_keys.cpp

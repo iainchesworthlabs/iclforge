@@ -257,7 +257,7 @@ These figures come from the baseline files. Each is the median of five plays, as
 |---|---|---|---|---|
 | `s3-n16r8` | ESP32-S3 | S3a | 2026-12-26 | `v0.14.0-beta.1` |
 | `p4-rev1` | ESP32-P4 | P4b | 2026-12-31 | `v0.15.0-beta.1-15-ge363bb6975` |
-| `p4-rev3` | ESP32-P4 | P4X | 2026-12-29 | `v0.14.0-beta.1-47-g2c7f7e6421-d` |
+| `p4-rev3` | ESP32-P4 | P4X | 2026-12-31 | `v1.0.0-rc.1` |
 | `c6-16mb` | ESP32-C6 | C6 | 2026-12-31 | `v0.15.0-beta.1-5-gdc240c966-di`, from a checkout with a local change in the probes |
 
 **With `POST /play`** (the C6 refuses these plays):
@@ -265,25 +265,25 @@ These figures come from the baseline files. Each is the median of five plays, as
 | Stream | `s3-n16r8` | `p4-rev1` | `p4-rev3` |
 |---|---|---|---|
 | AC-3 2.0, 192 kbit/s | 121 (120–122) | 61 (61–61) | 54 (54–54) |
-| E-AC-3 2.0, 96 kbit/s | 83 (83–83) | 41 (40–41) | 38 (37–38) |
+| E-AC-3 2.0, 96 kbit/s | 83 (83–83) | 41 (40–41) | 37 (37–37) |
 | AC-3 5.1, eight 32-bit slots | | 152 (151–153) | |
 | AC-3 5.1 onto 9.1.6, sixteen 32-bit slots | | | 134 (134–135) |
-| AC-4 2.0, A-SPX, 192 kbit/s | 517 (503–524) | 223 (216–234) | 239 (236–242) |
-| AC-4 2.0, A-CPL | 602 (594–608) | 238 (237–259) | 265 (254–273) |
-| AC-4 2.0, A-SPX with companding, 48 kbit/s | 611 (606–621) | 254 (248–258) | 281 (258–304) |
-| AC-4 5.1, 192 kbit/s, folded to 2.0 (`p4-rev3`: onto 9.1.6) | | 513 (507–557) | 582 (564–587) |
+| AC-4 2.0, A-SPX, 192 kbit/s | 517 (503–524) | 223 (216–234) | 262 (236–263) |
+| AC-4 2.0, A-CPL | 602 (594–608) | 238 (237–259) | 266 (257–275) |
+| AC-4 2.0, A-SPX with companding, 48 kbit/s | 611 (606–621) | 254 (248–258) | 278 (273–280) |
+| AC-4 5.1, 192 kbit/s, folded to 2.0 (`p4-rev3`: onto 9.1.6) | | 513 (507–557) | 578 (574–599) |
 
 **With Sendspin**. No play had a glitch or an underrun:
 
 | Stream | `s3-n16r8` | `p4-rev1` | `p4-rev3` | `c6-16mb` |
 |---|---|---|---|---|
-| AC-3 2.0 | 202 (202–203) | 76 (76–77) | 74 (74–74) | 587 (584–607) |
-| E-AC-3 2.0 | 164 (163–164) | 57 (57–58) | 58 (58–59) | 692 (688–697) |
-| AC-4 2.0, A-SPX | 506 (504–511) | 171 (169–175) | 200 (196–201) | |
+| AC-3 2.0 | 202 (202–203) | 76 (76–77) | 73 (72–73) | 587 (584–607) |
+| E-AC-3 2.0 | 164 (163–164) | 57 (57–58) | 57 (56–57) | 692 (688–697) |
+| AC-4 2.0, A-SPX | 506 (504–511) | 171 (169–175) | 194 (192–194) | |
 | AC-4 2.0, A-CPL | 635 (634–638) | | | |
-| AC-4 5.1 | | 458 (454–463) | 567 (565–569) | |
-| TrueHD 2.0 | 543 (543–544) | 154 (154–154) | 141 (140–141) | |
-| TrueHD 5.1 | | 338 (337–339) | 323 (322–324) | |
+| AC-4 5.1 | | 458 (454–463) | 550 (547–550) | |
+| TrueHD 2.0 | 543 (543–544) | 154 (154–154) | 136 (135–136) | |
+| TrueHD 5.1 | | 338 (337–339) | 308 (308–308) | |
 
 **At boot**, the worst of eight boots:
 
@@ -291,13 +291,13 @@ These figures come from the baseline files. Each is the median of five plays, as
 |---|---|---|---|---|
 | `s3-n16r8` | 86,507 | 45,056 | 36,864 | `ok` |
 | `p4-rev1` | 264,343 | 172,032 | 131,072 | `ok` |
-| `p4-rev3` | 103,827 | 73,728 | 65,536 | `ok` |
+| `p4-rev3` | 103,603 | 73,728 | 65,536 | `ok` |
 | `c6-16mb` | 142,996 | 126,976 | 94,208 | `below-floor` (the floor is 160,796) |
 
 These are the results, and their limits:
 
 - Each row decodes in real time on its board. With Sendspin, the S3 uses 51 % to 64 % of real time for AC-4 2.0 and 54 % for TrueHD 2.0. The C6 uses 59 % to 69 % for AC-3 and E-AC-3 2.0.
-- The AC-4 `/play` rows have only three or four frames. They show that the PCM is correct, but the time varies by up to 16 %. The Sendspin AC-4 rows play for 20 s, and vary less.
+- The AC-4 `/play` rows have only three or four frames. They show that the PCM is correct, but the time varies by up to 10 %. The Sendspin AC-4 rows play for 20 s, and vary less.
 - The lowest free internal heap of the S3 during an E-AC-3 stream on Sendspin was 57,347 bytes.
 - The figures come from one board of each chip.
 - Most plays with 5.1 or more channels are not in these tests. The page for each chip has them: [ESP32-S3](esp32-s3.md), [ESP32-C6](esp32-c6.md) and [ESP32-P4](esp32-p4.md).

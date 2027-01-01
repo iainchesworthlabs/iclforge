@@ -94,11 +94,12 @@ You can put the metadata options (`drc=`, `heavy`, `dialnorm=`, `cmixlev=`, …)
 
 For TrueHD and MLP, few options apply. `forge` refuses the others with exit code 1. See [TrueHD and MLP](commands.md#truehd-and-mlp).
 
-All commands accept these two options:
+All commands accept these options:
 
 - `quiet` stops the status text. It does not stop errors, reports, or the output of a pipe.
 - `verbose` always shows the progress line on stderr.
 - `decryption-keys=<file>` gives your keys for a [protected input](../../concepts/protected-files.md).
+- `--profile` lets the [Tracy profiler](../../profiling.md) connect, to see where the time goes.
 
 ### Output and exit codes
 

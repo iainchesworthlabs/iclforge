@@ -20,10 +20,10 @@ This table shows the published packages on 2026-12-31, from GitHub and from each
 
 | Registry | State |
 |---|---|
-| GitHub Releases | Sixteen prereleases, from `v0.2.0-beta.1` to `v1.0.0-rc.1`. There is no stable release. |
-| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 1.0.0rc1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
-| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v1.0.0-rc.1`. |
-| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `1.0.0-rc.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
+| GitHub Releases | Seventeen prereleases, from `v0.2.0-beta.1` to `v1.0.0-rc.2`. There is no stable release. |
+| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 1.0.0rc2, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
+| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v1.0.0-rc.2`. |
+| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `1.0.0-rc.2` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
 | winget | Not published. A bot closed pull request #419594 on `microsoft/winget-pkgs` (see [winget manifest](#winget-manifest)). |
 | ConanCenter | Not published. There is no pull request. |
 | npm | Not published |
@@ -45,6 +45,9 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.14.0-beta.1` | 302 | No new type of file |
 | `v0.15.0-beta.1` | 302 | No new type of file |
 | `v1.0.0-rc.1` | 310 | The Windows arm64 packages of Hearth and Crucible. The arm64 packages of Forge also have the window. |
+| `v1.0.0-rc.2` | | An installer and a macOS `.dmg` for each of Forge, Hearth and Crucible. The Linux `.zip` copies are not there. |
+
+The releases after `v1.0.0-rc.1` have the names in [Names of the files](#names-of-the-files). Each application has a Windows installer and a macOS `.dmg`. There is no `.zip` for Linux.
 
 ## Versioning
 
@@ -134,7 +137,7 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 
 The `gh-pages` branch has the old address of the site, `https://iainchesworthlabs.github.io/iclforge/`. Each page there goes to the same page at the new address. No workflow writes to that branch. Do not delete it, because released packages link to it.
 
-**The package manifests.** [`manifest-bump.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/manifest-bump.yml) downloads the source archive, the `.dmg` and the Windows zip of the release, and calculates their digests. It compares the last two with `SHA512SUMS`. Then it opens one pull request with the changes to the [vcpkg port](#vcpkg-port), the [Homebrew formula and cask](#homebrew-formula-and-cask), the [winget manifest](#winget-manifest) and the [Conan recipe](#conan-recipe).
+**The package manifests.** [`manifest-bump.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/manifest-bump.yml) downloads the source archive, the `.dmg` and the Windows installers of the release, and calculates their digests. It compares the `.dmg` and the installers with `SHA512SUMS`. Then it opens one pull request with the changes to the [vcpkg port](#vcpkg-port), the [Homebrew formula and cask](#homebrew-formula-and-cask), the [winget manifest](#winget-manifest) and the [Conan recipe](#conan-recipe).
 
 It does not send anything to `microsoft/vcpkg`, `conan-center-index` or `microsoft/winget-pkgs`. The sections below give those steps.
 
@@ -347,7 +350,7 @@ The reviewer probably meant the Visual C++ runtime. The packages up to `0.11.0-b
 
 **arm64.** If the release has an arm64 installer, `bump_manifests.py` adds it to the manifest, with `Microsoft.VCRedist.2015+.arm64`.
 
-**The type of installer.** `bump_manifests.py` uses the NSIS installer (`InstallerType: nullsoft`) if the release has one. If not, it uses the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`). Do not change the manifest of a release before `0.11.0-beta.1`.
+**The type of installer.** `bump_manifests.py` uses the NSIS installer of Forge (`InstallerType: nullsoft`) if the release has one. Hearth and Crucible have no winget manifest. If not, it uses the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`). Do not change the manifest of a release before `0.11.0-beta.1`.
 
 **For each release:**
 
@@ -400,30 +403,49 @@ A release has one package for each operating system and architecture. If two com
 
 | Platform | Architecture | Leg | Packages for users | Library (`iclforge-dev-*`) |
 |---|---|---|---|---|
-| Windows | x64 | windows-msvc | `.zip`, `.exe` (NSIS) | `.zip` |
-| Windows | arm64 | windows-msvc-arm64 | `.zip`, `.exe` (NSIS) | `.zip` |
-| Linux | x86_64 | linux-gcc | `.tar.gz`, `.zip`, `.deb`, `.rpm` | `.tar.gz`, `.zip`, and the packages `libiclforge1` and `iclforge-devel` (RPM), or `libiclforge1` and `libiclforge-dev` (DEB) |
-| Linux | aarch64, such as Raspberry Pi 4 and 5 | linux-gcc-arm64 | `.tar.gz`, `.zip`, `.deb`, `.rpm` | The same as x86_64 |
+| Windows | x64 | windows-msvc | `.exe` (installer), `.zip` | `.zip` |
+| Windows | arm64 | windows-msvc-arm64 | `.exe` (installer), `.zip` | `.zip` |
+| Linux | x86_64 | linux-gcc | `.tar.gz`, `.deb`, `.rpm` | `.tar.gz`, and the packages `libiclforge1` and `iclforge-devel` (RPM), or `libiclforge1` and `libiclforge-dev` (DEB) |
+| Linux | aarch64, such as Raspberry Pi 4 and 5 | linux-gcc-arm64 | `.tar.gz`, `.deb`, `.rpm` | The same as x86_64 |
 | macOS | arm64 and x86_64 (universal) | macos-llvm and macos-llvm-x64, joined by `package-macos-universal` | `.dmg` | `.zip`, which can be missing |
 | Android (Shield) | arm64 | build-android | `.apk` | None |
-| Android TV (Hearth for Android) | arm64 | build-android-hearth | `iclforge-hearth-android-*.apk` | None |
-| hearth-player, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `iclforge-hearth-player-*-win64.zip`, `iclforge-hearth-player-*-win-arm64.zip` | None |
-| hearth-player, Linux | x86_64 and aarch64 | linux-gcc and linux-gcc-arm64 | `iclforge-hearth-player-*-Linux-<arch>.tar.gz` and `.zip`, `iclforge-hearth-player_*.deb`, `.rpm` | None |
-| hearth-player, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-player-*-Darwin.zip` | None |
-| Hearth, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `iclforge-hearth-*-win64.zip`, `iclforge-hearth-*-win-arm64.zip` | None |
-| Crucible, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `iclforge-crucible-*-win64.zip`, `iclforge-crucible-*-win-arm64.zip` | None |
-| Crucible, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-crucible-*-Darwin.zip` | None |
-| Hearth, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-*-Darwin.zip` | None |
-| Crucible, Linux | x86_64 | linux-llvm | `iclforge-crucible-*-Linux-x86_64.tar.gz`, `iclforge-crucible_*_amd64.deb` | None |
-| Crucible, Linux | aarch64 | linux-llvm-arm64 | `iclforge-crucible-*-Linux-aarch64.tar.gz`, `iclforge-crucible_*_arm64.deb` | None |
+| Android TV (Hearth for Android) | arm64 | build-android-hearth | `.apk` | None |
+| hearth-player, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `.zip` | None |
+| hearth-player, Linux | x86_64 and aarch64 | linux-gcc and linux-gcc-arm64 | `.tar.gz`, `.deb`, `.rpm` | None |
+| hearth-player, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `.zip` | None |
+| Hearth, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `.exe` (installer, with hearth-player), `.zip` | None |
+| Crucible, Windows | x64 and arm64 | windows-msvc and windows-msvc-arm64 | `.exe` (installer), `.zip` | None |
+| Crucible, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `.dmg` | None |
+| Hearth, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `.dmg` | None |
+| Crucible, Linux | x86_64 | linux-llvm | `.tar.gz`, `.deb` | None |
+| Crucible, Linux | aarch64 | linux-llvm-arm64 | `.tar.gz`, `.deb` | None |
 
-A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-gui` AppImage for Linux x86_64 ([Linux](platforms/linux.md#appimage)), the conformance vectors and the sink firmware.
+A release also has the Linux packages of Hearth ([Hearth](hearth/index.md)), a `forge-gui` AppImage for Linux x86_64 ([Linux](platforms/linux.md#appimage)), the conformance vectors and the sink firmware.
+
+### Names of the files
+
+A name gives the product, the full version, the system and the processor, in this order:
+
+| Files | Pattern | Example |
+|---|---|---|
+| Installers, disk images, archives, AppImage, Android packages | `<product>-<version>-<system>-<processor>.<type>` | `iclforge-hearth-1.0.0-windows-x86_64.exe` |
+| Debian packages | `<product>_<version>_<processor>.deb` | `iclforge-hearth_1.0.0_amd64.deb` |
+| RPM packages | `<product>-<version>-1.<processor>.rpm` | `iclforge-hearth-1.0.0-1.x86_64.rpm` |
+
+- **Product:** `iclforge` (Forge), `iclforge-hearth`, `iclforge-crucible`, `iclforge-hearth-player`, `iclforge-dev` (the library) or `iclforge-shield`.
+- **Version:** the tag without the `v`, for example `1.0.0` or `1.0.0-rc.1`. In the Linux packages, the suffix of a prerelease comes after a period (`1.0.0.rc.1`).
+- **System:** `windows`, `linux`, `macos` or `android`.
+- **Processor:** `x86_64`, `arm64`, or `universal` for the two in one file. The Debian and RPM packages use the words of those systems: `amd64` and `arm64`, or `x86_64` and `aarch64`.
+
+`cmake/Packaging.cmake` makes the names, and `_build.yml` gives the same pattern to the files that CPack does not make. `release.yml` lists the names that a release must have, and stops if one is missing. If you change a name, also change `manifest-bump.yml` and `tools/release/bump_manifests.py`.
+
+Releases up to `v1.0.0-rc.1` have other names: `win64` and `win-arm64`, `Linux-x86_64` and `Linux-aarch64`, and `Darwin`. The version in those names does not have the suffix of a prerelease.
 
 **The user packages** contain `forge` and `forge-gui`. **The library packages** are for a program that uses `find_package(iclforge)` ([the library page](library/index.md)). They contain the headers, the static and shared libraries and the CMake configuration. They do not contain `iclforge::audio`.
 
 **Windows arm64.** Releases since `v1.0.0-rc.1` have `forge-gui`, Hearth and Crucible for arm64. Earlier ones have only `forge` and `hearth-player`. The failure of this leg fails the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
 
-**macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes the `.dmg` with `forge` and `forge-gui`, and a zip for each of Hearth and Crucible.
+**macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes a `.dmg` for each of Forge (`forge` and `forge-gui`), Hearth and Crucible.
 
 Then the job opens the packages and starts `forge`, `forge-gui` and Hearth. If one of these steps fails, the release stops. The job also tries to make the library archive, but the release continues if that fails.
 
@@ -441,7 +463,7 @@ The two builds send their files as a tar file. GitHub artifacts do not keep the 
 | `libiclforge1` | The shared library that a program loads |
 | `libiclforge-dev` or `iclforge-devel` | The headers, the static libraries and the CMake configuration. It needs the same version of `libiclforge1`. |
 
-**Crucible for Windows.** The archive has `crucible.exe`, `crucible-run`, the scripts of the driver, its own copy of Qt, and the notices. The installer of `forge` does not contain Crucible, because the driver has only a test signature and Windows must accept test signatures. `tools/ci/check_crucible_package.py` examines the archive.
+**Crucible for Windows.** The installer and the archive have `crucible.exe`, `crucible-run`, the scripts of the driver, its own copy of Qt, and the notices. They do not contain the driver, because it has only a test signature and Windows must accept test signatures. `tools/ci/check_crucible_package.py` examines the archive.
 
 **Crucible for Linux.** The packages have `crucible`, `crucible-run`, the desktop files and the notices. They have no Qt and no driver. The `.deb` needs `pipewire` and a session manager. There is no `.rpm`. The two linux-llvm legs make the packages, because they use PipeWire, which Crucible needs ([ALSA or PipeWire](crucible/design/promotion.md#alsa-or-pipewire)).
 
@@ -568,7 +590,7 @@ base64 -w0 atmos.key > atmos.key.b64
 ```bash
 # Provenance (keyless, ties the bytes to this exact repo/workflow/commit), for a release made
 # after the rename
-gh attestation verify iclforge-<version>-win64.zip --repo iainchesworthlabs/iclforge
+gh attestation verify iclforge-<version>-windows-x86_64.exe --repo iainchesworthlabs/iclforge
 # The releases up to v0.10.0-beta.1 were attested while the repository was named ac3forge, so
 # they are verified by owner
 gh attestation verify ac3forge-0.2.0-win64.zip --owner iainchesworthlabs
@@ -577,7 +599,7 @@ gh attestation verify ac3forge-0.2.0-win64.zip --owner iainchesworthlabs
 # iclforge-signing-key.asc, or ac3forge-signing-key.asc up to v0.10.0-beta.1
 gpg --import iclforge-signing-key.asc
 gpg --verify SHA512SUMS.asc SHA512SUMS && sha512sum -c SHA512SUMS
-gpg --verify iclforge-<version>-win64.zip.asc iclforge-<version>-win64.zip
+gpg --verify iclforge-<version>-windows-x86_64.exe.asc iclforge-<version>-windows-x86_64.exe
 ```
 
 ## Troubleshooting

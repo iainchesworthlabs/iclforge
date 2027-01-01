@@ -8,24 +8,28 @@ process taps mute the applications that Crucible captures.
 
 ### Get it
 
-Download `iclforge-crucible-<version>-win64.zip`, or `iclforge-crucible-<version>-win-arm64.zip` for a
-computer with an Arm processor, from the
-[releases page](https://github.com/iainchesworthlabs/iclforge/releases). Release `v0.11.0-beta.1` is the
-first one with the `win64` file. Releases since `v1.0.0-rc.1` have the `win-arm64` file. There is
-no test of that file on a computer with sound. Each file contains:
+Download one of these files from the
+[releases page](https://github.com/iainchesworthlabs/iclforge/releases). For a computer with an Arm
+processor, use the files with `windows-arm64` in the name. There is no test of those files on a computer
+with sound.
+
+- **The installer**, `iclforge-crucible-<version>-windows-x86_64.exe`. Start it, and then start Crucible from
+  the Start Menu. The installer has no signature, so Windows can show a warning. Releases up to `v1.0.0-rc.1`
+  do not have this file.
+- **The archive**, `iclforge-crucible-<version>-windows-x86_64.zip`. Extract it to a folder and start
+  `crucible.exe`. Releases up to `v1.0.0-rc.1` have `win64` or `win-arm64` in the name.
+
+Each file contains:
 
 - the window (`crucible.exe`) and the console runner
 - the Qt runtime
 - the scripts that install and remove the driver
 - the third-party notices (`NOTICES.txt`) and the licence (`LICENSE.txt`).
 
-1. Extract the file to a folder.
-2. Start `crucible.exe`.
-
-The file does not contain the driver. The next section tells you why. Read it before you change a security
+The files do not contain the driver. The next section tells you why. Read it before you change a security
 setting. In the window, **About > Licences…** shows the same notices.
 
-Crucible has its own download, not the main `iclforge` package, while its driver is test-signed.
+Crucible has its own download. The main `iclforge` package does not contain it.
 
 ### The silent device
 
@@ -91,12 +95,13 @@ The window shows which of these conditions applies.
 
 Download one of these files from the
 [releases page](https://github.com/iainchesworthlabs/iclforge/releases). Release `v0.11.0-beta.1` is the
-first one with these files.
+first one with these files. Releases up to `v1.0.0-rc.1` have `Linux-x86_64` or `Linux-aarch64` in the names of
+the archives.
 
 | Computer | Archive | Debian package |
 |---|---|---|
-| 64-bit Intel or AMD | `iclforge-crucible-<version>-Linux-x86_64.tar.gz` | `iclforge-crucible_<version>_amd64.deb` |
-| 64-bit ARM, for example a Raspberry Pi 4 or 5 | `iclforge-crucible-<version>-Linux-aarch64.tar.gz` | `iclforge-crucible_<version>_arm64.deb` |
+| 64-bit Intel or AMD | `iclforge-crucible-<version>-linux-x86_64.tar.gz` | `iclforge-crucible_<version>_amd64.deb` |
+| 64-bit ARM, for example a Raspberry Pi 4 or 5 | `iclforge-crucible-<version>-linux-arm64.tar.gz` | `iclforge-crucible_<version>_arm64.deb` |
 
 These packages do not contain Qt. They use the Qt of the system. CI builds them against PipeWire, and
 [Releasing](../releasing.md#what-gets-published) explains how they go into a release.
@@ -202,8 +207,8 @@ Before you start, read these two notes:
 
 ## macOS
 
-Each release from v0.12.0-beta.1 has
-`iclforge-crucible-<version>-Darwin.zip`, for Apple Silicon and Intel. There is no recorded run on a real Mac. The Core Audio
+Download `iclforge-crucible-<version>-macos-universal.dmg`, for Apple Silicon and Intel. Open it, and drag
+Crucible to the Applications folder. Releases from v0.12.0-beta.1 to v1.0.0-rc.1 have a `.zip` as an alternative. There is no recorded run on a real Mac. The Core Audio
 process tap, the device watcher and the macOS parts of Crucible are in the source, and they build. The two
 macOS CI jobs build them and run the tests, and `tools/ci/check_crucible_package.py` checks the package.
 

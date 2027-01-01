@@ -27,7 +27,7 @@ These are the baselines, with UTC dates:
 | `s3-n16r8` | S3a | `v0.14.0-beta.1` | 2026-12-26 |
 | `c6-16mb` | C6 | `v0.15.0-beta.1-5-gdc240c966-di` | 2026-12-31 |
 | `p4-rev1` | P4b | `v0.15.0-beta.1-15-ge363bb697` | 2026-12-31 |
-| `p4-rev3` | P4X, with its panel | `v0.14.0-beta.1-47-g2c7f7e642-d` | 2026-12-29 |
+| `p4-rev3` | P4X, with its panel | `v1.0.0-rc.1` | 2026-12-31 |
 
 `c6-4mb` has no test board and no baseline. The S3 profile now uses internal RAM first only for allocations below 4 KB (`sdkconfig.psram-4k`). S3 measurements from before 2026-10-28 on this page used 16 KB.
 
@@ -46,7 +46,7 @@ These are the baselines, with UTC dates:
 | Caches | Instruction 32 KB; data 64 KB in 64-byte lines | 16 KB for code and data, in 32-byte lines | 16 KB instruction cache, and a 128 KB L2 cache in 64-byte lines |
 | Wi-Fi | Its code in RAM; its buffers go to PSRAM first | Its code in flash | On the ESP32-C6 of the board; the buffers of the SDIO link in PSRAM |
 | Static internal RAM, and its budget | 176,854; 185,000 | 111,823; 117,000 | 166,948 for `p4-rev3`; 175,000. No figure for v1.x |
-| Internal heap free at boot, with Wi-Fi and the Sendspin player | 86,507 to 103,299 | 142,996 to 146,768 | 264,343 to 264,375 for `p4-rev1`; 103,827 to 103,911 for `p4-rev3` |
+| Internal heap free at boot, with Wi-Fi and the Sendspin player | 86,507 to 103,299 | 142,996 to 146,768 | 264,343 to 264,375 for `p4-rev1`; 103,603 to 103,703 for `p4-rev3` |
 | Largest free block then | 45,056 on each boot | 126,976 to 131,072 | 172,032 for `p4-rev1`; 73,728 for `p4-rev3` |
 | `malloc` uses internal RAM first below | 4,096 bytes; 512 bytes during an AC-4 play | All sizes | 16,384 bytes |
 | Stack of the decode task | 40,960 bytes for an HTTP play and 73,728 for a Sendspin stream, in PSRAM | 32,768 internal for an HTTP play; 24,576 internal for a Sendspin stream | The sizes of the S3, internal. In `p4-rev3`, both are in PSRAM |
@@ -209,7 +209,7 @@ The P4 has the most internal RAM and 32 MB of PSRAM, but no radio. Wi-Fi comes f
 | Low-power SRAM | 32 KB at 0x50108000, with no cache: 174 to 195 cycles for each access, against 6 to 7 for the main RAM. `CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP=n` keeps it out of the heap. With it in the heap, the 29.97 fps converter took 93.8 ms for a frame, not 12.0. The 8 KB of tightly coupled memory at 0x30100000 is in the heap, and has no measurement | 2026-10-01 and 2026-10-02 ([The low-power SRAM](esp32-p4.md#the-low-power-sram)) |
 | Caches | A 16 KB instruction cache, and a 128 KB L2 cache in 64-byte lines. The firmware runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`): 1.4 MB of code and 0.8 MB of constants with AC-4. This saves 14 % to 36 % of the time of a frame on one core, and uses no internal RAM | 2026-10-11 ([The firmware in PSRAM and the second core](esp32-p4.md#the-firmware-in-psram-and-the-second-core)) |
 | Static internal RAM | 166,948 bytes for `p4-rev3`, budget 175,000. The v1.x profile has no budget and no recorded figure | `idf.py size`, 2026-10-12 |
-| Heap at boot, with Wi-Fi and the Sendspin player | `p4-rev1`: 264,343 to 264,375 free, largest 172,032. `p4-rev3`: 103,827 to 103,911 free, largest 73,728 | Baselines `p4-rev1` and `p4-rev3` |
+| Heap at boot, with Wi-Fi and the Sendspin player | `p4-rev1`: 264,343 to 264,375 free, largest 172,032. `p4-rev3`: 103,603 to 103,703 free, largest 73,728 | Baselines `p4-rev1` and `p4-rev3` |
 | In PSRAM | The firmware, and allocations of 16 KB or more. The two rings (32,768 and 1,048,576 bytes), the stack of the decode lane (16,384), and the last 16 KiB of the console. The buffers of the SDIO link, about 31 blocks of 1,536 bytes (`CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM`). A lyric document with a maximum of 16,384 bytes of text | `profiles.json`, `sdkconfig.p4` |
 | In internal RAM | The stack of the decode task: 40,960 bytes for an HTTP play, and 73,728 for a Sendspin stream. The AC-4 decoder uses 19 to 30 KB. In `p4-rev3`, both stacks are in PSRAM. With AC-4, the stack of the worker on the second core for an HTTP play: 24,576 bytes. A core dump uses 3,652 bytes of static RAM | 2026-10-02 ([What the decoder holds](esp32-p4.md#what-the-decoder-holds)); `firmware/esp-idf/iclforge/src/player.cpp` |
 | I2S queue | In internal RAM: 12 descriptors of 256 frames, 24 KB for 2.0, or 196 KB for a TDM frame of sixteen slots | `profiles.json` |

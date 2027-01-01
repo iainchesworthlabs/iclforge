@@ -34,6 +34,7 @@
 #include "exit_codes.hpp"
 #include "imf/imf_package.hpp"
 #include "platform/console_encoding.hpp"
+#include "profiling.hpp"
 #include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
 #include "operator_keys.hpp"
@@ -1038,6 +1039,11 @@ int main(int argc, char** argv) {
     // catch blocks print.
     const ConsoleEncoding console{};
     try {
+        // It takes its own options out of argv, so run_main() does not see them.
+        const iclforge::profiling::Session profiling{argc, argv};
+        if (!profiling.ok()) {
+            return kExitUsage;
+        }
         return run_main(argc, argv);
     } catch (const std::exception& e) {
         fmt::println(stderr, "error: unhandled exception: {}", e.what());

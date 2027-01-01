@@ -822,6 +822,21 @@ else
     run decode atmos_iab.ac4 atmos_iab_ac4.wav atmos_iab_ac4_objects atmos_iab_ac4_roundtrip.wav
 fi
 
+# imf-package: the same IAB file in an IMF package. It needs iclforge::iab only, not ADM, so it has
+# its own condition. apps/forge/cli/tests/test_cli_imf_package.cpp examines the package itself; here
+# FFmpeg's MXF demuxer reads the track file.
+if grep -q 'UNAVAILABLE HERE' < <("$CLI" 2>&1 | grep -E '^  forge imf-package[[:space:]]'); then
+    echo "    [skip] imf-package: this forge build has no iclforge::iab (ICLFORGE_BUILD_IAB=OFF)"
+elif [[ ! -x "$IAB_FIXTURE_TOOL" ]]; then
+    echo "    [skip] imf-package: examples/encode_iab was not built alongside this forge"
+else
+    "$IAB_FIXTURE_TOOL" --write-fixture imf_fixture.iab
+    run imf-package imf_fixture.iab imf_out imf-title="Matrix"
+    count=$((count + 1))
+    echo "[$count] ffprobe reads the IMF track file"
+    grep -q '^format_name=mxf' < <(ffprobe -v error -show_format imf_out/imf_fixture.mxf)
+fi
+
 # atmos-cbi: a channel-based-immersive (CBI) bed already mixed into a fixed
 # 5.1.4/7.1.4/9.1.6 layout - unlike atmos-encode's "every channel is its own
 # object" reading of the same kind of file, this one is program.bed != 0,
@@ -1451,6 +1466,25 @@ run transcode ac4_51_25.mp4 i1_from_ac4_25.ec3 384 dialnorm=auto
 run_ffmpeg_check i1_from_ac4_25.ec3
 run transcode ac4_stereo_120.ac4 i1_from_ac4_stereo.ac3 192 mono
 run_ffmpeg_check i1_from_ac4_stereo.ac3
+# The stream tools on AC-4. None of them encodes again, so forge and FFmpeg's demuxer must read the
+# same frames from each result. The tail starts at the first I-frame at or after its start time,
+# which is 1.024 s in this stream, so the head and the tail together hold each frame once. cat marks
+# the first frame of the second part as a splice, so the bytes differ there and the count does not.
+run metadata ac4_51_192.ac4 i1_ac4_meta.ac4 dialnorm=20
+run_ac4_frames_check i1_ac4_meta.ac4 -f ac4
+run normalize ac4_51_192.ac4 i1_ac4_norm.ac4
+run_ac4_frames_check i1_ac4_norm.ac4 -f ac4
+run cut ac4_51_192.ac4 i1_ac4_head.ac4 0 1.024
+run cut ac4_51_192.ac4 i1_ac4_tail.ac4 1.024
+run cat i1_ac4_rejoined.ac4 i1_ac4_head.ac4 i1_ac4_tail.ac4
+run_ac4_frames_check i1_ac4_rejoined.ac4 -f ac4
+count=$((count + 1))
+echo "[$count] AC-4 cut and cat: the joined stream has as many frames as ac4_51_192.ac4"
+i1_frames() { ffprobe -v error -f ac4 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$1"; }
+if [[ "$(i1_frames ac4_51_192.ac4)" != "$(i1_frames i1_ac4_rejoined.ac4)" ]]; then
+    echo "cut then cat lost or repeated AC-4 frames" >&2
+    exit 1
+fi
 # AC-3 and E-AC-3 to AC-4: 5.1, and 7.1 folded to AC-4's 5.1.
 run transcode real_51_448.ac3 i1_from_ac3.ac4 256 drc=film-light
 run_ac4_frames_check i1_from_ac3.ac4 -f ac4

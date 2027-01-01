@@ -850,6 +850,11 @@ common options (every command; any order, after the positional arguments):
   decryption-key=<key ID>:<key>
                     one such line. Repeat it for more keys. Other users of the
                     computer can see a command line, so a file is safer.
+  --profile[=PORT]  lets a Tracy 0.15.1 profiler on this computer connect, to
+                    record where the time goes. Without it nothing listens.
+                    ICLFORGE_PROFILE=1 does the same. --profile-wait=SEC waits
+                    for the profiler first, --profile-remote lets another
+                    computer connect, and --no-profile never starts it.
   --help, -h        the help of this command. 'forge help <command>' is the
                     same.
 Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 unavailable here,

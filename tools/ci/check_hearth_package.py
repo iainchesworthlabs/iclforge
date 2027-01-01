@@ -13,8 +13,8 @@ component or did not run. That is what this checks, from CI
 local `cpack --preset pack-windows-msvc` run just the same:
 
     python tools/ci/check_hearth_package.py packages/iclforge-hearth-*.zip
-    python tools/ci/check_hearth_package.py packages/iclforge-hearth-*-Linux-*.tar.gz
-    python tools/ci/check_hearth_package.py packages/iclforge-hearth-*-Darwin.zip
+    python tools/ci/check_hearth_package.py packages/iclforge-hearth-*-linux-*.tar.gz
+    python tools/ci/check_hearth_package.py packages/iclforge-hearth-*-macos-*.zip
 
 An iclforge-hearth-player-* archive is held to rules of its own (check_player()).
 
@@ -420,7 +420,7 @@ def main(argv: list[str]) -> int:
         return check_linux(path)
     # Windows and macOS are both this shape - cmake/Packaging.cmake names
     # them iclforge-hearth-<version>-<system>.zip alike, CPACK_SYSTEM_NAME
-    # being the only difference (win64/win-arm64/win32 vs Darwin) - so what
+    # being the only difference (windows-<processor> vs macos-<processor>) - so what
     # tells them apart is a top-level "*.app/" entry, the bundle only a
     # macOS archive carries, not the filename.
     with zipfile.ZipFile(path) as archive:

@@ -1172,12 +1172,12 @@
           [
             "published",
             "hardware",
-            "ZIP and NSIS installer"
+            "ZIP and installer"
           ],
           [
             "published",
             "ci",
-            "ZIP and NSIS installer"
+            "ZIP and installer"
           ]
         ],
         [
@@ -2486,7 +2486,7 @@
       "platform": "Windows",
       "variant": "x64",
       "state": "published",
-      "artifact": "NSIS installer or ZIP containing forge and forge-gui",
+      "artifact": "Installer or ZIP containing forge and forge-gui",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
       "note": "The binaries are unsigned; Windows may show a SmartScreen warning."
@@ -2496,10 +2496,10 @@
       "platform": "Windows",
       "variant": "ARM64",
       "state": "published",
-      "artifact": "NSIS installer or ZIP containing forge and forge-gui",
+      "artifact": "Installer or ZIP containing forge and forge-gui",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "Since v1.0.0-rc.1, the package also contains forge-gui, and the installer contains Hearth. Nobody has tested them with sound."
+      "note": "Since v1.0.0-rc.1, the package also contains forge-gui. Nobody has tested them with sound."
     },
     {
       "product": "Forge",
@@ -2536,7 +2536,7 @@
       "platform": "Windows",
       "variant": "x64",
       "state": "published",
-      "artifact": "ZIP (iclforge-crucible)",
+      "artifact": "Installer or ZIP (iclforge-crucible)",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases",
       "note": "Release v0.11.0-beta.1 is the first with this package. The archive has the scripts for the driver, but not the driver. You must build the test-signed driver from source."
@@ -2546,7 +2546,7 @@
       "platform": "Windows",
       "variant": "ARM64",
       "state": "published",
-      "artifact": "ZIP (iclforge-crucible)",
+      "artifact": "Installer or ZIP (iclforge-crucible)",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases",
       "note": "Releases since v1.0.0-rc.1 have this package. CI builds, tests and starts it. Nobody has tested it with sound."
@@ -2576,7 +2576,7 @@
       "platform": "macOS",
       "variant": "Universal (Apple Silicon + Intel)",
       "state": "published",
-      "artifact": "ZIP (iclforge-crucible)",
+      "artifact": "Universal DMG (iclforge-crucible)",
       "action": "Open GitHub releases",
       "url": "https://github.com/iainchesworthlabs/iclforge/releases",
       "note": "Release v0.12.0-beta.1 is the first with this package. There is no recorded run on a Mac, and Crucible does not capture applications there with its default setting."
@@ -2586,17 +2586,17 @@
       "platform": "Windows",
       "variant": "x64",
       "state": "published",
-      "artifact": "ZIP, and inside the NSIS installer",
+      "artifact": "Installer or ZIP (iclforge-hearth)",
       "action": "Read Hearth status",
       "url": "hearth/",
-      "note": "Release v0.11.0-beta.1 is the first with this package. The window has seven pages. The installer makes Hearth the program that opens .ac3 and .ec3 files."
+      "note": "Release v0.11.0-beta.1 is the first with this package. The window has seven pages. The installer of Hearth makes it the program that opens .ac3 and .ec3 files."
     },
     {
       "product": "Hearth",
       "platform": "Windows",
       "variant": "ARM64",
       "state": "published",
-      "artifact": "ZIP, and inside the NSIS installer",
+      "artifact": "Installer or ZIP (iclforge-hearth)",
       "action": "Read Hearth status",
       "url": "hearth/",
       "note": "Releases since v1.0.0-rc.1 have this package. CI builds, tests and starts it. Nobody has tested it with sound."
@@ -2626,7 +2626,7 @@
       "platform": "macOS",
       "variant": "Universal (Apple Silicon + Intel)",
       "state": "published",
-      "artifact": "ZIP (iclforge-hearth)",
+      "artifact": "Universal DMG (iclforge-hearth)",
       "action": "Read Hearth status",
       "url": "hearth/",
       "note": "Release v0.12.0-beta.1 is the first with this package. The window has seven pages. There is no recorded use of it on a Mac."

@@ -67,7 +67,6 @@ iclforge_add_library(containers
     DEPENDS base
     PRIVATE_INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/src"
     LINK_PRIVATE
-        "$<BUILD_INTERFACE:iclforge::tracy>"
         "$<BUILD_INTERFACE:iclforge::fmt_private>")
 
 # The parts that are off, whose headers the install leaves out.

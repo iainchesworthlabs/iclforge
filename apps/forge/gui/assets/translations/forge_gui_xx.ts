@@ -3943,6 +3943,18 @@
             <translation>[À fàîléd õr càncélléd rûn's fràmés àré képt bésîdé thé înténdéd õûtpût às &lt;name&gt;.pàrtîàl.&lt;ext&gt; — nàméd, névér sîléntly dîscàrdéd. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
+            <source>PROFILING</source>
+            <translation>[PRÕFÎLÎNG ~~~~]</translation>
+        </message>
+        <message>
+            <source>Let a Tracy profiler connect</source>
+            <translation>[Lét à Tràcy prõfîlér cõnnéct ~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>To look into a performance problem. While it is on, other programs on this computer can read this program's timings and memory. It goes off when this program closes.</source>
+            <translation>[Tõ lõõk întõ à pérfõrmàncé prõblém. Whîlé ît îs õn, õthér prõgràms õn thîs cõmpûtér càn réàd thîs prõgràm's tîmîngs ànd mémõry. Ît gõés õff whén thîs prõgràm clõsés. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>DEFAULTS FOR A NEW ENCODE</source>
             <translation>[DÉFÀÛLTS FÕR À NÉW ÉNCÕDÉ ~~~~~~~~~~]</translation>
         </message>
@@ -4037,6 +4049,37 @@
         <message>
             <source>Save</source>
             <translation>[Sàvé ~~]</translation>
+        </message>
+    </context>
+    <context>
+        <name>ProfilingSetting</name>
+        <message>
+            <source>This build has no profiler in it.</source>
+            <translation>[Thîs bûîld hàs nõ prõfîlér în ît. ~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>It did not start, because there is no free port.</source>
+            <translation>[Ît dîd nõt stàrt, bécàûsé théré îs nõ fréé põrt. ~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>It did not start.</source>
+            <translation>[Ît dîd nõt stàrt. ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>A profiler is connected on port %1.</source>
+            <translation>[À prõfîlér îs cõnnéctéd õn põrt %1. ~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Ready for a profiler on every network address, port %1.</source>
+            <translation>[Réàdy fõr à prõfîlér õn évéry nétwõrk àddréss, põrt %1. ~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Ready for a profiler on 127.0.0.1, port %1.</source>
+            <translation>[Réàdy fõr à prõfîlér õn 127.0.0.1, põrt %1. ~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Off, but port %1 stays open until the program closes.</source>
+            <translation>[Õff, bût põrt %1 stàys õpén ûntîl thé prõgràm clõsés. ~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
     </context>
     <context>

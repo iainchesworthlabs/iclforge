@@ -163,6 +163,9 @@ applications that run. It does not contain the signing key, its path, or the val
 the note above the button, and the file, before you attach the file.
 [Saving a diagnostics file](troubleshooting.md#saving-a-diagnostics-file) gives the full contents.
 
+**Let a Tracy profiler connect** is for a performance problem. It applies until Crucible closes. See
+[Profiling with Tracy](../profiling.md).
+
 ## 08 Lyric events out
 
 Crucible can send the position of the [lyrics](room.md#06-lyrics) through OSC, for example to a lighting console or a

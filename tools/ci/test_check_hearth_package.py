@@ -82,7 +82,7 @@ def windows_zip(directory, notices, extra=()):
     `extra` adds members the required list does not name, which is how the
     Qt-Test rule is exercised: that rule is about what must NOT be there.
     """
-    path = os.path.join(directory, "iclforge-hearth-test-win64.zip")
+    path = os.path.join(directory, "iclforge-hearth-test-windows-x86_64.zip")
     with zipfile.ZipFile(path, "w") as archive:
         for name in gate.REQUIRED:
             archive.writestr(name, notices if name == "NOTICES.txt" else "")
@@ -97,7 +97,7 @@ def macos_zip(directory, notices, extra=()):
     Same `extra` role as windows_zip(): members the required list does not
     name, for exercising the Qt-Test negative rule.
     """
-    path = os.path.join(directory, "iclforge-hearth-test-Darwin.zip")
+    path = os.path.join(directory, "iclforge-hearth-test-macos-universal.zip")
     with zipfile.ZipFile(path, "w") as archive:
         for name in gate.REQUIRED_MACOS:
             archive.writestr(name, notices if name == "NOTICES.txt" else "")
@@ -108,7 +108,7 @@ def macos_zip(directory, notices, extra=()):
 
 def linux_tar(directory, notices, omit=()):
     """A tarball with the Linux install layout and this NOTICES.txt, minus `omit`."""
-    path = os.path.join(directory, "iclforge-hearth-test-Linux-x86_64.tar.gz")
+    path = os.path.join(directory, "iclforge-hearth-test-linux-x86_64.tar.gz")
     with tarfile.open(path, "w:gz") as archive:
         for name in gate.REQUIRED_LINUX:
             if name in omit:
@@ -333,7 +333,7 @@ class NoticesContentTest(unittest.TestCase):
 
     def test_missing_notices_is_reported_by_name(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "iclforge-hearth-bare-win64.zip")
+            path = os.path.join(directory, "iclforge-hearth-bare-windows-x86_64.zip")
             with zipfile.ZipFile(path, "w") as archive:
                 for name in gate.REQUIRED:
                     if name != "NOTICES.txt":
@@ -342,7 +342,7 @@ class NoticesContentTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("missing NOTICES.txt", out)
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "iclforge-hearth-bare-Darwin.zip")
+            path = os.path.join(directory, "iclforge-hearth-bare-macos-universal.zip")
             with zipfile.ZipFile(path, "w") as archive:
                 for name in gate.REQUIRED_MACOS:
                     if name != "NOTICES.txt":
@@ -376,8 +376,8 @@ def player_archive(directory, name, members):
 class PlayerPackageTest(unittest.TestCase):
     """hearth-player's own package: the program, its documents, and no Qt."""
 
-    LINUX = "iclforge-hearth-player-0.10.0-Linux-x86_64.tar.gz"
-    WINDOWS = "iclforge-hearth-player-0.10.0-win64.zip"
+    LINUX = "iclforge-hearth-player-0.10.0-linux-x86_64.tar.gz"
+    WINDOWS = "iclforge-hearth-player-0.10.0-windows-x86_64.zip"
 
     def members(self, program="bin/hearth-player"):
         return {

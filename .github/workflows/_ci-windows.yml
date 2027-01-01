@@ -1017,40 +1017,45 @@ jobs:
         # "Please check ... for errors" message is the only trace here
         # otherwise) - same reasoning as setup-msvc-env's "re-run unsuppressed
         # so the banner/error reaches the log" for vcvars64.bat.
+        #
+        # One cpack run makes the archives, and one more makes each installer
+        # (cmake/WindowsInstaller.cmake). Only the release_package legs have NSIS.
         run: |
-          cpack --preset "pack-${MATRIX_PRESET}" || {
-            status=$?
-            log="packages/_CPack_Packages/win64/NSIS/NSISOutput.log"
-            if [ -f "$log" ]; then
-              echo "::group::NSISOutput.log"
-              cat "$log"
-              echo "::endgroup::"
-            fi
-            exit "$status"
-          }
+          set -euo pipefail
+          cpack --preset "pack-${MATRIX_PRESET}"
+          [ "$RELEASE_PACKAGE" = "true" ] || exit 0
+          for application in forge hearth crucible; do
+            cpack --preset "pack-${MATRIX_PRESET}" -G NSIS -D "ICLFORGE_INSTALLER=${application}" || {
+              status=$?
+              for log in packages/_CPack_Packages/*/NSIS/NSISOutput.log; do
+                echo "::group::$log"
+                cat "$log" || true
+                echo "::endgroup::"
+              done
+              exit "$status"
+            }
+          done
         env:
           MATRIX_PRESET: ${{ matrix.preset }}
+          RELEASE_PACKAGE: ${{ matrix.release_package }}
 
-      # DR7: the whole point of installing makensis above is that its
-      # absence stops being silent. cmake/Packaging.cmake's find_program()
-      # gate degrades to a ZIP-only package with just a message(WARNING ...)
-      # rather than failing cpack outright - the right behaviour for a local
-      # dev build without NSIS installed, the wrong one here, where makensis
-      # was just installed on purpose and a missing .exe means that install
-      # broke rather than a deliberate choice. Failing loudly on this leg is
-      # what keeps DR7 fixed instead of quietly regressing the same way
-      # again - see docs/releasing.md#winget-manifest.
-      - name: Assert the NSIS installer was produced (Windows)
+      # An installer that is missing went unseen for several releases once (DR7), so each one is
+      # looked for by its name - see docs/releasing.md#winget-manifest.
+      - name: Assert the installers were produced (Windows)
         if: matrix.release_package && runner.os == 'Windows'
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          exes=(packages/*.exe)
-          if [ ${#exes[@]} -eq 0 ]; then
-            echo "::error::cpack produced no NSIS installer (.exe) - makensis is missing or cmake/Packaging.cmake's find_program() gate silently dropped NSIS again. Check the 'Install NSIS (Windows)' step and the configure log's warnings above."
-            exit 1
-          fi
+          for product in iclforge iclforge-hearth iclforge-crucible; do
+            exes=(packages/"$product"-[0-9]*-windows-*.exe)
+            if [ ${#exes[@]} -ne 1 ]; then
+              echo "::error::${#exes[@]} files match $product-<version>-windows-<processor>.exe, not 1. See cmake/WindowsInstaller.cmake."
+              ls -1 packages/
+              exit 1
+            fi
+            echo "installer: ${exes[0]}"
+          done
 
       # This runner has the Visual C++ runtime, and a user's computer possibly has not: no test
       # that starts a program here can find a package without it.
@@ -1095,16 +1100,18 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # A silent installation and its removal, for a release only. It does not stop the release: it
-      # needs an administrator, and a runner of our own keeps what a failed removal leaves.
-      - name: Install and uninstall the package (Windows)
-        if: matrix.packageable && inputs.do_package && matrix.release_package && runner.os == 'Windows'
-        continue-on-error: true
+      # A silent installation of each installer, and its removal. On arm64 the runner is a new machine
+      # for each job, so a failure there is a fault of the installer and stops the job. On a machine
+      # of our own it runs for a release only and does not stop it: it needs an administrator, and the
+      # machine keeps what a failed removal leaves.
+      - name: Install and uninstall the packages (Windows)
+        if: >-
+          matrix.packageable && matrix.release_package && runner.os == 'Windows' &&
+          (inputs.do_package || matrix.msvc_arch == 'arm64')
+        continue-on-error: ${{ matrix.msvc_arch != 'arm64' }}
         timeout-minutes: 10
         shell: pwsh
-        run: |
-          $installer = (Get-Item packages/*.exe)[0].FullName
-          ./tools/ci/try_windows_installer.ps1 -Installer $installer
+        run: ./tools/ci/try_windows_installers.ps1 -Packages packages
 
       # The demo's own archive (cmake/Packaging.cmake's crucible component).
       # Without this the component could stop being packaged - a stale

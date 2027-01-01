@@ -39,6 +39,7 @@
 
 #include "engine.hpp"
 #include "platform_services.hpp"
+#include "profiling.hpp"
 
 namespace {
 
@@ -91,6 +92,11 @@ void print_apps(const iclforge::crucible::EngineStatus& s) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // Before the arguments are read: it takes its own out of them. It ends after the engine.
+    const iclforge::profiling::Session profiling{argc, argv};
+    if (!profiling.ok()) {
+        return 2;
+    }
     iclforge::crucible::EngineConfig config;
     std::string set_default;
     for (int i = 1; i < argc; ++i) {

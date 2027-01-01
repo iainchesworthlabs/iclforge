@@ -283,7 +283,7 @@ These tests are not in the programs above:
 | `ICLFORGE_STAGE_TIMERS` | `OFF` | Small builds only. It calls two functions of your program at the start and end of each stage, to measure the time. |
 | `ICLFORGE_SANITIZERS` | Empty | The value of `-fsanitize=`. Use the sanitizer presets. |
 | `ICLFORGE_ENABLE_COVERAGE` | `OFF` | The coverage. Use the coverage presets. |
-| `ICLFORGE_ENABLE_TRACY` | `OFF` | The Tracy profiler. It needs `-DVCPKG_MANIFEST_FEATURES=profiling`. |
+| `ICLFORGE_ENABLE_TRACY` | `ON` with the vcpkg feature `profiling`, which the presets select | The Tracy profiler is in the programs. It runs only when you turn it on ([Profiling](profiling.md)). Always `OFF` with a sanitizer. |
 
 The ESP-IDF component and the bare-metal probes have more settings. See `firmware/esp-idf/iclforge/Kconfig` and the [README of the component](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esp-idf/iclforge/README.md).
 
@@ -578,7 +578,7 @@ The presets for Linux and macOS do not build the GUI. Add `-DICLFORGE_BUILD_GUI=
 
 ## Packaging
 
-`cmake/Packaging.cmake` makes the packages with CPack. It always makes a ZIP. It makes the other formats only if their tool is on `PATH`: NSIS on Windows, TGZ, DEB and RPM on Linux, and DragNDrop on macOS.
+`cmake/Packaging.cmake` makes the packages with CPack. It makes ZIP archives on Windows and macOS, and TGZ archives on Linux. It makes the other formats only if their tool is on `PATH`: DEB and RPM on Linux, and DragNDrop on macOS. The Windows installers need one more command for each application ([Windows](platforms/windows.md#packaging)).
 
 ```bash
 cmake --preset config-windows-msvc
@@ -596,7 +596,7 @@ Each platform in [Presets](#presets) has a preset `pack-<platform>`, except the 
 
 There are separate packages for the programs (`runtime`) and for the libraries (`library` and `libruntime`, in `iclforge-dev-*`). On Linux, the libraries are also DEB and RPM packages. `iclforge::audio` is not in a package. See [Using the libraries](library/index.md) and [What gets published](releasing.md#what-gets-published).
 
-**CI** makes the packages of `windows-msvc` and `windows-msvc-arm64` in each run that builds them, and the packages of macOS each night. A push of a `vX.Y.Z` tag starts `release.yml`, which builds, signs and publishes the packages. These are for Windows and Linux (x64 and arm64), with one universal `.dmg` for macOS.
+**CI** makes the packages of `windows-msvc` and `windows-msvc-arm64` in each run that builds them, and the packages of macOS each night. A push of a `vX.Y.Z` tag starts `release.yml`, which builds, signs and publishes the packages. These are for Windows and Linux (x64 and arm64), with a universal `.dmg` for each application on macOS.
 
 Each beta release from v0.2.0-beta.1 used this procedure. See [Releasing](releasing.md).
 

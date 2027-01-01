@@ -17,11 +17,11 @@
 #
 # v0.8.0-beta.2 was the first tagged release whose macos-llvm leg builds
 # ICLFORGE_BUILD_GUI=ON (see docs/platforms/macos.md#gui-on-macos), so it was
-# the first release whose iclforge-*-Darwin.dmg actually contained
+# the first release whose disk image actually contained
 # forge-gui.app. **Every release tag** needs the same follow-up update "Every
 # release tag" in docs/releasing.md#homebrew-formula-and-cask already
 # documents for the sibling Formula: bump version, recompute sha256 from
-# that release's own iclforge-*-Darwin.dmg, validate locally, then copy into
+# that release's own .dmg, validate locally, then copy into
 # the tap.
 #
 # DR8: the .dmg this Cask installs is universal (arm64 + x86_64) as of the
@@ -35,7 +35,7 @@
 cask "iclforge" do
   version "1.0.0-rc.1"
   # Pinned from the release's actual .dmg asset (GitHub's own reported digest
-  # for iclforge-<MAJOR.MINOR.PATCH>-Darwin.dmg - the same CPACK_PACKAGE_CHECKSUM
+  # for it - the same CPACK_PACKAGE_CHECKSUM
   # SHA512 cmake/Packaging.cmake also computes and publishes alongside it,
   # just a different digest algorithm; Homebrew Casks pin sha256). If
   # `brew install` reports a mismatch, trust brew's reported hash over this

@@ -343,7 +343,7 @@ For such a board, set **Audio decoded here** to Opus on the Decoder tab of its p
 
 The window has English, German, Spanish, French, Arabic, Hebrew and Yiddish. Select one in Settings. The language changes the words of each page, the typeface and the direction of the layout (Arabic, Hebrew and Yiddish go from right to left).
 
-The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1206 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
+The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1215 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
 
 ![Hearth's Karaoke page in German](screenshots/karaoke-de.png)
 
@@ -440,6 +440,8 @@ The report does not contain pairing keys, codes or file paths. Hearth does not s
 
 You can also read the report at `http://127.0.0.1:<port>/diagnostics`. To do this, set `ICLFORGE_HEARTH_DIAGNOSTICS_PORT` to a port number before you start Hearth. Only this computer can connect to that address. The function is off if the variable is not set, or if the port is not available. On Windows, each line of the report also goes to the debugger output (`OutputDebugString`), and you can read it with DebugView.
 
+**Let a Tracy profiler connect** is for a performance problem. It applies until Hearth closes. See [Profiling with Tracy](../profiling.md).
+
 ### Command line
 
 `hearth` accepts files and options. You do not need them for usual operation. They open files at the start, and make screenshots without a person at the computer.
@@ -482,7 +484,7 @@ A file that you give waits at its start, and does not play, in these conditions:
 
 **This option does not open a microphone and plays no sound.** The song goes to an output that is silent (the window calls it "Speakers"). Thus the capture operates on a computer without a sound device. The headphones question has the answer yes. The option needs `--smoke-shot` or `--shot`, a file, `--seek`, and `--page karaoke` or `--page singer`. Without them, Hearth does not use it, and the log tells you which one is missing.
 
-On Windows, the installer sets `.ac3` and `.ec3` files to open in Hearth. On Linux, the launcher runs `hearth %F`.
+On Windows, the installer of Hearth sets `.ac3` and `.ec3` files to open in Hearth. On Linux, the launcher runs `hearth %F`.
 
 **Only one Hearth plays.** If Hearth is already open for the same account, a new start gives it the files and the `--page`. The open window puts the files after its queue, starts the first one and comes to the front. The second process then stops. On Windows, the taskbar button possibly flashes and the window does not come to the front.
 

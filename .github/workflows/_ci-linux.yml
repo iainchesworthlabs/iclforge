@@ -1018,9 +1018,9 @@ jobs:
             exit 1
           }
           shopt -s nullglob
-          tars=(build/crucible/packages/iclforge-crucible-*-Linux-aarch64.tar.gz)
+          tars=(build/crucible/packages/iclforge-crucible-*-linux-arm64.tar.gz)
           if [ ${#tars[@]} -eq 0 ]; then
-            echo "::error::the Crucible pass packaged nothing named -Linux-aarch64.tar.gz; CPACK_SYSTEM_NAME (cmake/Packaging.cmake) takes that suffix from CMAKE_SYSTEM_PROCESSOR, which the preset's toolchain file resolves from its vcpkg triplet"
+            echo "::error::the Crucible pass packaged nothing named -linux-arm64.tar.gz; ICLFORGE_PACKAGE_PROCESSOR (cmake/Packaging.cmake) takes that suffix from CMAKE_SYSTEM_PROCESSOR, which the preset's toolchain file resolves from its vcpkg triplet"
             ls -1 build/crucible/packages || true
             exit 1
           fi

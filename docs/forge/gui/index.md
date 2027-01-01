@@ -31,7 +31,7 @@ three platforms, and no program opens `.ac4` files. These are the details:
 - **Linux:** `com.iainchesworthlabs.forge-gui.desktop` has no `MimeType=` line. The package installs `forge-gui-mime.xml`, which only declares the
   types `audio/ac3` and `audio/eac3`.
 - **macOS:** `Info.plist` has no document types.
-- **Windows:** the installer connects `.ac3` and `.ec3` to Hearth. It connects them to `forge-gui.exe` only if the package does not contain Hearth.
+- **Windows:** the installer of Hearth connects `.ac3` and `.ec3` to Hearth. The installer of Forge only adds `forge-gui.exe` to the **Open with** list.
 
 See [Loading a source](loading-a-source.md#01-input).
 
@@ -164,6 +164,7 @@ Click **Settings** in the header. Forge keeps these settings for the next start 
   first source. With this option, a run that fails or stops leaves `<name>.partial.<ext>`.
 - **Decryption keys**, in the same part: a text file with your keys for [protected files](../../concepts/protected-files.md). It applies immediately, and does not wait
   for **Save**. **Reset** stops the use of the file.
+- **Profiling:** **Let a Tracy profiler connect** also applies immediately, and only until Forge closes. See [Profiling with Tracy](../../profiling.md).
 
 **Defaults for a new encode:**
 

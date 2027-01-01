@@ -6,7 +6,7 @@
 
 | Alert source | Package / rule class | Justification |
 |--------------|---------------------|---------------|
-| OSV-Scanner | `catch2`, `tracy` | Only for tests and tools. No release program contains them. |
+| OSV-Scanner | `catch2` | Only for tests. No release program contains it. |
 | OSV-Scanner | `fmt` | The libraries and the applications contain version 12.2.0. Dismiss an advisory only if it does not apply to 12.2.0, or if we do not call the related code ([fmt](#fmt)). |
 | OSV-Scanner | `requirements-*` Python packages | Tools for CI and the documentation. No release contains them. |
 | OSV-Scanner | `bindings/js/` and `apps/demos/wasm/tests/` npm | Only for development: the WASM demo and the browser tests |
