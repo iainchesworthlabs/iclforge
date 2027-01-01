@@ -259,10 +259,6 @@
       ]
     },
     "p4-rev3": {
-      "baseline_accepted": {
-        "profile_hash": "bcb407fa2287",
-        "why": "The recording is of 0.15.0-beta.1 or before, and is still to be made again. Three locked values are new: CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_CODED_CHANNELS (6 to 10), CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_OBJECTS (5 to 7) and CONFIG_ICLFORGE_EXAMPLE_AC4_PLAY_MAX_OBJECTS (7, before with no limit). They apply only to AC-4 streams with more than 6 channels or with objects, and no play of the suite has one, so its plays stay the same streams, decoded by the same decoder. The old figures are thus the ones to compare with. This board is in use by its owner: record it when it gets 1.0.0-rc.1."
-      },
       "note": "The owner's kit (P4X, chip v3.2), first played and baselined 2026-10-20. Its HTTP rows are the release profiles' two 2.0 streams, plus the row only a v3.x chip can play: a 5.1 stream rendered onto 9.1.6, which is sixteen 32-bit TDM slots, the full 512-bit frame of the ES9080 pair (a 24.576 MHz bit clock, from the 160 MHz PLL the older silicon has no I2S source for). The row fails if the sink opens for fewer slots. The Sendspin rows are p4-rev1's.",
       "plays": [
         {
