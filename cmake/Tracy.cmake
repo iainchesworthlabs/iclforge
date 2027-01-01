@@ -31,6 +31,14 @@ if("profiling" IN_LIST VCPKG_MANIFEST_FEATURES
     set(_iclforge_tracy_default ON)
 endif()
 option(ICLFORGE_ENABLE_TRACY "Build the Tracy profiler in; the user turns it on" ${_iclforge_tracy_default})
+if(_iclforge_tracy_default AND NOT ICLFORGE_ENABLE_TRACY)
+    # A build directory from before the option followed the feature keeps OFF in its cache.
+    message(WARNING
+        "The vcpkg feature \"profiling\" is on, but ICLFORGE_ENABLE_TRACY is OFF, so the programs have "
+        "no Tracy profiler in them. An old build directory can have the value in its cache: configure "
+        "with -DICLFORGE_ENABLE_TRACY=ON. To build without Tracy and without this warning, leave "
+        "\"profiling\" out of VCPKG_MANIFEST_FEATURES.")
+endif()
 unset(_iclforge_tracy_default)
 
 if(ICLFORGE_ENABLE_TRACY AND ICLFORGE_SANITIZERS)

@@ -63,7 +63,7 @@ When you turn the profiler off in a window, the recording stops. The port stays 
 
 ## For developers
 
-The presets select the vcpkg feature `profiling`, and `ICLFORGE_ENABLE_TRACY` is then `ON`. To build without Tracy, use `-DICLFORGE_ENABLE_TRACY=OFF`.
+The presets select the vcpkg feature `profiling`, and `ICLFORGE_ENABLE_TRACY` is then `ON`. To build without Tracy, use `-DICLFORGE_ENABLE_TRACY=OFF`. CMake then gives a warning, because an old build directory can also have this value in its cache.
 
 To mark a step, use `ICLFORGE_ZONE_SCOPED_N("name")` from `iclforge/base/detail/profiling.hpp`. This header does not name Tracy. Each mark reads one pointer, which is null while the profiler is off. `iclforge::app_profiling` (`apps/shared/profiling`) sets the pointer. It is the only target that links Tracy, and no library can link it.
 
