@@ -208,12 +208,14 @@ std::vector<std::byte> build_object_payload(std::uint16_t pos_x, std::uint16_t p
     return bw.bytes();
 }
 
-// §9.7/§10.8.1: little-endian 16-bit PCM.
+// §9.7/§10.8.1: little-endian 24-bit PCM, the depth that an IMF track file must have (ST 2067-201).
+// The samples have 16 bits of signal, in the upper two of the three bytes.
 std::vector<std::byte> build_pcm_payload(std::uint32_t audio_data_id,
                                          const std::vector<std::int16_t>& samples) {
     BitWriter bw;
     bw.push_plex(audio_data_id, 8);
     for (const auto sample : samples) {
+        bw.push_raw_byte(0);
         bw.push_raw_byte(static_cast<unsigned char>(static_cast<std::uint16_t>(sample) & 0xFFu));
         bw.push_raw_byte(
             static_cast<unsigned char>((static_cast<std::uint16_t>(sample) >> 8) & 0xFFu));
@@ -244,7 +246,7 @@ std::vector<std::byte> build_iaframe(unsigned index) {
     BitWriter header;
     header.push_bits(1, 8);               // Version
     header.push_bits(0, 2);               // SampleRate = 48 kHz
-    header.push_bits(0, 2);               // BitDepth = 16-bit
+    header.push_bits(1, 2);               // BitDepth = 24-bit
     header.push_bits(kFrameRateCode, 4);  // FrameRate
     header.push_plex(0, 8);               // MaxRendered
     header.align_to_byte();
