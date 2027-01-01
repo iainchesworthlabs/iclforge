@@ -4,6 +4,7 @@ import QtTest
 import Hearth
 import HearthDecryption
 import HearthLanguage
+import HearthProfiling
 import HearthTest
 
 import "HearthTestHelpers.js" as H
@@ -70,6 +71,28 @@ TestCase {
         click(reset, "Reset");
         compare(shown.text, "None");
         verify(!DecryptionKeySetting.active);
+    }
+
+    // The switch for the Tracy profiler. A build without one shows it disabled, and says so.
+    function test_theProfilerIsOnOnlyWhileTheSwitchIs() {
+        const page = makePage();
+        const check = findChild(page, "settingsProfiling");
+        const status = findChild(page, "settingsProfilingStatus");
+        verify(check !== null && status !== null);
+        compare(check.checked, false);
+        if (!ProfilingSetting.available) {
+            verify(!check.enabled);
+            verify(status.text.length > 0);
+            return;
+        }
+        click(check, "Let a Tracy profiler connect");
+        tryCompare(ProfilingSetting, "on", true, 5000);
+        compare(check.checked, true);
+        verify(status.text.indexOf("127.0.0.1") > 0, status.text);
+        click(check, "Let a Tracy profiler connect");
+        tryCompare(ProfilingSetting, "on", false, 5000);
+        compare(check.checked, false);
+        verify(status.text.length > 0);
     }
 
     function test_playbackCheckboxesAndFailurePolicy() {

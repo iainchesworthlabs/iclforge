@@ -177,7 +177,8 @@ A vcpkg checkout is necessary. `ICL_VCPKG_STORE` makes one at the first configur
 
 - Catch2 and {fmt}
 - mbedTLS, cpp-httplib, libFLAC, Opus and mdns, through the `hearth` feature that the desktop presets select
-- Boost and Tracy, only if you select the `adm` and `profiling` features.
+- Tracy, through the `profiling` feature, which the presets select.
+- Boost, only if you select the `adm` feature.
 
 ## Packaging
 

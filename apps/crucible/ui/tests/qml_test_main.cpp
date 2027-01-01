@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "../../../shared/preferences/src/language_manager.hpp"
+#include "../../../shared/profiling/src/profiling_setting.hpp"
 #include "default_device.hpp"
 #include "session_monitor.hpp"
 #include "slots.hpp"
@@ -503,6 +504,9 @@ public slots:
         language_manager_.emplace(*qGuiApp, *engine, QStringLiteral("crucible"));
         language_manager_->applyInitialLanguage();
         qmlRegisterSingletonInstance("CrucibleLanguage", 1, 0, "LanguageManager", &*language_manager_);
+        profiling_setting_.emplace();
+        qmlRegisterSingletonInstance("CrucibleProfiling", 1, 0, "ProfilingSetting",
+                                     &*profiling_setting_);
         // The same appicon image provider ui/main.cpp registers, so an
         // AppIcon under test reaches the platform's provider (tst_icons.qml)
         // rather than Image.Error for every id. The engine owns it.
@@ -517,6 +521,7 @@ public slots:
 private:
     std::optional<QTemporaryDir> scratch_;
     std::optional<LanguageManager> language_manager_;
+    std::optional<ProfilingSetting> profiling_setting_;
     std::optional<TestServices> test_services_;
 };
 

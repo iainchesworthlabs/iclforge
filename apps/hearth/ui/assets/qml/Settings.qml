@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Hearth
 import HearthDecryption
 import HearthLanguage
+import HearthProfiling
 
 // The Settings page: playback,
 // network (with the pairing records A6's Sendspin server will start filling
@@ -782,6 +783,26 @@ ScrollView {
                         Layout.fillWidth: true
                         visible: HearthController.diagnosticsMessage.length > 0
                         text: HearthController.diagnosticsMessage
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+
+                    AppCheckBox {
+                        objectName: "settingsProfiling"
+                        Layout.fillWidth: true
+                        enabled: ProfilingSetting.available
+                        text: qsTr("Let a Tracy profiler connect")
+                        note: qsTr("To look into a performance problem. While it is on, other programs on this computer can read this program's timings and memory. "
+                                   + "It goes off when this program closes.")
+                        checked: ProfilingSetting.on
+                        onToggled: function(on) { ProfilingSetting.on = on; }
+                    }
+                    PlainText {
+                        objectName: "settingsProfilingStatus"
+                        Layout.fillWidth: true
+                        visible: ProfilingSetting.statusText.length > 0
+                        text: ProfilingSetting.statusText
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap

@@ -21,6 +21,7 @@
 #include "iclforge/sendspin/firewall.hpp"
 #include "lyric_console.hpp"
 #include "platform/computer.hpp"
+#include "profiling.hpp"
 
 namespace {
 
@@ -129,6 +130,12 @@ int main(int argc, char** argv) {
     // The elevated relaunch for a Windows Firewall rule (libs/sendspin/firewall.hpp).
     iclforge::sendspin::firewall::maybe_run_as_firewall_helper_and_exit(argc, argv);
 
+    // Before the arguments are read: it takes its own out of them. It ends after everything below.
+    const iclforge::profiling::Session profiling{argc, argv};
+    if (!profiling.ok()) {
+        return EXIT_FAILURE;
+    }
+
     player::PlayerOptions options;
     options.state_directory = player::default_state_directory();
     std::optional<std::chrono::seconds> run_for;
@@ -139,7 +146,7 @@ int main(int argc, char** argv) {
     for (std::size_t i = 0; i < arguments.size(); ++i) {
         const std::string_view argument = arguments[i];
         if (argument == "--help" || argument == "-h") {
-            std::cout << kUsage;
+            std::cout << kUsage << "\nTo profile it (Tracy 0.15.1):\n" << iclforge::profiling::usage();
             return EXIT_SUCCESS;
         }
         if (argument == "--list-devices") {

@@ -75,8 +75,8 @@ include(Sanitizers)
 # linux-gcc-coverage preset in CMakePresets.json); a plain configure is unaffected.
 include(Coverage)
 
-# iclforge::tracy, off unless -DICLFORGE_ENABLE_TRACY=ON (and vcpkg's "profiling"
-# manifest feature resolved - see vcpkg.json); a plain configure is unaffected.
+# ICLFORGE_ENABLE_TRACY, on when vcpkg's "profiling" manifest feature is selected, as the presets do;
+# a plain configure is unaffected.
 include(Tracy)
 
 # iclforge::fmt used to be resolved here, beside Tracy. It is now further down,
@@ -696,6 +696,12 @@ if(ICLFORGE_BUILD_CLI OR ICLFORGE_BUILD_GUI OR ICLFORGE_BUILD_TESTS)
     add_subdirectory(apps/shared/text-encoding)
 endif()
 
+# The user's switch for the Tracy profiler, which every program links.
+if(ICLFORGE_BUILD_CLI OR ICLFORGE_BUILD_GUI OR ICLFORGE_BUILD_HEARTH OR ICLFORGE_BUILD_CRUCIBLE OR
+   ICLFORGE_BUILD_TESTS)
+    add_subdirectory(apps/shared/profiling)
+endif()
+
 if(ICLFORGE_BUILD_CLI)
     add_subdirectory(apps/forge/cli)
 endif()
@@ -748,6 +754,7 @@ if(ICLFORGE_BUILD_TESTS)
         add_subdirectory(apps/shared/text-encoding/tests)
     endif()
     add_subdirectory(apps/shared/preferences/tests)
+    add_subdirectory(apps/shared/profiling/tests)
     add_subdirectory(apps/shared/theme/tests)
     add_subdirectory(apps/shared/project/tests)
     # The forge-gui and Crucible engine tests link iclforge::truehd unconditionally (the GUI and Crucible

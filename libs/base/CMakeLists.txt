@@ -237,7 +237,7 @@ set(ICLFORGE_IS_MSVC_LIKE "${ICLFORGE_IS_MSVC_LIKE}" PARENT_SCOPE)
 # Which iclforge/base/detail/profiling.hpp the zone markers resolve to: CMake chooses the directory, not
 # an #ifdef in the header. The stage-timer variant belongs to the minimum-footprint profile only.
 if(ICLFORGE_ENABLE_TRACY)
-    set(_iclforge_profiling_dir "${CMAKE_CURRENT_SOURCE_DIR}/variants/profiling-tracy_enabled")
+    set(_iclforge_profiling_dir "${CMAKE_CURRENT_SOURCE_DIR}/variants/profiling-hooks")
 else()
     set(_iclforge_profiling_dir "${CMAKE_CURRENT_SOURCE_DIR}/variants/profiling-tracy_disabled")
 endif()
@@ -342,7 +342,6 @@ iclforge_add_library(base
         "${CMAKE_CURRENT_SOURCE_DIR}/variants/cpu-probe-${ICLFORGE_CPU_PROBE_DIR}"
         "${_iclforge_profiling_dir}"
     LINK_PRIVATE
-        "$<BUILD_INTERFACE:iclforge::tracy>"
         "$<BUILD_INTERFACE:iclforge::fmt_private>"
         # number_parse.cpp's fast_float. Header-only and used inside that one file, so the export
         # graph and the archive's consumers see nothing of it. (The minimum-footprint builds do not

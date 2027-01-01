@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 import Crucible
 import CrucibleLanguage
+import CrucibleProfiling
 
 // Settings, in the order they matter on a new machine: the virtual output
 // device (what makes the whole thing silent to the rest of Windows), the
@@ -565,6 +566,16 @@ Flickable {
                     CrucibleButton { objectName: "exportDiagnosticsButton"; text: qsTr("Save diagnostics…"); onClicked: { diagnosticsDialog.selectedFile = CrucibleController.suggestedDiagnosticsFile(); diagnosticsDialog.open(); } }
                 }
                 Note { objectName: "diagnosticsMessage"; visible: CrucibleController.diagnosticsMessage.length > 0; text: CrucibleController.diagnosticsMessage }
+                CrucibleCheck {
+                    objectName: "profilingCheck"
+                    Layout.fillWidth: true
+                    enabled: ProfilingSetting.available
+                    text: qsTr("Let a Tracy profiler connect")
+                    note: qsTr("To look into a performance problem. While it is on, other programs on this computer can read this program's timings and memory. It goes off when this program closes.")
+                    checked: ProfilingSetting.on
+                    onToggled: function(on) { ProfilingSetting.on = on; }
+                }
+                Note { objectName: "profilingStatus"; visible: text.length > 0; text: ProfilingSetting.statusText }
             }
 
             // What the lyric strip follows, said over OSC for a rig that reads it. Off until it is

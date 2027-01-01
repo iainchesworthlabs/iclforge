@@ -168,18 +168,19 @@ cmake --build --preset <preset> --target crucible_lupdate
 If a string is not in the source, `lupdate` removes it from the catalogue. The option `LUPDATE_OPTIONS -no-obsolete` in
 `apps/crucible/CMakeLists.txt` causes this.
 
-Each of the six files has 437 messages. None of them is `unfinished`, `vanished` or `obsolete`, and the six files have the
+Each of the six files has 446 messages. None of them is `unfinished`, `vanished` or `obsolete`, and the six files have the
 same set of (context, source) pairs. The tests fail if this is not correct. Thus a new string makes the tests fail until it
 has a translation in each file.
 
 A full catalogue is not a correct one. A machine made the translations, and there is no recorded review by a speaker of
 the languages. The window also tells the user this.
 
-`lupdate` groups the messages by component. There are sixteen contexts:
+`lupdate` groups the messages by component. There are seventeen contexts:
 
 - `AboutDialog`, `AppRow`, `BedChip`, `FirstRunDialog`, `LicencesDialog`, `Main`, `OutputPage`, `QObject`
 - `Room3DView`, `RoomKeys`, `RoomPage`, `RoomView`, `RoomWords`, `SettingsPage`, `SignalPath`
 - `CrucibleController`, for the `tr()` calls in `crucible_controller.cpp`.
+- `ProfilingSetting`, for those in `apps/shared/profiling/src/profiling_setting.cpp`.
 
 The position phrases are in `RoomWords`. Their previous translations are in
 `apps/crucible/translations/crucible_<code>.ts` at commit `c5c9df76`, in the context `RoomPage`.

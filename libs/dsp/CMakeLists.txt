@@ -29,5 +29,4 @@ iclforge_add_library(dsp
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/variants/decode-scalar-float64"
     LINK_PRIVATE
-        "$<BUILD_INTERFACE:iclforge::tracy>"
         "$<BUILD_INTERFACE:iclforge::base_headers>")

@@ -27,6 +27,8 @@
 #include "decryption_key_setting.hpp"
 #include "language_manager.hpp"
 #include "operator_keys.hpp"
+#include "profiling.hpp"
+#include "profiling_setting.hpp"
 #include "qml_garbage.hpp"
 #include "settings_migration.hpp"
 #include "window_memory.hpp"
@@ -658,6 +660,10 @@ int run_smoke_open(QQmlApplicationEngine& engine, const QString& stream_path, co
 }  // namespace
 
 int main(int argc, char* argv[]) {
+    // Before the application reads the command line: it takes its own options out of it. A window
+    // opens in any case; the Preferences say whether the profiler runs.
+    const iclforge::profiling::Session profiling{argc, argv};
+
     // Before any engine is made, or Qt can free what the window still uses.
     iclforge::theme::collect_qml_garbage_in_one_go();
     QGuiApplication app(argc, argv);
@@ -753,6 +759,10 @@ int main(int argc, char* argv[]) {
     decryption_keys.applyInitial();
     engine.rootContext()->setContextProperty(QStringLiteral("decryptionKeySetting"),
                                              &decryption_keys);
+
+    ProfilingSetting profiling_setting;
+    engine.rootContext()->setContextProperty(QStringLiteral("profilingSetting"),
+                                             &profiling_setting);
 
     // The window's size, position and maximised state, kept in the store between starts
     // (apps/shared/preferences/src/window_placement.hpp has the keys and the rules). Main.qml is

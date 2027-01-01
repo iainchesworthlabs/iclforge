@@ -36,7 +36,7 @@ target_compile_features(crucible_engine PUBLIC cxx_std_23)
 # (config-windows-llvm-coverage); then this library, the window and its
 # tests are the instrumented set tools/checks/coverage_crucible.ps1 reports.
 target_link_libraries(crucible_engine
-    PUBLIC iclforge::ac3 iclforge::audio iclforge::truehd iclforge::tracy
+    PUBLIC iclforge::ac3 iclforge::audio iclforge::truehd
     PRIVATE iclforge::warnings iclforge::coverage)
 
 # The platform half, selected the way apps/forge/cli/CMakeLists.txt selects its
@@ -263,11 +263,11 @@ endif()
 # the Linux arm for a while after the second was added - which is how a
 # Windows build came to lose iclforge/base/detail/profiling.hpp.
 target_include_directories(crucible_engine PUBLIC
-    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_enabled,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
+    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-hooks,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
 
 # The console runner: Phase 2's exit criterion, and the thing the UI replaces.
 add_executable(crucible-run runner/src/main.cpp)
-target_link_libraries(crucible-run PRIVATE iclforge::crucible_engine iclforge::warnings)
+target_link_libraries(crucible-run PRIVATE iclforge::crucible_engine iclforge::app_profiling iclforge::warnings)
 target_compile_definitions(crucible-run PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 set_target_properties(crucible-run PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
@@ -429,6 +429,8 @@ else()
         ../shared/theme/src/system_theme.hpp
         ../shared/preferences/src/language_manager.cpp
         ../shared/preferences/src/language_manager.hpp
+        ../shared/profiling/src/profiling_setting.cpp
+        ../shared/profiling/src/profiling_setting.hpp
         ../shared/preferences/src/settings_migration.cpp
         ../shared/preferences/src/settings_migration.hpp
         ../shared/preferences/src/window_memory.cpp
@@ -527,6 +529,7 @@ else()
         iclforge::crucible_engine
         iclforge::audio
         iclforge::lyrics
+        iclforge::app_profiling
         iclforge::coverage
         Qt6::Core Qt6::Gui Qt6::Qml Qt6::Widgets Qt6::Quick Qt6::QuickControls2 ${ICLFORGE_CRUCIBLE_QUICK3D_LIB})
     if(Qt6Svg_FOUND)

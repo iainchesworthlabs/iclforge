@@ -61,6 +61,8 @@ qt_add_executable(hearth_qmltests
     "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/decryption_key_setting.hpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.hpp"
+    "${PROJECT_SOURCE_DIR}/apps/shared/profiling/src/profiling_setting.cpp"
+    "${PROJECT_SOURCE_DIR}/apps/shared/profiling/src/profiling_setting.hpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/container_input.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/container_input.hpp"
     # CdgPicture, which LyricView.qml draws a CD+G disc with, and what KaraokeController
@@ -122,6 +124,7 @@ target_link_libraries(hearth_qmltests PRIVATE
     # page's suite plays tones it writes.
     iclforge::ac4
     iclforge::containers
+    iclforge::app_profiling
     iclforge::warnings iclforge::fmt
     # Inert unless ICLFORGE_ENABLE_COVERAGE is on (cmake/Coverage.cmake). This target recompiles
     # the controllers in ../src, so without it the instrumented libraries it links would give it

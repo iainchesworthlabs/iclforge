@@ -27,7 +27,7 @@ endif()
 target_link_libraries(hearth_player PRIVATE iclforge::warnings iclforge::coverage)
 
 add_executable(hearth-player src/main.cpp)
-target_link_libraries(hearth-player PRIVATE hearth_player iclforge::base iclforge::warnings)
+target_link_libraries(hearth-player PRIVATE hearth_player iclforge::base iclforge::app_profiling iclforge::warnings)
 
 # Its own package on each platform (cmake/Packaging.cmake), with no Qt in it: a computer that is only a
 # sink needs no window. The notices and the licence are under share/doc on all three, so that the

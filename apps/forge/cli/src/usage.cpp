@@ -1682,6 +1682,11 @@ void print_common_options() {
     fmt::println("  decryption-key=<key ID>:<key>");
     fmt::println("                    one such line. Repeat it for more keys. Other users of the");
     fmt::println("                    computer can see a command line, so a file is safer.");
+    fmt::println("  --profile[=PORT]  lets a Tracy 0.15.1 profiler on this computer connect, to");
+    fmt::println("                    record where the time goes. Without it nothing listens.");
+    fmt::println("                    ICLFORGE_PROFILE=1 does the same. --profile-wait=SEC waits");
+    fmt::println("                    for the profiler first, --profile-remote lets another");
+    fmt::println("                    computer connect, and --no-profile never starts it.");
     fmt::println("  --help, -h        the help of this command. 'forge help <command>' is the");
     fmt::println("                    same.");
     fmt::println("Exit codes: 0 success, {} usage, {} input, {} output, {} unavailable here,",

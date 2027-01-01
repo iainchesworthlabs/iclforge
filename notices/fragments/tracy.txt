@@ -1,7 +1,9 @@
 Tracy client {{TRACY_VERSION}}
 -------------------------------
 
-This is a profiling build: the Tracy profiler's client library, version
-{{TRACY_VERSION}}, is compiled into {{TRACY_USERS}}.
+The Tracy profiler's client library, version {{TRACY_VERSION}}, is compiled
+into {{TRACY_USERS}}. It runs only when it is turned on, in the
+program's settings or with --profile. It has the code of four other projects in it,
+whose licences follow its own.
 
 {{FILE:TRACY_BSD}}

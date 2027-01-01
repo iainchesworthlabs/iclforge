@@ -132,6 +132,7 @@ target_link_libraries(forge
         iclforge::objects
         iclforge::lyrics
         iclforge::app_text_encoding
+        iclforge::app_profiling
         iclforge::warnings
         iclforge::fmt
         iclforge::json
