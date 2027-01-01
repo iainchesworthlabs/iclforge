@@ -1,6 +1,6 @@
 {
   "color": "brightgreen",
   "label": "speed vs real time (slowest workload)",
-  "message": "AC-3 5.1 encode: 149x | E-AC-3 Atmos 4-object encode: 74x | AC-4 16-object encode: 5x | TrueHD 5.1 96 kHz encode: 11x",
+  "message": "AC-3 5.1 encode: 146x | E-AC-3 Atmos 4-object encode: 70x | AC-4 16-object encode: 5x | TrueHD 5.1 96 kHz encode: 11x",
   "schemaVersion": 1
 }
