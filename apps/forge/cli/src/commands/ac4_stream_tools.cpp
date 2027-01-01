@@ -9,13 +9,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <expected>
-#include <filesystem>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -23,9 +21,7 @@
 #include "../support.hpp"
 #include "ac4_stream_edit.hpp"
 #include "analysis.hpp"
-#include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac4/core/toc.hpp"
-#include "iclforge/ac4/encoder/config.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
 
 // The four commands that change a `.ac4` stream without a new encode. A cut is a run of whole
@@ -73,7 +69,12 @@ bool write_whole(std::string_view out_path, std::span<const std::byte> bytes) {
 }
 
 // What a field's code says, in the units its option takes.
-std::string value_text(edit::Field field, std::uint32_t code) {
+// `sent` is unset where the stream sends no value.
+std::string value_text(edit::Field field, std::optional<std::uint32_t> sent) {
+    if (!sent) {
+        return "not sent";
+    }
+    const std::uint32_t code = *sent;
     const auto gain = [code](std::uint32_t first) {
         return code == 7      ? std::string("off")
                : code < first ? std::string("reserved")
@@ -436,8 +437,8 @@ int run_metadata_ac4(std::vector<std::byte> stream, std::string_view in_path,
         for (const auto& [field, option] : kOptions) {
             if (const auto& code = wanted[field]) {
                 status_println(status, "  {}  {} -> {}", option,
-                               value_text(field, *before[static_cast<std::size_t>(field)]),
-                               value_text(field, *code));
+                               value_text(field, before[static_cast<std::size_t>(field)]),
+                               value_text(field, code));
             }
         }
     }
@@ -465,7 +466,7 @@ int run_normalize_ac4(std::vector<std::byte> stream, std::string_view in_path,
     // the one the decoder selects by itself stands for all.
     struct Measured {
         double lkfs = 0.0;
-        std::uint32_t code = 0;
+        std::optional<std::uint32_t> code;
     };
     std::map<std::size_t, Measured> measured;
     const bool own_values = toc.bitstream_version >= 2;
@@ -492,7 +493,7 @@ int run_normalize_ac4(std::vector<std::byte> stream, std::string_view in_path,
         const double lkfs = *loudness->integrated_lkfs;
         // AC-4's dialnorm is in steps of 0.25 dB, from 0 to -31.75 dBFS.
         const double dialnorm = 0.0 - std::clamp(std::round(-lkfs * 4.0) / 4.0, 0.0, 31.75);
-        measured.emplace(p, Measured{.lkfs = lkfs, .code = *edit::dialnorm_code(dialnorm)});
+        measured.emplace(p, Measured{.lkfs = lkfs, .code = edit::dialnorm_code(dialnorm)});
     }
     if (measured.empty()) {
         fmt::println(stderr, "error: {} has no presentation with audio", in_path);
@@ -522,7 +523,7 @@ int run_normalize_ac4(std::vector<std::byte> stream, std::string_view in_path,
         status_println(
             status, "  {}measured {:+.2f} LKFS (BS.1770-4 gated), dialnorm {} -> {}", label, m.lkfs,
             value_text(edit::Field::kDialnorm,
-                       *summary->before.at(p)[static_cast<std::size_t>(edit::Field::kDialnorm)]),
+                       summary->before.at(p)[static_cast<std::size_t>(edit::Field::kDialnorm)]),
             value_text(edit::Field::kDialnorm, m.code));
     }
     if (signature) {
