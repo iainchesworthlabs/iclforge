@@ -34,6 +34,10 @@ Before you upgrade on Windows: uninstall the installer of 1.0.0-rc.1 or earlier 
 
 - **The Linux `.zip` archives are not in a release now.** They had the same files as the `.tar.gz` archives, which stay.
 
+### Fixed
+
+- **`forge metadata` refuses a value that a later AC-4 presentation does not send.** A stream can gain a presentation after its first frame, for example where two streams are joined. If that presentation did not send a value that you asked to change, `forge metadata` wrote the file and showed an old value that was not in the stream. It now gives the same error as for a presentation of the first frame, and writes no file.
+
 ## [1.0.0-rc.1] - 2026-12-31
 
 First release candidate for version 1.0.0. It has the interface that the C++ library and the C API will keep from 1.0.0, now with AC-4, TrueHD, IAB and IAMF. Forge, Hearth and Crucible have packages for Windows on Arm. The C API, Python, Rust and JavaScript have most of the functions that only C++ had before. Hearth reads long files in parts, and a change of its volume is heard at once. The ESP32-P4 plays AC-4 5.1.4 from a server.
