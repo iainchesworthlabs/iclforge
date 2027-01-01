@@ -21,9 +21,10 @@ if(NOT TARGET iclforge-tests)
     add_custom_target(iclforge-tests)
 endif()
 
-# iclforge_add_test_binary(<target> [PROJECT <project>] SOURCES <source>...)
+# iclforge_add_test_binary(<target> [PROJECT <project>] [ENVIRONMENT <name>=<value>...]
+#                          SOURCES <source>...)
 function(iclforge_add_test_binary target)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT" "SOURCES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "PROJECT" "SOURCES;ENVIRONMENT")
     add_executable(${target} ${arg_SOURCES})
     target_link_libraries(${target} PRIVATE
         iclforge::test_support iclforge::warnings iclforge::coverage iclforge::fmt
@@ -37,5 +38,9 @@ function(iclforge_add_test_binary target)
         set_property(DIRECTORY APPEND PROPERTY LABELS ${arg_PROJECT})
     endif()
     add_dependencies(iclforge-tests ${target})
-    catch_discover_tests(${target} ADD_TAGS_AS_LABELS)
+    if(arg_ENVIRONMENT)
+        catch_discover_tests(${target} ADD_TAGS_AS_LABELS PROPERTIES ENVIRONMENT "${arg_ENVIRONMENT}")
+    else()
+        catch_discover_tests(${target} ADD_TAGS_AS_LABELS)
+    endif()
 endfunction()

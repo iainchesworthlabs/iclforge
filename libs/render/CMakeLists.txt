@@ -15,6 +15,4 @@ iclforge_add_library(render
         src/spatial.cpp
     DEPENDS base objects
     PRIVATE_INCLUDES
-        "${CMAKE_CURRENT_SOURCE_DIR}/src"
-    LINK_PRIVATE
-        "$<BUILD_INTERFACE:iclforge::tracy>")
+        "${CMAKE_CURRENT_SOURCE_DIR}/src")

@@ -11,7 +11,7 @@
 # rule as engine/platform/ and ui/platform/: no fragment, QML or C++ file
 # tests the operating system. The two fragments inserted here depend on a
 # build option, not a platform, and are gated by the same variables that
-# already gate Room3DView.qml and iclforge::tracy.
+# already gate Room3DView.qml and the profiler.
 # ---------------------------------------------------------------------------
 include(Notices)
 

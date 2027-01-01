@@ -66,15 +66,9 @@ if(NOT ICLFORGE_BUILD_GUI)
         qt-windows qt-macos qt-linux forge-windows-runtime fonts)
 endif()
 
-# Tracy's client library: apps/forge/gui/CMakeLists.txt's forge-gui links iclforge::tracy
-# unconditionally, which only pulls in Tracy::TracyClient - and so is only worth
-# disclosing - when ICLFORGE_ENABLE_TRACY is on (cmake/Tracy.cmake); forge links no
-# such thing, so a CLI-only build (ICLFORGE_BUILD_GUI off) never carries this section
-# either way. Same fact, same fragment (found via the notices/fragments
-# FRAGMENT_DIR entry below, not copied) and same conditional as
-# notices/crucible/notices.cmake's and notices/hearth/notices.cmake's own
-# tracy sections.
-if(ICLFORGE_BUILD_GUI AND ICLFORGE_ENABLE_TRACY)
+# Tracy's client library: both programs link iclforge::app_profiling, which has it in when
+# ICLFORGE_ENABLE_TRACY is on (cmake/Tracy.cmake).
+if(ICLFORGE_ENABLE_TRACY)
     list(APPEND ICLFORGE_NOTICE_FRAGMENTS tracy)
 endif()
 
@@ -166,9 +160,7 @@ iclforge_generate_notices("${ICLFORGE_NOTICES_FILE}"
         "FAST_FLOAT_USERS=${ICLFORGE_NOTICES_FMT_USERS}"
         "FONT_USER=forge-gui"
         "TRACY_VERSION=${ICLFORGE_NOTICES_TRACY_VERSION}"
-        # Always forge-gui, unlike FMT_USERS above: forge links no iclforge::tracy in any
-        # configuration, so the tracy fragment only ever names the one binary that does.
-        "TRACY_USERS=forge-gui"
+        "TRACY_USERS=${ICLFORGE_NOTICES_FMT_USERS}"
     FILES
         "LGPL3=${CMAKE_SOURCE_DIR}/notices/licences/LGPL-3.0.txt"
         "OFL=${CMAKE_SOURCE_DIR}/apps/shared/theme/assets/fonts/OFL.txt"

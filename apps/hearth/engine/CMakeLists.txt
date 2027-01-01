@@ -124,6 +124,5 @@ target_link_libraries(hearth_engine PUBLIC Threads::Threads)
 # the identical pair, for the identical reason (its own comment there has the
 # history of why this lives at the engine level rather than per-platform or
 # per-executable).
-target_link_libraries(hearth_engine PUBLIC iclforge::tracy)
 target_include_directories(hearth_engine PUBLIC
-    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_enabled,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
+    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-hooks,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")

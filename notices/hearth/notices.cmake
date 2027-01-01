@@ -96,12 +96,8 @@ foreach(package sendspin/sendspin-js noble/ciphers noble/curves noble/hashes)
     string(TOUPPER "${key}_VERSION" key)
     list(APPEND ICLFORGE_HEARTH_NOTICE_TOKENS "${key}=${version}")
 endforeach()
-# Tracy's client library: hearth_engine (engine/CMakeLists.txt) links iclforge::tracy
-# unconditionally, which only pulls in Tracy::TracyClient - and so is only worth
-# disclosing - when ICLFORGE_ENABLE_TRACY is on (cmake/Tracy.cmake). Same fact,
-# same fragment (found via the notices/fragments FRAGMENT_DIR entry
-# below, not copied) and same conditional as notices/crucible/notices.cmake's
-# own tracy section.
+# Tracy's client library, in the programs that link iclforge::app_profiling when
+# ICLFORGE_ENABLE_TRACY is on (cmake/Tracy.cmake).
 if(ICLFORGE_ENABLE_TRACY)
     list(APPEND ICLFORGE_HEARTH_NOTICE_FRAGMENTS tracy)
 endif()

@@ -239,6 +239,16 @@ The default address is `127.0.0.1`, so only programs on the same computer can se
 
 An attacker can only change the position, the gain and `lfe_send` of an object, or release the object to its automation (`/object/<n>/release`). `iclforge::objects::oba::apply` (`libs/objects/src/scene_osc.cpp`) has no path to the configuration of the encoder or to the files.
 
+### The Tracy profiler has no authentication or encryption
+
+Each program has the [Tracy](profiling.md) profiler in it. It is off, with no open port, until the user turns it on in the settings, with `--profile` or with `ICLFORGE_PROFILE=1`. Only a Debug build starts it without a request.
+
+While it is on, it listens on `127.0.0.1`, on the first free TCP port from 8086. Each program on the computer, of each user, can connect. It can then read the times and the names of the steps.
+
+The protocol sends the text at an address that the profiler gives, and the program does not check the address. Thus a hostile client can read all of the memory of the program, and can stop the program. The memory can contain the signing and pairing keys. The protocol also has a request for a source file by its name. The programs do not have that function (`TRACY_NO_CODE_TRANSFER`).
+
+`--profile-remote` gives the same to each computer that can connect to the port. No window has a switch for `--profile-remote`, and the profiler does not announce itself on the network.
+
 ### Sendspin: Hearth's server and its sinks
 
 `libs/sendspin` is a part of the build only with `ICLFORGE_BUILD_HEARTH`. It listens on the local network:

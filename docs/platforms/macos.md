@@ -165,7 +165,8 @@ Install LLVM first, with `brew install llvm`. A vcpkg checkout is also necessary
 
 - Catch2 and {fmt}
 - mbedTLS, cpp-httplib, libFLAC, Opus and mdns, through the `hearth` feature that the desktop presets select
-- Boost and Tracy, only if you select the `adm` and `profiling` features.
+- Tracy, through the `profiling` feature, which the presets select.
+- Boost, only if you select the `adm` feature.
 
 `ICLFORGE_BUILD_GUI` is **OFF** by default, as on Linux.
 

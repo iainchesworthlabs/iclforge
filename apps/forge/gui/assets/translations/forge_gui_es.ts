@@ -5065,130 +5065,183 @@
         <translation>Los fotogramas de una ejecución fallida o cancelada se conservan junto a la salida prevista como &lt;name&gt;.partial.&lt;ext&gt; — con nombre, nunca descartados en silencio.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="504"/>
+        <location filename="../qml/PreferencesDialog.qml" line="499"/>
+        <source>PROFILING</source>
+        <translation>PERFILADO</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="502"/>
+        <source>Let a Tracy profiler connect</source>
+        <translation>Permitir que se conecte un perfilador Tracy</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="509"/>
+        <source>To look into a performance problem. While it is on, other programs on this computer can read this program&apos;s timings and memory. It goes off when this program closes.</source>
+        <translation>Para investigar un problema de rendimiento. Mientras está activado, otros programas de este equipo pueden leer los tiempos y la memoria de este programa. Se desactiva al cerrar este programa.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="525"/>
         <source>DEFAULTS FOR A NEW ENCODE</source>
         <translation>VALORES PREDETERMINADOS PARA UNA NUEVA CODIFICACIÓN</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="506"/>
-        <location filename="../qml/PreferencesDialog.qml" line="508"/>
+        <location filename="../qml/PreferencesDialog.qml" line="527"/>
+        <location filename="../qml/PreferencesDialog.qml" line="529"/>
         <source>Container</source>
         <translation>Contenedor</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="515"/>
-        <location filename="../qml/PreferencesDialog.qml" line="517"/>
+        <location filename="../qml/PreferencesDialog.qml" line="536"/>
+        <location filename="../qml/PreferencesDialog.qml" line="538"/>
         <source>Rate mode</source>
         <translation>Modo de tasa</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="519"/>
+        <location filename="../qml/PreferencesDialog.qml" line="540"/>
         <source>Constant</source>
         <translation>Constante</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="520"/>
+        <location filename="../qml/PreferencesDialog.qml" line="541"/>
         <source>Variable</source>
         <translation>Variable</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="526"/>
-        <location filename="../qml/PreferencesDialog.qml" line="529"/>
+        <location filename="../qml/PreferencesDialog.qml" line="547"/>
+        <location filename="../qml/PreferencesDialog.qml" line="550"/>
         <source>Bit rate</source>
         <translation>Tasa de bits</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="532"/>
-        <location filename="../qml/PreferencesDialog.qml" line="536"/>
+        <location filename="../qml/PreferencesDialog.qml" line="553"/>
+        <location filename="../qml/PreferencesDialog.qml" line="557"/>
         <source>%1 kbps</source>
         <translation>%1 kbps</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="546"/>
-        <location filename="../qml/PreferencesDialog.qml" line="557"/>
+        <location filename="../qml/PreferencesDialog.qml" line="567"/>
+        <location filename="../qml/PreferencesDialog.qml" line="578"/>
         <source>VBR quality</source>
         <translation>Calidad VBR</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="567"/>
-        <location filename="../qml/PreferencesDialog.qml" line="569"/>
+        <location filename="../qml/PreferencesDialog.qml" line="588"/>
+        <location filename="../qml/PreferencesDialog.qml" line="590"/>
         <source>DRC profile</source>
         <translation>Perfil DRC</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="577"/>
+        <location filename="../qml/PreferencesDialog.qml" line="598"/>
         <source>Measure loudness and set dialnorm from it</source>
         <translation>Medir la sonoridad y establecer el dialnorm a partir de ella</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="583"/>
+        <location filename="../qml/PreferencesDialog.qml" line="604"/>
         <source>The codec is not a default — it follows the channels you pick, and there is no default channel layout for the same reason. Variable rate applies to Dolby Digital Plus files only.</source>
         <translation>El códec no es un valor predeterminado — sigue a los canales que usted elige, y por la misma razón no existe una disposición de canales predeterminada. La tasa variable se aplica solo a los archivos Dolby Digital Plus.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="588"/>
+        <location filename="../qml/PreferencesDialog.qml" line="609"/>
         <source>CAPTURE</source>
         <translation>CAPTURA</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="590"/>
+        <location filename="../qml/PreferencesDialog.qml" line="611"/>
         <source>Start monitoring as soon as a device is chosen</source>
         <translation>Iniciar la monitorización en cuanto se elige un dispositivo</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="596"/>
+        <location filename="../qml/PreferencesDialog.qml" line="617"/>
         <source>Ask for a filename before recording</source>
         <translation>Solicitar un nombre de archivo antes de grabar</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="602"/>
+        <location filename="../qml/PreferencesDialog.qml" line="623"/>
         <source>Left unticked, Record writes straight to the output folder under a timestamped take name — the run strip and status line always say where.</source>
         <translation>Sin marcar, Grabar escribe directamente en la carpeta de salida bajo un nombre de toma con marca de tiempo — la franja de ejecución y la línea de estado siempre indican dónde.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="607"/>
+        <location filename="../qml/PreferencesDialog.qml" line="628"/>
         <source>COMMAND LINE</source>
         <translation>LÍNEA DE COMANDOS</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="609"/>
+        <location filename="../qml/PreferencesDialog.qml" line="630"/>
         <source>Keep the forge line visible</source>
         <translation>Mantener visible la línea de forge</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="620"/>
+        <location filename="../qml/PreferencesDialog.qml" line="641"/>
         <source>DIAGNOSTICS</source>
         <translation>DIAGNÓSTICO</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="622"/>
+        <location filename="../qml/PreferencesDialog.qml" line="643"/>
         <source>A plain-text file for a bug report. It has the versions, the platform, the loaded files, the settings and the last messages of the window. It has no audio, no part of your files, no signing key and no value of an environment variable. It only says if the two signing variables have a value.</source>
         <translation>Un archivo de texto plano para adjuntar a un informe de error: las versiones, la plataforma de esta máquina, lo que está cargado, los ajustes en vigor y los últimos mensajes que registró la ventana. No lleva audio, ni parte alguna de ningún archivo que hayas cargado, ni la clave de firma, ni el valor de ninguna variable de entorno — solo si las dos variables de firma están definidas.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="630"/>
+        <location filename="../qml/PreferencesDialog.qml" line="651"/>
         <source>Save diagnostics…</source>
         <translation>Guardar el diagnóstico…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="631"/>
+        <location filename="../qml/PreferencesDialog.qml" line="652"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>Escribe un archivo de texto plano de soporte donde elijas. No se envía nada a ninguna parte.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="653"/>
+        <location filename="../qml/PreferencesDialog.qml" line="674"/>
         <source>About Forge…</source>
         <translation>Acerca de Forge…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="661"/>
+        <location filename="../qml/PreferencesDialog.qml" line="682"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="666"/>
+        <location filename="../qml/PreferencesDialog.qml" line="687"/>
         <source>Save</source>
         <translation>Guardar</translation>
+    </message>
+</context>
+<context>
+    <name>ProfilingSetting</name>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="46"/>
+        <source>This build has no profiler in it.</source>
+        <translation>Esta compilación no incluye un perfilador.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="50"/>
+        <source>It did not start, because there is no free port.</source>
+        <translation>No se ha iniciado porque no hay ningún puerto libre.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="51"/>
+        <source>It did not start.</source>
+        <translation>No se ha iniciado.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="56"/>
+        <source>A profiler is connected on port %1.</source>
+        <translation>Hay un perfilador conectado en el puerto %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="59"/>
+        <source>Ready for a profiler on every network address, port %1.</source>
+        <translation>Listo para un perfilador en todas las direcciones de red, puerto %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="60"/>
+        <source>Ready for a profiler on 127.0.0.1, port %1.</source>
+        <translation>Listo para un perfilador en 127.0.0.1, puerto %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../../shared/profiling/src/profiling_setting.cpp" line="62"/>
+        <source>Off, but port %1 stays open until the program closes.</source>
+        <translation>Desactivado, pero el puerto %1 sigue abierto hasta que se cierre el programa.</translation>
     </message>
 </context>
 <context>

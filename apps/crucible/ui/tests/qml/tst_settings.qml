@@ -5,6 +5,7 @@ import QtTest
 import Qt.labs.platform as Platform
 
 import Crucible
+import CrucibleProfiling
 
 // Every persisted setting round-trips through the real CrucibleController into
 // the isolated QSettings store the harness points it at, and the driver
@@ -273,6 +274,30 @@ TestCase {
         // Shown only once an export has run; whether one has depends on
         // which tests ran before this one in the same process.
         compare(message.visible, CrucibleController.diagnosticsMessage.length > 0);
+    }
+
+    // The switch for the Tracy profiler. A build without one shows it disabled, and says so.
+    function test_theProfilerIsOnOnlyWhileTheSwitchIs() {
+        const page = createTemporaryObject(settingsPage, testCase.parent);
+        verify(page);
+        waitForRendering(page);
+        const check = findChild(page, "profilingCheck");
+        const status = findChild(page, "profilingStatus");
+        verify(check && status);
+        compare(check.checked, false);
+        compare(check.enabled, ProfilingSetting.available);
+        if (!ProfilingSetting.available) {
+            verify(status.text.length > 0);
+            return;
+        }
+        check.toggled(true);
+        compare(ProfilingSetting.on, true);
+        compare(check.checked, true);
+        verify(status.text.indexOf("127.0.0.1") > 0, status.text);
+        check.toggled(false);
+        compare(ProfilingSetting.on, false);
+        compare(check.checked, false);
+        verify(status.text.length > 0);
     }
 
     function test_pageCarriesTheLyricEventsOutChoices() {

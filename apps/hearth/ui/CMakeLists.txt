@@ -96,6 +96,8 @@ else()
         "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/decryption_key_setting.hpp"
         "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.cpp"
         "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/language_manager.hpp"
+        "${PROJECT_SOURCE_DIR}/apps/shared/profiling/src/profiling_setting.cpp"
+        "${PROJECT_SOURCE_DIR}/apps/shared/profiling/src/profiling_setting.hpp"
         # What a person saved under the program's old names, copied once at start-up;
         # shared by the three programs the same way.
         "${PROJECT_SOURCE_DIR}/apps/shared/preferences/src/settings_migration.cpp"
@@ -134,6 +136,7 @@ else()
         # a container's own facts (container_input.hpp, "whose functions the
         # engine does not compile" - apps/hearth/engine/src/session.hpp's comment).
         iclforge::containers
+        iclforge::app_profiling
         Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 
     set(ICLFORGE_HEARTH_QML_FILES

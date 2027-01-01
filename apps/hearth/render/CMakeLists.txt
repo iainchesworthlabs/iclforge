@@ -4,4 +4,4 @@
 # installed or packaged.
 add_executable(hearth-render src/main.cpp)
 target_compile_features(hearth-render PRIVATE cxx_std_23)
-target_link_libraries(hearth-render PRIVATE hearth_engine iclforge::warnings)
+target_link_libraries(hearth-render PRIVATE hearth_engine iclforge::app_profiling iclforge::warnings)

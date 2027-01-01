@@ -34,6 +34,8 @@ qt_add_executable(crucible_qmltests
     ../shared/theme/src/system_theme.hpp
     ../shared/preferences/src/language_manager.cpp
     ../shared/preferences/src/language_manager.hpp
+    ../shared/profiling/src/profiling_setting.cpp
+    ../shared/profiling/src/profiling_setting.hpp
     # The picture of a CD+G disc the lyric strip draws (apps/shared/cdg-picture), compiled into
     # this second embedding for the reason the window's target gives.
     ../shared/cdg-picture/src/cdg_frame_source.hpp
@@ -120,6 +122,7 @@ target_link_libraries(crucible_qmltests PRIVATE
     iclforge::crucible_engine
     iclforge::audio
     iclforge::lyrics
+    iclforge::app_profiling
     iclforge::coverage
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::QuickTest Qt6::Widgets Qt6::Network
     ${ICLFORGE_CRUCIBLE_QUICK3D_LIB})

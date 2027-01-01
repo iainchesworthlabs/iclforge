@@ -71,6 +71,8 @@
 #include "language_manager.hpp"
 #include "lyrics_controller.hpp"
 #include "platform_services.hpp"
+#include "profiling.hpp"
+#include "profiling_setting.hpp"
 #include "qml_garbage.hpp"
 #include "scripted_machine.hpp"
 #include "settings_migration.hpp"
@@ -127,6 +129,10 @@ void mark_frames_for_tracy(QQuickWindow* window) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // Before the application reads the command line: it takes its own options out of it. A window
+    // opens in any case; Settings says whether the profiler runs.
+    const iclforge::profiling::Session profiling{argc, argv};
+
     // Before the engine below is made, or Qt can free what the window still uses.
     iclforge::theme::collect_qml_garbage_in_one_go();
     // Render on the GUI thread. With the threaded loop the window's frames
@@ -307,6 +313,9 @@ int main(int argc, char** argv) {
     // then never get registered at load.
     qmlRegisterSingletonInstance("CrucibleLanguage", 1, 0, "LanguageManager",
                                  &language_manager);
+    ProfilingSetting profiling_setting;
+    qmlRegisterSingletonInstance("CrucibleProfiling", 1, 0, "ProfilingSetting",
+                                 &profiling_setting);
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

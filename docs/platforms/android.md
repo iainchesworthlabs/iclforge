@@ -152,7 +152,7 @@ If the native library does not load, `NativeBridge.available` is false and the a
 
 An Atmos frame is 32 ms, and the encoder must be faster than that. The `debug` build uses `-DCMAKE_BUILD_TYPE=RelWithDebInfo`, because an `-O0` build takes about 425 ms for each frame on the Tegra X1. The forward MDCT uses a table of cosines (`ForwardCosTable` in `libs/ac3/src/core/mdct.cpp`). With these two items, the Shield keeps 32.0 ms for each frame with no underruns.
 
-To measure the encoder, use [Tracy](https://github.com/wolfpld/tracy) (`ICLFORGE_ENABLE_TRACY`). [Performance trend](../performance-trend.md) has the CI check that finds a slower encoder.
+To measure the encoder, use [Tracy](../profiling.md) with `forge` on a computer. [Performance trend](../performance-trend.md) has the CI check that finds a slower encoder.
 
 ## Objects: one interactive lead, two ambient, all on pre-planned paths
 

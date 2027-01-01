@@ -105,8 +105,7 @@ target_include_directories(iclforge-crucible-tests PRIVATE
 # picking it up from iclforge::ac3. Which of the two identically-pathed
 # variants is chosen is CMake's decision, never an #ifdef.
 target_include_directories(iclforge-crucible-tests PRIVATE
-    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_enabled,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
-target_link_libraries(iclforge-crucible-tests PRIVATE iclforge::tracy)
+    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-hooks,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
 
 # The Linux Foreground's X11 half has a pure policy (x11_foreground.cpp: when
 # a read yields a pid, when a lost display becomes a reason) over an injected

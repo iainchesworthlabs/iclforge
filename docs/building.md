@@ -283,7 +283,7 @@ These tests are not in the programs above:
 | `ICLFORGE_STAGE_TIMERS` | `OFF` | Small builds only. It calls two functions of your program at the start and end of each stage, to measure the time. |
 | `ICLFORGE_SANITIZERS` | Empty | The value of `-fsanitize=`. Use the sanitizer presets. |
 | `ICLFORGE_ENABLE_COVERAGE` | `OFF` | The coverage. Use the coverage presets. |
-| `ICLFORGE_ENABLE_TRACY` | `OFF` | The Tracy profiler. It needs `-DVCPKG_MANIFEST_FEATURES=profiling`. |
+| `ICLFORGE_ENABLE_TRACY` | `ON` with the vcpkg feature `profiling`, which the presets select | The Tracy profiler is in the programs. It runs only when you turn it on ([Profiling](profiling.md)). Always `OFF` with a sanitizer. |
 
 The ESP-IDF component and the bare-metal probes have more settings. See `firmware/esp-idf/iclforge/Kconfig` and the [README of the component](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esp-idf/iclforge/README.md).
 

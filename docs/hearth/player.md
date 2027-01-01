@@ -43,6 +43,7 @@ With no options, the player advertises `_sendspin._tcp` on port 8928 as `hearth-
 | `--pair static --static-code DIGITS` | Uses a fixed code. Type `window` on the standard input to permit a pairing. |
 | `--pair none --unpaired-access` | Accepts all servers |
 | `--state` | Sets a different folder for the identity and the pairing key |
+| `--profile` | Lets the [Tracy profiler](../profiling.md) connect |
 | `--help` | Lists the other options |
 
 The player keeps its identity and its pairing key. Thus a paired server can connect again without a code. It also keeps the name that a paired server gives it, until you give a different name with `--name`.

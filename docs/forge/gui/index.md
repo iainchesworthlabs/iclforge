@@ -164,6 +164,7 @@ Click **Settings** in the header. Forge keeps these settings for the next start 
   first source. With this option, a run that fails or stops leaves `<name>.partial.<ext>`.
 - **Decryption keys**, in the same part: a text file with your keys for [protected files](../../concepts/protected-files.md). It applies immediately, and does not wait
   for **Save**. **Reset** stops the use of the file.
+- **Profiling:** **Let a Tracy profiler connect** also applies immediately, and only until Forge closes. See [Profiling with Tracy](../../profiling.md).
 
 **Defaults for a new encode:**
 

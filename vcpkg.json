@@ -11,11 +11,22 @@
   ],
   "features": {
     "profiling": {
-      "description": "Tracy profiler instrumentation (ICLFORGE_ENABLE_TRACY) - opt-in via -DVCPKG_MANIFEST_FEATURES=profiling, off by default so a normal build never pulls this in",
+      "description": "The Tracy profiler's client (ICLFORGE_ENABLE_TRACY), which the programs start only when the user turns it on. CMakePresets.json's \"core\" fragment selects it. Version 0.15.1, from the overlay port in cmake/vcpkg/ports.",
       "dependencies": [
         {
           "name": "tracy",
-          "features": ["cli-tools", "on-demand"]
+          "default-features": false,
+          "features": ["manual-lifetime", "no-broadcast", "no-code-transfer", "on-demand"]
+        }
+      ]
+    },
+    "profiling-tools": {
+      "description": "Tracy's command-line tools, of the same version as the client: tracy-capture records a trace and tracy-csvexport writes it as text. Opt-in with -DVCPKG_MANIFEST_FEATURES, because they bring capstone, D-Bus, zstd and ppqsort.",
+      "dependencies": [
+        {
+          "name": "tracy",
+          "default-features": false,
+          "features": ["cli-tools"]
         }
       ]
     },

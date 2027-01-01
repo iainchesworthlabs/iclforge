@@ -492,6 +492,27 @@ Dialog {
                 PrefsNote {
                     text: qsTr("A failed or cancelled run's frames are kept beside the intended output as <name>.partial.<ext> — named, never silently discarded.")
                 }
+
+                Item { Layout.preferredHeight: Theme.space2 }
+
+                // At once, not with the dialog's OK: it is not a saved preference.
+                PrefsKicker { text: qsTr("PROFILING") }
+                CheckBox {
+                    objectName: "prefsProfiling"
+                    text: qsTr("Let a Tracy profiler connect")
+                    enabled: profilingSetting ? profilingSetting.available : false
+                    checked: profilingSetting ? profilingSetting.on : false
+                    onToggled: profilingSetting.on = checked
+                    font.pixelSize: Theme.fontSmall
+                }
+                PrefsNote {
+                    text: qsTr("To look into a performance problem. While it is on, other programs on this computer can read this program's timings and memory. It goes off when this program closes.")
+                }
+                PrefsNote {
+                    objectName: "prefsProfilingStatus"
+                    visible: text.length > 0
+                    text: profilingSetting ? profilingSetting.statusText : ""
+                }
             }
 
             // ---- Defaults / capture / command line -------------------------

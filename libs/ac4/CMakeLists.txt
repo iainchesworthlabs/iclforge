@@ -166,7 +166,7 @@ set(_ac4_kernel_sources
 # rule). The default, double, build is unchanged: one instantiation.
 #
 # The markers' "iclforge/base/detail/profiling.hpp" is iclforge::base's: nothing
-# in an ordinary build, a Tracy zone under ICLFORGE_ENABLE_TRACY, and in the
+# in an ordinary build, a test of one pointer under ICLFORGE_ENABLE_TRACY, and in the
 # minimum-footprint profile under ICLFORGE_STAGE_TIMERS the two functions the
 # application supplies. The profile builds no iclforge::base, so the directory
 # comes from libs/base by variable (ICLFORGE_PROFILING_INCLUDE_DIR).
@@ -181,8 +181,7 @@ set(_ac4_private_includes
     "${PROJECT_SOURCE_DIR}/libs/dsp/variants/decode-scalar-${ICLFORGE_DECODE_SCALAR_TIER}"
     "${ICLFORGE_PROFILING_INCLUDE_DIR}")
 set(_ac4_link_private
-    "$<BUILD_INTERFACE:iclforge::base_headers>"
-    "$<BUILD_INTERFACE:iclforge::tracy>")
+    "$<BUILD_INTERFACE:iclforge::base_headers>")
 
 # libs/ac4/tests/CMakeLists.txt compiles the kernels a second time into iclforge-tests in a shared build, where
 # libiclforge_ac4.so exports none of them.

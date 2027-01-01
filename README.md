@@ -205,8 +205,8 @@ You must have these tools:
   Crucible. Do not use Qt from vcpkg.
 
 If you set `ICL_VCPKG_STORE`, the first configure step makes a copy of vcpkg. You can also use
-`VCPKG_ROOT`. vcpkg supplies fmt, Catch2 and the libraries of the default Hearth build. It also supplies
-Boost and Tracy for the optional `adm` and `profiling` features.
+`VCPKG_ROOT`. vcpkg supplies fmt, Catch2, Tracy and the libraries of the default Hearth build. It also supplies
+Boost for the optional `adm` feature.
 
 If you do not use a preset, `FetchContent` builds fmt and Catch2 from source. You must then set
 `-DICLFORGE_BUILD_HEARTH=OFF`, or install the Hearth libraries yourself.

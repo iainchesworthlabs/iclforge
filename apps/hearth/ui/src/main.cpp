@@ -125,6 +125,8 @@
 #include "command_line.hpp"
 #include "hearth_controller.hpp"
 #include "decryption_key_setting.hpp"
+#include "profiling.hpp"
+#include "profiling_setting.hpp"
 #include "language_manager.hpp"
 #include "microphone_controller.hpp"
 #include "native_log_sink.hpp"
@@ -214,6 +216,10 @@ int main(int argc, char** argv) {
     // to need (ac3/sendspin/firewall.hpp): std::exit()s before touching Qt when argv says this
     // is that relaunch, so an ordinary launch is the only one that reaches the window below.
     iclforge::sendspin::firewall::maybe_run_as_firewall_helper_and_exit(argc, argv);
+
+    // Before the application reads the command line: it takes its own options out of it. A window
+    // opens in any case; Settings says whether the profiler runs.
+    const iclforge::profiling::Session profiling{argc, argv};
 
     // Once, for the process's whole life - never from HearthController's
     // constructor, so iclforge-hearth-tests and the Qt Quick test binary (each their own
@@ -377,6 +383,9 @@ int main(int argc, char** argv) {
     decryption_keys.applyInitial();
     qmlRegisterSingletonInstance("HearthDecryption", 1, 0, "DecryptionKeySetting",
                                  &decryption_keys);
+    ProfilingSetting profiling_setting;
+    qmlRegisterSingletonInstance("HearthProfiling", 1, 0, "ProfilingSetting",
+                                 &profiling_setting);
 
     // --sing: the capture's microphone is a file, and its output plays to nothing. Both are seams
     // of controllers the window reads once, so they are in place before the QML loads and starts

@@ -98,6 +98,8 @@ qt_add_executable(forge-gui
     ../../shared/preferences/src/decryption_key_setting.hpp
     ../../shared/preferences/src/language_manager.cpp
     ../../shared/preferences/src/language_manager.hpp
+    ../../shared/profiling/src/profiling_setting.cpp
+    ../../shared/profiling/src/profiling_setting.hpp
     ../../shared/preferences/src/settings_migration.cpp
     ../../shared/preferences/src/settings_migration.hpp
     ../../shared/preferences/src/window_memory.cpp
@@ -423,20 +425,17 @@ target_link_libraries(forge-gui
         iclforge::json
         # What the CD+G picture's frames are decoded with (apps/shared/cdg-picture).
         iclforge::lyrics
-        # Unlike iclforge::ac3's own PRIVATE, $<BUILD_INTERFACE:...>-wrapped link
-        # (libs/ac3/CMakeLists.txt), this app has no intermediate engine
-        # library of its own to hang the profiling header pair on the way
-        # apps/crucible/CMakeLists.txt and apps/hearth/engine/CMakeLists.txt
-        # do for their windows - so forge-gui (and forge_gui_qmltests, apps/forge/gui/tests/qml.cmake's
-        # identical pair below) links and includes it directly.
-        iclforge::tracy
+        # The user's switch for the Tracy profiler (Preferences and --profile). The directory of
+        # the zones' header is below: this app has no engine library of its own to take it from, as
+        # apps/crucible and apps/hearth/engine do.
+        iclforge::app_profiling
         Qt6::Core
         Qt6::Gui
         Qt6::Quick
         Qt6::QuickControls2
         Qt6::Concurrent)
 target_include_directories(forge-gui PRIVATE
-    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_enabled,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
+    "$<IF:$<BOOL:${ICLFORGE_ENABLE_TRACY}>,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-hooks,${CMAKE_SOURCE_DIR}/libs/base/variants/profiling-tracy_disabled>")
 
 # A GUI app rather than a console one. MACOSX_BUNDLE moves the binary to
 # bin/forge-gui.app/Contents/MacOS/forge-gui, which is where --smoke lives on macOS;

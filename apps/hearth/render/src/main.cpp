@@ -36,6 +36,7 @@
 #include "decoder_settings.hpp"
 #include "pcm_sink.hpp"
 #include "player.hpp"
+#include "profiling.hpp"
 #include "queue.hpp"
 #include "session.hpp"
 
@@ -354,6 +355,10 @@ bool write_wav(const std::string& path, const std::vector<std::vector<float>>& s
 }  // namespace
 
 int main(int argc, char** argv) {
+    const iclforge::profiling::Session profiling{argc, argv};
+    if (!profiling.ok()) {
+        return 2;
+    }
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     if (args.size() < 2 || args.front() == "--help" || args.front() == "-h") {
         std::cerr << kUsage;
