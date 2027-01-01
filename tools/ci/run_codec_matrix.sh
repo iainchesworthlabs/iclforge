@@ -834,7 +834,7 @@ else
     run imf-package imf_fixture.iab imf_out imf-title="Matrix"
     count=$((count + 1))
     echo "[$count] ffprobe reads the IMF track file"
-    ffprobe -v error -show_format imf_out/imf_fixture.mxf | grep -q '^format_name=mxf'
+    grep -q '^format_name=mxf' < <(ffprobe -v error -show_format imf_out/imf_fixture.mxf)
 fi
 
 # atmos-cbi: a channel-based-immersive (CBI) bed already mixed into a fixed
