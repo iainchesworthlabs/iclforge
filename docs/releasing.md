@@ -20,10 +20,10 @@ This table shows the published packages on 2026-12-31, from GitHub and from each
 
 | Registry | State |
 |---|---|
-| GitHub Releases | Sixteen prereleases, from `v0.2.0-beta.1` to `v1.0.0-rc.1`. There is no stable release. |
-| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 1.0.0rc1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
-| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v1.0.0-rc.1`. |
-| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `1.0.0-rc.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
+| GitHub Releases | Seventeen prereleases, from `v0.2.0-beta.1` to `v1.0.0-rc.2`. There is no stable release. |
+| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 1.0.0rc2, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
+| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v1.0.0-rc.2`. |
+| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has each release from `0.12.0-beta.1` to `1.0.0-rc.2` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
 | winget | Not published. A bot closed pull request #419594 on `microsoft/winget-pkgs` (see [winget manifest](#winget-manifest)). |
 | ConanCenter | Not published. There is no pull request. |
 | npm | Not published |
@@ -45,6 +45,7 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.14.0-beta.1` | 302 | No new type of file |
 | `v0.15.0-beta.1` | 302 | No new type of file |
 | `v1.0.0-rc.1` | 310 | The Windows arm64 packages of Hearth and Crucible. The arm64 packages of Forge also have the window. |
+| `v1.0.0-rc.2` | | An installer and a macOS `.dmg` for each of Forge, Hearth and Crucible. The Linux `.zip` copies are not there. |
 
 The releases after `v1.0.0-rc.1` have the names in [Names of the files](#names-of-the-files). Each application has a Windows installer and a macOS `.dmg`. There is no `.zip` for Linux.
 

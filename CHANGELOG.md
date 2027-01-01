@@ -12,6 +12,28 @@ See [README.md](README.md) for the project overview and
 
 Changes pending release are one file each in [`changelog.d/`](changelog.d/README.md); a release moves them into the section below.
 
+## [1.0.0-rc.2] - 2027-01-01
+
+Second release candidate for version 1.0.0. Forge, Hearth and Crucible each have their own installer on Windows and their own disk image on macOS. The names of the release files tell you the system and the processor. Each program has the Tracy profiler in it, off until you turn it on. The interface of the libraries is the same as in 1.0.0-rc.1.
+
+Before you upgrade on Windows: uninstall the installer of 1.0.0-rc.1 or earlier in **Installed apps**, because the new installers do not remove it. If a script downloads the release files by name, change the names in it.
+
+### Added
+
+- **Hearth and Crucible each have a macOS disk image.** Until now they had a ZIP. Open the `.dmg` and drag the application to the Applications folder. The disk image of Forge also has a link to that folder.
+
+- **Each program has the Tracy profiler in it, and you can turn it on.** Turn it on in the settings of Forge, Hearth or Crucible, or with `--profile` or `ICLFORGE_PROFILE=1` at the start of each program. It is off in a release build: no port is open and nothing is sent. While it is on, only a profiler on the same computer can connect, unless you give `--profile-remote`. Use the Tracy 0.15.1 programs. The Android applications do not have it. See [Profiling with Tracy](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/profiling.md).
+
+### Changed
+
+- **The names of the release files give the product, the version, the system and the processor.** For example, `iclforge-1.0.0-win64.exe` is now `iclforge-1.0.0-windows-x86_64.exe`, and `iclforge-1.0.0-Darwin.dmg` is now `iclforge-1.0.0-macos-universal.dmg`. A prerelease has its suffix in the name (`1.0.0-rc.1`). The Android packages and the AppImage have the same pattern. A script that downloads files by name must change ([the names](https://iainchesworthlabs.com/forge/docs/releasing/#names-of-the-files)).
+
+- **Forge, Hearth and Crucible each have their own Windows installer.** Until now, one installer had Forge and Hearth, and Crucible had only a ZIP. Each application now has its own folder, Start Menu entry and entry in Installed apps, for x86_64 and arm64. The installer of Hearth opens `.ac3` and `.ec3` files with Hearth, and also contains `hearth-player`. The new installers do not remove the installer of an earlier beta or of 1.0.0-rc.1: uninstall it first. They contain only the programs; the headers and libraries are in `iclforge-dev`.
+
+### Removed
+
+- **The Linux `.zip` archives are not in a release now.** They had the same files as the `.tar.gz` archives, which stay.
+
 ## [1.0.0-rc.1] - 2026-12-31
 
 First release candidate for version 1.0.0. It has the interface that the C++ library and the C API will keep from 1.0.0, now with AC-4, TrueHD, IAB and IAMF. Forge, Hearth and Crucible have packages for Windows on Arm. The C API, Python, Rust and JavaScript have most of the functions that only C++ had before. Hearth reads long files in parts, and a change of its volume is heard at once. The ESP32-P4 plays AC-4 5.1.4 from a server.

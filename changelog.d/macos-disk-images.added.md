@@ -1,1 +1,0 @@
-**Hearth and Crucible each have a macOS disk image.** Until now they had a ZIP. Open the `.dmg` and drag the application to the Applications folder. The disk image of Forge also has a link to that folder.
