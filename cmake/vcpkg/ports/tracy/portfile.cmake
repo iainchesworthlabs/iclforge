@@ -3,11 +3,13 @@
 # profiler program that reads it must have the same version, because Tracy does not keep its network
 # protocol compatible. One port supplies the two, so they stay together.
 #
-# Two differences from the port in vcpkg. The features manual-lifetime, no-broadcast and
-# no-code-transfer, which apps/shared/profiling needs and vcpkg's port does not have: without the
-# last one, each profiler that connects can read each file that the program can read, if the file is
-# older than the program (HandleSourceCodeQuery()). And "supports", which lets Windows on Arm
-# in, because Tracy builds for it from 0.15.1.
+# Two differences from the port in vcpkg. The features manual-lifetime, no-broadcast,
+# no-code-transfer and timer-fallback, which apps/shared/profiling needs and vcpkg's port does not
+# have. Without no-code-transfer, each profiler that connects can read each file that the program can
+# read, if the file is older than the program (HandleSourceCodeQuery()). Without timer-fallback, the
+# client ends the program on a processor that has no invariant TSC, such as that of many virtual
+# machines (InitFailure()). And "supports", which lets Windows on Arm in, because Tracy builds for
+# it from 0.15.1.
 #
 # Keep this directory until vcpkg's own port has those features. When you move the version, take the
 # new port from vcpkg and make the same changes again.
@@ -32,6 +34,7 @@ vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
         manual-lifetime TRACY_MANUAL_LIFETIME
         no-broadcast TRACY_NO_BROADCAST
         no-code-transfer TRACY_NO_CODE_TRANSFER
+        timer-fallback TRACY_TIMER_FALLBACK
         fibers	  TRACY_FIBERS
         verbose   TRACY_VERBOSE
     INVERTED_FEATURES

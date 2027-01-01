@@ -16,7 +16,7 @@
         {
           "name": "tracy",
           "default-features": false,
-          "features": ["manual-lifetime", "no-broadcast", "no-code-transfer", "on-demand"]
+          "features": ["manual-lifetime", "no-broadcast", "no-code-transfer", "on-demand", "timer-fallback"]
         }
       ]
     },

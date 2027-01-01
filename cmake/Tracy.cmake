@@ -52,5 +52,17 @@ add_library(iclforge::tracy ALIAS iclforge_tracy)
 
 if(ICLFORGE_ENABLE_TRACY)
     find_package(Tracy CONFIG REQUIRED)
+    # A Tracy from elsewhere than our overlay port can lack these. The programs then end on a
+    # processor without an invariant TSC, or send the user's files to a profiler that asks.
+    get_target_property(_iclforge_tracy_definitions Tracy::TracyClient INTERFACE_COMPILE_DEFINITIONS)
+    foreach(definition TRACY_MANUAL_LIFETIME TRACY_NO_BROADCAST TRACY_NO_CODE_TRANSFER
+                       TRACY_ON_DEMAND TRACY_TIMER_FALLBACK)
+        if(NOT definition IN_LIST _iclforge_tracy_definitions)
+            message(FATAL_ERROR
+                "The Tracy package in '${Tracy_DIR}' was built without ${definition}. Use the port in "
+                "cmake/vcpkg/ports/tracy, with the features that vcpkg.json gives for \"profiling\".")
+        endif()
+    endforeach()
+    unset(_iclforge_tracy_definitions)
     target_link_libraries(iclforge_tracy INTERFACE Tracy::TracyClient)
 endif()

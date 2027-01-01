@@ -27,6 +27,10 @@ A command that takes less than some seconds can end before the profiler connects
 forge encode in.wav out.ac3 --profile-wait=30
 ```
 
+### Less exact times on some computers
+
+Tracy reads the time from a counter in the processor. Some computers do not have a steady counter, for example many virtual machines and old computers. The program then uses the clock of the operating system. The profiler works in the same way, but each reading takes more time and can have a lower resolution. Thus do not rely on the times of very short steps there.
+
 ## Options
 
 `forge`, `forge-gui`, `hearth`, `hearth-player`, `hearth-render`, `crucible` and `crucible-run` have these options. An option replaces the environment variable.
