@@ -1,5 +1,6 @@
 #include "../imf_package.hpp"
 
+#include <cstdio>  // IWYU pragma: keep (stderr: libc++/MSVC want it, libstdc++ finds it elsewhere)
 #include <expected>
 #include <filesystem>
 #include <fmt/base.h>

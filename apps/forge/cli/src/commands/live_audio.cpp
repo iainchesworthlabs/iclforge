@@ -1355,7 +1355,9 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     // before any device opens so that a configuration it refuses touches none.
     TakeEncoder take_encoder;
     if (!atmos) {
-        Options channel_session = meta;
+        // On the heap (PREfast's C6262, alert 10062): Options is 7.7 KB.
+        const auto channel_options = std::make_unique<Options>(meta);
+        Options& channel_session = *channel_options;
         if (truehd) {
             channel_session.take_layout = device.channels == 1   ? "mono"
                                           : device.channels == 2 ? "stereo"

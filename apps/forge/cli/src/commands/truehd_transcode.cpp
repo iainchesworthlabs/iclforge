@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -131,7 +132,9 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
                      in_path, info->sample_rate);
         return kExitUsage;
     }
-    Options decode_meta = meta;
+    // On the heap (PREfast's C6262, alert 10063): Options is 7.7 KB, and encode_meta is a second copy.
+    const auto decode_options = std::make_unique<Options>(meta);
+    Options& decode_meta = *decode_options;
     if (to_ac4 && !layout.empty()) {
         // The AC-4 encoder codes the channels it is given, so the layout is the presentation that
         // has it.
