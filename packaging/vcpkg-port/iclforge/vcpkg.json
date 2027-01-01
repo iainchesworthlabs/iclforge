@@ -1,6 +1,6 @@
 {
   "name": "iclforge",
-  "version-semver": "1.0.0-rc.1",
+  "version-semver": "1.0.0-rc.2",
   "description": "Clean-room AC-3 (ATSC A/52), E-AC-3 and AC-4 encoder and decoder with a spatial object layer, in C++23.",
   "homepage": "https://github.com/iainchesworthlabs/iclforge",
   "license": "GPL-3.0-or-later",

@@ -45,7 +45,7 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.14.0-beta.1` | 302 | No new type of file |
 | `v0.15.0-beta.1` | 302 | No new type of file |
 | `v1.0.0-rc.1` | 310 | The Windows arm64 packages of Hearth and Crucible. The arm64 packages of Forge also have the window. |
-| `v1.0.0-rc.2` | | An installer and a macOS `.dmg` for each of Forge, Hearth and Crucible. The Linux `.zip` copies are not there. |
+| `v1.0.0-rc.2` | 294 | An installer and a macOS `.dmg` for each of Forge, Hearth and Crucible. The Linux `.zip` copies are not there. |
 
 The releases after `v1.0.0-rc.1` have the names in [Names of the files](#names-of-the-files). Each application has a Windows installer and a macOS `.dmg`. There is no `.zip` for Linux.
 

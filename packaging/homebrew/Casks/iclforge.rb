@@ -33,27 +33,16 @@
 # alone. No `depends_on arch:` line any more for exactly that reason - the
 # same .dmg installs on both architectures.
 cask "iclforge" do
-  version "1.0.0-rc.1"
+  version "1.0.0-rc.2"
   # Pinned from the release's actual .dmg asset (GitHub's own reported digest
   # for it - the same CPACK_PACKAGE_CHECKSUM
   # SHA512 cmake/Packaging.cmake also computes and publishes alongside it,
   # just a different digest algorithm; Homebrew Casks pin sha256). If
   # `brew install` reports a mismatch, trust brew's reported hash over this
   # one and update it here.
-  sha256 "061fb39440b31751fdc69608b69e9f2c497210e7f5e32adf2dcf99934df49b46"
+  sha256 "2847caeebf84d492627e72c02f872e1546742ef6a438593535f8bb5b40c66a5b"
 
-  # CPack's dmg filename carries only MAJOR.MINOR.PATCH
-  # (cmake/Packaging.cmake's CPACK_PACKAGE_FILE_NAME), dropping any
-  # "-beta.N" pre-release suffix the git tag itself carries - the same split
-  # Formula/iclforge.rb's install block works around for the source tarball
-  # (there via DERIVED_VERSION_OVERRIDE=v#{version}), just read the other
-  # way here since the Cask consumes a prebuilt filename instead of naming
-  # its own.
-  #
-  # Not version.major_minor_patch: that keeps the pre-release word and gives "0.11.0-beta".
-  dmg_version = version.to_s.split("-").first
-
-  url "https://github.com/iainchesworthlabs/iclforge/releases/download/v#{version}/iclforge-#{dmg_version}-Darwin.dmg"
+  url "https://github.com/iainchesworthlabs/iclforge/releases/download/v#{version}/iclforge-#{version}-macos-universal.dmg"
   name "forge-gui"
   desc "GUI to encode, decode, play and check AC-3, E-AC-3 and AC-4 streams"
   homepage "https://github.com/iainchesworthlabs/iclforge"

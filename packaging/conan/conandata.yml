@@ -36,3 +36,6 @@ sources:
   "1.0.0-rc.1":
     url: "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v1.0.0-rc.1.tar.gz"
     sha256: "341e4c0dc67ccc078ae689a89c14524848ed4046bfc89bff57abe8d8a37aa503"
+  "1.0.0-rc.2":
+    url: "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v1.0.0-rc.2.tar.gz"
+    sha256: "96f2ed0288d3eda5f318191dc7504f5608fad8548e3fe56665574d032b351405"
