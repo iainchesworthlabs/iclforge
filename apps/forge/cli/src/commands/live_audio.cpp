@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -40,6 +41,7 @@
 #include "iclforge/ac4/decoder/config.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "iclforge/ac4/decoder/frame.hpp"
+#include "iclforge/ac4/encoder/config.hpp"
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/audio/capture.hpp"
 #include "iclforge/audio/live_positions.hpp"
@@ -50,6 +52,7 @@
 #include "iclforge/audio/speakers.hpp"
 #include "iclforge/audio/watchdog.hpp"
 #include "iclforge/containers/iec61937/iec61937.hpp"
+#include "iclforge/containers/iec61937/mat.hpp"
 #include "iclforge/objects/joc_domain.hpp"
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/objects/placement.hpp"
@@ -63,6 +66,7 @@
 #include "recording_sink.hpp"
 #include "sink_wait.hpp"
 #include "stream_playback.hpp"
+#include "take_encoder.hpp"
 #include "truehd.hpp"
 #include "truehd_play_route.hpp"
 #include "truehd_take.hpp"

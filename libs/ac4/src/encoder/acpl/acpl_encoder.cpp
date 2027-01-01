@@ -413,14 +413,10 @@ std::vector<AcplEncoder::Spectrum> AcplEncoder::spectra(long long first) const {
     std::vector<Spectrum> out(analyses_.size());
     std::array<Complex, kWindowSlots> a{};
     std::array<Complex, kWindowSlots> b{};
-    std::array<const Slot*, kWindowSlots> slots{};
     for (std::size_t c = 0; c < out.size(); ++c) {
-        for (std::size_t t = 0; t < slots.size(); ++t) {
-            slots[t] = &slot(c, from + static_cast<long long>(t));
-        }
         for (std::size_t sb = 0; sb < kSubbands; ++sb) {
             const auto windowed = [&](std::size_t t) noexcept {
-                const Complex s = (*slots[t])[sb];
+                const Complex s = slot(c, from + static_cast<long long>(t))[sb];
                 const double w = window.weights[t];
                 return Complex{w * s.real(), w * s.imag()};
             };
