@@ -17,7 +17,7 @@ The tests of the app made the pictures on this page at 1080p. They are not photo
 
 ## Build and install
 
-Download `iclforge-hearth-android-v<version>.apk` from the [releases page](https://github.com/iainchesworthlabs/iclforge/releases), and install it with `adb install -r`. To build it:
+Download `iclforge-hearth-<version>-android-arm64.apk` (`iclforge-hearth-android-v<version>.apk` up to v1.0.0-rc.1) from the [releases page](https://github.com/iainchesworthlabs/iclforge/releases), and install it with `adb install -r`. To build it:
 
 ```sh
 export VCPKG_ROOT=/path/to/vcpkg

@@ -9,7 +9,7 @@
 # DLLs in the program's own directory, and that needs no administrator.
 #
 # Each component gets the DLLs, because each one is a .zip of its own. The
-# NSIS installer has all the components, and writes the same files again.
+# installer of Hearth has two components, and writes the same files again.
 #
 # tools/ci/check_windows_runtime.py examines the packages.
 # ---------------------------------------------------------------------------

@@ -534,15 +534,11 @@ jobs:
       # exactly this hdiutil call for a monolithic install
       # (CPACK_MONOLITHIC_INSTALL, set in cmake/CPackProjectConfig.cmake) -
       # -format UDZO matches CPack's own DragNDrop default compression.
-      # Filename matches CPACK_PACKAGE_FILE_NAME
-      # (cmake/CPackProjectConfig.cmake: "${CPACK_PACKAGE_NAME}-${MAJOR}.${MINOR}.${PATCH}-${CPACK_SYSTEM_NAME}",
-      # CPACK_SYSTEM_NAME plain "Darwin" on APPLE) exactly, so nothing
-      # downstream - the Homebrew Cask, docs/releasing.md's published-filename
-      # table - needs to change what it expects.
       #
-      # Hearth and Crucible are a .zip each, under the names cpack gives the same components
-      # (CPACK_ARCHIVE_HEARTH_FILE_NAME and CPACK_ARCHIVE_CRUCIBLE_FILE_NAME), so the checks of those
-      # packages read them as they read a leg's own. `zip -y` keeps the links.
+      # Each application has its own image, with a link to /Applications to drag it to. The names have
+      # the pattern of cmake/Packaging.cmake, with "universal" for the processor. The checks of the
+      # Hearth and Crucible packages read a .zip, so they get one that is not published. `zip -y`
+      # keeps the links.
       - name: Package the merged trees
         shell: bash
         env:
@@ -550,19 +546,23 @@ jobs:
         run: |
           set -euo pipefail
           version_tag="${VERSION_TAG_INPUT:-v0.0.0-dev}"
-          full_version="${version_tag#v}"
-          bare_version="${full_version%%-*}"
-          dmg="iclforge-${bare_version}-Darwin.dmg"
-          hdiutil create -volname iclforge -srcfolder merged/runtime -ov -format UDZO -o "$dmg"
-          shasum -a 512 "$dmg" > "$dmg.sha512"
+          suffix="${version_tag#v}-macos-universal"
+          mkdir checked
           for component in hearth crucible; do
-            zip_name="iclforge-${component}-${full_version}-Darwin.zip"
-            ( cd "merged/$component" && zip -qry "../../$zip_name" . )
-            shasum -a 512 "$zip_name" > "$zip_name.sha512"
-            python3 "tools/ci/check_${component}_package.py" "$zip_name"
+            zip_name="iclforge-${component}-${suffix}.zip"
+            ( cd "merged/$component" && zip -qry "../../checked/$zip_name" . )
+            python3 "tools/ci/check_${component}_package.py" "checked/$zip_name"
           done
+          image() {
+            ln -s /Applications "merged/$1/Applications"
+            hdiutil create -volname "$2" -srcfolder "merged/$1" -ov -format UDZO -o "$3"
+            shasum -a 512 "$3" > "$3.sha512"
+          }
+          image runtime "ICL Forge" "iclforge-${suffix}.dmg"
+          image hearth "ICL Hearth" "iclforge-hearth-${suffix}.dmg"
+          image crucible "ICL Crucible" "iclforge-crucible-${suffix}.dmg"
 
-      # What a user does, as far as a runner can: open the image, take the programs out of it, run
+      # What a user does, as far as a runner can: open each image, take the programs out of it, run
       # them. forge-gui and Hearth each draw their window to a file and quit. Crucible is not started,
       # because it has no such mode without a tap on the system's audio.
       - name: Start the packaged programs
@@ -573,12 +573,14 @@ jobs:
           set -euo pipefail
           run() { perl -e 'alarm shift; exec @ARGV' 120 "$@"; }
           mkdir image started
-          hdiutil attach -nobrowse -readonly -mountpoint image iclforge-*-Darwin.dmg
-          cp -R image/. started/
-          hdiutil detach image
-          unzip -q iclforge-hearth-*-Darwin.zip -d started/hearth
-          for archive in iclforge-crucible-*-Darwin.zip; do
-            unzip -q "$archive" -d "started/$(basename "$archive" .zip)"
+          for name in iclforge iclforge-hearth iclforge-crucible; do
+            hdiutil attach -nobrowse -readonly -mountpoint image "$name"-[0-9]*-macos-universal.dmg
+            test "$(readlink image/Applications)" = /Applications
+            mkdir "started/$name"
+            # -P keeps the links, and the one to /Applications is not part of the program.
+            cp -RP image/. "started/$name/"
+            rm "started/$name/Applications"
+            hdiutil detach image
           done
           # This runner has Homebrew, and a user's Mac possibly has not: a program that starts here
           # can still need a library of Homebrew's. The first line that otool prints for a file (one
@@ -594,10 +596,10 @@ jobs:
             echo "$outside" | sort -u
             exit 1
           fi
-          run started/bin/forge --version
-          run started/forge-gui.app/Contents/MacOS/forge-gui --smoke \
+          run started/iclforge/bin/forge --version
+          run started/iclforge/forge-gui.app/Contents/MacOS/forge-gui --smoke \
             libs/base/fuzz/seeds/fuzz_wav_read/roundtrip-stereo.wav forge-gui.ac3 forge-gui.png
-          run started/hearth/hearth.app/Contents/MacOS/hearth --smoke-shot hearth.png
+          run started/iclforge-hearth/hearth.app/Contents/MacOS/hearth --smoke-shot hearth.png
           test -s forge-gui.png
           test -s hearth.png
 
@@ -627,7 +629,7 @@ jobs:
           lipo merged-player/bin/hearth-player -verify_arch arm64 x86_64
           merged-player/bin/hearth-player --help > /dev/null
           version_tag="${VERSION_TAG_INPUT:-v0.0.0-dev}"
-          zip_name="iclforge-hearth-player-${version_tag#v}-Darwin.zip"
+          zip_name="iclforge-hearth-player-${version_tag#v}-macos-universal.zip"
           ( cd merged-player && zip -qry "../${zip_name}" . )
           python3 tools/ci/check_hearth_package.py "$zip_name"
           shasum -a 512 "$zip_name" > "$zip_name.sha512"
@@ -683,7 +685,7 @@ jobs:
 
           version_tag="${VERSION_TAG_INPUT:-v0.0.0-dev}"
           full_version="${version_tag#v}"
-          zip_name="iclforge-dev-${full_version}-Darwin.zip"
+          zip_name="iclforge-dev-${full_version}-macos-universal.zip"
           ( cd merged-dev && zip -qry "../${zip_name}" . )
           shasum -a 512 "$zip_name" > "$zip_name.sha512"
 
@@ -705,10 +707,10 @@ jobs:
         with:
           name: packages-macos-llvm
           path: |
-            iclforge-*-Darwin.dmg
-            iclforge-*-Darwin.dmg.sha512
-            iclforge-*-Darwin.zip
-            iclforge-*-Darwin.zip.sha512
+            iclforge-*-macos-universal.dmg
+            iclforge-*-macos-universal.dmg.sha512
+            iclforge-*-macos-universal.zip
+            iclforge-*-macos-universal.zip.sha512
           if-no-files-found: error
 
   # Windows ARM64 / reach builds (Reach): a self-contained AppImage for forge-gui, so a user on a
@@ -1033,7 +1035,9 @@ jobs:
       # linuxdeploy's own version string (forge's, actually - see the
       # conformance-vectors step above for why querying the built binary
       # rather than re-deriving the tag independently is the established
-      # pattern in this file) names the output forge-gui-<VERSION>-x86_64.AppImage.
+      # pattern in this file) names the output
+      # forge-gui-<VERSION>-x86_64.AppImage, which the step then gives the name pattern of
+      # cmake/Packaging.cmake.
       # APPIMAGE_EXTRACT_AND_RUN=1 is an environment variable, not a CLI flag,
       # deliberately: linuxdeploy spawns the qt and appimage plugins above as
       # their own child AppImages, and only the environment variable form is
@@ -1157,7 +1161,8 @@ jobs:
             echo "::error::QML_SOURCES_PATHS did not get the QtQuick.Controls plugin bundled under AppDir/usr/qml - the smoke test's QML load would fail the same way this was fixed for"
             exit 1
           fi
-          ls -la forge-gui-*.AppImage
+          mv forge-gui-*.AppImage "iclforge-${version}-linux-x86_64.AppImage"
+          ls -la iclforge-*.AppImage
 
       # cmake/Packaging.cmake's CPACK_PACKAGE_CHECKSUM gives every CPack
       # product a SHA512 side-car for free; the AppImage isn't a CPack
@@ -1166,7 +1171,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          appimage="$(ls forge-gui-*.AppImage)"
+          appimage="$(ls iclforge-*.AppImage)"
           sha512sum "$appimage" > "${appimage}.sha512"
           cat "${appimage}.sha512"
 
@@ -1180,8 +1185,8 @@ jobs:
         with:
           name: packages-linux-appimage
           path: |
-            forge-gui-*.AppImage
-            forge-gui-*.AppImage.sha512
+            iclforge-*.AppImage
+            iclforge-*.AppImage.sha512
           if-no-files-found: error
 
       # The actual claim under test: not "did cpack/linuxdeploy exit 0" but
@@ -1221,7 +1226,7 @@ jobs:
       # bind mount asks the DAEMON to resolve $PWD against its own (the
       # HOST's) filesystem, and there is no guarantee that path means
       # anything there even when it very much exists in this container's own
-      # shell (confirmed for real: `ls forge-gui-*.AppImage` here finds the
+      # shell (confirmed for real: `ls iclforge-*.AppImage` here finds the
       # file, but the mount landed on an empty directory - the daemon and
       # this container simply don't agree on what that path is). `docker
       # cp` sidesteps the question entirely: it streams the file's bytes
@@ -1268,7 +1273,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          appimage="$(ls forge-gui-*.AppImage)"
+          appimage="$(ls iclforge-*.AppImage)"
           chmod +x "$appimage"
           echo "pwd: $PWD"
           ls -la "$appimage" libs/base/fuzz/seeds/fuzz_wav_read/roundtrip-stereo.wav
@@ -1563,8 +1568,8 @@ jobs:
           version="${VERSION_TAG_INPUT:-0.0.0-dev}"
           mkdir -p packages
           cp apps/demos/android/app/build/outputs/apk/release/app-release.apk \
-             "packages/iclforge-shield-${version}.apk"
-          ( cd packages && sha512sum "iclforge-shield-${version}.apk" > "iclforge-shield-${version}.apk.sha512" )
+             "packages/iclforge-shield-${version#v}-android-arm64.apk"
+          ( cd packages && for apk in iclforge-shield-*.apk; do sha512sum "$apk" > "$apk.sha512"; done )
 
       # The removal step above is a precaution; THIS is the guard. It inspects
       # the actual bytes about to be published rather than trusting that the
@@ -1580,7 +1585,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${VERSION_TAG_INPUT:-0.0.0-dev}"
-          apk="packages/iclforge-shield-${version}.apk"
+          apk="packages/iclforge-shield-${version#v}-android-arm64.apk"
           entries="$(unzip -Z1 "$apk")"
           if grep -Eq '(^|/)signing\.key$' <<<"$entries"; then
             echo "::error::$apk contains a signing.key entry - this APK is key material and must not be published."
@@ -1791,7 +1796,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${VERSION_TAG_INPUT:-0.0.0-dev}"
-          apk="iclforge-hearth-android-${version}.apk"
+          apk="iclforge-hearth-${version#v}-android-arm64.apk"
           mkdir -p packages
           cp apps/hearth/android/app/build/outputs/apk/release/app-release.apk "packages/$apk"
           entries="$(unzip -Z1 "packages/$apk")"

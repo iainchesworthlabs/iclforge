@@ -25,25 +25,30 @@ MIB = 1024 * 1024
 class KeyTest(unittest.TestCase):
     def test_the_same_package_has_one_name_in_every_release(self):
         for old, new in (
-            ("iclforge-0.14.0-win64.exe", "iclforge-0.15.0-win64.exe"),
+            ("iclforge-0.14.0-windows-x86_64.exe", "iclforge-0.15.0-windows-x86_64.exe"),
             ("iclforge-hearth_0.14.0_amd64.deb", "iclforge-hearth_1.0.0_amd64.deb"),
             ("iclforge-hearth-0.14.0-1.x86_64.rpm", "iclforge-hearth-1.0.0-1.x86_64.rpm"),
-            ("iclforge-dev-0.15.0-beta.1-win64.zip", "iclforge-dev-1.0.0-rc.1-win64.zip"),
-            ("iclforge-dev-1.0.0-rc.1-win64.zip", "iclforge-dev-1.0.0-win64.zip"),
+            ("iclforge-dev-0.15.0-beta.1-windows-x86_64.zip",
+             "iclforge-dev-1.0.0-rc.1-windows-x86_64.zip"),
+            ("iclforge_1.0.0.rc.1_amd64.deb", "iclforge_1.0.0_amd64.deb"),
+            ("iclforge-1.0.0.rc.1-1.x86_64.rpm", "iclforge-1.0.0-1.x86_64.rpm"),
+            ("iclforge-dev-1.0.0-rc.1-windows-x86_64.zip", "iclforge-dev-1.0.0-windows-x86_64.zip"),
             ("hearth-sink-esp32c6-16mb-v0.15.0-beta.1.bin", "hearth-sink-esp32c6-16mb-v1.0.0.bin"),
         ):
             with self.subTest(old=old):
                 self.assertEqual(sizes.key_of(old), sizes.key_of(new))
 
     def test_two_packages_of_a_release_keep_two_names(self):
-        names = ["iclforge-1.0.0-win64.exe", "iclforge-1.0.0-win-arm64.exe",
-                 "iclforge-hearth-1.0.0-win64.zip", "iclforge-hearth-player-1.0.0-win64.zip",
+        names = ["iclforge-1.0.0-windows-x86_64.exe", "iclforge-1.0.0-windows-arm64.exe",
+                 "iclforge-hearth-1.0.0-windows-x86_64.zip",
+                 "iclforge-hearth-player-1.0.0-windows-x86_64.zip",
                  "hearth-sink-esp32p4-rev1-v1.0.0.bin", "hearth-sink-esp32p4-rev3-v1.0.0.bin"]
         self.assertEqual(len({sizes.key_of(name) for name in names}), len(names))
 
     def test_only_what_a_person_downloads_counts(self):
-        self.assertTrue(sizes.is_download("iclforge-hearth-android-v1.0.0.apk"))
-        for name in ("SHA512SUMS", "iclforge-1.0.0-win64.exe.asc", "iclforge-1.0.0.spdx.json",
+        self.assertTrue(sizes.is_download("iclforge-hearth-1.0.0-android-arm64.apk"))
+        for name in ("SHA512SUMS", "iclforge-1.0.0-windows-x86_64.exe.asc",
+                     "iclforge-1.0.0.spdx.json",
                      "hearth-sink-esp32s3-v1.0.0-elf.zip"):
             self.assertFalse(sizes.is_download(name), name)
 

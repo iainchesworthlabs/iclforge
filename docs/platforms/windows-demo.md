@@ -15,7 +15,7 @@
     | `apps/crucible/windows/{engine,runner,ui,translations,spikes}` | the same directories in `apps/crucible/` |
     | `tests/windemo/` | `apps/crucible/engine/tests/` |
     | `AC3FORGE_BUILD_WINDEMO` | `ICLFORGE_BUILD_CRUCIBLE` |
-    | `ac3forge-desktop-atmos-<version>-win64.zip` | `iclforge-crucible-<version>-win64.zip` |
+    | `ac3forge-desktop-atmos-<version>-win64.zip` | `iclforge-crucible-<version>-windows-x86_64.zip` |
     | `tools/ci/check_windemo_package.py` | `tools/ci/check_crucible_package.py` |
     | `Ac3ForgeNullSink`, "Speakers (Desktop Atmos)" (the driver) | `IclForgeNullSink`, "Speakers (Crucible Silent Output)" ([the rename](windows-driver-acx.md#the-rename-2026-10-01)) |
 
@@ -360,7 +360,7 @@ In the 3D room, the names of the speakers always turn to the camera, and a press
 
 - **CI builds, tests and packages the application** on the Windows legs. A leg fails if the window or Qt Quick 3D is missing. `tools/ci/check_crucible_package.py` checks that the archive has the programs, the driver scripts, the Qt files and the QML modules.
 - **CI builds the driver** in the `windows-driver` job, with the WDK from NuGet. The job makes a test signature, and fails if Code Analysis finds a defect. CodeQL and the tests in the guest are manual.
-- **The driver is not in a release**, and the installer does not contain Crucible, because the driver has a test signature only.
+- **The driver is not in a release**, and the installer of Crucible does not contain it, because the driver has a test signature only.
 
 **What remains** is the EV certificate and the attestation. After that, the installer can install and remove the driver, and the Settings page does not need its install buttons.
 

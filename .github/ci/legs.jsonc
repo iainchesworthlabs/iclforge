@@ -441,7 +441,7 @@
       // packaging step (91 minutes; the build, the tests and the gold-reference gate had passed).
       // 240 for a release: on the 2026-11-10 tag run the build alone took 96 minutes on a cold
       // cache and only 964 of 5,715 tests had run when the 120 ran out. A hosted job may run for
-      // six hours, and the universal macOS package, and with it Darwin.dmg, waits on this leg.
+      // six hours, and the universal macOS package, and with it the disk images, waits on this leg.
       "timeout_minutes": 240
     }
   ]

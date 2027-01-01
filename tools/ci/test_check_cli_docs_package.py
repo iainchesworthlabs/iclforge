@@ -45,7 +45,7 @@ def entries(omit=(), extra=()):
 
 
 def make_tar(directory, names, prefix=""):
-    path = os.path.join(directory, "iclforge-0.7.0-Linux-x86_64.tar.gz")
+    path = os.path.join(directory, "iclforge-0.7.0-linux-x86_64.tar.gz")
     with tarfile.open(path, "w:gz") as archive:
         for name in names:
             info = tarfile.TarInfo(prefix + name)
@@ -55,7 +55,7 @@ def make_tar(directory, names, prefix=""):
 
 
 def make_zip(directory, names, prefix=""):
-    path = os.path.join(directory, "iclforge-0.7.0-Darwin.zip")
+    path = os.path.join(directory, "iclforge-0.7.0-macos-universal.zip")
     with zipfile.ZipFile(path, "w") as archive:
         for name in names:
             archive.writestr(prefix + name, "")
@@ -136,7 +136,7 @@ class TopLevelDirectoryTest(unittest.TestCase):
 
     def test_wrapped_archive_is_read_relative_to_the_prefix(self):
         with tempfile.TemporaryDirectory() as directory:
-            prefix = "iclforge-0.7.0-Linux-x86_64/"
+            prefix = "iclforge-0.7.0-linux-x86_64/"
             code, out = run(make_tar(directory, entries(), prefix=prefix))
             self.assertEqual(code, 0, out)
             code, out = run(make_zip(directory, entries(), prefix=prefix))

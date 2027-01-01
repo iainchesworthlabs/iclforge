@@ -118,7 +118,6 @@ jobs:
           fi
 
           version="${version_tag#v}"
-          bare_version="${version%%-*}"
 
           is_prerelease="false"
           if [[ "$version_tag" == *-* ]] || [ "$manual_prerelease" = "true" ]; then
@@ -156,13 +155,13 @@ jobs:
           fi
 
           {
-            echo "version=$bare_version"
+            echo "version=$version"
             echo "version_tag=$version_tag"
             echo "is_prerelease=$is_prerelease"
             echo "is_dry_run=$is_dry_run"
           } >> "$GITHUB_OUTPUT"
 
-          echo "Resolved $version_tag (version $bare_version, prerelease=$is_prerelease, dry_run=$is_dry_run)"
+          echo "Resolved $version_tag (prerelease=$is_prerelease, dry_run=$is_dry_run)"
 
   # Advisory, never gating: trunk-based means everything already lands on
   # main directly, so the real gate is the pre-release checklist step in
@@ -301,14 +300,10 @@ jobs:
       # cannot happen. So: name what a release is documented to ship, and
       # fail on whatever is absent.
       #
-      # Each entry is one glob and the human name for what produces it. The
-      # arch-qualified archive is the per-leg sentinel because the archive
-      # generator is the only one CPack always has - DEB/RPM/NSIS each sit
-      # behind a find_program() gate in cmake/Packaging.cmake - so a missing
-      # archive means that leg produced nothing at all. The DEB/RPM/NSIS
-      # entries are checked as well, because that gate degrading silently is
-      # a real failure mode this repo has already shipped once (Windows NSIS installer,
-      # the installer-less Windows releases).
+      # Each entry is one name or glob, and the human name for what produces it.
+      # The archives, the installers and the .deb and .rpm packages are all in
+      # the list, because a packaging tool that is missing has left one kind of
+      # file out of a release before.
       #
       # Deliberately NOT required: the macOS `iclforge-dev-*` archive, which
       # package-macos-universal documents as best-effort; and the Linux
@@ -317,47 +312,60 @@ jobs:
       # Both are absences a maintainer is told to expect.
       - name: Verify every documented package was built
         shell: bash
+        env:
+          VERSION_TAG: ${{ needs.resolve-version.outputs.version_tag }}
         run: |
           set -euo pipefail
           shopt -s nullglob
 
-          # iclforge-[0-9]*, not iclforge-*, wherever the runtime package is
-          # meant: cmake/Packaging.cmake's CPACK_PACKAGE_FILE_NAME is
-          # iclforge-<M>.<m>.<p>-<system>, so a digit follows the hyphen, and
-          # the looser glob would also match iclforge-dev-* and
-          # iclforge-crucible-* - letting one of those stand in for a runtime
-          # package that never got built, which is the failure this whole step
-          # exists to catch.
+          # The full names, so that a file with a different version or an old name is a missing one.
+          # cmake/Packaging.cmake has the pattern.
+          version="${VERSION_TAG#v}"
+          linux_version="${version//-/.}"
           expected=(
-            "release-artifacts/iclforge-[0-9]*-win64.zip|Windows x64 archive (windows-msvc)"
-            "release-artifacts/iclforge-[0-9]*-win64.exe|Windows x64 NSIS installer (windows-msvc)"
-            "release-artifacts/iclforge-dev-*-win64.zip|Windows x64 library archive (windows-msvc)"
-            "release-artifacts/iclforge-[0-9]*-win-arm64.zip|Windows arm64 archive (windows-msvc-arm64)"
-            "release-artifacts/iclforge-[0-9]*-win-arm64.exe|Windows arm64 NSIS installer (windows-msvc-arm64)"
-            "release-artifacts/iclforge-dev-*-win-arm64.zip|Windows arm64 library archive (windows-msvc-arm64)"
-            "release-artifacts/iclforge-hearth-[0-9]*-win64.zip|Windows x64 Hearth archive (windows-msvc)"
-            "release-artifacts/iclforge-hearth-[0-9]*-win-arm64.zip|Windows arm64 Hearth archive (windows-msvc-arm64)"
-            "release-artifacts/iclforge-crucible-*-win64.zip|Windows x64 Crucible archive (windows-msvc)"
-            "release-artifacts/iclforge-crucible-*-win-arm64.zip|Windows arm64 Crucible archive (windows-msvc-arm64)"
-            "release-artifacts/iclforge-[0-9]*-Linux-x86_64.tar.gz|Linux x86_64 archive (linux-gcc)"
-            "release-artifacts/iclforge-[0-9]*-Linux-x86_64-runtime.deb|Linux x86_64 .deb (linux-gcc)"
-            "release-artifacts/iclforge-[0-9]*-Linux-x86_64-runtime.rpm|Linux x86_64 .rpm (linux-gcc)"
-            "release-artifacts/iclforge-dev-*-Linux-x86_64.tar.gz|Linux x86_64 library archive (linux-gcc)"
-            "release-artifacts/iclforge-[0-9]*-Linux-aarch64.tar.gz|Linux aarch64 archive (linux-gcc-arm64)"
-            "release-artifacts/iclforge-[0-9]*-Linux-aarch64-runtime.deb|Linux aarch64 .deb (linux-gcc-arm64)"
-            "release-artifacts/iclforge-[0-9]*-Linux-aarch64-runtime.rpm|Linux aarch64 .rpm (linux-gcc-arm64)"
-            "release-artifacts/iclforge-dev-*-Linux-aarch64.tar.gz|Linux aarch64 library archive (linux-gcc-arm64)"
-            "release-artifacts/iclforge-[0-9]*-Darwin.dmg|macOS universal disk image (package-macos-universal)"
-            "release-artifacts/iclforge-hearth-[0-9]*-Darwin.zip|macOS universal Hearth archive (package-macos-universal)"
-            "release-artifacts/iclforge-crucible-*-Darwin.zip|macOS universal Crucible archive (package-macos-universal)"
-            "release-artifacts/forge-gui-*.AppImage|Linux AppImage (linux-appimage)"
-            "release-artifacts/iclforge-hearth-player-*-win64.zip|hearth-player for Windows x64 (windows-msvc)"
-            "release-artifacts/iclforge-hearth-player-*-win-arm64.zip|hearth-player for Windows arm64 (windows-msvc-arm64)"
-            "release-artifacts/iclforge-hearth-player-*-Linux-x86_64.tar.gz|hearth-player for Linux x86_64 (linux-gcc)"
-            "release-artifacts/iclforge-hearth-player-*-Linux-aarch64.tar.gz|hearth-player for Linux aarch64 (linux-gcc-arm64)"
-            "release-artifacts/iclforge-hearth-player-*-Darwin.zip|hearth-player for macOS, universal (package-macos-universal)"
-            "release-artifacts/iclforge-shield-*.apk|Android decode demo APK (build-android)"
-            "release-artifacts/iclforge-hearth-android-*.apk|Hearth for Android APK (build-android-hearth)"
+            "release-artifacts/iclforge-${version}-windows-x86_64.exe|Forge installer for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-${version}-windows-x86_64.zip|Forge archive for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-hearth-${version}-windows-x86_64.exe|Hearth installer for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-hearth-${version}-windows-x86_64.zip|Hearth archive for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-crucible-${version}-windows-x86_64.exe|Crucible installer for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-crucible-${version}-windows-x86_64.zip|Crucible archive for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-hearth-player-${version}-windows-x86_64.zip|hearth-player for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-dev-${version}-windows-x86_64.zip|library for Windows x86_64 (windows-msvc)"
+            "release-artifacts/iclforge-${version}-windows-arm64.exe|Forge installer for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-${version}-windows-arm64.zip|Forge archive for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-hearth-${version}-windows-arm64.exe|Hearth installer for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-hearth-${version}-windows-arm64.zip|Hearth archive for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-crucible-${version}-windows-arm64.exe|Crucible installer for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-crucible-${version}-windows-arm64.zip|Crucible archive for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-hearth-player-${version}-windows-arm64.zip|hearth-player for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-dev-${version}-windows-arm64.zip|library for Windows arm64 (windows-msvc-arm64)"
+            "release-artifacts/iclforge-${version}-linux-x86_64.tar.gz|Forge archive for Linux x86_64 (linux-gcc)"
+            "release-artifacts/iclforge_${linux_version}_amd64.deb|Forge .deb for amd64 (linux-gcc)"
+            "release-artifacts/iclforge-${linux_version}-1.x86_64.rpm|Forge .rpm for x86_64 (linux-gcc)"
+            "release-artifacts/iclforge-hearth-${version}-linux-x86_64.tar.gz|Hearth archive for Linux x86_64 (linux-gcc)"
+            "release-artifacts/iclforge-hearth_${linux_version}_amd64.deb|Hearth .deb for amd64 (linux-gcc)"
+            "release-artifacts/iclforge-hearth-${linux_version}-1.x86_64.rpm|Hearth .rpm for x86_64 (linux-gcc)"
+            "release-artifacts/iclforge-hearth-player-${version}-linux-x86_64.tar.gz|hearth-player archive for Linux x86_64 (linux-gcc)"
+            "release-artifacts/iclforge-hearth-player_${linux_version}_amd64.deb|hearth-player .deb for amd64 (linux-gcc)"
+            "release-artifacts/iclforge-hearth-player-${linux_version}-1.x86_64.rpm|hearth-player .rpm for x86_64 (linux-gcc)"
+            "release-artifacts/iclforge-dev-${version}-linux-x86_64.tar.gz|library for Linux x86_64 (linux-gcc)"
+            "release-artifacts/iclforge-${version}-linux-arm64.tar.gz|Forge archive for Linux arm64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge_${linux_version}_arm64.deb|Forge .deb for arm64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-${linux_version}-1.aarch64.rpm|Forge .rpm for aarch64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-hearth-${version}-linux-arm64.tar.gz|Hearth archive for Linux arm64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-hearth_${linux_version}_arm64.deb|Hearth .deb for arm64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-hearth-${linux_version}-1.aarch64.rpm|Hearth .rpm for aarch64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-hearth-player-${version}-linux-arm64.tar.gz|hearth-player archive for Linux arm64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-hearth-player_${linux_version}_arm64.deb|hearth-player .deb for arm64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-hearth-player-${linux_version}-1.aarch64.rpm|hearth-player .rpm for aarch64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-dev-${version}-linux-arm64.tar.gz|library for Linux arm64 (linux-gcc-arm64)"
+            "release-artifacts/iclforge-${version}-linux-x86_64.AppImage|Forge AppImage (linux-appimage)"
+            "release-artifacts/iclforge-${version}-macos-universal.dmg|Forge disk image for macOS (package-macos-universal)"
+            "release-artifacts/iclforge-hearth-${version}-macos-universal.dmg|Hearth disk image for macOS (package-macos-universal)"
+            "release-artifacts/iclforge-crucible-${version}-macos-universal.dmg|Crucible disk image for macOS (package-macos-universal)"
+            "release-artifacts/iclforge-hearth-player-${version}-macos-universal.zip|hearth-player for macOS (package-macos-universal)"
+            "release-artifacts/iclforge-shield-${version}-android-arm64.apk|Android decode demo APK (build-android)"
+            "release-artifacts/iclforge-hearth-${version}-android-arm64.apk|Hearth for Android APK (build-android-hearth)"
             # The sink firmware (package-esp32-firmware):
             # each image's factory file stands for its set, which
             # check_firmware_package.py has already held whole. The 4 MB C6's
@@ -381,7 +389,8 @@ jobs:
             # relies on. No package filename contains whitespace.
             # shellcheck disable=SC2206
             found=($pattern)
-            if [ ${#found[@]} -eq 0 ]; then
+            # A name without a wildcard stays in the array when there is no such file.
+            if [ ${#found[@]} -eq 0 ] || [ ! -e "${found[0]}" ]; then
               missing+=("$what  (no match for $pattern)")
             else
               printf 'OK       %s\n' "${found[@]}"
@@ -763,7 +772,7 @@ jobs:
   # manifest bump automation. Runs for real (dry_run: false) only once github-release has actually
   # published the release AND uploaded every asset - "Upload release assets" is that
   # job's last step, so by the time this job's `needs` is satisfied the SHA512SUMS,
-  # Darwin.dmg and win64.zip assets manifest-bump.yml downloads and cross-checks are
+  # .dmg and Windows assets manifest-bump.yml downloads and cross-checks are
   # all there to find. A failure here never unwinds the release itself: the release is
   # already fully published by this point, and a failed bump just means the packaging
   # manifests still need the manual per-ecosystem steps in docs/releasing.md, same as

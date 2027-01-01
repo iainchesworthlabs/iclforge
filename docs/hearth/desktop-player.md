@@ -39,7 +39,7 @@ Hearth keeps the size and the position of the window, and whether it was maximis
 
 If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it.
 
-You can also open a file from a command line, with `hearth song.ac3`. On Windows, after the installer runs, you can double-click an `.ac3` or `.ec3` file. If Hearth is already open, the file goes into its queue and starts ([Command line](index.md#command-line)).
+You can also open a file from a command line, with `hearth song.ac3`. On Windows, after the installer of Hearth runs, you can double-click an `.ac3` or `.ec3` file. If Hearth is already open, the file goes into its queue and starts ([Command line](index.md#command-line)).
 
 **Now playing** shows the name of the item, the codec, the coded layout, the objects, the rate and the container. It also shows the next item, and whether there is a gap before it.
 
