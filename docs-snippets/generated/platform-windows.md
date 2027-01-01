@@ -5,7 +5,7 @@
 | Capability | x64 | ARM64 |
 |---|---|---|
 | C++ library | **Published**<br>built and tested in CI<br>release archive | **Published**<br>built and tested in CI<br>release archive |
-| Forge CLI | **Published**<br>confirmed on hardware<br>ZIP and NSIS installer | **Published**<br>built and tested in CI<br>ZIP and NSIS installer |
+| Forge CLI | **Published**<br>confirmed on hardware<br>ZIP and installer | **Published**<br>built and tested in CI<br>ZIP and installer |
 | Forge GUI | **Published**<br>confirmed on hardware<br>ships with Forge | **Published**<br>built and tested in CI<br>ships with Forge; built, tested and started in CI; not run with sound |
 | Crucible | **Published**<br>confirmed on hardware<br>UI/driver run; receiver output untested | **Published**<br>built and tested in CI<br>built, tested and started in CI; not run with sound; the driver is built and never loaded |
 | Hearth desktop player | **Published**<br>confirmed on hardware<br>Qt/QML window with seven pages, built and run; ZIP and installer | **Published**<br>built and tested in CI<br>ZIP and installer; built, tested and started in CI; not run with sound |

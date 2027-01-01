@@ -11,8 +11,8 @@ did not run. That is what this checks, from CI (.github/workflows/_build.yml)
 and from a local `cpack --preset pack-windows-msvc` run just the same:
 
     python tools/ci/check_crucible_package.py packages/iclforge-crucible-*.zip
-    python tools/ci/check_crucible_package.py packages/iclforge-crucible-*-Linux.tar.gz
-    python tools/ci/check_crucible_package.py packages/iclforge-crucible-*-Darwin.zip
+    python tools/ci/check_crucible_package.py packages/iclforge-crucible-*-linux-*.tar.gz
+    python tools/ci/check_crucible_package.py packages/iclforge-crucible-*-macos-*.zip
 
 The layout it expects is the one qt_generate_deploy_qml_app_script() produces
 and the existing runtime archive already uses: on Windows, the binaries in
@@ -153,7 +153,7 @@ FORBIDDEN_LINUX = ("driver/install.ps1", "driver/remove.ps1", "driver/NullSinkDe
 # installed beside it at the archive root, the same "bin/" GNUInstallDirs
 # gives every platform and the same place forge sits beside forge-gui.app in
 # the runtime archive. Confirmed against a real packages-macos-llvm CI
-# artifact's iclforge-<version>-Darwin.zip (the runtime component's own
+# artifact's iclforge-<version>-macos-universal.zip (the runtime component's own
 # archive, which goes through the identical qt_generate_deploy_qml_app_script()
 # apps/crucible uses) for the bundle's internal shape; the crucible archive
 # itself did not exist yet to download directly - see check_macos()'s own
@@ -406,7 +406,7 @@ def main(argv: list[str]) -> int:
         return check_linux(path)
     # Windows and macOS are both this shape - cmake/Packaging.cmake names them
     # iclforge-crucible-<version>-<system>.zip alike, CPACK_SYSTEM_NAME being
-    # the only difference (win64/win-arm64/win32 vs Darwin) - so what tells
+    # the only difference (windows-<processor> vs macos-<processor>) - so what tells
     # them apart is a top-level "*.app/" entry, the bundle only a macOS
     # archive carries, not the filename.
     with zipfile.ZipFile(path) as archive:

@@ -52,6 +52,15 @@ class HomebrewTest(unittest.TestCase):
         self.assertIn('version "9.8.7-beta.6"', after)
         self.assertIn(f'sha256 "{"b" * 64}"', after)
 
+    def test_the_cask_gets_the_full_name_of_the_disk_image(self) -> None:
+        # Twice: the cask can have the old name, and the second bump finds the new one.
+        for _ in range(2):
+            bm.bump_homebrew_cask(self.root, self.plan, dry_run=False)
+            after = (self.root / CASK).read_text(encoding="utf-8")
+            self.assertIn('/v#{version}/iclforge-#{version}-macos-universal.dmg"', after)
+            self.assertNotIn("dmg_version", after)
+            self.assertNotIn("CPack's dmg filename", after)
+
 
 class WingetTest(unittest.TestCase):
     def manifests(self, **digests: str) -> dict[str, str]:
@@ -74,20 +83,21 @@ class WingetTest(unittest.TestCase):
         installer = files["iainchesworthlabs.iclforge.installer.yaml"]
         self.assertIn("InstallerType: nullsoft\n", installer)
         self.assertNotIn("NestedInstaller", installer)
-        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-win64.exe\n", installer)
+        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-beta.6-windows-x86_64.exe\n", installer)
         self.assertIn(f"InstallerSha256: {'e' * 64}\n", installer)
         self.assertIn("PackageIdentifier: Microsoft.VCRedist.2015+.x64\n", installer)
         self.assertNotIn("arm64", installer)
-        self.assertIn("and hearth", files["iainchesworthlabs.iclforge.locale.en-US.yaml"])
+        # Hearth has an installer of its own.
+        self.assertNotIn("hearth", files["iainchesworthlabs.iclforge.locale.en-US.yaml"])
 
     def test_a_release_with_an_installer_for_each_processor(self) -> None:
         files = self.manifests(winexe_sha256="e" * 64, winarm64exe_sha256="f" * 64)
         installer = files["iainchesworthlabs.iclforge.installer.yaml"]
         x64, arm64 = installer.split("  - Architecture: ")[1:]
-        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-win64.exe\n", x64)
+        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-beta.6-windows-x86_64.exe\n", x64)
         self.assertIn("Microsoft.VCRedist.2015+.x64\n", x64)
         self.assertTrue(arm64.startswith("arm64\n"))
-        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-win-arm64.exe\n", arm64)
+        self.assertIn("/v9.8.7-beta.6/iclforge-9.8.7-beta.6-windows-arm64.exe\n", arm64)
         self.assertIn(f"InstallerSha256: {'f' * 64}\n", arm64)
         self.assertIn("Microsoft.VCRedist.2015+.arm64\n", arm64)
 
@@ -95,7 +105,7 @@ class WingetTest(unittest.TestCase):
         files = self.manifests(winzip_sha256="d" * 64)
         installer = files["iainchesworthlabs.iclforge.installer.yaml"]
         self.assertIn("NestedInstallerType: portable\n", installer)
-        self.assertIn("iclforge-9.8.7-win64.zip\n", installer)
+        self.assertIn("iclforge-9.8.7-beta.6-windows-x86_64.zip\n", installer)
         self.assertIn(f"InstallerSha256: {'d' * 64}\n", installer)
         self.assertNotIn("hearth", files["iainchesworthlabs.iclforge.locale.en-US.yaml"])
 

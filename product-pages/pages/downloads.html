@@ -10,25 +10,29 @@ description: Which file to download for Forge, Hearth, Crucible and the library 
 
 <div class="icl-prose">
   <p>In the names below, <code>&lt;version&gt;</code> is the number of the release. Older releases, up to 0.10.0-beta.1, use the name <code>ac3forge</code> and do not have all of these files.</p>
+  <p>Releases up to 1.0.0-rc.1 have other names for the same files. For example, <code>win64</code> is now <code>windows-x86_64</code>, and <code>Darwin</code> is now <code>macos-universal</code>.</p>
 
   <h2 id="forge">Forge</h2>
   <ul>
-    <li><strong>Windows:</strong> <code>iclforge-&lt;version&gt;-win64.exe</code> is an installer with Forge and Hearth. The <code>.zip</code> file needs no installation. For a computer with an Arm processor, use the <code>win-arm64</code> files. In releases up to 0.15.0-beta.1, they have only the command-line program.</li>
-    <li><strong>Linux:</strong> packages for Debian and Ubuntu (<code>.deb</code>) and for Fedora (<code>.rpm</code>), and archives, for x86_64 and aarch64. For x86_64 there is also an AppImage of the desktop program.</li>
-    <li><strong>macOS:</strong> a <code>.dmg</code> file for macOS 14.4 or later, for Apple and Intel processors.</li>
+    <li><strong>Windows:</strong> <code>iclforge-&lt;version&gt;-windows-x86_64.exe</code> is the installer. The <code>.zip</code> file needs no installation. For a computer with an Arm processor, use the <code>windows-arm64</code> files. In releases up to 0.15.0-beta.1, they have only the command-line program.</li>
+    <li><strong>Linux:</strong> packages for Debian and Ubuntu (<code>.deb</code>) and for Fedora (<code>.rpm</code>), and archives, for Intel and Arm processors. For x86_64 there is also an AppImage of the desktop program.</li>
+    <li><strong>macOS:</strong> <code>iclforge-&lt;version&gt;-macos-universal.dmg</code>, for macOS 14.4 or later, for Apple and Intel processors.</li>
   </ul>
 
   <h2 id="hearth">Hearth</h2>
   <ul>
-    <li><strong>Windows:</strong> the installer above, or the <code>iclforge-hearth</code> file for <code>win64</code>. Releases since 1.0.0-rc.1 also have it for <code>win-arm64</code>.</li>
-    <li><strong>Linux:</strong> the <code>iclforge-hearth</code> packages and archives for x86_64 and aarch64.</li>
+    <li><strong>Windows:</strong> <code>iclforge-hearth-&lt;version&gt;-windows-x86_64.exe</code> is the installer. The <code>.zip</code> file needs no installation. For an Arm processor, use the <code>windows-arm64</code> files.</li>
+    <li><strong>Linux:</strong> the <code>iclforge-hearth</code> packages and archives, for Intel and Arm processors.</li>
+    <li><strong>macOS:</strong> <code>iclforge-hearth-&lt;version&gt;-macos-universal.dmg</code>.</li>
+    <li><strong>Android TV:</strong> <code>iclforge-hearth-&lt;version&gt;-android-arm64.apk</code>.</li>
     <li><strong>ESP32 boards:</strong> use the <a href="https://iainchesworthlabs.com/forge/docs/hearth/sink-installer/">installer in the browser</a>, or the firmware files of the release.</li>
   </ul>
 
   <h2 id="crucible">Crucible</h2>
   <ul>
-    <li><strong>Windows:</strong> the <code>iclforge-crucible</code> file for <code>win64</code>. Releases since 1.0.0-rc.1 also have it for <code>win-arm64</code>. Read the <a href="https://iainchesworthlabs.com/forge/docs/crucible/install/">installation page</a> first.</li>
-    <li><strong>Linux:</strong> the <code>iclforge-crucible</code> archive or <code>.deb</code> package for x86_64 and aarch64.</li>
+    <li><strong>Windows:</strong> <code>iclforge-crucible-&lt;version&gt;-windows-x86_64.exe</code> is the installer. The <code>.zip</code> file needs no installation. For an Arm processor, use the <code>windows-arm64</code> files. Read the <a href="https://iainchesworthlabs.com/forge/docs/crucible/install/">installation page</a> first.</li>
+    <li><strong>Linux:</strong> the <code>iclforge-crucible</code> archive or <code>.deb</code> package, for Intel and Arm processors.</li>
+    <li><strong>macOS:</strong> <code>iclforge-crucible-&lt;version&gt;-macos-universal.dmg</code>.</li>
   </ul>
 
   <h2 id="library">Library</h2>

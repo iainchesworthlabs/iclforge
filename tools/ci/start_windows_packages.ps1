@@ -42,16 +42,16 @@ function Test-Picture([string]$path) {
 }
 
 $programs = @(
-    @{ Archive = 'iclforge-[0-9]*-win*.zip'; Program = 'forge.exe'; Arguments = @('--version') }
-    @{ Archive = 'iclforge-[0-9]*-win*.zip'; Program = 'forge-gui.exe'; Picture = 'forge-gui.png'
+    @{ Archive = 'iclforge-[0-9]*-windows-*.zip'; Program = 'forge.exe'; Arguments = @('--version') }
+    @{ Archive = 'iclforge-[0-9]*-windows-*.zip'; Program = 'forge-gui.exe'; Picture = 'forge-gui.png'
         Arguments = @('--smoke', $Wav, (Join-Path $work 'forge-gui.ac3'), (Join-Path $Pictures 'forge-gui.png')) }
-    @{ Archive = 'iclforge-hearth-[0-9]*-win*.zip'; Program = 'hearth.exe'; Picture = 'hearth.png'
+    @{ Archive = 'iclforge-hearth-[0-9]*-windows-*.zip'; Program = 'hearth.exe'; Picture = 'hearth.png'
         Arguments = @('--smoke-shot', (Join-Path $Pictures 'hearth.png')) }
-    @{ Archive = 'iclforge-hearth-player-*-win*.zip'; Program = 'hearth-player.exe'; Arguments = @('--help') }
-    @{ Archive = 'iclforge-crucible-*-win*.zip'; Program = 'crucible.exe'; Picture = 'crucible.png'
+    @{ Archive = 'iclforge-hearth-player-*-windows-*.zip'; Program = 'hearth-player.exe'; Arguments = @('--help') }
+    @{ Archive = 'iclforge-crucible-*-windows-*.zip'; Program = 'crucible.exe'; Picture = 'crucible.png'
         Arguments = @('--shot', (Join-Path $Pictures 'crucible.png'), '--app', 'Music') }
     # The view that needs Qt Quick 3D.
-    @{ Archive = 'iclforge-crucible-*-win*.zip'; Program = 'crucible.exe'; Picture = 'crucible-3d.png'
+    @{ Archive = 'iclforge-crucible-*-windows-*.zip'; Program = 'crucible.exe'; Picture = 'crucible-3d.png'
         Arguments = @('--shot', (Join-Path $Pictures 'crucible-3d.png'), '--app', 'Music', '--page', 'room3d') }
 )
 

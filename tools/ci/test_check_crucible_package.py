@@ -79,7 +79,7 @@ def windows_zip(directory, notices, quick3d_payload=True, extra=()):
     `extra` adds members the required list does not name, which is how the
     driver-INF rule is exercised: that rule is about what must NOT be there.
     """
-    path = os.path.join(directory, "iclforge-crucible-test-win64.zip")
+    path = os.path.join(directory, "iclforge-crucible-test-windows-x86_64.zip")
     with zipfile.ZipFile(path, "w") as archive:
         for name in gate.REQUIRED:
             archive.writestr(name, notices if name == "NOTICES.txt" else "")
@@ -98,7 +98,7 @@ def macos_zip(directory, notices, quick3d_payload=True, extra=()):
     required list does not name, for exercising the two negative rules (the
     driver scripts, Qt's test module).
     """
-    path = os.path.join(directory, "iclforge-crucible-test-Darwin.zip")
+    path = os.path.join(directory, "iclforge-crucible-test-macos-universal.zip")
     with zipfile.ZipFile(path, "w") as archive:
         for name in gate.REQUIRED_MACOS:
             archive.writestr(name, notices if name == "NOTICES.txt" else "")
@@ -112,7 +112,7 @@ def macos_zip(directory, notices, quick3d_payload=True, extra=()):
 
 def linux_tar(directory, notices, omit=()):
     """A tarball with the Linux install layout and this NOTICES.txt, minus `omit`."""
-    path = os.path.join(directory, "iclforge-crucible-test-Linux-x86_64.tar.gz")
+    path = os.path.join(directory, "iclforge-crucible-test-linux-x86_64.tar.gz")
     with tarfile.open(path, "w:gz") as archive:
         for name in gate.REQUIRED_LINUX:
             if name in omit:
@@ -362,7 +362,7 @@ class NoticesContentTest(unittest.TestCase):
 
     def test_missing_notices_is_reported_by_name(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "iclforge-crucible-bare-win64.zip")
+            path = os.path.join(directory, "iclforge-crucible-bare-windows-x86_64.zip")
             with zipfile.ZipFile(path, "w") as archive:
                 for name in gate.REQUIRED:
                     if name != "NOTICES.txt":
@@ -373,7 +373,7 @@ class NoticesContentTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("missing NOTICES.txt", out)
         with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "iclforge-crucible-bare-Darwin.zip")
+            path = os.path.join(directory, "iclforge-crucible-bare-macos-universal.zip")
             with zipfile.ZipFile(path, "w") as archive:
                 for name in gate.REQUIRED_MACOS:
                     if name != "NOTICES.txt":

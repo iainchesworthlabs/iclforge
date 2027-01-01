@@ -18,6 +18,8 @@ The first release with the new names is `v0.11.0-beta.1`. The earlier releases k
 | winget | not published: a submission under `iainchesworthlabs.ac3forge` was closed unmerged | `iainchesworthlabs.iclforge`, for a release that is submitted |
 | npm, crates.io, the ESP Component Registry | not published | not published; the packages are `iclforge-wasm-decoder`, `iclforge` and `iclforge-sys` |
 
+The names changed again after `v1.0.0-rc.1` ([Names of the files](releasing.md#names-of-the-files)).
+
 The files of a pre-release keep their names, so a link to `ac3forge-0.10.0-win64.exe` is still correct. The pages of this site give the pattern of a file name, and link to the [releases page](https://github.com/iainchesworthlabs/iclforge/releases).
 
 The repository is `iainchesworthlabs/iclforge`, and the documentation is at `https://iainchesworthlabs.com/forge/docs/`. Its earlier address was `https://iainchesworthlabs.github.io/iclforge/`, where each page now goes to its new address. GitHub redirects the old address of the repository, its clones and its releases. It does not redirect the first documentation site, `iainchesworthlabs.github.io/ac3forge`, which does not exist now.

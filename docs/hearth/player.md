@@ -14,12 +14,13 @@ The player uses the same sink code as Hearth for Android and `hearth-testsink` (
 
 | System | Package |
 |---|---|
-| Windows x64 | `iclforge-hearth-player-<version>-win64.zip` |
-| Windows ARM64 | `iclforge-hearth-player-<version>-win-arm64.zip` |
-| Linux x86_64 and aarch64 | `iclforge-hearth-player_<version>_<arch>.deb`, an `.rpm`, or `iclforge-hearth-player-<version>-Linux-<arch>.tar.gz` |
-| macOS, Apple Silicon and Intel | `iclforge-hearth-player-<version>-Darwin.zip` |
+| Windows x64 | `iclforge-hearth-player-<version>-windows-x86_64.zip` |
+| Windows ARM64 | `iclforge-hearth-player-<version>-windows-arm64.zip` |
+| Linux x86_64 | `iclforge-hearth-player_<version>_amd64.deb`, an `.rpm`, or `iclforge-hearth-player-<version>-linux-x86_64.tar.gz` |
+| Linux, 64-bit ARM | `iclforge-hearth-player_<version>_arm64.deb`, an `.rpm`, or `iclforge-hearth-player-<version>-linux-arm64.tar.gz` |
+| macOS, Apple Silicon and Intel | `iclforge-hearth-player-<version>-macos-universal.zip` |
 
-Each release from v0.13.0-beta.1 has these packages on the [releases page](https://github.com/iainchesworthlabs/iclforge/releases). To build the target `hearth-player` from the source, set `ICLFORGE_BUILD_HEARTH` on ([Building](../building.md)). The macOS program has no Developer ID signature. Thus macOS asks you before it runs a copy that you downloaded.
+Each release from v0.13.0-beta.1 has these packages on the [releases page](https://github.com/iainchesworthlabs/iclforge/releases). Releases up to v1.0.0-rc.1 have other names for them. On Windows, the installer of Hearth also contains `hearth-player`. To build the target `hearth-player` from the source, set `ICLFORGE_BUILD_HEARTH` on ([Building](../building.md)). The macOS program has no Developer ID signature. Thus macOS asks you before it runs a copy that you downloaded.
 
 ## Run it
 

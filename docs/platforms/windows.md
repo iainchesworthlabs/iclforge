@@ -211,19 +211,37 @@ A vcpkg checkout is necessary. `ICL_VCPKG_STORE` makes one at the first configur
 cpack --preset pack-windows-msvc
 ```
 
-This makes a ZIP. If `makensis` is on `PATH`, it also makes an NSIS installer. If not, `cpack` gives a warning. For clang-cl, use `pack-windows-llvm`. For ARM64, use `pack-windows-msvc-arm64`.
+This makes the ZIP archives. For clang-cl, use `pack-windows-llvm`. For ARM64, use `pack-windows-msvc-arm64`.
 
-CI packages `windows-msvc` and `windows-msvc-arm64` in each run that builds them, as a test of the packaging. These legs install NSIS, and fail if there is no installer. A release packages all `release_package` legs: Windows x64 and ARM64, Linux x64 and arm64, and macOS. See [Packaging](../building.md#packaging) and [the winget manifest](../releasing.md#winget-manifest).
+Each application has its own installer. To make one, NSIS (`makensis`) must be on `PATH`:
+
+```bash
+cpack --preset pack-windows-msvc -G NSIS -D ICLFORGE_INSTALLER=forge
+```
+
+The other values are `hearth` and `crucible`. `cmake/WindowsInstaller.cmake` has the settings of the three installers.
+
+CI packages `windows-msvc` and `windows-msvc-arm64` in each run that builds them, as a test of the packaging. These legs install NSIS, and fail if one of the three installers is missing. A release packages all `release_package` legs: Windows x64 and ARM64, Linux x64 and arm64, and macOS. See [Packaging](../building.md#packaging) and [the winget manifest](../releasing.md#winget-manifest).
 
 **The Visual C++ runtime.** Each package has the DLLs of the runtime beside its programs, so the computer does not need the Visual C++ Redistributable. `cmake/WindowsRuntime.cmake` copies them from Visual Studio. `tools/ci/check_windows_runtime.py packages/*.zip` finds a package without them.
 
-**The installer** (`iclforge-<version>-win64.exe`, or `-win-arm64.exe` for ARM64) contains `forge`, `forge-gui` and `hearth`. The Start Menu folder has an entry for `forge-gui`, an entry for `hearth`, and a "forge command prompt" with the `bin` folder on `PATH`. Crucible is not in the installer, because its driver has a test signature only (`cmake/CPackProjectConfig.cmake`).
+**The installers.** For ARM64, the names have `windows-arm64`.
+
+| Installer | Programs | Start Menu |
+|---|---|---|
+| `iclforge-<version>-windows-x86_64.exe` | `forge`, `forge-gui` | Forge, and "Forge command prompt" with the `bin` folder on `PATH` |
+| `iclforge-hearth-<version>-windows-x86_64.exe` | `hearth`, `hearth-player` | Hearth |
+| `iclforge-crucible-<version>-windows-x86_64.exe` | `crucible`, `crucible-run` | Crucible |
+
+You can install one, two or all three. Each has its own folder in `Program Files` and its own entry in **Installed apps** ("ICL Forge", "ICL Hearth", "ICL Crucible"). A newer installer of the same application first removes the older version. The installer of Crucible does not contain the driver, because the driver has a test signature only ([Crucible](../crucible/install.md#the-silent-device)).
+
+**Releases up to 1.0.0-rc.1** had one installer, with Forge and Hearth. The new installers do not remove it. Uninstall it in **Installed apps** before you install a later release.
 
 **The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*`, `iclforge-hearth-player-*` and `iclforge-crucible-*`. Each release from v0.13.0-beta.1 has all five for x64. Releases since v1.0.0-rc.1 have all five for ARM64.
 
-**File types.** The installer registers `.ac3` and `.ec3` as `IclForge.Stream`, and opens them with `hearth.exe`. In a build without Hearth, it uses `forge-gui.exe`. The uninstaller removes the two keys. The commands are in `cmake/Packaging.cmake`. Nothing registers `.ac4`.
+**File types.** The installer of Hearth registers `.ac3` and `.ec3`, and opens them with `hearth.exe`. The installer of Forge only adds `forge-gui.exe` to the **Open with** list. The uninstallers remove their keys. Nothing registers `.ac4`.
 
-The installer and its programs have no signature, because the project has no certificate. Thus SmartScreen can give a warning. CI builds the installer and examines it, but does not install it. The test of a file that opens from Explorer is manual.
+The installers and their programs have no signature, because the project has no certificate. Thus SmartScreen can give a warning. `tools/ci/try_windows_installers.ps1` installs, upgrades and removes the three installers on a CI computer. The test of a file that opens from Explorer is manual.
 
 ## Windows Firewall
 
@@ -260,7 +278,7 @@ aqt install-qt windows_arm64 desktop 6.12.0 win64_msvc2022_arm64 -m qtquick3d qt
 
 The version of `aqtinstall` is important. `.github/toolchain-versions.json` has the one that CI uses. Do not use the `win64_msvc2022_arm64_cross_compiled` kit on an ARM64 computer. Its tools are for x64.
 
-**Packages.** This leg makes the same packages as the x64 leg, with `win-arm64` in the names. `tools/ci/check_windows_runtime.py` makes sure that all the files of a package are for ARM64. `tools/ci/start_windows_packages.ps1` then starts each program from the packages, without the Qt of the build. Each window makes a picture of itself.
+**Packages.** This leg makes the same packages as the x64 leg, with `windows-arm64` in the names. `tools/ci/check_windows_runtime.py` makes sure that all the files of a package are for ARM64. `tools/ci/start_windows_packages.ps1` then starts each program from the packages, without the Qt of the build. Each window makes a picture of itself.
 
 **What is not tested.** All of these results come from the runner, which has no sound device that we can listen to. **There is no test by a person on an ARM64 computer.** Thus we have no result for playback, capture, an HDMI output or the capture of an application on ARM64.
 

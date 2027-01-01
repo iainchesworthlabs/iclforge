@@ -26,7 +26,7 @@ After a release, [`manifest-bump.yml`](../../.github/workflows/manifest-bump.yml
 
 **The formula** builds only `forge` (`ICLFORGE_BUILD_CLI=ON`), without the GUI, the tests, the examples and the fuzzers. Homebrew formulae are for programs. For the libraries, use the [vcpkg port](../vcpkg-port/iclforge/).
 
-**The cask** installs the `forge-gui.app` from `iclforge-*-Darwin.dmg` (`cmake/Packaging.cmake`). Apple did not sign this program, and the `caveats` block of the cask tells the user about it. `version` is the tag, and `sha256` is the hash of the `.dmg`.
+**The cask** installs the `forge-gui.app` from `iclforge-<version>-macos-universal.dmg` (`iclforge-1.0.0-Darwin.dmg` in 1.0.0-rc.1). Apple did not sign this program, and the `caveats` block of the cask tells the user about it. `version` is the tag, and `sha256` is the hash of the `.dmg`.
 
 Each release needs a new `url` and `sha256` in the formula, and a new `version` and `sha256` in the cask. `manifest-bump.yml` writes them.
 

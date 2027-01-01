@@ -101,7 +101,7 @@ jobs:
             echo "SOURCE_SHA256=$(sha256sum source.tar.gz | cut -d' ' -f1)"
           } >> "$GITHUB_ENV"
 
-      # iclforge-*-Darwin.dmg (the Homebrew cask) and the iclforge-*-win* files (winget) ARE
+      # iclforge-*-macos-universal.dmg (the Homebrew cask) and the iclforge-*-windows-* files (winget) ARE
       # real CI-built packages, so - unlike the source tarball above - the release's own
       # SHA512SUMS is a second, independently-computed source to check the freshly
       # downloaded bytes against, and this refuses to proceed on a mismatch rather than
@@ -115,11 +115,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bare_version="${VERSION%%-*}"
-          dmg_name="iclforge-${bare_version}-Darwin.dmg"
-          zip_name="iclforge-${bare_version}-win64.zip"
-          exe_name="iclforge-${bare_version}-win64.exe"
-          arm64_exe_name="iclforge-${bare_version}-win-arm64.exe"
+          dmg_name="iclforge-${VERSION}-macos-universal.dmg"
+          zip_name="iclforge-${VERSION}-windows-x86_64.zip"
+          exe_name="iclforge-${VERSION}-windows-x86_64.exe"
+          arm64_exe_name="iclforge-${VERSION}-windows-arm64.exe"
 
           assets="$(gh release view "$VERSION_TAG" --repo "$REPO" --json assets \
                      --jq '.assets[].name')"
@@ -163,17 +162,17 @@ jobs:
             fi
           }
 
-          if verify_asset "$dmg_name" darwin.dmg; then
-            echo "DMG_SHA256=$(sha256sum darwin.dmg | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          if verify_asset "$dmg_name" macos.dmg; then
+            echo "DMG_SHA256=$(sha256sum macos.dmg | cut -d' ' -f1)" >> "$GITHUB_ENV"
           fi
-          if verify_asset "$zip_name" win64.zip; then
-            echo "WINZIP_SHA256=$(sha256sum win64.zip | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          if verify_asset "$zip_name" windows-x86_64.zip; then
+            echo "WINZIP_SHA256=$(sha256sum windows-x86_64.zip | cut -d' ' -f1)" >> "$GITHUB_ENV"
           fi
-          if verify_asset "$exe_name" win64.exe; then
-            echo "WINEXE_SHA256=$(sha256sum win64.exe | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          if verify_asset "$exe_name" windows-x86_64.exe; then
+            echo "WINEXE_SHA256=$(sha256sum windows-x86_64.exe | cut -d' ' -f1)" >> "$GITHUB_ENV"
           fi
-          if verify_asset "$arm64_exe_name" win-arm64.exe; then
-            echo "WINARM64EXE_SHA256=$(sha256sum win-arm64.exe | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          if verify_asset "$arm64_exe_name" windows-arm64.exe; then
+            echo "WINARM64EXE_SHA256=$(sha256sum windows-arm64.exe | cut -d' ' -f1)" >> "$GITHUB_ENV"
           fi
 
       - name: Bump the staged manifests

@@ -482,7 +482,7 @@ A file that you give waits at its start, and does not play, in these conditions:
 
 **This option does not open a microphone and plays no sound.** The song goes to an output that is silent (the window calls it "Speakers"). Thus the capture operates on a computer without a sound device. The headphones question has the answer yes. The option needs `--smoke-shot` or `--shot`, a file, `--seek`, and `--page karaoke` or `--page singer`. Without them, Hearth does not use it, and the log tells you which one is missing.
 
-On Windows, the installer sets `.ac3` and `.ec3` files to open in Hearth. On Linux, the launcher runs `hearth %F`.
+On Windows, the installer of Hearth sets `.ac3` and `.ec3` files to open in Hearth. On Linux, the launcher runs `hearth %F`.
 
 **Only one Hearth plays.** If Hearth is already open for the same account, a new start gives it the files and the `--page`. The open window puts the files after its queue, starts the first one and comes to the front. The second process then stops. On Windows, the taskbar button possibly flashes and the window does not come to the front.
 
