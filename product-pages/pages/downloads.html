@@ -4,13 +4,14 @@ description: Which file to download for Forge, Hearth, Crucible and the library 
 ---
 <section class="icl-hero icl-hero--app"><div class="icl-wrap">
   <h1>Downloads</h1>
-  <p class="icl-lead">All files are on the releases page on GitHub. The releases until now are beta versions.</p>
+  <p class="icl-lead">All files are on the releases page on GitHub. The newest one is a release candidate for version 1.0.0.</p>
   <div class="icl-actions"><a class="icl-button" href="https://github.com/iainchesworthlabs/iclforge/releases">Go to the releases</a></div>
 </div></section>
 
 <div class="icl-prose">
   <p>In the names below, <code>&lt;version&gt;</code> is the number of the release. Older releases, up to 0.10.0-beta.1, use the name <code>ac3forge</code> and do not have all of these files.</p>
   <p>Releases up to 1.0.0-rc.1 have other names for the same files. For example, <code>win64</code> is now <code>windows-x86_64</code>, and <code>Darwin</code> is now <code>macos-universal</code>.</p>
+  <p><strong>If you have 1.0.0-rc.1 or an earlier version on Windows:</strong> uninstall it in <strong>Installed apps</strong> first. The new installers do not remove it. Forge, Hearth and Crucible now each have their own installer.</p>
 
   <h2 id="forge">Forge</h2>
   <ul>
@@ -25,6 +26,7 @@ description: Which file to download for Forge, Hearth, Crucible and the library 
     <li><strong>Linux:</strong> the <code>iclforge-hearth</code> packages and archives, for Intel and Arm processors.</li>
     <li><strong>macOS:</strong> <code>iclforge-hearth-&lt;version&gt;-macos-universal.dmg</code>.</li>
     <li><strong>Android TV:</strong> <code>iclforge-hearth-&lt;version&gt;-android-arm64.apk</code>.</li>
+    <li><strong>A computer without a window:</strong> the <code>iclforge-hearth-player</code> files, for Windows, Linux and macOS. The installer of Hearth for Windows also contains this program. See the <a href="https://iainchesworthlabs.com/forge/docs/hearth/player/">guide to hearth-player</a>.</li>
     <li><strong>ESP32 boards:</strong> use the <a href="https://iainchesworthlabs.com/forge/docs/hearth/sink-installer/">installer in the browser</a>, or the firmware files of the release.</li>
   </ul>
 
@@ -37,7 +39,7 @@ description: Which file to download for Forge, Hearth, Crucible and the library 
 
   <h2 id="library">Library</h2>
   <ul>
-    <li><strong>C and C++:</strong> the <code>iclforge-dev</code> files.</li>
+    <li><strong>C and C++:</strong> the <code>iclforge-dev</code> files. On Linux, you can also use the <code>libiclforge-dev</code> (<code>.deb</code>) or <code>iclforge-devel</code> (<code>.rpm</code>) packages.</li>
     <li><strong>Python:</strong> <code>pip install iclforge</code>.</li>
   </ul>
 

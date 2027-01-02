@@ -7,8 +7,8 @@ objects. The output agrees with the audio device that you select.
 !!! note "Status: Windows and Linux operate on real hardware. macOS builds, but there is no recorded run"
     There are recorded runs on real hardware for Windows and Linux. macOS compiles, and CI runs its tests.
     There is no recorded run of the application on a Mac, and it did not capture or play audio there. The
-    process tap is off unless you set `ICLFORGE_MACOS_PROCESS_TAP`. CI builds a macOS archive, but no release
-    contains it. See [Where each platform stands](#where-each-platform-stands) and the
+    process tap is off unless you set `ICLFORGE_MACOS_PROCESS_TAP`. Releases
+    contain a macOS package. See [Where each platform stands](#where-each-platform-stands) and the
     [promotion record](design/promotion.md).
 
 ## What it does

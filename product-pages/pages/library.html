@@ -16,7 +16,7 @@ description: C++23 libraries that encode and decode AC-3, E-AC-3, AC-4 and TrueH
     <li><h3>Codecs</h3><p>Separate libraries for AC-3 and E-AC-3, for AC-4, and for TrueHD and MLP. Link only those that you need.</p></li>
     <li><h3>Files</h3><p>Read and write MP4, Matroska, MPEG-TS and IAMF, and the IEC 61937 format of a digital audio cable.</p></li>
     <li><h3>Production formats</h3><p>Read and write SMPTE ST 2098-2 (IAB) files, and ADM in BW64 files.</p></li>
-    <li><h3>Small devices</h3><p>The AC-3 and E-AC-3 decoder also runs on ESP32 boards and in builds without an operating system.</p></li>
+    <li><h3>Small devices</h3><p>The AC-3 and E-AC-3 decoder also runs on ESP32 boards and in builds without an operating system. The ESP32-P4 and ESP32-S3 can also decode AC-4 and TrueHD.</p></li>
   </ul>
 </div></section>
 
@@ -34,5 +34,5 @@ description: C++23 libraries that encode and decode AC-3, E-AC-3, AC-4 and TrueH
 <section class="icl-section" aria-labelledby="checks"><div class="icl-wrap">
   <h2 id="checks">How we check it</h2>
   <p>We wrote the AC-3, E-AC-3 and AC-4 code from the published standards. The tests compare the output with other decoders and with files that have known contents. The <a href="https://iainchesworthlabs.com/forge/docs/verification/">validation page</a> tells you what we test, and the <a href="https://iainchesworthlabs.com/forge/docs/performance-quality/">performance page</a> has the measurements.</p>
-  <p>The version number starts with 0, so the interface can change between releases. See <a href="https://iainchesworthlabs.com/forge/docs/library/api-stability/">API stability</a>.</p>
+  <p>The newest release is a release candidate for version 1.0.0. Until 1.0.0, we change the interface only to correct a fault. From 1.0.0, an incompatible change to the public interface needs a new major version. Some parts are experimental, and can change. See <a href="https://iainchesworthlabs.com/forge/docs/library/api-stability/">API stability</a>.</p>
 </div></section>
