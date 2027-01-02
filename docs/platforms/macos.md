@@ -42,7 +42,7 @@ The macOS packages of a release are **universal (arm64 + x86_64)**: a `.dmg` wit
 1. `macos-llvm` and `macos-llvm-x64` each build for one architecture, and install a tree for each package.
 2. The `package-macos-universal` job joins each Mach-O file of the two trees with `lipo -create` (`tools/ci/merge_macos_trees.py`). These files are the programs and the Qt libraries in each application.
 3. The job signs each application again, without a certificate.
-4. The job makes the image with `hdiutil`, and the zip files of Hearth and Crucible. It also joins `hearth-player`, and makes its zip file.
+4. The job makes the three images with `hdiutil`. It also joins `hearth-player`, and makes its zip file.
 5. The job opens the packages, and starts `forge`, `forge-gui` and Hearth from them.
 
 The script examines the result. It stops the release if a program does not have the two architectures or the execute permission. It also stops if a framework does not have its symbolic links.
@@ -191,7 +191,7 @@ cpack --preset pack-macos-llvm       # or pack-macos-llvm-x64 on Intel
 
 This makes a ZIP, and a `.dmg` if the packaging tool is available. The packages are for one architecture. The nightly run makes them as a test.
 
-A release uses the `package-macos-universal` job, which publishes the universal packages ([Universal binaries](#universal-binaries), [What gets published](../releasing.md#what-gets-published)). All releases until now are beta releases. The install rules decide the content of a package, so a local `.dmg` contains `forge-gui` if `ICLFORGE_BUILD_GUI` is `ON`. See [Packaging](../building.md#packaging).
+A release uses the `package-macos-universal` job, which publishes the universal packages ([Universal binaries](#universal-binaries), [What gets published](../releasing.md#what-gets-published)). The install rules decide the content of a package, so a local `.dmg` contains `forge-gui` if `ICLFORGE_BUILD_GUI` is `ON`. See [Packaging](../building.md#packaging).
 
 **Homebrew.** The tap `iainchesworthlabs/iclforge` is the `homebrew-iclforge` repository ([source](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/homebrew)). It has the formula `iclforge` for the CLI and the cask `iclforge` for the GUI. Run `brew tap iainchesworthlabs/iclforge`, and then `brew install iclforge` or `brew install --cask iclforge`. On 2026-12-25, the two installed and started on an Apple Silicon CI runner, with v0.12.0-beta.1.
 

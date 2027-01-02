@@ -14,7 +14,7 @@ description: Hearth plays AC-3, E-AC-3, AC-4 and TrueHD on this computer, on an 
   <p>This page is a summary. The <a href="https://iainchesworthlabs.com/forge/docs/hearth/desktop-player/">documentation</a> has the details.</p>
   <p><img src="repo:docs/hearth/screenshots/hearth-play.png" alt="The Play page of Hearth: a queue of three files, the levels of each channel, the loudness and the path of the signal"></p>
   <ul class="icl-points">
-    <li><h3>Formats</h3><p>Plays AC-3, E-AC-3 with or without Atmos objects, AC-4, TrueHD and MLP. It also opens the audio in MP4, Matroska and MPEG-TS files.</p></li>
+    <li><h3>Formats</h3><p>Plays AC-3, E-AC-3 with or without Atmos objects, AC-4, TrueHD and MLP. It also opens the audio in MP4, Matroska and MPEG-TS files. If you have the keys, it opens <a href="https://iainchesworthlabs.com/forge/docs/concepts/protected-files/">protected files</a>.</p></li>
     <li><h3>This computer</h3><p>Decodes the stream and plays it on the speakers that you have.</p></li>
     <li><h3>An AV receiver</h3><p>Sends AC-3 and E-AC-3 to the receiver without a change. It can also send TrueHD. We tested that with one receiver, from Linux and from Android TV.</p></li>
     <li><h3>The network</h3><p>Plays in time on a group of network speakers with the Sendspin protocol.</p></li>
@@ -25,6 +25,8 @@ description: Hearth plays AC-3, E-AC-3, AC-4 and TrueHD on this computer, on an 
   <h2 id="sinks">Network speakers</h2>
   <p>Hearth has firmware for ESP32-S3, ESP32-C6 and ESP32-P4 boards. A board with this firmware receives the sound for its channels from Hearth and plays it. You can <a href="https://iainchesworthlabs.com/forge/docs/hearth/sink-installer/">install the firmware from a browser</a> with a USB cable.</p>
   <p>The <a href="https://iainchesworthlabs.com/forge/docs/hearth/sink-speakers/">guide to speakers</a> tells you how to connect them, and the <a href="https://iainchesworthlabs.com/forge/docs/hearth/sink-firmware/">firmware guide</a> tells you the functions of each board.</p>
+  <h3>Another computer</h3>
+  <p>The program <code>hearth-player</code> makes a computer with Windows, Linux or macOS a network speaker. It has no window. The <a href="https://iainchesworthlabs.com/forge/docs/hearth/player/">guide to hearth-player</a> tells you how. Our tests use a model of a sound device. There is no recorded run on a Mac.</p>
   <h3>Web browser</h3>
   <p>A phone, a tablet or a computer can play in a group with only its browser, in stereo, 5.1 or 7.1. Hearth serves the page on your network. The <a href="https://iainchesworthlabs.com/forge/docs/hearth/web-player/">browser guide</a> tells you how. There is no recorded run on a phone.</p>
   <h3>Android TV</h3>
@@ -40,7 +42,7 @@ description: Hearth plays AC-3, E-AC-3, AC-4 and TrueHD on this computer, on an 
 <section class="icl-section icl-section--tint" aria-labelledby="limits"><div class="icl-wrap">
   <h2 id="limits">Limits</h2>
   <ul>
-    <li>The package for macOS is a zip file. There is no recorded run of it on a Mac.</li>
+    <li>There is a package for macOS, but no recorded run of Hearth on a Mac.</li>
     <li>The window has seven languages: English, German, Spanish, French, Arabic, Hebrew and Yiddish. A computer made the translations.</li>
   </ul>
 </div></section>

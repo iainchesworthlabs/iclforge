@@ -130,6 +130,7 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 3. Examine and merge the pull request of `manifest-bump.yml`.
 4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.
 5. For `v1.0.0` only: publish the first npm version manually ([Publishing to npm](#publishing-to-npm)). Then correct the pages that say that the package is not on npm (`docs/platforms/index.md`, `docs/platforms/wasm.md` and this page).
+6. For the first release of a type (for example `v1.0.0`), correct the text about the status. It is in `README.md`, `docs/index.md`, `docs/library/api-stability.md` and the [product pages](https://github.com/iainchesworthlabs/iclforge/tree/main/product-pages) (`index.html`, `downloads.html` and `library.html`).
 
 **The release notes** come from `CHANGELOG.md` (`tools/release/render_release_notes.py`), with a link to the full comparison. To add text, use `gh release edit vX.Y.Z --notes-file notes.md`. Write the changelog as in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with a **bold** start for each item.
 
