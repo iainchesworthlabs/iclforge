@@ -538,6 +538,13 @@ bool join(const char* ssid, const char* password) {
     std::strncpy(reinterpret_cast<char*>(config.sta.ssid), ssid, sizeof(config.sta.ssid) - 1);
     std::strncpy(reinterpret_cast<char*>(config.sta.password), password,
                  sizeof(config.sta.password) - 1);
+    // Every channel is heard before the station chooses, and the strongest
+    // access point wins. The driver's own default joins the first that
+    // answers, which in a building with several is often a distant one, and
+    // the station stays with it. The driver keeps this for its own retries,
+    // so a board that loses its network chooses the same way again.
+    config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     // Refused rather than fatal. The network came from NVS or an Improv
     // client, and an abort here would reboot into the same stored network and
     // abort again.

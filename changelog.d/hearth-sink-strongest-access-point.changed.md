@@ -1,0 +1,1 @@
+**An ESP32 sink joins the strongest access point of its Wi-Fi network.** Before, it joined the first one that answered, which was often a distant one in a building with more than one access point. The sink now listens on all channels first, so it needs about 2.5 s more at the start when a strong access point is near. It no longer waits up to 29 s for an address from a weak one.

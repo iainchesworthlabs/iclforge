@@ -384,6 +384,15 @@ A board without a network listens for [Improv Wi-Fi](https://www.improv-wifi.com
 
 A board that cannot connect at its start also listens for Improv. If the new network fails, or gives no address in 30 s, the client reports an error and the board continues to listen. After a connection, the board starts the Sendspin player without a restart.
 
+**A board joins the strongest access point of its network.** It listens on all channels first, which takes about 2.5 s. It does not change to a different access point while the connection works. It chooses again when it loses the connection or starts.
+
+These are the results of an ESP32-S3-DevKitC-1-N16R8 with three access points of one network, at -33, -58 and -76 dBm:
+
+| Method | Connections to the strongest | Time to an address |
+|---|---|---|
+| First access point that answers (1.0.0-rc.2 and earlier) | 3 of 13, and 1 failed | 1.1 to 1.3 s on the two stronger ones, 4.7 to 28.7 s on the weakest |
+| Strongest access point | 12 of 12 | 3.5 to 3.6 s |
+
 ### Keeping the network
 
 **A board continues to try its network.** First, it tries `CONFIG_ICLFORGE_EXAMPLE_WIFI_RETRIES` times (five by default, about 15 s). It then tries after 1, 2, 4 and 8 s, and after that each 15 s. Thus the board connects again after the access point restarts:
