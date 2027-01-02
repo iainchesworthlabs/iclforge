@@ -221,7 +221,7 @@ An **overlay** is an addition to the build of a profile. It lists the key patter
 
 | Profile | `app_bytes_max` | `bootloader_bytes_max` | `internal_static_bytes_max` |
 |---|---|---|---|
-| `s3-n16r8` | 2,750,000 | 32,768 | 185,000 |
+| `s3-n16r8` | 2,800,000 | 32,768 | 185,000 |
 | `c6-16mb` | 2,000,000 | 32,768 | 117,000 |
 | `c6-4mb` | 1,966,080 | 32,768 | 117,000 |
 | `p4-rev1` | 3,400,000 | 24,576 | No limit |

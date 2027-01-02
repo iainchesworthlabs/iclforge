@@ -123,7 +123,7 @@ The ESP32-S3-DevKitC-1-N16R8 has 16 MB of flash and 8 MB of octal PSRAM. Interna
 
 | | Figure | Source |
 |---|---|---|
-| Flash | 16 MB in QIO mode (`sdkconfig.s3-fast`), with 4 MiB slots. Budgets: application 2,750,000 bytes, bootloader 32,768. QIO saves 8 % to 15 % of an AC-4 frame, and 11 % to 19 % of an AC-3 or E-AC-3 frame | `profiles.json`; `hearth-eb2c64`, 2026-10-10 ([Playback speed](esp32-s3.md#playback-speed)) |
+| Flash | 16 MB in QIO mode (`sdkconfig.s3-fast`), with 4 MiB slots. Budgets: application 2,800,000 bytes, bootloader 32,768. QIO saves 8 % to 15 % of an AC-4 frame, and 11 % to 19 % of an AC-3 or E-AC-3 frame | `profiles.json`; `hearth-eb2c64`, 2026-10-10 ([Playback speed](esp32-s3.md#playback-speed)) |
 | Internal RAM | 524,288 bytes. The instruction bus alone uses 32,768 at 0x40370000: 16 KB of instruction cache and 16 KB of IRAM. The other 491,520 are for data, minus the data cache | [Memory](esp32-s3.md#memory) |
 | Caches | Instruction 32 KB (`sdkconfig.psram`), which is 16 KB above the minimum. Data 64 KB in 64-byte lines (`sdkconfig.s3-fast`, `sdkconfig.s3-dcache`), which takes 32 KB more of the heap than a 32 KB cache. An AC-4 play then starts with 62 KB free, not 95 | `hearth-eb2c64`, 2026-10-11 ([Playback speed](esp32-s3.md#playback-speed)) |
 | Code and constants | In PSRAM (`CONFIG_SPIRAM_FETCH_INSTRUCTIONS`, `CONFIG_SPIRAM_RODATA`): 2.3 MB of the 8 MB. The three settings use about 1 KB of internal RAM | `sdkconfig.s3-fast` |
