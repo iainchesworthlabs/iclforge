@@ -1,6 +1,6 @@
 {
   "color": "blue",
   "label": "figures measured on",
-  "message": "speed, memory, accuracy: 2027-01-01 main@95199692 | AC-4 accuracy: 2026-12-31 main@9e349e07",
+  "message": "speed, memory: 2027-01-02 main@68e68fdf | accuracy, AC-4 accuracy: 2027-01-01 main@95199692",
   "schemaVersion": 1
 }
